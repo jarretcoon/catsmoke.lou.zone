@@ -211,6 +211,15 @@ function* grounds(b: DistrictBuilder, y0: number): Generator<string, void, void>
   yield* people(b, y0, PEOPLE);
 }
 
+/** The outside of a round basin's stone, which stands on its outline 0.6 m wide. */
+function rimOf(ring: readonly Pt[]): Pt[] {
+  const [mx, mz] = [0, 1].map((i) => ring.reduce((s, p) => s + p[i], 0) / ring.length);
+  return ring.map(([x, z]) => {
+    const far = Math.hypot(x - mx, z - mz) || 1;
+    return [x + ((x - mx) / far) * 0.3, z + ((z - mz) / far) * 0.3];
+  });
+}
+
 /** The fountain court between the Boulevard and the door, with its cypresses and palms. */
 function* court(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const stone = new Pile();
@@ -225,14 +234,14 @@ function* court(b: DistrictBuilder, y0: number): Generator<string, void, void> {
       const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
       if (len > 0.3) stone.add(new THREE.BoxGeometry(len + 0.3, 0.8, 0.6), (a[0] + c[0]) / 2, y0 + 0.4, (a[1] + c[1]) / 2, 0, Math.atan2(-(c[1] - a[1]), c[0] - a[0]));
     }
-    footprintColliders(b, ring, y0, y0 + 0.8, 2);
+    footprintColliders(b, rimOf(ring), y0, y0 + 0.8);
   }
   for (let i = 0; i < OVAL.length; i++) {
     const a = OVAL[i];
     const c = OVAL[(i + 1) % OVAL.length];
     stone.add(new THREE.BoxGeometry(Math.hypot(c[0] - a[0], c[1] - a[1]) + 0.12, 0.55, 0.6), (a[0] + c[0]) / 2, y0 + 0.27, (a[1] + c[1]) / 2, 0, Math.atan2(-(c[1] - a[1]), c[0] - a[0]));
   }
-  footprintColliders(b, OVAL, y0, y0 + 0.55, 2);
+  footprintColliders(b, rimOf(OVAL), y0, y0 + 0.55);
   stone.mesh(b, solid(b, 0xd6cfbd, 0.8));
   yield 'fountains';
   yield* forumFront(b, -29, y0, -470, water); // the mall's front, standing about proud of its outline

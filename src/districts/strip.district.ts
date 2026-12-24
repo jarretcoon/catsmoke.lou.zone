@@ -147,7 +147,7 @@ function data(): Promise<Data> {
 
 /** Solid boxes for footprints; `b.collider` takes district-local numbers. */
 function solid(b: DistrictBuilder, polys: readonly { poly: AreaPoly; top: number }[]): void {
-  for (const { poly, top } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly, 3, 1)) b.collider(x0, x1, z0, z1, 0, top, true);
+  for (const { poly, top } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, 0, top, true);
 }
 
 function place(b: DistrictBuilder, built: Built, sky: boolean): void {

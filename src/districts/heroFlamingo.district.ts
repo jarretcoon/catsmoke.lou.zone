@@ -234,7 +234,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
       }
     }
     flatRoof(b, c, ring, TOWER_M, flat);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
     yield `flamingo ${id}`;
   }
 
@@ -254,7 +254,7 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
     }
     flatRoof(b, c, ring, height + (id === FRONT_ID ? 0.05 : 0), flat);
     standing.push(ring);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `flamingo ${id}`;
   }
 

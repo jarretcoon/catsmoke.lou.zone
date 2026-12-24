@@ -127,7 +127,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     for (const [y0, y1] of [[top - 0.6, top], [TOWER_M - 0.2, TOWER_M + 1.1]]) c.put(wall(out(e.p), out(e.q), y0, y1, e.n, 0, 1, 0, 1), trim, false);
   }
   flatRoof(b, c, tower, TOWER_M, flat);
-  for (const [x0, x1, z0, z1] of footprintBoxes({ o: tower, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
+  for (const [x0, x1, z0, z1] of footprintBoxes({ o: tower, h: [] })) b.collider(x0, x1, z0, z1, 0, TOWER_M, true);
   yield 'ti tower';
 
   // ---- the quoined pier at each wing end, standing above the roof
@@ -199,7 +199,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
     else if (id === COVE_IDS[2]) c.put(roof(ring, height), tiles);
     else flatRoof(b, c, ring, height, flat);
     standing.push(ring);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 1, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `ti ${id}`;
   }
 

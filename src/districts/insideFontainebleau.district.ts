@@ -23,5 +23,5 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
     (b) => hall(b, { name: 'LIV Lobby (Fontainebleau)', x0: 24, x1: 30, z0: -788.4, z1: -782.6, h: 5, open: ['west', 'east'], floor: mat(0x14101c, 0.2), wall: 0x1a1024, ceiling: 0x0a0610, lamp: 0xc060ff }),
     (b) => doorway(b, { side: 'west', at: 24, mid: -785.5, width: 5, h: 4.4, trim: 0x3a2a5a, sign: { text: 'LIV', w: 4, bg: '#0a0610', fg: '#e8c8ff' } }),
     kickTo(6, -765),
-  ], { vertices: 150000, geometryMB: 11, canvasMB: 44 });
+  ], { vertices: 155000, geometryMB: 11, canvasMB: 44 });
 }

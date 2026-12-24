@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import type { District, MeshPart } from './roadGen.ts';
 import { C } from './roadGen.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
+import { SIGNAL_HEAD, SIGNAL_PLATE } from './roadgen/signals.ts';
 import { signalState, STAGES, type Stage } from './signalTime.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
@@ -354,7 +355,8 @@ export interface Furniture {
 }
 
 const LENS = { r: { on: 0xff3b30, off: 0x2a0b09 }, y: { on: 0xffc21a, off: 0x2b2205 }, g: { on: 0x2bff6a, off: 0x07260f } } as const;
-const LENS_LIT = { r: new THREE.Color(LENS.r.on), y: new THREE.Color(LENS.y.on), g: new THREE.Color(LENS.g.on) };
+/** Brighter than white, so that a lit lens glows (the bloom) and can be told from far off. */
+const LENS_LIT = { r: new THREE.Color(LENS.r.on).multiplyScalar(2.6), y: new THREE.Color(LENS.y.on).multiplyScalar(1.5), g: new THREE.Color(LENS.g.on).multiplyScalar(1.5) };
 const LENS_DARK = { r: new THREE.Color(LENS.r.off), y: new THREE.Color(LENS.y.off), g: new THREE.Color(LENS.g.off) };
 /** What each phase and stage shows now (one array for every tile: it is filled and read in the same call). */
 const shows = new Array<'g' | 'y' | 'r'>(2 * STAGES).fill('r');
@@ -363,12 +365,39 @@ interface Quads {
   pos: number[];
   idx: number[];
 }
-function lensQuad(q: Quads, cx: number, cy: number, cz: number, fx: number, fz: number, s: number): void {
-  const rx = -fz * s;
-  const rz = fx * s;
+/** Corners of a round lens. */
+const ROUND = 14;
+function lensDisc(q: Quads, cx: number, cy: number, cz: number, fx: number, fz: number, r: number): void {
   const b = q.pos.length / 3;
-  q.pos.push(cx - rx, cy - s, cz - rz, cx + rx, cy - s, cz + rz, cx + rx, cy + s, cz + rz, cx - rx, cy + s, cz - rz);
-  q.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  q.pos.push(cx, cy, cz);
+  for (let i = 0; i < ROUND; i++) {
+    const [a, u] = [Math.cos((i / ROUND) * Math.PI * 2) * r, Math.sin((i / ROUND) * Math.PI * 2) * r];
+    q.pos.push(cx - fz * a, cy + u, cz + fx * a);
+    q.idx.push(b, b + 1 + i, b + 1 + ((i + 1) % ROUND));
+  }
+}
+const HOOD = 7; // flat pieces round the top of a lens
+const TRIM = { edge: new THREE.Color(0xf2c81a), hood: new THREE.Color(0x15161a) };
+/** What stands proud of one side of a head: the yellow edge of its plate, and a hood over each lens (x, z: the head's middle; y: its foot). */
+function headTrim(q: Quads, col: number[], x: number, y: number, z: number, fx: number, fz: number): void {
+  const quad = (p: readonly (readonly [number, number, number])[], c: THREE.Color): void => {
+    const b = q.pos.length / 3;
+    for (const [side, up, out] of p) {
+      q.pos.push(x - fz * side + fx * out, y + up, z + fx * side + fz * out);
+      col.push(c.r, c.g, c.b);
+    }
+    q.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  };
+  const [w, lo, hi, e] = [SIGNAL_PLATE.wide / 2, -SIGNAL_PLATE.drop, SIGNAL_PLATE.high - SIGNAL_PLATE.drop, 0.06];
+  for (const [a0, a1, u0, u1] of [[-w, w, hi, hi + e], [-w, w, lo - e, lo], [-w - e, -w, lo - e, hi + e], [w, w + e, lo - e, hi + e]]) quad([[a0, u0, 0.02], [a1, u0, 0.02], [a1, u1, 0.02], [a0, u1, 0.02]], TRIM.edge);
+  const r = SIGNAL_HEAD.lens + 0.015;
+  for (const up of [SIGNAL_HEAD.r, SIGNAL_HEAD.y, SIGNAL_HEAD.g]) {
+    const at = (i: number): readonly [number, number] => { const a = ((-20 + (220 * i) / HOOD) * Math.PI) / 180; return [Math.cos(a) * r, up + Math.sin(a) * r]; };
+    for (let i = 0; i < HOOD; i++) {
+      const [p, n] = [at(i), at(i + 1)];
+      quad([[...p, SIGNAL_HEAD.deep / 2], [...n, SIGNAL_HEAD.deep / 2], [...n, SIGNAL_HEAD.deep / 2 + 0.2], [...p, SIGNAL_HEAD.deep / 2 + 0.2]], TRIM.hood);
+    }
+  }
 }
 
 /**
@@ -383,6 +412,8 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
   // the lenses of all the signals are one mesh: a corner's colour says whether its lens is lit
   const lens: Quads = { pos: [], idx: [] };
   const lenses: { c: 'r' | 'y' | 'g'; phase: 0 | 1; stage: Stage }[] = [];
+  const trim: Quads = { pos: [], idx: [] };
+  const trimColor: number[] = [];
   for (const e of d.entities) {
     if (e.kind === 'pole' && Array.isArray(e.lamp)) {
       const [x, y, z] = e.lamp as [number, number, number];
@@ -402,11 +433,14 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
       const phase = (e.phase as 0 | 1) ?? 0;
       (e.heads as [number, number, number][]).forEach((h, n) => {
         const stage = (e.stages as Stage[] | undefined)?.[n] ?? 0;
-        const x = h[0] - d.origin.x + fx * 0.17;
-        const z = h[2] - d.origin.z + fz * 0.17;
-        for (const [c, dy] of [['r', 0.75], ['y', 0.45], ['g', 0.15]] as const) {
-          lensQuad(lens, x, h[1] + dy, z, fx, fz, 0.11);
-          lenses.push({ c, phase, stage });
+        const [x, z] = [h[0] - d.origin.x, h[2] - d.origin.z];
+        for (const way of e.both ? [1, -1] : [1]) {
+          const [ox, oz] = [fx * way, fz * way];
+          for (const c of ['r', 'y', 'g'] as const) {
+            lensDisc(lens, x + ox * SIGNAL_HEAD.face, h[1] + SIGNAL_HEAD[c], z + oz * SIGNAL_HEAD.face, ox, oz, SIGNAL_HEAD.lens);
+            lenses.push({ c, phase, stage });
+          }
+          headTrim(trim, trimColor, x, h[1], z, ox, oz);
         }
       });
     }
@@ -432,6 +466,11 @@ export function createFurniture(d: District, res: ResourceScope): Furniture {
   if (lensMesh && shade) {
     lensMesh.geometry.setAttribute('color', shade);
     meshes.push(lensMesh);
+  }
+  if (trim.idx.length) {
+    const tm = mk(trim, res.material(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.6 })), 'road:signal-trim')!;
+    tm.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(trimColor), 3));
+    meshes.push(tm);
   }
   const each = lenses.length ? lens.pos.length / 3 / lenses.length : 0;
   const lit = new Int8Array(lenses.length).fill(-1);

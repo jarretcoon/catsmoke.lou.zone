@@ -83,16 +83,17 @@ const _e = new THREE.Euler();
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
 
+/** Every piece of a list needs an index: one without would leave the whole list out of the merge. */
+function indexed(g: THREE.BufferGeometry): void {
+  if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+}
+
 function prep(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
   if (!g.attributes.normal) g.computeVertexNormals();
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  if (!g.index) {
-    const idx = new Array<number>(n);
-    for (let i = 0; i < n; i++) idx[i] = i;
-    g.setIndex(idx);
-  }
+  indexed(g);
   g.clearGroups();
   _c.setHex(color);
   const col = new Float32Array(n * 3);
@@ -159,6 +160,7 @@ export class Kit {
   }
   /** A piece that brings its own colours (and normals and uvs). */
   painted(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0): void {
+    indexed(g);
     if (ry) g.rotateY(ry);
     g.translate(x, y, z);
     if (this.cur) g.applyMatrix4(this.cur);

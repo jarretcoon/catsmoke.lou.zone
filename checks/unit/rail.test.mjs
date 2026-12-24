@@ -226,7 +226,9 @@ test('the way is clear, the columns stand free, and every platform can be walked
     for (const c of posts) {
       const o = rest.find((r) => r.minX < c.maxX && r.maxX > c.minX && r.minZ < c.maxZ && r.maxZ > c.minZ && r.topY > 0.9);
       // (one of the monorail's may stand in a low building and come up through its roof, as they do)
-      const through = o && line.way === 'beam' && o.topY < line.height - 2 && o.maxX - o.minX > 4 && o.maxZ - o.minZ > 2;
+      // a building's solids are slices a metre deep: it is one when the next slice of the same height touches this one, and a wall or a fence when none does
+      const next = (r) => r !== o && r.id === o.id && r.topY === o.topY && r.minX < o.maxX && r.maxX > o.minX && (Math.abs(r.minZ - o.maxZ) < 0.01 || Math.abs(r.maxZ - o.minZ) < 0.01);
+      const through = o && line.way === 'beam' && o.topY < line.height - 2 && o.maxX - o.minX > 4 && (o.maxZ - o.minZ > 2 || rest.some(next));
       ok(!o || through, `${c.id}: a column at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)} stands in ${JSON.stringify(o)}`);
     }
     // the rides end up in the world's list, one for each platform, and each can be seen from the platform's floor

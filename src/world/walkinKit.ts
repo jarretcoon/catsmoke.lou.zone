@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clippedBall, palmCrown } from './clippedGreen.ts';
 import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, kitSeat, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
@@ -455,9 +456,9 @@ export function pottedTree(k: Kit, x: number, z: number, h: number, urn = 0xd8c8
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
     const rr = 0.5 + rnd() * 0.25;
-    k.add(new THREE.IcosahedronGeometry(rr, 1), vcMat(0.85), i % 2 ? leaf : 0x3a7a3a, x + Math.cos(a) * 0.5, 0.9 + h * 0.6 + rnd() * 0.6, z + Math.sin(a) * 0.5);
+    k.painted(clippedBall(rr, 80, 0.2, i + 1, i % 2 ? leaf : 0x3a7a3a, 1), vcMat(0.85), x + Math.cos(a) * 0.5, 0.9 + h * 0.6 + rnd() * 0.6, z + Math.sin(a) * 0.5);
   }
-  k.add(new THREE.IcosahedronGeometry(0.7, 1), vcMat(0.85), leaf, x, 0.9 + h * 0.85, z);
+  k.painted(clippedBall(0.7, 120, 0.2, 9, leaf, 1), vcMat(0.85), x, 0.9 + h * 0.85, z);
 }
 
 /** A palm in a pot (for tropical rooms): trunk + drooping fronds. */
@@ -465,15 +466,8 @@ export function pottedPalm(k: Kit, x: number, z: number, h: number, pot = 0x8a6a
   k.cyl(vcMat(0.7), pot, x, 0.4, z, 0.5, 0.38, 0.8, 12);
   const trunk = 0x8a6a48;
   for (let i = 0; i < 6; i++) k.cyl(vcMat(0.9), i % 2 ? trunk : 0x7a5a3a, x, 0.8 + (i + 0.5) * (h / 6), z, 0.11, 0.13, h / 6, 7);
-  const top = 0.8 + h;
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const g = new THREE.PlaneGeometry(0.45, 2.2);
-    g.translate(0, 1.1, 0);
-    g.rotateX(-1.15 - (i % 3) * 0.12);
-    g.rotateY(a);
-    k.add(g, vcMat(0.8), i % 2 ? 0x2f7a34 : 0x3a8a3a, x, top, z);
-  }
+  k.cyl(vcMat(0.95), 0x3a2a1c, x, 0.805, z, 0.44, 0.44, 0.02, 12);
+  k.painted(palmCrown(Math.min(2, 0.95 + h * 0.28), 15, 1 + (Math.abs(Math.round(x * 7 + z * 3)) % 17)), vcMat(0.8), x, 0.8 + h, z);
 }
 
 // ---------------------------------------------------------------- bars and shops

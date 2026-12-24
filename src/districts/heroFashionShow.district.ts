@@ -5,14 +5,13 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { footprintBoxes, hash32 } from '../world/buildingGen.ts';
-import { SITE_PAVING } from '../world/buildingKit.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { makePaverTexture } from '../world/textures.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { plazaFloor } from './plazaFloor.ts';
 import { finishLeds, led as ledSign } from './ledBoards.ts';
 import { show } from './ledArt.ts';
 import type { LedPage } from './ledBoards.ts';
@@ -29,21 +28,6 @@ const MASTS: Pt[] = [[321, -1310], [361, -1372]];
 
 /** The Strip plaza under the Cloud, from the sidewalk to the glass; it runs on under both, so its own edges never show. */
 const PLAZA: Pt[] = [[291, -1196], [421, -1428], [384, -1424], [330, -1345], [274, -1236]];
-
-/** The plaza's paving: big pale slabs with a darker band every fourth course. Without it the bare ground of the Strip showed, which is asphalt. */
-function plaza(b: DistrictBuilder): void {
-  const map = b.res.texture(makePaverTexture('#bdb6a8', '#8f887c', 8, 512, 'band'));
-  const m = b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...SITE_PAVING })); // (the ground of the block, 2 cm lower, has 2: this one wins from any distance)
-  const shape = new THREE.Shape(PLAZA.map(([x, z]) => new THREE.Vector2(x - ORIGIN.x, ORIGIN.z - z)));
-  const g = b.res.geometry(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2));
-  const at = g.attributes.position, uv = g.attributes.uv;
-  const [ux, uz] = [122 / 254.2, -223 / 254.2]; // the courses run along the Boulevard
-  for (let i = 0; i < at.count; i++) uv.setXY(i, (at.getX(i) * ux + at.getZ(i) * uz) / 7.2, (at.getZ(i) * ux - at.getX(i) * uz) / 7.2);
-  const floor = new THREE.Mesh(g, m);
-  floor.position.y = -0.012; // under the roads and the sidewalk, over the block's own ground
-  floor.receiveShadow = true;
-  b.root.add(floor);
-}
 
 function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Generator<string, void, void> {
   b.zone('Fashion Show', SITE.x0 - ORIGIN.x, SITE.x1 - ORIGIN.x, SITE.z0 - ORIGIN.z, SITE.z1 - ORIGIN.z);
@@ -96,7 +80,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     }
     flatRoof(b, c, ring, height, flat);
     standing.push(ring);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `fashion show ${id}`;
   }
 
@@ -200,7 +184,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   name("MAGGIANO'S", 398, -1399, 371, -1389, 7.4, 18, 3.4, '#ff6a40');
   name('Neiman Marcus', 285.2, -1237, 285.2, -1266, 14, 20, 3.2, '#ffffff');
 
-  plaza(b);
+  plazaFloor(b, PLAZA, { base: '#bdb6a8', joint: '#8f887c', along: [122, -223], pattern: 'band' }); // (the courses run along the Boulevard)
   // ---- palms between the sidewalk and the plaza
   const palms = new Merger();
   for (let t = 0.02; t < 1; t += 0.052) {

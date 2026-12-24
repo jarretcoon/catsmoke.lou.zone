@@ -1,6 +1,7 @@
 // S1 frontage: the building and ground generator (src/world/buildingGen.ts), the S1 assembler (src/districts/s1Frontage.ts) and the areas tool
 // (scripts/osm-areas.mjs). Pure data in, vertex arrays out: nothing here touches a canvas or a GPU.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,14 +75,46 @@ test('F3 footprint boxes: a compass rectangle is one box, a courtyard stays open
     for (let t = 0.05; t < 1; t += 0.1) {
       const x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) * 0.02;
       const z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) * 0.02;
-      // the staircase samples each strip on its middle line, so a turned wall is followed to within half a strip (1 m at the default 2 m)
+      // the staircase samples each strip on its middle line, so a turned wall is followed to within half a strip (half a metre at the default 1 m)
       const gap = Math.min(...rb.map((b) => Math.hypot(Math.max(b[0] - x, 0, x - b[1]), Math.max(b[2] - z, 0, z - b[3]))));
-      assert.ok(gap <= 1.1, `wall point ${x.toFixed(1)}, ${z.toFixed(1)} is ${gap.toFixed(2)} m from the nearest box`);
+      assert.ok(gap <= 0.6, `wall point ${x.toFixed(1)}, ${z.toFixed(1)} is ${gap.toFixed(2)} m from the nearest box`);
     }
   }
   // a wall that leans a little from strip to strip (a building along the slanted Boulevard) never gets one long box that stands out over the sidewalk
   const slant = [[20, 0], [40, 0], [40, 60], [0, 60]];
-  for (const [x0, , z0, z1] of footprintBoxes({ o: slant, h: [] }, 3, 1)) assert.ok(20 - z0 / 3 - x0 < 2.1, `a box from z ${z0} to ${z1} begins at ${x0.toFixed(1)}, the wall is at ${(20 - z0 / 3).toFixed(1)} there`);
+  for (const [x0, , z0, z1] of footprintBoxes({ o: slant, h: [] })) assert.ok(20 - z0 / 3 - x0 < 0.8, `a box from z ${z0} to ${z1} begins at ${x0.toFixed(1)}, the wall is at ${(20 - z0 / 3).toFixed(1)} there`);
+});
+
+test('F3b no wall on the Strip or downtown lets Lou in further than half a metre', () => {
+  const inside = (o, x, z) => {
+    let c = false;
+    for (let i = 0, k = o.length - 1; i < o.length; k = i++) if ((o[i][1] > z) !== (o[k][1] > z) && x < ((o[k][0] - o[i][0]) * (z - o[i][1])) / (o[k][1] - o[i][1]) + o[i][0]) c = !c;
+    return c;
+  };
+  for (const file of ['strip/e+00_n+02.json', 'downtown/e+01_n+04.json']) {
+    const url = new URL(`../../data/osm/areas/${file}`, import.meta.url);
+    let [walls, deep] = [0, 0];
+    for (const a of JSON.parse(readFileSync(url, 'utf8')).areas) {
+      if (a.k !== 'building') continue;
+      for (const p of a.polys) {
+        const boxes = footprintBoxes({ o: p.o, h: p.h ?? [] });
+        p.o.forEach((q, i) => {
+          const r = p.o[(i + 1) % p.o.length];
+          const len = Math.hypot(r[0] - q[0], r[1] - q[1]);
+          if (len < 4) return;
+          const m = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2];
+          let n = [-(r[1] - q[1]) / len, (r[0] - q[0]) / len];
+          if (!inside(p.o, m[0] + n[0] * 0.05, m[1] + n[1] * 0.05)) n = [-n[0], -n[1]];
+          const [x, z] = [m[0] + n[0] * 0.52, m[1] + n[1] * 0.52];
+          if (!inside(p.o, x, z)) return; // a wall thinner than that
+          walls++;
+          if (!boxes.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)) deep++;
+        });
+      }
+    }
+    assert.ok(walls > 300, `${file}: ${walls} walls`);
+    assert.ok(deep <= walls * 0.002, `${file}: ${deep} of ${walls} walls let him in`);
+  }
 });
 
 test('F4 archetypes: tags first, size second; height from the tag, then the floors, then the archetype (and it says which)', () => {

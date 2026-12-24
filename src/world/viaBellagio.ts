@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, Walkers, buildPeople, glassMat, glowMat, kitDoor, usableGate, vcMat, type GateBox, type Person } from './interiorKit';
+import { clippedBall } from './clippedGreen.ts';
+import { blooms } from './flowerBed.ts';
 import { gatedDoors } from './grandInteriors';
 import { fixtureSpotLocal } from './walkinFixtures';
 import { VIA_SHOPS } from './viaBellagioCatalogs';
@@ -64,7 +66,7 @@ const BRANDS: Brand[] = [
   { name: 'FENDI', font: SANS, spacing: 18, bg: '#141414', fg: '#f2c94c', wall: 0xf2d27a, floor: 0x2a2418, frame: 0x141414, wares: 'bags', goods: [0xf2c94c, 0x6a4a2a, 0x1a1a1a] },
   { name: 'BOTTEGA VENETA', font: SERIF, spacing: 8, bg: '#123a26', fg: '#ece4cc', wall: 0x3a8a5a, floor: 0x2a2a22, frame: 0x123a26, wares: 'bags', goods: [0x2f8a4a, 0x8a6a3a, 0xe8dcc0] },
   { name: 'TIFFANY & CO.', font: SERIF, spacing: 8, bg: '#81d8d0', fg: '#121212', wall: 0x9ae2da, floor: 0xe8e4dc, frame: 0x6ac8c0, wares: 'jewelry', goods: [0x81d8d0, 0xffffff, 0xd9d9e0] },
-  { name: 'GIORGIO ARMANI', font: SANS, spacing: 10, bg: '#1a1a1a', fg: '#e6e6e6', wall: 0xb8b0a4, floor: 0x3a3632, frame: 0x1a1a1a, wares: 'fashion', goods: [0x4a4a52, 0x1a1a24, 0xc8c0b0] },
+  { name: 'DOLCE & GABBANA', font: SANS, spacing: 8, bg: '#0c0c0c', fg: '#f4f0e6', wall: 0x5a1420, floor: 0x161214, frame: 0x0c0c0c, wares: 'fashion', goods: [0xc8102e, 0x111111, 0xe0b83a] },
   { name: 'CARTIER', font: SERIF, spacing: 12, bg: '#7a0e1c', fg: '#e0c27a', wall: 0xa8222e, floor: 0x2a1414, frame: 0x7a0e1c, wares: 'watches', goods: [0xd9ae4a] },
   { name: 'OMEGA', font: SANS, spacing: 20, bg: '#141414', fg: '#e9e9e9', wall: 0x2a3a5a, floor: 0x1a1a1e, frame: 0x141414, wares: 'watches', goods: [0xd8d8e0] },
   { name: 'BVLGARI', font: SERIF, spacing: 16, bg: '#161616', fg: '#e0c27a', wall: 0xd8c8a8, floor: 0x2a221a, frame: 0x161616, wares: 'jewelry', goods: [0xd9ae4a, 0xffffff, 0xc8102e] },
@@ -72,9 +74,9 @@ const BRANDS: Brand[] = [
   { name: 'SAINT LAURENT', font: SANS, spacing: 12, bg: '#0a0a0a', fg: '#ffffff', wall: 0x2a2a2e, floor: 0x141414, frame: 0x0a0a0a, wares: 'fashion', goods: [0x111111, 0x3a1a2a, 0xe8e0d8] },
   { name: 'CELINE', font: SANS, spacing: 20, bg: '#ffffff', fg: '#111111', wall: 0xece8e0, floor: 0xc8c0b4, frame: 0xf2f2f2, wares: 'bags', goods: [0x8a5a2a, 0x111111, 0xe8dcc8] },
   { name: 'BALENCIAGA', font: SANS, spacing: 14, bg: '#2a2a2a', fg: '#f2f2f2', wall: 0x8a8a8e, floor: 0x3a3a3c, frame: 0x2a2a2a, wares: 'fashion', goods: [0x1a1a1a, 0x8a8a8e, 0xd8d8d8] },
-  { name: 'LORO PIANA', font: SERIF, spacing: 12, bg: '#e8dcc8', fg: '#4a3420', wall: 0xd8c8a8, floor: 0x8a6a4a, frame: 0xd8ccb4, wares: 'fashion', goods: [0xc8b090, 0x8a6a4a, 0xf2ece0] },
-  { name: 'CHOPARD', font: SERIF, spacing: 14, bg: '#0e1a3a', fg: '#e0c27a', wall: 0x1a2a5a, floor: 0x14141a, frame: 0x0e1a3a, wares: 'watches', goods: [0xd9ae4a] },
-  { name: 'GRAFF', font: SERIF, spacing: 24, bg: '#101010', fg: '#f2f2f2', wall: 0xe8e4e0, floor: 0x1a1a1a, frame: 0x101010, wares: 'jewelry', goods: [0xffffff, 0xd9d9e0, 0xffd0e0] },
+  { name: 'GUERLAIN', font: DIDOT, spacing: 16, bg: '#f2ead8', fg: '#6a4a14', wall: 0xe0c27a, floor: 0xb8a684, frame: 0xc9a24a, wares: 'jewelry', goods: [0xe0b040, 0xf2dca0, 0xb8742a] },
+  { name: 'VAN CLEEF & ARPELS', font: DIDOT, spacing: 6, bg: '#e9e4da', fg: '#3a4a3a', wall: 0xdfe6d6, floor: 0xcfc6b4, frame: 0xc9a24a, wares: 'jewelry', goods: [0xf4f0e6, 0x2f7a4a, 0xd9ae4a] },
+  { name: 'HARRY WINSTON', font: DIDOT, spacing: 14, bg: '#10131c', fg: '#e8e4da', wall: 0xd8d4cc, floor: 0x1c1e26, frame: 0x10131c, wares: 'jewelry', goods: [0xffffff, 0xd9d9e0, 0x3a6ad8] },
   { name: 'BRIONI', font: SERIF, spacing: 18, bg: '#1a1a24', fg: '#e8e0cc', wall: 0x6a6a7a, floor: 0x2a2a30, frame: 0x1a1a24, wares: 'fashion', goods: [0x2a2a3a, 0x4a4a5a, 0x1a1a1a] },
   { name: 'ROLEX', font: SERIF, spacing: 16, bg: '#0f4a2a', fg: '#e0c27a', wall: 0x1f6a3a, floor: 0x14201a, frame: 0x0f4a2a, wares: 'watches', goods: [0xd9ae4a] },
 ];
@@ -452,13 +454,11 @@ export function buildViaBellagio(b: WorldBuilder): void {
   const urnZ = 118.6;
   k.cyl(met, GOLD, urnX, 0.55, urnZ, 0.95, 0.6, 1.1, 16);
   k.cyl(met, GOLD, urnX, 1.16, urnZ, 1.05, 1.0, 0.12, 16);
-  const petals = [0xff5e8e, 0xffffff, 0xffc63d, 0xff7b29, 0xd16bff, 0xff3a4a];
-  for (let i = 0; i < 90; i++) {
-    const a = r() * Math.PI * 2;
-    const rr = r() * 1.25;
-    const y = 1.4 + r() * 1.3 * (1 - rr / 1.5);
-    k.add(new THREE.IcosahedronGeometry(0.12 + r() * 0.1, 0), m8, i % 4 === 0 ? 0x2f6b3a : petals[i % petals.length], urnX + Math.cos(a) * rr, y, urnZ + Math.sin(a) * rr);
-  }
+  // the shoppers on the benches further on are dealt from the same numbers: the 360 that the old bouquet used are still taken, so they keep their seats
+  for (let i = 0; i < 360; i++) r();
+  // (made at half size, so that these are peonies and not bedding flowers)
+  k.painted(clippedBall(1, 420, 0.17, 5).scale(1.2, 1.05, 1.2), m8, urnX, 1.45, urnZ);
+  k.painted(blooms([{ y: 0, z: 0, rx: 0.62, ry: 0.56, rz: 0.62 }], 1.24, 170, 2).scale(2, 2, 2), m8, urnX, 1.45, urnZ);
   b.collider(urnX - 1.05, urnX + 1.05, urnZ - 1.05, urnZ + 1.05, 0, 1.25, true);
   k.add(signUV(new THREE.PlaneGeometry(6.4, 1.02), BRANDS.length, 2), signMat, 0xffffff, X0 + 0.04, 5.9, ZC, Math.PI / 2);
   k.box(met, GOLD, X0 + 0.05, 5.25, ZC, 0.06, 0.06, 6.6);
@@ -486,13 +486,11 @@ export function buildViaBellagio(b: WorldBuilder): void {
     k.box(m6, STONE_D, x, 0.93, z, 1.75, 0.1, 1.75);
     k.box(m8, 0x3a2a1a, x, 0.96, z, 1.4, 0.04, 1.4);
     k.cyl(m8, 0x4a3420, x, 1.25, z, 0.04, 0.05, 0.5, 6);
-    k.add(new THREE.IcosahedronGeometry(0.42, 1), m8, 0x2f6b3a, x, 1.78, z);
-    k.add(new THREE.IcosahedronGeometry(0.3, 1), m8, 0x3a7a44, x, 2.3, z);
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + (i % 2) * 0.1;
-      const rr = 0.5 + (i % 3) * 0.08;
-      k.add(new THREE.IcosahedronGeometry(0.075, 0), m8, petals[i % petals.length], x + Math.cos(a) * rr, 1.04 + (i % 2) * 0.05, z + Math.sin(a) * rr);
-    }
+    const seed = Math.round(Math.abs(x) * 7);
+    k.painted(clippedBall(0.42, 380, 0.09, seed), m8, x, 1.78, z);
+    k.painted(clippedBall(0.28, 190, 0.08, seed + 3), m8, x, 2.34, z);
+    k.painted(clippedBall(1, 230, 0.16, seed + 5).scale(0.68, 0.13, 0.68), m8, x, 0.98, z);
+    k.painted(blooms([{ y: 0.98, z: 0, rx: 0.7, ry: 0.19, rz: 0.7 }], 1.36, 72, seed), m8, x, 0, z);
     b.collider(x - 0.85, x + 0.85, z - 0.85, z + 0.85, 0, 1.0, true);
   };
   const benchAt = (x: number, z: number, faceZ: number) => {

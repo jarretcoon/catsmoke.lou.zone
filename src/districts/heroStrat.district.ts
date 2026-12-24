@@ -226,7 +226,7 @@ function* buildNear(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>, origin
     c.put(wall(out(e.p, 0.1), out(e.q, 0.1), 1, 4.2, e.n, 0, 1, 0, 1), dark, false);
   }
   flatRoof(b, c, podium, PODIUM_M, deck(b, 0x8e8470));
-  for (const [x0, x1, z0, z1] of footprintBoxes({ o: podium, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, PODIUM_M, true);
+  for (const [x0, x1, z0, z1] of footprintBoxes({ o: podium, h: [] })) b.collider(x0, x1, z0, z1, 0, PODIUM_M, true);
   yield 'strat base';
 
   // ---- the round glass entrance under the red ring, its doors closed
@@ -251,7 +251,7 @@ function* buildNear(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>, origin
   c.put(over, cream);
   for (const a of [-0.62, 0.62]) doors(b, c, cx, cz, a, 7);
   const round = Array.from({ length: 24 }, (_, i): Pt => [cx + Math.cos((i / 24) * Math.PI * 2) * DRUM.r, cz + Math.sin((i / 24) * Math.PI * 2) * DRUM.r]);
-  for (const [x0, x1, z0, z1] of footprintBoxes({ o: round, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, DRUM.high, true);
+  for (const [x0, x1, z0, z1] of footprintBoxes({ o: round, h: [] })) b.collider(x0, x1, z0, z1, 0, DRUM.high, true);
   // the feet of the legs, outside the entrance
   for (const a of LEG_ANGLES) {
     for (let r = DRUM.r; r < LEG[0].out; r += 3) {

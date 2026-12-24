@@ -84,7 +84,7 @@ export function lid(k: Kit, m: THREE.Material, ring: readonly Pt[], y: number, d
 }
 
 function solid(b: DistrictBuilder, ring: readonly Pt[], o: Pt, top: number): void {
-  for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring.map((q): Pt => [q[0] - o[0], q[1] - o[1]]), h: [] }, 1.5, 0.5)) b.collider(x0, x1, z0, z1, 0, top, true);
+  for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring.map((q): Pt => [q[0] - o[0], q[1] - o[1]]), h: [] })) b.collider(x0, x1, z0, z1, 0, top, true);
 }
 
 /** Horizontal ribs, the metal the terminal is clad in: one repeat is 3.2 m. */

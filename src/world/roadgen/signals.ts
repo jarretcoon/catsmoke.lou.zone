@@ -7,6 +7,14 @@
 //
 // Rules of this folder: pure, no global, imports from here only.
 
+/**
+ * A signal head, metres: its box (`deep` along the street), how high the lenses' middles are over its foot, and how far from the head's middle they
+ * stand. The box is drawn by build.ts and the lenses by roadKit.ts: at 0.17 m they were inside a box 0.175 m deep, and every light was black.
+ */
+export const SIGNAL_HEAD = { deep: 0.36, wide: 0.36, high: 1.1, g: 0.19, y: 0.55, r: 0.91, face: 0.21, lens: 0.15 } as const;
+/** The black plate behind a head: its width, height, and how far below the head's foot it starts. */
+export const SIGNAL_PLATE = { wide: 0.74, high: 1.48, drop: 0.19 } as const;
+
 export interface SignalWay {
   k: string;
   cls: string;

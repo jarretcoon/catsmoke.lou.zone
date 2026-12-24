@@ -87,10 +87,23 @@ const NEAR_REACH_M = 48;
 const NEAR_ASK_M = 32;
 /** Boxes come, go and move: the list is made afresh after this many questions (a few frames). */
 const NEAR_ASKS = 12;
+/** The list is picked from a wider one, which reaches this far (m) and is made afresh from the whole map only after so many pickings, or when boxes come or go. */
+const WIDE_REACH_M = 200;
+const WIDE_PICKS = 60;
+
+/** The boxes of `from` within `reach` of a place, into `to`. */
+function pick(from: readonly PlatformBox[], x: number, z: number, reach: number, to: PlatformBox[]): void {
+  to.length = 0;
+  for (const c of from) if (c.maxX >= x - reach && c.minX <= x + reach && c.maxZ >= z - reach && c.minZ <= z + reach) to.push(c);
+}
 
 /** The solid boxes around one place. The whole map has tens of thousands, and Lou and his camera ask about them several times a frame. */
 export class NearSolids {
   private readonly near: PlatformBox[] = [];
+  private readonly wide: PlatformBox[] = [];
+  private wideX = Infinity;
+  private wideZ = Infinity;
+  private picks = 0;
   private from: readonly PlatformBox[] | null = null;
   private count = -1;
   private x = 0;
@@ -107,12 +120,19 @@ export class NearSolids {
   }
 
   private gather(all: readonly PlatformBox[], x: number, z: number): void {
+    // (a box that moves goes far less than the wide list's margin before it is made again)
+    const room = (WIDE_REACH_M - NEAR_REACH_M) / 2;
+    if (this.from !== all || this.count !== all.length || ++this.picks > WIDE_PICKS || !(Math.max(Math.abs(x - this.wideX), Math.abs(z - this.wideZ)) <= room)) {
+      pick(all, x, z, WIDE_REACH_M, this.wide);
+      this.wideX = x;
+      this.wideZ = z;
+      this.picks = 0;
+    }
     this.from = all;
     this.count = all.length;
     this.x = x;
     this.z = z;
     this.asks = 0;
-    this.near.length = 0;
-    for (const c of all) if (c.maxX >= x - NEAR_REACH_M && c.minX <= x + NEAR_REACH_M && c.maxZ >= z - NEAR_REACH_M && c.minZ <= z + NEAR_REACH_M) this.near.push(c);
+    pick(this.wide, x, z, NEAR_REACH_M, this.near);
   }
 }

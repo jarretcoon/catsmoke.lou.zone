@@ -1138,7 +1138,7 @@
       "props": 0,
       "usable": 112,
       "dead": 0,
-      "vertices": 85736
+      "vertices": 100786
     },
     "inside-bellagio": {
       "shops": 5,
@@ -1291,7 +1291,7 @@
       "props": 0,
       "usable": 221,
       "dead": 0,
-      "vertices": 90274
+      "vertices": 102314
     },
     "inside-excalibur": {
       "shops": 4,
@@ -1325,7 +1325,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 72558
+      "vertices": 90618
     },
     "inside-flamingo": {
       "shops": 6,
@@ -1342,7 +1342,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 82450
+      "vertices": 97500
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1376,7 +1376,7 @@
       "props": 0,
       "usable": 91,
       "dead": 0,
-      "vertices": 126990
+      "vertices": 151270
     },
     "inside-forum-shops": {
       "shops": 28,
@@ -1614,7 +1614,7 @@
       "props": 0,
       "usable": 1069,
       "dead": 0,
-      "vertices": 581431
+      "vertices": 623571
     },
     "inside-mandalay": {
       "shops": 16,
@@ -1631,7 +1631,7 @@
       "props": 0,
       "usable": 214,
       "dead": 0,
-      "vertices": 189434
+      "vertices": 228564
     },
     "inside-mgm": {
       "shops": 8,
@@ -1665,7 +1665,7 @@
       "props": 0,
       "usable": 12,
       "dead": 0,
-      "vertices": 13149
+      "vertices": 25189
     },
     "inside-mms-world": {
       "shops": 1,
@@ -1716,7 +1716,7 @@
       "props": 0,
       "usable": 145,
       "dead": 0,
-      "vertices": 109082
+      "vertices": 113162
     },
     "inside-pandora-blvd": {
       "shops": 1,
@@ -1767,7 +1767,7 @@
       "props": 0,
       "usable": 40,
       "dead": 0,
-      "vertices": 44709
+      "vertices": 53739
     },
     "inside-peppermill": {
       "shops": 2,
@@ -1835,7 +1835,7 @@
       "props": 0,
       "usable": 150,
       "dead": 0,
-      "vertices": 105069
+      "vertices": 117109
     },
     "inside-sahara": {
       "shops": 7,
@@ -1852,7 +1852,7 @@
       "props": 0,
       "usable": 177,
       "dead": 0,
-      "vertices": 112320
+      "vertices": 124360
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -1920,7 +1920,7 @@
       "props": 0,
       "usable": 147,
       "dead": 0,
-      "vertices": 133282
+      "vertices": 139302
     },
     "inside-ti": {
       "shops": 5,
@@ -1937,7 +1937,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 91798
+      "vertices": 109858
     },
     "inside-vanderpump": {
       "shops": 6,
@@ -1954,7 +1954,7 @@
       "props": 0,
       "usable": 107,
       "dead": 0,
-      "vertices": 91423
+      "vertices": 107743
     },
     "inside-venetian": {
       "shops": 33,
@@ -1988,7 +1988,7 @@
       "props": 0,
       "usable": 23,
       "dead": 0,
-      "vertices": 114486
+      "vertices": 147733
     },
     "inside-whataburger": {
       "shops": 1,
@@ -2022,7 +2022,7 @@
       "props": 0,
       "usable": 240,
       "dead": 0,
-      "vertices": 132416
+      "vertices": 172816
     },
     "inside-wynn-lake": {
       "shops": 2,
@@ -2039,7 +2039,7 @@
       "props": 0,
       "usable": 13,
       "dead": 0,
-      "vertices": 89132
+      "vertices": 101172
     },
     "mandalay-tram-express-excalibur-north": {
       "shops": 0,

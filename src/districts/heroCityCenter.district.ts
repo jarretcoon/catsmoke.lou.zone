@@ -90,7 +90,7 @@ function* buildCityCenter(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>):
       if (t.crown) c.put(wall(e.p, e.q, top, t.height, e.n, e.at / 6.4, (e.at + e.len) / 6.4, 0, 1), t.skin === 'aria' ? lattice : dark);
     }
     flatRoof(b, c, ring, top, flat);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, t.height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, t.height, true);
     yield `citycenter ${t.id} ${t.poly}`;
   }
 
