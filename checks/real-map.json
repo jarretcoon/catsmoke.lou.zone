@@ -1636,8 +1636,8 @@
     "inside-peppermill": {
       "shops": 2,
       "games": 0,
-      "seats": 25,
-      "stools": 8,
+      "seats": 35,
+      "stools": 15,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 1,
@@ -1646,9 +1646,9 @@
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 8,
+      "usable": 15,
       "dead": 0,
-      "vertices": 12109
+      "vertices": 141069
     },
     "inside-planet-hollywood": {
       "shops": 8,
@@ -1937,7 +1937,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 7884
+      "vertices": 8606
     },
     "mandalay-tram-local-excalibur": {
       "shops": 0,
@@ -1988,7 +1988,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 7835
+      "vertices": 7811
     },
     "mandalay-tram-local-mandalay-bay": {
       "shops": 0,
@@ -2226,7 +2226,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 7346
+      "vertices": 7298
     },
     "monorail-red-harrah-s-and-the-linq": {
       "shops": 0,
