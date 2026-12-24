@@ -501,7 +501,8 @@ export function* buildCove(b: DistrictBuilder, origin: { x: number; z: number },
   }
   yield 'ti cove';
 
-  palms(b, 'fan', [7, 8.5, 10], ([[232.4, 9.4, -1109.6], [237, 9.4, -1112.6], [240.4, 9, -1111], [246, 8.2, -1118.6], [216, 9.9, -1108], [210.6, 9.9, -1109.4], [220, 9.9, -1111.5], [205, 9.9, -1117], [186, 7.9, -1102]] as const).map(([x, y, z], i) => place(x - origin.x, y, z - origin.z, i * 1.3)), 420);
+  // (one shape in different sizes: every shape more is four more things to draw, and again in the shadows)
+  palms(b, 'fan', [8.5], ([[232.4, 9.4, -1109.6], [237, 9.4, -1112.6], [240.4, 9, -1111], [246, 8.2, -1118.6], [216, 9.9, -1108], [210.6, 9.9, -1109.4], [220, 9.9, -1111.5], [205, 9.9, -1117], [186, 7.9, -1102]] as const).map(([x, y, z], i) => place(x - origin.x, y, z - origin.z, i * 1.3, 0.8 + ((i * 5) % 9) * 0.05)), 420);
 
   // ---- two fans of spray out on the water
   const streak = picture(b, 128, 64, (g) => {
