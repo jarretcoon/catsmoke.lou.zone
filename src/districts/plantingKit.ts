@@ -2,8 +2,10 @@
 // trees are the Strip's (s1Trees.ts), pines are foliage.ts; flower planters and clipped hedges are here. Everything that stands is solid.
 import { underRail } from '../realMap/railLines.ts';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
+import { blooms, type Mound } from './flowerBed.ts';
 import { leafBlob } from './leafBlob.ts';
 import { cypressTree, palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
@@ -28,7 +30,7 @@ interface Mats {
   hedge: THREE.Material[];
   kerb: THREE.Material;
   soil: THREE.Material;
-  bloom: THREE.Material[];
+  bloom: THREE.Material;
 }
 
 /** Small leaves, light and dark, to break up the flat faces of a clump seen from a step away. */
@@ -57,21 +59,21 @@ function materials(b: DistrictBuilder): Mats {
     // smooth-lit, unlike the rest: these are the leaf clumps of hedges and shrubs
     hedge: [0x679c4a, 0x80ae58].map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
     kerb: std(0xcbbca6, 0.8),
-    soil: std(0x35552a),
-    bloom: [std(0xd94f7e, 0.7), std(0xe8b23a, 0.7), std(0xf2ede2, 0.7)],
+    soil: std(0x3a2c20),
+    bloom: b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })),
   };
 }
 
+/** The leaves in a planter: five clumps in a row that run into each other. */
+const MOUNDS: readonly Mound[] = [-0.92, -0.46, 0, 0.46, 0.92].map((z, i) => ({ y: 0.46, z, rx: 0.51, ry: i % 2 ? 0.34 : 0.28, rz: 0.42 }));
+
 /** A low stone planter 3 m long, heaped with leaves and blooms. */
-function bedInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed: number): void {
+function bedInto(mg: Merger, flowers: THREE.BufferGeometry[], m: Mats, x: number, z: number, yaw: number, seed: number): void {
   const put = (g: THREE.BufferGeometry, mat: THREE.Material) => mg.add(g.rotateY(yaw).translate(x, 0, z), mat);
   put(new THREE.BoxGeometry(1.3, 0.45, 3).translate(0, 0.225, 0), m.kerb);
-  put(new THREE.BoxGeometry(1.1, 0.12, 2.8).translate(0, 0.5, 0), m.soil);
-  for (let i = 0; i < 10; i++) {
-    const u = ((0.5 + i * 0.7548776662466927) % 1) - 0.5;
-    const v = ((0.5 + i * 0.5698402909980532) % 1) - 0.5;
-    put(new THREE.OctahedronGeometry(0.2, 0).scale(1, 0.7, 1).translate(u * 0.9, 0.62, v * 2.5), m.bloom[(seed + (i % 4 === 0 ? 1 : 0) + (i % 7 === 3 ? 2 : 0)) % 3]);
-  }
+  put(new THREE.BoxGeometry(1.1, 0.12, 2.8).translate(0, 0.4, 0), m.soil);
+  for (const [i, o] of MOUNDS.entries()) put(leafBlob(seed + i).scale(o.rx, o.ry, o.rz).translate(0, o.y, o.z), m.hedge[(seed + i) % 2]);
+  flowers.push(blooms(MOUNDS, 2.6, 64, seed).rotateY(yaw).translate(x, 0, z));
 }
 
 /** A stretch of hedge, 2.05 m along its heading so that neighbours touch: a low base with three rounded heads. */
@@ -125,6 +127,7 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
   }
   for (let start = 0; start < items.length; start += BATCH) {
     const mg = new Merger();
+    const flowers: THREE.BufferGeometry[] = []; // (not the merger's: it drops the colors)
     const trees: Tree[] = [];
     const pines = new Foliage();
     for (const [kind, x, z, size] of items.slice(start, start + BATCH)) {
@@ -153,11 +156,17 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
         const hx = (w * cos + len * sin) / 2;
         const hz = (w * sin + len * cos) / 2;
         b.collider(x - hx, x + hx, z - hz, z + hz, 0, h, false);
-        if (kind === BED) bedInto(mg, m, x, z, size, seed);
+        if (kind === BED) bedInto(mg, flowers, m, x, z, size, seed);
         else hedgeInto(mg, m, x, z, size, seed);
       }
     }
     adopt(b, mg.flush(b));
+    if (flowers.length) {
+      const mesh = new THREE.Mesh(b.res.geometry(mergeGeometries(flowers)), m.bloom);
+      for (const g of flowers) g.dispose();
+      mesh.receiveShadow = true;
+      b.add(mesh);
+    }
     plantTrees(b, trees);
     if (pines.corners) {
       const mesh = pines.mesh(foliageMaterial(b))!;
