@@ -5,7 +5,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { paintNow } from '../streaming/plainCanvas.ts';
 import { Merger } from '../world/southKit.ts';
 import type { WorldBuilder } from '../world/builder.ts';
-import { MALL, mallAt } from './fremontPlan.ts';
+import { CROSSING, MALL, mallAt } from './fremontPlan.ts';
 import { adopt } from './s1Welcome.ts';
 
 type Ctx = CanvasRenderingContext2D;
@@ -195,15 +195,17 @@ export function* buildCanopy(b: DistrictBuilder, f: MallFrame): Generator<string
   });
   const floor = b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
   const tile = 6.4;
-  const [s0, s1, t0, t1] = [-1, MALL.length + 1, MALL.north - 0.2, MALL.south + 0.4];
-  const ground = new THREE.PlaneGeometry(s1 - s0, t1 - t0).rotateX(-Math.PI / 2).translate((s0 + s1) / 2, 0.035, (t0 + t1) / 2);
-  const at = ground.getAttribute('position');
-  const uv = ground.getAttribute('uv');
-  for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / tile, at.getZ(i) / tile);
-  ground.applyMatrix4(f.matrix);
-  const paved = new THREE.Mesh(b.res.geometry(ground), floor);
-  paved.receiveShadow = true;
-  b.add(paved);
+  const [t0, t1] = [MALL.north - 0.2, MALL.south + 0.4];
+  for (const [s0, s1] of [[-1, CROSSING.s0], [CROSSING.s1, MALL.length + 1]]) {
+    const ground = new THREE.PlaneGeometry(s1 - s0, t1 - t0).rotateX(-Math.PI / 2).translate((s0 + s1) / 2, 0.035, (t0 + t1) / 2);
+    const at = ground.getAttribute('position');
+    const uv = ground.getAttribute('uv');
+    for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / tile, at.getZ(i) / tile);
+    ground.applyMatrix4(f.matrix);
+    const paved = new THREE.Mesh(b.res.geometry(ground), floor);
+    paved.receiveShadow = true;
+    b.add(paved);
+  }
   yield 'paving';
 
   // --- the screen: a barrel over the whole street, silver by day, the show at night

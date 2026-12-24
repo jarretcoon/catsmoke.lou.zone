@@ -1,5 +1,5 @@
 // The Fremont Street Experience, Main St to 4th St, at true position and size: the pedestrian mall (fremontCanopy.ts), what stands along it
-// (fremontFronts.ts), and its crowd, street acts and carts. No road crosses it (fremontPlan.ts). The buildings behind the fronts are downtown's
+// (fremontFronts.ts), and its crowd, street acts and carts. Casino Center Blvd crosses it (fremontPlan.ts). The buildings behind the fronts are downtown's
 // (downtown.district.ts). Built only when somebody is within 900 m.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -7,7 +7,7 @@ import { plantLife } from '../world/districtLife.ts';
 import type { PerformerKind, TouristProp } from '../npcs';
 import { buildCanopy, buildSlotzilla, mallFrame } from './fremontCanopy.ts';
 import { buildFronts } from './fremontFronts.ts';
-import { MALL, mallAt, mallYaw } from './fremontPlan.ts';
+import { CROSSING, MALL, mallAt, mallYaw } from './fremontPlan.ts';
 import { lanes } from './laneClear.ts';
 
 const ID = 'fremont-mall';
@@ -16,7 +16,7 @@ const NEAR = { loadM: 900, keepM: 1200 } as const;
 /** The street acts: [kind, s, t]. Each faces the middle of the mall. */
 const ACTS: readonly (readonly [PerformerKind, number, number])[] = [
   ['elvis', 48, 5.4], ['showgirl', 50, -5.6], ['showgirl', 52.2, -5.6], ['robot', 92, -5.6], ['drummer', 120, 5.6], ['statue', 154, -5.6],
-  ['water', 205, 4], ['slapper', 232, -5.4], ['elvis', 282, 5.6], ['showgirl', 318, -5.6], ['showgirl', 320.2, -5.6], ['drummer', 344, 5.6], ['statue', 378, -5.6],
+  ['water', 192, 4], ['slapper', 232, -5.4], ['elvis', 282, 5.6], ['showgirl', 318, -5.6], ['showgirl', 320.2, -5.6], ['drummer', 344, 5.6], ['statue', 378, -5.6],
 ];
 const CARRY: readonly TouristProp[] = ['yard-drink', 'camera', 'cig', 'bag', 'yard-drink', 'camera', 'none', 'cig'];
 
@@ -34,6 +34,7 @@ function* buildMall(b: DistrictBuilder): Generator<string, void, void> {
   for (let i = 0; i < 18; i++) {
     const s = 18 + i * 22.5;
     const t = [-3.4, 0.2, 3.6][i % 3];
+    if (s + 12 > CROSSING.s0 && s < CROSSING.s1) continue; // nobody strolls into Casino Center
     b.crowd.tourists.push({ pts: [mallAt(s, t), mallAt(s + 7, t + 0.8), mallAt(s + 12, t - 0.6)], prop: CARRY[i % CARRY.length], y: 0.04 });
   }
   for (const [kind, s, t] of ACTS) {
@@ -42,7 +43,9 @@ function* buildMall(b: DistrictBuilder): Generator<string, void, void> {
   }
   // and the crowd, drawn as one batch: four lines of it, clear of the columns and the carts
   plantLife(b, {
-    walkways: [-5, -1.8, 1.8, 5].map((t, i) => ({ id: `${ID}/mall#${i}`, kind: 'plaza' as const, points: [...mallAt(5, t), ...mallAt(210, t + (i % 2 ? 0.6 : -0.6)), ...mallAt(418, t)], width: 2.6, y: 0.04, density: 13, flow: 0 as const })),
+    // (they stop at Casino Center, which has cars on it)
+    walkways: [[5, CROSSING.s0 - 1], [CROSSING.s1 + 1, 418]].flatMap(([s0, s1], half) =>
+      [-5, -1.8, 1.8, 5].map((t, i) => ({ id: `${ID}/mall#${half * 4 + i}`, kind: 'plaza' as const, points: [...mallAt(s0, t), ...mallAt((s0 + s1) / 2, t + (i % 2 ? 0.6 : -0.6)), ...mallAt(s1, t)], width: 2.6, y: 0.04, density: 13, flow: 0 as const }))),
   });
   yield 'crowd';
 }
