@@ -187,4 +187,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1557762828', 'way/1243659189', 'way/395437079', 'way/395437078', 'relation/19589022', 'way/134689730',
   // two footbridge lift shafts OpenStreetMap also maps as little buildings (stripBridges draws the lifts)
   'way/1421481079', 'way/1421481101',
+  // the Thomas & Mack Center and the Cox Pavilion (heroArena)
+  'way/27146787', 'way/27146829',
 ]);

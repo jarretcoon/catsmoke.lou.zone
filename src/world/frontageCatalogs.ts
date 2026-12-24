@@ -304,6 +304,20 @@ Object.assign(CATALOGS, {
       food('cdl-shake', 'Cookie Dough Shake', 'The straw gives up. Sprint +20% for 90 s.', 12, 1, 1.2, 90, '🥤'),
     ],
   },
+  'thomas-mack': {
+    title: 'Thomas & Mack Center',
+    sub: 'UNLV • 4505 S Maryland Pkwy • the box office',
+    greeting: 'One for the rodeo? He can sit on your lap.',
+    bye: 'Doors are up the stairs. Go Rebels!',
+    items: [
+      food('tm-nachos', 'Arena Nachos', 'The cheese comes out of a pump. Tips ×1.3 for 3 min.', 12, 1.3, 1, 180, '🧀', 'BIGGEST SELLER'),
+      food('tm-dog', 'Foot-Long Hot Dog', 'As long as Lou. Sprint +20% for 90 s.', 11, 1, 1.2, 90, '🌭'),
+      drink('tm-beer', 'Souvenir Cup Beer', 'He keeps the cup. 🍹 for 90 s.', 16, 90),
+      item('tm-ticket', 'Souvenirs', 'Rodeo Ticket Stub', 'December in Las Vegas. Row 22. Collectible.', 45, { collect: true }),
+      item('tm-cap', 'Souvenirs', 'Rebels Cap', 'Red, a little big for his ears. Collectible.', 28, { collect: true }),
+      item('tm-finger', 'Souvenirs', 'Foam Finger', 'He has four paws and needs three more. Collectible.', 14, { collect: true }),
+    ],
+  },
   'canyon-tours': {
     title: 'Grand Canyon Helicopter Tours',
     sub: 'The LINQ Promenade • tour desk',

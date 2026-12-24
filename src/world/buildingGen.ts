@@ -430,7 +430,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     for (const h of holes) addWalls(w, h, 0, top, wallCol, tile, uOff);
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
     if (look.name === 'house') addHouse(parts, o, H, look, trims);
-    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy, !!a.tags.name);
+    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
     if (n > 0) {

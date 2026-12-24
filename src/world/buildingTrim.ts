@@ -135,10 +135,9 @@ export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () =
 
 /**
  * The trim of one outline (`o` runs the way addWalls wants it, so its walls face out). `H` is the roof, `top` the parapet's edge.
- * `named`: the building gets its name on a board (nameSigns.ts), so its shop front has raised bays to hang one on.
  * `busy` says where a wall already has a shop front of its own (streetFront.ts, up to 4.7 m): only the parts above that are added there.
  */
-export function addTrim(parts: Parts, o: Ring, H: number, top: number, look: Look, rnd: () => number, busy: (x: number, z: number) => boolean, named = true): void {
+export function addTrim(parts: Parts, o: Ring, H: number, top: number, look: Look, rnd: () => number, busy: (x: number, z: number) => boolean): void {
   const accent = lin(ACCENTS[Math.floor(rnd() * ACCENTS.length)]);
   const wall = lin(look.wall);
   const shade = (c: Rgb, k: number): Rgb => [c[0] * k, c[1] * k, c[2] * k];
@@ -163,16 +162,12 @@ export function addTrim(parts: Parts, o: Ring, H: number, top: number, look: Loo
     if (kind === 'garage') continue;
     if (kind !== 'shop' && !front) addRail(parts, a, b, 0, 0.55, 0.07, shade(wall, 0.5));
     if (kind === 'shop') {
-      // bays that rise over the parapet, where the names of the shops go, and awnings between them
+      // steps in the parapet and awnings between them; a name brings its own board (nameSigns.ts)
       const n = Math.max(1, Math.round(len / 19));
       if (len > 9 && towers < 0.8) for (let k = 0; k < n; k++) {
         const half = Math.min(3.2, len * 0.22) / len, mid = (k + 0.5) / n;
-        const low = Math.max(front ? 4.9 : 3.35, H - 2.4);
-        if (!named) {
-          // nobody knows the name: a step in the parapet, not an empty board
-          addRail(parts, at(mid - half), at(mid + half), Math.max(front ? 4.8 : 0, H - 0.9), top + 0.45, 0.2, shade(wall, 1.08), -0.35, true);
-          addRail(parts, at(mid - half), at(mid + half), top + 0.33, top + 0.5, 0.3, cap, -0.4, true);
-        } else if (top + 0.9 - low > 1) addRail(parts, at(mid - half), at(mid + half), low, top + 0.9 + (k % 2) * 0.5, 0.42, k % 2 || stripes ? accent : shade(wall, 1.12), -0.35, true);
+        addRail(parts, at(mid - half), at(mid + half), top, top + 0.55, 0.12, shade(wall, 0.96), -0.35, true);
+        addRail(parts, at(mid - half), at(mid + half), top + 0.45, top + 0.62, 0.2, cap, -0.4, true);
         if (!front && len / n > 11) for (const s of [-1, 1]) {
           const c = mid + (s * len) / n / 3.3 / len, w = Math.min(4.4, len / n / 4) / 2 / len;
           awning(parts, at(c - w), at(c + w), 3.3, 1.15, accent);
