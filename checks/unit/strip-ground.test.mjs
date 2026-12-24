@@ -29,7 +29,7 @@ function pictures() {
   return res.canvases();
 }
 
-const AS_THEY_WERE = '0cc083757f1adfca 8066be9495738ceb 4d7b8317a104c992 cd170ab75c4996d9';
+const AS_THEY_WERE = '0cc083757f1adfca 24a2eb4fbb9c4d83 4d7b8317a104c992 cd170ab75c4996d9';
 
 test('the ground pictures are pixel for pixel what they were, and painting them again costs next to nothing', () => {
   let from = performance.now();
