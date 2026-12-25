@@ -208,13 +208,13 @@
     "hero-nyny": {
       "shops": 0,
       "games": 0,
-      "seats": 0,
+      "seats": 6,
       "stools": 0,
       "rides": 1,
       "restaurants": 0,
-      "cigarettes": 0,
+      "cigarettes": 2,
       "water": 0,
-      "people": 0,
+      "people": 2,
       "performers": 0,
       "guards": 0,
       "props": 0,
@@ -5507,7 +5507,7 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0,
-      "water": 352
+      "water": 350
     }
   }
 }

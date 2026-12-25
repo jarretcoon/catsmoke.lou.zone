@@ -70,7 +70,8 @@ const roads = read('chunks', 'ways')
   .filter(([cls]) => cls in WIDTH)
   .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2))]);
 
-const areas = read('areas', 'areas');
+// (the harbour round New York-New York's statue is a lawn since 2013; the map still has it as water)
+const areas = read('areas', 'areas').filter((a) => a.id !== 'way/115544403');
 function rings(kinds, least, on = built) {
   return areas
     .filter((a) => kinds.includes(a.k))
@@ -104,8 +105,6 @@ const bodies = areas
   .filter((a) => a.k === 'water')
   .flatMap((a) => a.polys.map((p) => ({ id: a.id, n: a.tags.name ?? CALLED[a.id] ?? NAMES[a.cls] ?? 'water', r: tenth(p.o), ...(p.h.length ? { h: p.h.map(tenth) } : {}) })));
 bodies.push(
-  // New York-New York's harbour, beside the Brooklyn Bridge walk (src/districts/heroNynyStreet.ts)
-  { id: 'hand/nyny-harbour', n: 'New York harbour', r: [-56.5, 1334, -51.9, 1334, -60, 1410, -64.6, 1410] },
   // the Trevi fountain's basin in front of the Forum Shops (src/districts/heroCaesarsForum.ts)
   { id: 'hand/forum-fountain', n: 'Trevi Fountain', r: [-28.4, -485, -22.4, -485, -22.4, -455, -28.4, -455] },
 );
