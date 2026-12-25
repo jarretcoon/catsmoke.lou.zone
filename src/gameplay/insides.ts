@@ -634,6 +634,38 @@ export const PLAZA = row('inside-plaza', makeTurn({ from: [0, 0], to: [2335, -63
   [22.4, 25.2, 4.1, 9.9, 0.02, 4.4, 'solids'],
 ]);
 
+/** Downtown: El Cortez (insideDowntown.district.ts). */
+export const EL_CORTEZ = row('inside-el-cortez', makeTurn({ from: [0, 0], to: [3035, -6014] }), [
+  [-14.25, 14.25, -11.25, 11.25, -0.3, 5.9],
+  [-19.6, -13.9, -9.5, -3.5, -0.3, 5.05], // the way in
+  [-20.1, -19.1, -9.4, -3.6, 0.02, 4.4],
+  [-21.2, -18.4, -9.4, -3.6, 0.02, 4.4, 'solids'],
+]);
+
+/** Downtown: Downtown Grand (insideDowntown.district.ts). */
+export const DOWNTOWN_GRAND = row('inside-downtown-grand', makeTurn({ from: [0, 0], to: [2795, -6295] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.7],
+  [-20.1, -14.9, -10.5, -4.5, -0.3, 5.05], // the way in
+  [-20.6, -19.6, -10.4, -4.6, 0.02, 4.4],
+  [-21.7, -18.9, -10.4, -4.6, 0.02, 4.4, 'solids'],
+]);
+
+/** Downtown: California (insideDowntown.district.ts). */
+export const CALIFORNIA = row('inside-california', makeTurn({ from: [0, 0], to: [2538, -6441] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.1],
+  [14.9, 21.6, 4.5, 10.5, -0.3, 5.05], // the way in
+  [21.1, 22.1, 4.6, 10.4, 0.02, 4.4],
+  [20.4, 23.2, 4.6, 10.4, 0.02, 4.4, 'solids'],
+]);
+
+/** Downtown: Main Street Station (insideDowntown.district.ts). */
+export const MAIN_STREET = row('inside-main-street', makeTurn({ from: [0, 0], to: [2460, -6548] }), [
+  [-14.25, 14.25, -13.25, 13.25, -0.3, 7.7],
+  [13.9, 19.1, 5.5, 11.5, -0.3, 5.05], // the way in
+  [18.6, 19.6, 5.6, 11.4, 0.02, 4.4],
+  [17.9, 20.7, 5.6, 11.4, 0.02, 4.4, 'solids'],
+]);
+
 /** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
 export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [1.1, 33.4, -261.9, -228, -0.3, 5.7],
@@ -644,6 +676,10 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
 ]);
 
 export const INSIDES: readonly InsideRow[] = [
+  MAIN_STREET,
+  CALIFORNIA,
+  DOWNTOWN_GRAND,
+  EL_CORTEZ,
   PLAZA,
   GOLDEN_GATE,
   FREMONT_CASINO,

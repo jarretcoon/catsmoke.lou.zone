@@ -13,6 +13,11 @@ const keep = (id: string, name: string, desc: string, price: number, degen?: [nu
 const cat = (title: string, sub: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub, greeting, bye, items });
 
 const FREMONT: Record<string, ShopCatalog> = {
+  'fse-aloha': cat('California Aloha Counter', '12 Ogden Avenue • the California', 'Oxtail soup at midnight. Nobody asks why.', 'Mahalo', [
+    food('fse-oxtail', 'Oxtail Soup', 'Ginger, green onion and a very long nap after.', 13, 8, 90, '🍲', 'Island classic'),
+    food('fse-musubi', 'Spam Musubi', 'Wrapped tight. Fits in a paw.', 4, 2, 40, '🍙'),
+    drink('fse-pog', 'Passion Orange Guava', 'Three fruits, one can.', 4, 6),
+  ]),
   'fse-shrimp': cat('Golden Gate Deli', '1 Fremont Street • since 1906', 'Cold glass, pink tails. Sit still.', 'Mind the tail', [
     food('fse-shrimp-cocktail', 'Shrimp Cocktail', 'In the tall glass, red sauce and lemon.', 8, 3, 40, '🦐', 'House classic'),
     food('fse-shrimp-big', 'Big Shrimp Cocktail', 'Twice the tails. He counted.', 14, 5, 60, '🦐'),
