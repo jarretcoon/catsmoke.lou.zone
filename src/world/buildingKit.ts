@@ -335,6 +335,12 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       glowing.push(m);
       return m;
     }
+    // the stalls on the open deck of a car park (garageTops.ts)
+    if (key === 'top/asphalt') {
+      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.asphalt, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      lamps.push(lampLit(m));
+      return m;
+    }
     if (key.startsWith('ground/')) {
       const layer = Number(key.split('/')[1]);
       const pool = key.endsWith('/pool');

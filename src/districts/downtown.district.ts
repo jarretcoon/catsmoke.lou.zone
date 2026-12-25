@@ -19,6 +19,7 @@ import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGro
 import { desertLeaves } from './desertLeaves.ts';
 import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
+import { garageTops } from './garageTops.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -30,6 +31,7 @@ import type { Tree } from './s1TreeSelect.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import type { Named } from './streetNames.ts';
+import { plantLotCars } from './s2LotCars.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
@@ -164,6 +166,13 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, () => false));
   yield 'names';
 
+  const groups = d.plan.groups.filter((g) => {
+    const [cx, cz] = centroid(g.area.polys[0].o);
+    return g.top < TALL_M && inBox(cx, cz);
+  });
+  const upstairs = garageTops(parts, groups, origin);
+  yield 'garage decks';
+
   layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
   const deck = b.res.material(new THREE.MeshStandardMaterial({ map: deckTexture(b.res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
@@ -183,12 +192,10 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
   yield 'building colliders';
 
-  const low = build(d.plan.groups.filter((g) => {
-    const [cx, cz] = centroid(g.area.polys[0].o);
-    return g.top < TALL_M && inBox(cx, cz);
-  }), origin);
+  const low = build(groups, origin);
   place(b, low, false);
   solid(b, low.footprints);
+  plantLotCars(b, upstairs);
   yield 'hotels and garages';
 
   const walls: AreaPoly['o'][] = [];
