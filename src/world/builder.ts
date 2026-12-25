@@ -18,6 +18,8 @@ export interface PlatformBox {
   isWall?: boolean;
   /** A bridge approach or deck slab: cars drive up it rather than into it. */
   ramp?: boolean;
+  /** A row of slot machines: solid, but the camera goes through it, because a machine between the camera and Lou is drawn see-through (sightLine.ts). */
+  see?: boolean;
 }
 
 export type GameType = 'slots' | 'roulette' | 'blackjack' | 'craps';
