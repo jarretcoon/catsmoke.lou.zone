@@ -30,6 +30,9 @@ interface Plug {
   copies: Array<{ mesh: THREE.InstancedMesh; i: number; at: THREE.Matrix4 }>;
 }
 
+/** How far from a room a terrace of its own begins, at most. */
+const TERRACE_M = 8;
+
 /** Where a plug's solid waits while the room is open: under everything. */
 const AWAY_Y = -10000;
 /** One planted or placed copy bigger than this (metres) is not taken out for standing in a room. */
@@ -106,6 +109,11 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
       const at = y + 0.5;
       for (const i of roomy) if (open.has(i.id)) for (const s of i.rooms) if (!s.solids && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && at > s.y0 && at < s.y1) return i;
       return null;
+    },
+    terraces(id) {
+      const mine = insides.find((i) => i.id === id)?.rooms ?? [];
+      const by = (a: Space, s: Space): boolean => a.x0 < s.x1 + TERRACE_M && a.x1 > s.x0 - TERRACE_M && a.z0 < s.z1 + TERRACE_M && a.z1 > s.z0 - TERRACE_M;
+      return insides.filter((i) => i.outdoors && i.id !== id && i.rooms.some((a) => mine.some((s) => by(a, s)))).flatMap((i) => i.rooms);
     },
     *cut(b) {
       if (ids.has(b.def.id)) return;

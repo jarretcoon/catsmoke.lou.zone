@@ -230,6 +230,10 @@ if (loaderCore) {
   // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
   if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
   if (onRealMap && farRing) warmAside(renderer, farRing.farScene, farRing.camera);
+  if (farRing && 'sight' in farRing) {
+    farRing.sight.roomAt = world.roomAt;
+    farRing.sight.prime(renderer);
+  }
   const keys = onRealMap ? programKeys(deviceClass(), location.search, TIERS[startTier]) : null;
   const asked = new Set<string>();
   let warmed = { loads: 0, at: 0 };
