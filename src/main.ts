@@ -2271,6 +2271,8 @@ const SWING_CRUSH = 1.5;
 const SWING_RELEASE = 1.9;
 /** Standing still it swings only when the plain boom would put it inside the thing behind him: a row of slot machines, say, whose backs then filled the screen. */
 const SWING_INSIDE = 0.9;
+/** And only for a view as near as the game opens with, or a little farther (metres): from far out the swing went ten metres up over a fence, and he was a speck. */
+const SWING_STILL = 6;
 /** The camera's swing (radians added to the player's pitch) over a wall or under a ceiling: where it is, and where it is going (src/gameCamera.ts `chooseSwing`). */
 let camSwing = 0;
 let camSwingWant = 0;
@@ -3386,7 +3388,7 @@ function step(now: number, render = true): void {
     camSwingTick = (camSwingTick + 1) & 3;
     const plainUse = boomClear(camPitch) * dist;
     if (camSwingWant === 0) {
-      if (plainUse < (horizSpeed > 0.6 ? SWING_CRUSH : SWING_INSIDE)) camSwingWant = chooseSwing(camPitch, 0, boomClear);
+      if (plainUse < (horizSpeed > 0.6 ? SWING_CRUSH : dist < SWING_STILL ? SWING_INSIDE : 0)) camSwingWant = chooseSwing(camPitch, 0, boomClear);
     } else if (plainUse >= SWING_RELEASE) camSwingWant = 0;
     else if (camSwingTick === 0) camSwingWant = chooseSwing(camPitch, camSwingWant, boomClear); // the wall's distance changed: pick again
   } else camSwingWant = 0;
