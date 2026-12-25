@@ -8,10 +8,10 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
+import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
-import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
+import { TALL_M, addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
@@ -88,8 +88,8 @@ function data(): Promise<Data> {
 }
 
 /** Solid boxes for footprints; `b.collider` takes district-local numbers. */
-function solid(b: DistrictBuilder, polys: readonly { poly: AreaPoly; top: number }[]): void {
-  for (const { poly, top } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, 0, top, true);
+function solid(b: DistrictBuilder, polys: readonly { poly: AreaPoly; top: number; from?: number }[]): void {
+  for (const { poly, top, from } of polys) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, from ?? 0, top, true);
 }
 
 function place(b: DistrictBuilder, built: Built, sky: boolean): void {
@@ -144,7 +144,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   desertLeaves(b, laid.plants);
   yield 'ground cover';
 
-  const boxes: { poly: AreaPoly; top: number }[] = [];
+  const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
   const named: Named[] = [];
   let raised = 0;
@@ -155,13 +155,13 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     const rnd = rng(hash32(a.id));
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
-    const look = { ...base, height: heightOf(a.tags) ?? base.height, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), gear: 0 };
+    const look = { ...base, height: heightOf(a.tags) ?? base.height, base: minHeightOf(a.tags), roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), gear: 0 };
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
       for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
     }
-    if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height });
+    if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
     if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';

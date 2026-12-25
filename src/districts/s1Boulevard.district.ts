@@ -220,7 +220,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   for (const m of sg.meshes) b.add(m);
   for (const g of sg.glowing) b.nightGlow(g.material, 0, g.glow);
   yield 'frontage meshes';
-  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
+  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], c.from ?? 0, c.top, true);
   yield 'frontage colliders';
 
   // palms down the planted median, one every 16 m: six in ten California fan palms (s1FanPalm.ts), the rest the Strip's Canary-style palm; each solid

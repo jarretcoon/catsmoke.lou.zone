@@ -59,7 +59,7 @@ function awning(parts: Parts, a: readonly number[], b: readonly number[], y: num
 }
 
 /** The ring moved `d` metres in (out if negative) along the corners' bisectors; it runs the way addWalls wants it. */
-function inset(o: Ring, d: number): Ring {
+export function inset(o: Ring, d: number): Ring {
   return o.map((p, i): [number, number] => {
     const a = o[(i + o.length - 1) % o.length], b = o[(i + 1) % o.length];
     const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;

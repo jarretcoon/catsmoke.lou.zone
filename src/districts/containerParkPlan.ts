@@ -38,7 +38,7 @@ export interface Shop {
   readonly face: 1 | -1;
   readonly color: number;
   /** Which window it has (containerParkArt.ts). */
-  readonly window: 0 | 1 | 2 | 3;
+  readonly window: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   readonly board: readonly [ground: string, letters: string];
   readonly menu?: string;
   readonly hint?: string;
@@ -62,13 +62,13 @@ export const SHOPS: readonly Shop[] = [
   { name: 'Oak & Ivy', u0: 13.2, u1: 22.4, v0: 47, v1: 59.4, face: -1, color: 0x4a3324, window: 3, board: ['#201610', '#d8a860'], menu: 'cp-oak', hint: 'barrel-aged whiskey, apple pie on the glass' },
 ];
 /** The second level: the same, on the decks; a `say` is somebody at the door instead of a menu, an open frame has neither. */
-export const UPPER: readonly (Omit<Shop, 'window'> & { readonly window: 0 | 1 | 2 | 3 | null; readonly say?: string })[] = [
+export const UPPER: readonly (Omit<Shop, 'window'> & { readonly window: 0 | 1 | 2 | 3 | 4 | 5 | 6 | null; readonly say?: string })[] = [
   { name: '', u0: -18.8, u1: WEST, v0: 4.8, v1: 11.9, face: 1, color: 0xf0eee8, window: null, board: ['', ''] },
-  { name: 'Dream Dance', u0: -18.4, u1: WEST, v0: 12.1, v1: 19.1, face: 1, color: 0x7a3a86, window: 1, board: ['#f4e8f4', '#7a2a8a'], hint: 'the dance studio', say: '“Five, six, seven, nap. Okay. We can work with that.”' },
-  { name: 'Sunny’s Pole Fitness', u0: -18.9, u1: WEST, v0: 19.3, v1: 26.4, face: 1, color: 0xe2ae2c, window: 1, board: ['#1c1a18', '#ffb52e'], hint: 'the pole studio', say: '“A cat? You already know how to climb. Coming down pretty is lesson two.”' },
+  { name: 'Dream Dance', u0: -18.4, u1: WEST, v0: 12.1, v1: 19.1, face: 1, color: 0x7a3a86, window: 4, board: ['#f4e8f4', '#7a2a8a'], hint: 'the dance studio', say: '“Five, six, seven, nap. Okay. We can work with that.”' },
+  { name: 'Sunny’s Pole Fitness', u0: -18.9, u1: WEST, v0: 19.3, v1: 26.4, face: 1, color: 0xe2ae2c, window: 5, board: ['#1c1a18', '#ffb52e'], hint: 'the pole studio', say: '“A cat? You already know how to climb. Coming down pretty is lesson two.”' },
   { name: 'Beauty Lounge', u0: -18.8, u1: WEST, v0: 26.6, v1: 30.2, face: 1, color: 0x2a8f86, window: 2, board: ['#ffe6ee', '#b0386a'], menu: 'cp-beauty', hint: 'brows, nails and whiskers' },
   { name: '', u0: EAST, u1: 22.8, v0: 15.7, v1: 22.4, face: -1, color: 0xf0eee8, window: null, board: ['', ''] },
-  { name: 'The Loft Gallery', u0: EAST, u1: 22.8, v0: 22.6, v1: 29.6, face: -1, color: 0x4a7ca4, window: 2, board: ['#f6f2ea', '#1c1a18'], menu: 'cp-gallery', hint: 'local art, small enough to carry' },
+  { name: 'The Loft Gallery', u0: EAST, u1: 22.8, v0: 22.6, v1: 29.6, face: -1, color: 0x4a7ca4, window: 6, board: ['#f6f2ea', '#1c1a18'], menu: 'cp-gallery', hint: 'local art, small enough to carry' },
   { name: '', u0: EAST, u1: 22.8, v0: 29.8, v1: 45, face: -1, color: 0xf0eee8, window: null, board: ['', ''] },
 ];
 /** The washrooms, and the store room behind Kappa Toys: containers with shut doors. */

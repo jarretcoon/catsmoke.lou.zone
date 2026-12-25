@@ -236,7 +236,7 @@ export function bush(k: Kit, x: number, z: number, r: number, seed: number, bloo
     const tone = i % 2 ? green : LEAVES[(seed + i) % LEAVES.length];
     // a dark ball, and the leaves that stand out of it all round
     k.add(leaves(seed + i).scale(s * 0.86, high * 0.86, s * 0.86), vcMat(0.95), new THREE.Color(tone).multiplyScalar(0.55).getHex(), x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
-    k.add(sprigs(seed + i, Math.round(70 + r * 60), 0.24 / Math.max(0.5, s)).scale(s, high, s), vcMat(0.95), tone, x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
+    k.add(sprigs(seed + i, Math.round(34 + r * 26), 0.32 / Math.max(0.5, s)).scale(s, high, s), vcMat(0.95), tone, x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
   }
   if (bloom === undefined) return;
   for (let i = 0; i < 9; i++) {
@@ -245,7 +245,7 @@ export function bush(k: Kit, x: number, z: number, r: number, seed: number, bloo
     k.add(new THREE.IcosahedronGeometry(0.07 + q() * 0.05, 0), vcMat(0.7), bloom, x + Math.cos(a) * Math.cos(e) * r * 0.86, y0 + 0.3 + Math.sin(e) * r * 0.95, z + Math.sin(a) * Math.cos(e) * r * 0.86);
   }
 }
-/** The leaves of a clump of radius 1: `count` pointed ones all over it, `size` long, folded along the middle and lit as the clump is. */
+/** The leaves of a clump of radius 1: `count` pointed ones all over it, `size` long, one triangle each and lit as the clump is. */
 function sprigs(seed: number, count: number, size: number): THREE.BufferGeometry {
   const q = rng(seed * 53 + 5);
   const pos: number[] = [];
@@ -260,11 +260,10 @@ function sprigs(seed: number, count: number, size: number): THREE.BufferGeometry
     up.crossVectors(out, side).normalize();
     at.copy(out).multiplyScalar(0.8 + q() * 0.16);
     const len = size * (0.8 + q() * 0.6);
-    const wide = len * 0.27;
+    const wide = len * 0.3;
     const lift = 0.35 + q() * 0.7;
     const p = (along: number, across: number): number[] => [0, 1, 2].map((e) => at.getComponent(e) + up.getComponent(e) * along * len + side.getComponent(e) * across * wide + out.getComponent(e) * along * len * lift);
-    const [foot, left, right, tip] = [p(0, 0), p(0.5, -1), p(0.5, 1), p(1, 0)];
-    for (const c of [foot, right, left, left, right, tip]) {
+    for (const c of [p(0, -1), p(0, 1), p(1, 0)]) {
       pos.push(...c);
       nor.push(out.x, out.y * 0.8 + 0.2, out.z);
     }

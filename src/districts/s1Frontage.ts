@@ -5,8 +5,9 @@
 // sand, water) is drawn by every district it touches, because a golf course is bigger than a district; the polygons are identical, so the overlap shows nothing.
 // Ground is emitted in painter's order: layer, then biggest first, then id. A `building:part` stands in for the outline it lies in (OSM's own rule).
 import { courseAt, courseOf } from '../world/golfCourses.ts';
-import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Box, Look, Parts } from '../world/buildingGen.ts';
+import { minHeightOf } from '../world/realBuildings.ts';
 import { addHallmark } from '../world/namedGeometry.ts';
 import type { Sign } from '../world/namedPlaces.ts';
 
@@ -102,7 +103,7 @@ export interface FrontageTile {
 export interface Frontage {
   parts: Parts;
   /** Local metres, ready for `b.collider`. */
-  colliders: { box: Box; top: number }[];
+  colliders: { box: Box; top: number; from?: number }[];
   /** Wall and pole signs of the named places, local metres (the kit paints them: buildingKit.signMeshes). */
   signs: Sign[];
   /** The buildings with a name and no hallmark of their own: streetNames.ts hangs it. */
@@ -202,7 +203,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       }
       const rnd = rng(hash32(a.id));
       const area = a.polys.reduce((s, p) => s + polyArea(p), 0);
-      const base = lookOf(a, area, elongation(a.polys[0].o), rnd);
+      const base = { ...lookOf(a, area, elongation(a.polys[0].o), rnd), base: minHeightOf(a.tags) };
       const plain = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
       const look = style?.look && !plain.hallmark ? style.look(a, plain, rnd, area) : plain;
       const posts = addBuilding(parts, a, o, look, rnd);
@@ -220,9 +221,10 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       if (look.canopy) {
         for (const [px, pz] of posts) colliders.push({ box: [px - 0.3, px + 0.3, pz - 0.3, pz + 0.3], top: look.height - 0.7 });
       } else {
+        for (const [px, pz] of posts) colliders.push({ box: [px - 0.3, px + 0.3, pz - 0.3, pz + 0.3], top: 3 });
         for (const p of a.polys) {
           const local: AreaPoly = { o: p.o.map(([x, z]) => [x - o[0], z - o[1]]), h: p.h.map((h) => h.map(([x, z]) => [x - o[0], z - o[1]])) };
-          for (const box of footprintBoxes(local)) colliders.push({ box, top: look.height + 0.8 });
+          for (const box of footprintBoxes(local)) colliders.push({ box, top: look.height + 0.8, from: hangs(look) });
         }
       }
       continue;

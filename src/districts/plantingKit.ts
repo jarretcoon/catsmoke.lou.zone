@@ -14,6 +14,7 @@ import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { adopt } from './s1Welcome.ts';
+import { BRIDGE_SETS, bridgeKeepOut } from './stripBridges.ts';
 
 export const FAN = 0;
 export const DATE = 1;
@@ -150,7 +151,10 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
     const tall = items.filter(([kind]) => kind === PINE || kind === LEAF);
     // a big wood has its boughs only in the row along each sidewalk, west and south: the first trees within a few metres' walk
     const near = ([, x, z]: readonly number[]): boolean => tall.length <= 400 || !tall.some(([, px, pz]) => Math.abs(pz - z) < 4 && px < x - 4) || !tall.some(([, px, pz]) => Math.abs(px - x) < 4 && pz > z + 4);
-    hillWoods(b, tall.map(([kind, x, z, h]): HillTree => ({ x, y: 0, z, h, near: near([kind, x, z]), leafy: kind === LEAF, wide: kind === LEAF ? 1.1 : 0.75 })));
+    // boughs reach wider than the clumps do: beside a footbridge a tree keeps to its clumps, or people would walk through its leaves
+    const bridges = BRIDGE_SETS.flatMap((set) => bridgeKeepOut(set, origin.x, origin.z));
+    const byBridge = (x: number, z: number, r: number): boolean => bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r);
+    hillWoods(b, tall.map(([kind, x, z, h]): HillTree => ({ x, y: 0, z, h, near: near([kind, x, z]) && !byBridge(x, z, h * 0.42), leafy: kind === LEAF, wide: kind === LEAF ? 1.1 : 0.75 })));
     for (const [, x, z, h] of tall) b.collider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, h, true);
     yield 'woods';
     items.splice(0, items.length, ...items.filter((t) => !tall.includes(t)));

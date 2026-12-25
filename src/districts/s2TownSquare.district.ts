@@ -191,7 +191,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'frontage meshes';
-  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], 0, c.top, true);
+  for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], c.from ?? 0, c.top, true);
   yield 'frontage colliders';
 
   // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
