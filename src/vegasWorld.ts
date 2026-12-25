@@ -44,6 +44,7 @@ import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { buildRealStreets } from './realMap/streets';
+import type { Room } from './streaming/partCull.ts';
 
 export type { CigPickup, GamblingSpot, PlatformBox, ShopSpot } from './world/builder';
 export type TimePreset = 'day' | 'sunset' | 'night' | 'auto';
@@ -106,6 +107,8 @@ export interface VegasWorldContext {
   getZoneName: (x: number, z: number) => string;
   /** Is that spot in a room: a casino, a shop, a station? */
   isIndoors: (p: { x: number; y: number; z: number }) => boolean;
+  /** `?map=real`: the inside of a building this point is in, when it is open. */
+  roomAt: (p: { x: number; y: number; z: number }) => Room | null;
   unlockVip: () => void;
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
@@ -356,6 +359,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const atmosphere: AtmosphereState = { day: 1, sunset: 0, night: 0, sunDir, top: cTop, horizon: cHorizon };
   /** 0 outdoors → 1 inside a casino/shop, eased so walking through a door adapts like eyes do. */
   let indoor = 0;
+  let roomIn: Room | null = null; // roomAt's last answer
   let house = 0; // the house light of the big room he is in (gameplay/openings.ts)
 
   const applyAtmosphere = (focus: THREE.Vector3, t: number) => {
@@ -576,6 +580,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     },
     skyBodies: () => ({ sun: sunTrue, moon: moonTrue }),
     isIndoors,
+    roomAt: (p) => {
+      const i = openings?.room(p.x, p.y - 0.5, p.z); // (room() looks a little over the feet it is given)
+      if (!i?.id.startsWith('inside-')) return (roomIn = null);
+      if (roomIn?.mount.name === `district:${i.id}` && roomIn.mount.parent === scene) return roomIn;
+      const mount = scene.children.find((c) => c.name === `district:${i.id}`);
+      return (roomIn = mount ? { mount, spaces: [...i.rooms, ...openings!.terraces(i.id)].map((r) => new THREE.Box3(new THREE.Vector3(r.x0, r.y0, r.z0), new THREE.Vector3(r.x1, r.y1, r.z1))) } : null);
+    },
     getZoneName: (x, z) => {
       const name = b.zoneAt(x, z);
       // where the Strip's own zones say nothing, a streamed district's meta may (always on for hero districts, range-loaded for tiles)
