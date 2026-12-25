@@ -465,7 +465,12 @@ function brooklynBowl(b: WorldBuilder, k: Kit): void {
   const R = 4.2;
   const dx = x0 + 3.6;
   const dz = zf - 2.2 + R;
-  k.cyl(wall, 0xf0eee8, dx, 6, dz, R, R, 12, 28);
+  // (whole above the hall's ceiling; below it, only the part outside the hall: its bar stands where the rest would be)
+  const above = 5.42;
+  k.cyl(wall, 0xf0eee8, dx, (above + 12) / 2, dz, R, R, 12 - above, 28);
+  const from = Math.acos((zf + 0.15 - dz) / R);
+  const to = Math.PI * 2 + Math.asin((114.15 - dx) / R);
+  k.add(new THREE.CylinderGeometry(R, R, above, 24, 1, true, from, to - from), wall, 0xf0eee8, dx, above / 2, dz);
   for (let y = 5.5; y < 11.5; y += 0.8) k.cyl(wall, 0x2a2a30, dx, y, dz, R + 0.03, R + 0.03, 0.3, 28);
   // glass band with the lounge inside (atlas window wrapped as panels)
   for (let i = 0; i < 9; i++) {
