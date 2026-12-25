@@ -66,3 +66,40 @@ test('solid and see-through are told apart, and nothing see-through hangs on wha
   assert.deepEqual(clear.map((o) => o.name), ['window', 'glass']);
   assert.deepEqual(solid.map((o) => o.name).sort(), ['door', 'house', 'wall']);
 });
+
+test('from high up the plate moves along with the camera: the ground stays put', async () => {
+  const THREE = await import('three');
+  const { FarPlate } = await import('../../src/realMap/farPlate.ts');
+  const { movedLimit, MOVED_M, MOVED_HIGH_M, PLANE_M } = await import('../../src/realMap/plateMath.ts');
+  assert.equal(movedLimit(2), MOVED_M);
+  assert.equal(movedLimit(345), MOVED_HIGH_M);
+  const camera = (x, y, z, yaw, pitch) => {
+    const c = new THREE.PerspectiveCamera(56, 16 / 9, 1, 1000);
+    c.position.set(x, y, z);
+    c.rotation.set(pitch, yaw, 0, 'YXZ');
+    c.updateMatrixWorld(true);
+    return c;
+  };
+  const was = camera(-600, 345, 300, 1.1, -0.35);
+  const now = camera(-595, 346, 291, 1.13, -0.33);
+  const plate = new FarPlate({});
+  plate.turnTo(now, { position: was.position, quaternion: was.quaternion });
+  const u = plate.lay.uniforms;
+  const m = plate.lay.uniforms.turn.value;
+  // (render() copies the rows into the uniform; here they are read from the same rotation)
+  const turn = new THREE.Matrix4().makeRotationFromQuaternion(was.quaternion.clone().invert().multiply(now.quaternion));
+  assert.ok(m);
+  const looks = (at) => {
+    const v = at.clone().applyMatrix4(now.matrixWorld.clone().invert());
+    v.divideScalar(-v.z);
+    const d = v.clone().applyMatrix4(turn).addScaledVector(u.moved.value, Math.max(0, -u.up.value.dot(v)));
+    const real = at.clone().applyMatrix4(was.matrixWorld.clone().invert());
+    return Math.hypot(d.x / -d.z - real.x / -real.z, d.y / -d.z - real.y / -real.z) * 1016; // pixels of a 1080p screen
+  };
+  for (const [x, z] of [[-900, -200], [-1400, 100], [-1100, 600], [-3000, 0]]) assert.ok(looks(new THREE.Vector3(x, PLANE_M, z)) < 0.01, `the ground at ${x}, ${z}: ${looks(new THREE.Vector3(x, PLANE_M, z))} px`);
+  assert.ok(looks(new THREE.Vector3(-1300, 150, 0)) < 7, 'a tower top half a mile off');
+  // down in the street it is only turned, as ever
+  plate.turnTo(camera(0, 2, 0, 0, 0), { position: new THREE.Vector3(1, 2, 0), quaternion: new THREE.Quaternion() });
+  assert.equal(u.moved.value.length(), 0);
+  plate.dispose();
+});

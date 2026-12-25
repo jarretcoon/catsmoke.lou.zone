@@ -1751,8 +1751,9 @@ function stepSkip(dt: number): void {
       landedAt(to.x, to.z);
     },
     // the road he is let out at, and what stands nearest it
-    ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    ready: (to) => (to.room ? world.streaming.loader.state(to.room) === 'loaded' : !!trafficCalls.hire?.curb(to.x, to.z)) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
     land: (to) => {
+      if (to.room && world.streaming.loader.state(to.room) === 'loaded') return putLou(to.x, to.z);
       const c = trafficCalls.hire?.curb(to.x, to.z);
       if (c) {
         const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
@@ -1764,7 +1765,7 @@ function stepSkip(dt: number): void {
     },
   });
   if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
-  rideDark.style.opacity = String(rideSkip.dark);
+  rideDark.style.opacity = String(Math.max(rideSkip.dark, riding?.dark?.() ?? 0));
 }
 
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
@@ -1981,6 +1982,7 @@ function triggerInteract(): void {
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   if (riding?.byF) return toggleRide();
+  if (riding?.swapView) return showToast(riding.swapView(), 2600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -3118,7 +3120,11 @@ function step(now: number, render = true): void {
     riding.seat(catHolder.position);
     catYaw = riding.yaw();
     catVelocity.set(0, 0, 0);
-    if (riding.wantsExit?.()) {
+    const end = riding.wantsExit?.() ? riding.endsAt?.() : null;
+    if (end) {
+      skipped = riding;
+      if (!rideSkip.busy) rideSkip.start(end);
+    } else if (riding.wantsExit?.()) {
       const r = riding;
       emit('ride', { kind: r.kind });
       exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? r.exitMessage?.() ?? 'Doors open.' : undefined);

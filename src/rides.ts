@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { reduceMotion } from './access';
 import { damp } from './gameCamera';
+import type { SkipTarget } from './realMap/rideSkip.ts';
 
 export type RideKind = 'deuce' | 'highroller' | 'gondola' | 'elevator' | 'tram' | 'monorail' | 'coaster' | 'seat' | 'rideshare';
 
@@ -36,8 +37,14 @@ export interface Rideable {
    */
   takeWheel?(): import('./world/strip').TrafficCar | null;
   /** A long ride [C] can cut short (src/realMap/rideSkip.ts): where it would let him out, or null for now; and what ends it as if it had got there. */
-  skipTo?(): { name: string; x: number; z: number } | null;
+  skipTo?(): SkipTarget | null;
   arrive?(): void;
+  /** A ride that ends far from where it began: where he gets out. The picture goes dark, as for a skip, until it is there. */
+  endsAt?(): SkipTarget | null;
+  /** How dark the picture is, 0 to 1 (a cut in the middle of a ride). */
+  dark?(): number;
+  /** [F] while riding looks from somewhere else; returns the toast. */
+  swapView?(): string;
   /** What the toast says when the cat gets out (read after onExit; e.g. the fare). */
   exitMessage?(): string | undefined;
   /** Live status line while riding (e.g. the next Deuce stop). */
