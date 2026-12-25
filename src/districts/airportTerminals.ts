@@ -1,6 +1,6 @@
 // The terminals on the true-size map (airport.district.ts): Terminal 1 and its A, B, C and D gates, Terminal 3, the parking garages, the control
 // tower and the sheds inside the fence, on OpenStreetMap's outlines. The fronts are from photographs: Terminal 3's tan stone, tall glass and upturned
-// roof over the curb, the tower's tan shaft under a round glass cab, the garages' open decks lit amber. Nothing here has a door: nothing to go into yet.
+// roof over the curb, the tower's tan shaft under a round glass cab, the garages' open decks lit amber. One door is real: Terminal 1's baggage claim (insideAirport.district.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { adopt } from './s1Welcome.ts';
