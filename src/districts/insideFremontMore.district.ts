@@ -1,7 +1,7 @@
 // The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
 // by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
 import * as THREE from 'three';
-import { CIRCA } from '../gameplay/insides.ts';
+import { CIRCA, FOUR_QUEENS } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -183,7 +183,120 @@ function circa(b: WorldBuilder): void {
   });
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa]];
+// ---------------------------------------------------------------- Four Queens: the flowered carpet, mirrors with rows of bulbs overhead, globe chandeliers, the four queens
+const QUEENS_PLAN: Plan = { id: 'four-queens', name: 'Four Queens', hw: 15, hd: 12, H: 6.2, side: 'north', at: 10.5, outer: -17.4 };
+
+/** The floor's great flowers, gold, red and blue on plum. */
+function flowers(): THREE.CanvasTexture {
+  return picture(512, 512, (g) => {
+    const R = dice(44);
+    g.fillStyle = '#4a1240';
+    g.fillRect(0, 0, 512, 512);
+    const bloom = (x: number, y: number, r: number, petals: number, color: string, heart: string): void => {
+      for (let k = 0; k < petals; k++) {
+        const a = (k / petals) * Math.PI * 2 + x;
+        g.fillStyle = color;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.5, r * 0.24, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = heart;
+      g.beginPath();
+      g.arc(x, y, r * 0.28, 0, Math.PI * 2);
+      g.fill();
+    };
+    // every flower is drawn at its place and across the edges, so that the tiles join
+    const all = (x: number, y: number, draw: (x: number, y: number) => void): void => {
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) draw(x + dx, y + dy);
+    };
+    for (let i = 0; i < 90; i++) {
+      const [x, y, a] = [R() * 512, R() * 512, R() * 7];
+      all(x, y, (px, py) => {
+        g.strokeStyle = i % 2 ? '#1a6a5a' : '#b8862c';
+        g.lineWidth = 5;
+        g.beginPath();
+        g.arc(px, py, 26, a, a + 3.6);
+        g.stroke();
+      });
+    }
+    for (const [n, r, petals, color, heart] of [[5, 74, 9, '#d8a028', '#a81828'], [7, 46, 7, '#b81c34', '#f0c858'], [10, 26, 6, '#2a7a8a', '#f4e4b0']] as const) {
+      for (let i = 0; i < n; i++) all(R() * 512, R() * 512, (px, py) => bloom(px, py, r, petals, color, heart));
+    }
+  });
+}
+
+/** A queen as on a playing card. */
+function queen(g: CanvasRenderingContext2D, W: number, H: number, suit: string, ink: string): void {
+  g.fillStyle = '#c89a34';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#f8f2e0';
+  g.fillRect(W * 0.06, H * 0.04, W * 0.88, H * 0.92);
+  write(g, 'Q', W * 0.19, H * 0.13, H * 0.13, ink, W * 0.2, `700 ${H * 0.13}px Georgia, serif`);
+  write(g, suit, W * 0.19, H * 0.24, H * 0.1, ink, W * 0.2);
+  write(g, 'Q', W * 0.81, H * 0.87, H * 0.13, ink, W * 0.2, `700 ${H * 0.13}px Georgia, serif`);
+  const at = (x: number, y: number, color: string, pts: number[]): void => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo((x + pts[0]) * W, (y + pts[1]) * H);
+    for (let i = 2; i < pts.length; i += 2) g.lineTo((x + pts[i]) * W, (y + pts[i + 1]) * H);
+    g.fill();
+  };
+  at(0.5, 0.56, ink, [-0.26, 0.32, -0.16, 0, 0.16, 0, 0.26, 0.32]); // the gown
+  at(0.5, 0.56, '#e8b830', [-0.05, 0.32, -0.03, 0, 0.03, 0, 0.05, 0.32]);
+  at(0.5, 0.42, '#6a3416', [-0.2, 0.16, -0.14, -0.08, 0.14, -0.08, 0.2, 0.16]); // hair
+  g.fillStyle = '#f0b890';
+  g.beginPath();
+  g.ellipse(W * 0.5, H * 0.45, W * 0.11, H * 0.1, 0, 0, Math.PI * 2);
+  g.fill();
+  at(0.5, 0.33, '#e8b830', [-0.15, 0.04, -0.17, -0.1, -0.08, -0.03, 0, -0.12, 0.08, -0.03, 0.17, -0.1, 0.15, 0.04]); // crown
+  write(g, suit, W * 0.5, H * 0.7, H * 0.09, '#f8f2e0', W * 0.2);
+}
+
+function fourQueens(b: WorldBuilder): void {
+  const p = QUEENS_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#4a1240', '#d8a028', '#b81c34'], carpetMap: { map: flowers(), metres: 4.2 }, wall: 0xcbb68a, ceiling: 0xd8c8a0, ceilingGlow: 0x5a4a2a, light: 0xffdc96, felt: 0x1f6a3c,
+    slots: { accent: '#ffd870', topper: 0xffc83a, rows: [-1, 1].map((s) => ({ x: s * 0.36, z: 1, count: 7, along: 'z' as const, facing: (s * Math.PI) / 2 })) },
+    tables: [
+      { game: 'blackjack', x: 9.5, z: -5, label: 'Four Queens Blackjack' },
+      { game: 'blackjack', x: -9, z: -5, label: 'Four Queens Blackjack, the far pit' },
+      { game: 'roulette', x: -8, z: 4, label: 'Four Queens Roulette' },
+      { game: 'craps', x: 8, z: 4, label: 'Four Queens Craps' },
+    ],
+    tourists: [{ pts: round(hw, hd), prop: 'cig' }, { pts: [[-11.5, -1], [-4, -1]], prop: 'yard-drink' }],
+    interior: { ceilingY: 4.8, ceil: 0x8a744a, trim: 0xd8ab3c, cove: 0xffe0a0, wainscot: 0x6a4a28, upperWall: 0xd8c8a0, columnWrap: 0xd8c8a0, seat: 0x6a1030, columns: false, chandeliers: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'south', u: -9, w: 8 }], keepOut: [[-3, 12, 9, 12], [7, 14, -12, -8]] },
+  }, { wall: 0xd8c8a0, ceiling: 0xf0e4c0, carpet: ['#4a1240', '#d8a028', '#b81c34'], bg: '#3a0a2a', fg: '#ffd870', sub: 'hotel and casino' });
+  // mirrors in long strips overhead, a row of bulbs down both sides of each
+  const mirror = mat(0xe4ecf4, 0.06, 0.95, { emissive: 0x3a3428, emissiveIntensity: 0.6 });
+  const bulb = basic(0xffefb8);
+  const gold = mat(0xd8ab3c, 0.3, 0.85);
+  const bulbs = new Merger();
+  for (const x of [-9, 0, 9]) {
+    b.box(x, 4.68, 0, 3, 0.06, hd * 2 - 3, mirror, false);
+    for (const s of [-1.65, 1.65]) {
+      b.box(x + s, 4.6, 0, 0.3, 0.14, hd * 2 - 3, gold, false);
+      for (let z = 2 - hd; z < hd - 1.6; z += 0.55) bulbs.add(new THREE.SphereGeometry(0.075, 6, 4).translate(x + s, 4.55, z), bulb);
+    }
+  }
+  // the chandeliers of white globes, in two tiers
+  const globe = basic(0xfff4d8);
+  for (const [x, z] of [[-4.5, -7], [-4.5, 0], [-4.5, 7], [4.5, -7], [4.5, 0], [4.5, 7]]) {
+    bulbs.add(new THREE.CylinderGeometry(0.05, 0.05, 1, 6).translate(x, 4.4, z), gold);
+    for (const [r, y, n] of [[0.75, 3.85, 10], [0.42, 4.25, 6]] as const) {
+      bulbs.add(new THREE.TorusGeometry(r, 0.03, 5, 20).rotateX(Math.PI / 2).translate(x, y, z), gold);
+      for (let k = 0; k < n; k++) bulbs.add(new THREE.SphereGeometry(0.13, 8, 6).translate(x + Math.cos((k / n) * Math.PI * 2) * r, y + 0.1, z + Math.sin((k / n) * Math.PI * 2) * r), globe);
+    }
+    bulbs.add(new THREE.SphereGeometry(0.2, 8, 6).translate(x, 3.8, z), globe);
+  }
+  bulbs.flush(b);
+  // the four queens along the back wall
+  for (const [x, suit, ink] of [[-1.5, '♠', '#14141c'], [2, '♥', '#b81c34'], [5.5, '♣', '#14141c'], [9, '♦', '#b81c34']] as const) {
+    panel(b, x, 2.9, hd - 0.55, 2, 2.9, Math.PI, 110, (g, W, H) => queen(g, W, H, suit, ink));
+  }
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens]];
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
