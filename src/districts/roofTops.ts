@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { underRail } from '../realMap/railLines.ts';
+import { ROOF_DECKS } from './roofPoolsPlan.ts';
 
 type Pt = readonly [number, number];
 interface Roof {
@@ -234,6 +235,8 @@ function furnish(b: DistrictBuilder, roof: Roof, all: readonly Roof[]): void {
   const o = b.toWorld(0, 0, 0);
   const solids = b.colliders.filter((k) => k.topY > o.y + y + 0.6 && k.minY < o.y + y + 4 && k.maxX > o.x + x0 && k.minX < o.x + x1 && k.maxZ > o.z + z0 && k.minZ < o.z + z1);
   const pools = b.waterZones.filter((w) => Math.abs(w.y - o.y - y) < 3);
+  // a pool garden is a district of its own (roofPools.district.ts), so it is looked up in its plan
+  const decks = ROOF_DECKS.filter((d) => Math.abs(d.roof - o.y - y) < 1 && within(ring, d.water[0].ring[0][0] - o.x, d.water[0].ring[0][1] - o.z));
   const used: [number, number, number][] = [];
   /** Is there room for something `r` metres round here? */
   const room = (x: number, z: number, r: number): boolean => {
@@ -244,6 +247,7 @@ function furnish(b: DistrictBuilder, roof: Roof, all: readonly Roof[]): void {
     if (solids.some((k) => wx > k.minX - r - 1 && wx < k.maxX + r + 1 && wz > k.minZ - r - 1 && wz < k.maxZ + r + 1)) return false;
     if (underRail(wx, wz, o.y + y + 5, r + 1)) return false; // the Monorail runs over the low roofs behind the Strip
     if (pools.some((w) => wx > w.minX - r - 12 && wx < w.maxX + r + 12 && wz > w.minZ - r - 12 && wz < w.maxZ + r + 12)) return false;
+    if (decks.some((d) => [d.outline, ...(d.houses ?? []).map((h) => h.ring)].some((q) => within(q, wx, wz) || edge(q, wx, wz) < r + 1))) return false;
     return !used.some(([ux, uz, ur]) => Math.hypot(ux - x, uz - z) < ur + r);
   };
   const gear = new Gear(rand);
@@ -336,7 +340,7 @@ function furnish(b: DistrictBuilder, roof: Roof, all: readonly Roof[]): void {
       },
     },
   ];
-  const want = Math.min(70, Math.round(area / 420));
+  const want = Math.min(70, Math.round((area - decks.reduce((sum, d) => sum + areaOf(d.outline), 0)) / 420));
   for (let tries = 0, put = 0; tries < want * 14 && put < want; tries++) {
     let roll = rand();
     const kind = kinds.find((k) => (roll -= k.share) < 0) ?? kinds[2];
