@@ -59,7 +59,7 @@ const PALM_ROOM = 0.75;
 const LAWN_HALF = 1.3;
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
-const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
@@ -259,7 +259,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const south = await registerS1(registry);
   const ids = STRIP_TILES.map((t) => t.id);
   if (registry.has(ids[0])) return [...south, ...ids];
-  await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: S1_Z[0] });
+  await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: Math.max(...STRIP_TILES.map((t) => t.z1)) });
   const sets = await chunks();
   const shared = await lanes();
   for (const tile of STRIP_TILES) {

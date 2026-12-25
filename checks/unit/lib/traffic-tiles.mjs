@@ -18,7 +18,7 @@ const S1_Z = [2300, 3165, 4030, 4895, 5700];
 
 /** Every tile the traffic drives on: { id, chunks, box }. */
 export function trafficTiles() {
-  const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n\+0[012]\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
+  const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
   const s1 = read('south', /^e(-01|\+00)_n(-02|-01|\+00)\.json$/);
   return [
     ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })),

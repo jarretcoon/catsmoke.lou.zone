@@ -2976,6 +2976,23 @@
       "dead": 0,
       "vertices": 7374
     },
+    "store-innout-russell": {
+      "shops": 0,
+      "games": 0,
+      "seats": 10,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 1,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 51443
+    },
     "street-13": {
       "shops": 0,
       "games": 0,

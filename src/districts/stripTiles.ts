@@ -13,6 +13,11 @@ const COLUMN = ['west', 'boulevard', 'east'] as const;
 const NORTH_X = [-1200, -300, 600, 1600, 2200] as const;
 const NORTH_Z: ReadonlyArray<readonly [number, number]> = [[-2800, -2200], [-3400, -2800], [-4200, -3400]];
 const NORTH_COLUMN = ['west', 'middle', 'boulevard', 'east'] as const;
+/** Beside S1 (which begins at x -460): the freeway, Allegiant Stadium's streets, Russell Road and Sunset Road, one column of S1's rows; the last is cut
+ *  back to where Town Square's own streets begin (s2TownSquare.district.ts: x -690, z 4860). Each: how far south of S1's northern edge it ends. */
+const WEST_SIDE = [865, 1730, 2560, 3400] as const;
+export const TOWN_SQUARE_X = -690;
+export const TOWN_SQUARE_Z = 4860;
 
 export interface StripTile {
   id: string;
@@ -28,7 +33,8 @@ const row = (z: readonly [number, number], n: number, xs: readonly number[], nam
 /** Every road tile; `southEdge` is S1's northern edge, where the first row begins. */
 export function stripTiles(southEdge: number): readonly StripTile[] {
   const south = southRows(southEdge);
-  return [...south.flatMap((z, i) => row(z, i + 1, STRIP_X, COLUMN)), ...NORTH_Z.flatMap((z, i) => row(z, south.length + i + 1, NORTH_X, NORTH_COLUMN))];
+  const west = WEST_SIDE.map((to, i): StripTile => ({ id: `strip-roads-west-s${i + 1}`, x0: STRIP_X[0], x1: i === 3 ? TOWN_SQUARE_X : STRIP_X[1], z0: southEdge + (WEST_SIDE[i - 1] ?? 0), z1: southEdge + to }));
+  return [...south.flatMap((z, i) => row(z, i + 1, STRIP_X, COLUMN)), ...NORTH_Z.flatMap((z, i) => row(z, south.length + i + 1, NORTH_X, NORTH_COLUMN)), ...west];
 }
 
 /** A road that crosses lat 36.112 is carried by both downloads, whole in each: the generator takes each way and each tagged node once. */

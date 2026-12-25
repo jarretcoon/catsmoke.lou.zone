@@ -9,6 +9,9 @@ import { innoutRoom, LINQ_PLAN } from '../world/innoutRoom';
 import { BLVD_PLAN, blvdFront, DEAN_MARTIN_PLAN, DEAN_MARTIN_STORE, innoutStore } from '../world/innoutStore';
 import { Kit } from '../world/interiorKit';
 import { inNOutFront } from '../world/linqInNOut';
+import { plantLotCars } from './s2LotCars.ts';
+import { innoutRetro, innoutRetroCars } from '../world/innoutRetro';
+import { makeTurn } from '../gameplay/turn.ts';
 import { innoutDress } from './innoutDress.ts';
 
 function linqRestaurant(b: WorldBuilder): void {
@@ -49,10 +52,30 @@ function deanMartinStore(registry: DistrictRegistry<DistrictBuilder>): string {
   return id;
 }
 
+/** The one by the stadium has no room to walk into: the kitchen, its windows and the patio are all there is, so one district holds it. */
+function russellStore(registry: DistrictRegistry<DistrictBuilder>): string {
+  const id = 'store-innout-russell';
+  if (!registry.has(id))
+    registry.add({
+      id,
+      bounds: { minX: -1134, maxX: -1070, minZ: 3214, maxZ: 3271 },
+      origin: { x: -1099, z: 3238 },
+      near: { loadM: 450, keepM: 520 },
+      estimate: { vertices: 30000, geometryMB: 2, canvasMB: 4 },
+      *build(b) {
+        yield* placeOld(b, { name: id, turn: makeTurn({ from: [0, 0], to: [-1113, 3232] }), parts: [innoutRetro] });
+        yield 'its cars';
+        plantLotCars(b, innoutRetroCars().map((c) => ({ ...c, x: c.x - 1113 - b.frame.x, z: c.z + 3232 - b.frame.z })));
+      },
+    });
+  return id;
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
     ...insideDistrict(registry, INNOUT_LINQ, [linqRestaurant, linqFront], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
     deanMartinStore(registry),
+    russellStore(registry),
     ...insideDistrict(registry, INNOUT_BLVD, [blvdRestaurant, blvdFront], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
     ...insideDistrict(registry, INNOUT_DEAN_MARTIN, [deanMartinRestaurant], { vertices: 60000, geometryMB: 4, canvasMB: 10 }),
   ];

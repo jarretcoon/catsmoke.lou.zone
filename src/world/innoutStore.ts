@@ -175,7 +175,7 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
   paving.rotateX(-Math.PI / 2);
   k.add(paving, vcMat(0.95), 0xb9b2a4, 0, 0.045, 0);
   box(vcMat(0.95), 0xb9b2a4, -DOOR / 2, DOOR / 2, 0, 0.045, 0, FRONT + 0.1);
-  for (const [u, v] of p.tables) table(b, k, u, v);
+  for (const [u, v] of p.tables) picnicTable(b, k, u, v);
   p.palms.forEach(([u, v, tall], i) => {
     b.add(palmTree(tall, false, i + 3), u, 0, v);
     solid(u - 0.22, u + 0.22, v - 0.22, v + 0.22, tall);
@@ -185,8 +185,9 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
   k.flush(b.root);
 }
 
-/** A concrete picnic table: the top, a bench on each long side (he can sit on either), a red umbrella. Its length runs along v. */
-function table(b: WorldBuilder, k: Kit, u: number, v: number): void {
+/** A concrete picnic table: the top, a bench on each long side (he can sit on either, unless the restaurant seats people there), a red umbrella. Its length
+ *  runs along v. */
+export function picnicTable(b: WorldBuilder, k: Kit, u: number, v: number, { shade = true, seats = true } = {}): void {
   const stone = vcMat(0.9);
   const satin = vcMat(0.5);
   k.box(stone, 0xcfc3ae, u, 0.73, v, 0.76, 0.08, 1.8);
@@ -195,8 +196,9 @@ function table(b: WorldBuilder, k: Kit, u: number, v: number): void {
   for (const s of [-1, 1]) {
     k.box(stone, 0xcfc3ae, u + s * 0.72, 0.43, v, 0.3, 0.08, 1.8);
     for (const e of [-0.6, 0.6]) k.box(stone, 0xbfb29c, u + s * 0.72, 0.2, v + e, 0.22, 0.4, 0.16);
-    b.seat({ kind: 'bench', x: u + s * 0.72, y: 0, z: v, h: 0.47, yaw: (-s * Math.PI) / 2, exitBack: true });
+    if (seats) b.seat({ kind: 'bench', x: u + s * 0.72, y: 0, z: v, h: 0.47, yaw: (-s * Math.PI) / 2, exitBack: true });
   }
+  if (!shade) return;
   k.cyl(satin, 0xf2f2f0, u, 1.35, v, 0.03, 0.03, 2.4, 8);
   // eight panels, red and white by turns, and the drop at the rim
   for (let i = 0; i < 8; i++) {
