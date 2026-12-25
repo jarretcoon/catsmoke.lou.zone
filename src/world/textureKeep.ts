@@ -56,7 +56,7 @@ const candidates: Group[] = [];
 const stats = { released: 0, revived: 0, restored: 0, worstSlice: 0, reviveMs: 0, worstRevive: 0 };
 /** Check and dev builds: what drawing pictures again cost, by where they were opted in. */
 const reviveBy = new Map<string, { n: number; ms: number; max: number }>();
-const timed = import.meta.env.DEV || import.meta.env.MODE === 'check';
+const timed = typeof import.meta.env !== 'undefined' && (import.meta.env.DEV || import.meta.env.MODE === 'check'); // (Node's own tests have no `env`)
 let enabled = !/[?&]nokeep\b/.test(typeof location === 'undefined' ? '' : location.search);
 
 /** Turn the policy off (the A/B measurement, `?nokeep`): every canvas stays as drawn. */
