@@ -18,6 +18,7 @@ import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { desertLeaves } from './desertLeaves.ts';
 import { DOWNTOWN_DIRT } from './downtownDirt.ts';
+import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { garageTops } from './garageTops.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -136,7 +137,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
   for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  const laid = yield* stripGroundSteps(parts, b.res, d.mine, inBox, origin, GROUND_Y, open);
+  // (the events center lays its own ground: no apron and no yard of stones round what the map has standing on its field)
+  const laid = yield* stripGroundSteps(parts, b.res, d.mine.filter((a) => !EVENTS_CENTER.includes(a.id)), inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
   desertLeaves(b, laid.plants);

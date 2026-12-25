@@ -89,9 +89,9 @@ function* ground(b: DistrictBuilder): Generator<string> {
       const s = 0.8 + roll() * 0.9;
       dot(c, roll() * 512, roll() * 512, s, s);
     }
-    c.strokeStyle = 'rgba(38,38,40,0.55)';
-    c.lineWidth = 1.6;
-    for (let i = 0; i < 5; i++) {
+    c.strokeStyle = 'rgba(48,48,50,0.34)';
+    c.lineWidth = 1.2;
+    for (let i = 0; i < 3; i++) {
       let [x, y] = [90 + roll() * 330, 90 + roll() * 330];
       c.beginPath();
       c.moveTo(x, y);
@@ -541,6 +541,15 @@ export function audience(): { u: number; v: number; yaw: number; pose: Stander['
     if (Math.abs(u - DESK.u) < DESK.half + 1.4 && Math.abs(v - DESK.v) < DESK.half + 1.4) continue;
     if (out.some((o) => Math.hypot(o.u - u, o.v - v) < 0.85)) continue;
     out.push({ u, v, yaw: Math.atan2(STAGE.u - u, STAGE.v0 + 4 - v) + (roll() - 0.5) * 0.4, pose: poses[Math.floor(roll() * poses.length) % poses.length] });
+  }
+  // and in twos and threes on the open grass behind them
+  for (let i = 0; i < 16; i++) {
+    const [u, v] = [20 + ((i * 37) % 53) + roll() * 4, 22 + ((i * 17) % 30) + roll() * 3];
+    const n = 2 + (i % 2);
+    for (let j = 0; j < n; j++) {
+      const a = (j * 2 * PI) / n + i;
+      out.push({ u: u + Math.sin(a) * 0.62, v: v + Math.cos(a) * 0.62, yaw: a + PI + (roll() - 0.5) * 0.5, pose: (['talk', 'sip', 'free', 'pockets', 'phone'] as const)[(i + j * 2) % 5] });
+    }
   }
   return out;
 }
