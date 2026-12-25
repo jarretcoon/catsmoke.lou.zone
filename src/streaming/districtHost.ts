@@ -68,7 +68,22 @@ export interface DistrictOpenings {
   mounted(id: string, b: DistrictBuilder): void;
   unmounted(id: string, b: DistrictBuilder): void;
   /** The inside whose room that spot is in, if it is there now, and the house light it wants (0 to 1). */
-  room(x: number, y: number, z: number): { readonly id: string; readonly house?: number } | null;
+  room(x: number, y: number, z: number): {
+    readonly id: string;
+    readonly house?: number;
+    readonly rooms: readonly RoomSpace[];
+  } | null;
+  /** The rooms under the open sky that an inside's own rooms look out on: he sees them as one with his. */
+  terraces(id: string): readonly RoomSpace[];
+}
+
+export interface RoomSpace {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly z0: number;
+  readonly z1: number;
 }
 
 /** The parts of the game that keep lists of their own of what a district brings. */

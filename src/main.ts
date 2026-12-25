@@ -229,6 +229,10 @@ if (loaderCore) {
   // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
   if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
   if (onRealMap && farRing) warmAside(renderer, farRing.farScene, farRing.camera);
+  if (farRing && 'sight' in farRing) {
+    farRing.sight.roomAt = world.roomAt;
+    farRing.sight.prime(renderer);
+  }
   const keys = onRealMap ? programKeys(deviceClass(), location.search, TIERS[startTier]) : null;
   const asked = new Set<string>();
   let warmed = { loads: 0, at: 0 };
@@ -2200,7 +2204,7 @@ viewer.solid = (x, y, z) => crowdSolids.along(world.colliders, x, z).some((c) =>
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
- * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in.
+ * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in, and a row of slot machines (they turn see-through).
  */
 function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r = 0): number {
   const dx = bx - ax;
@@ -2213,7 +2217,7 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   let best = 1;
   for (const box of nearSolids.along(world.colliders, ax, az, bx, bz)) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
-    if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
+    if (box.see || (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9)) continue;
     // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
     const minX = box.minX - r;
     const maxX = box.maxX + r;
@@ -2265,6 +2269,8 @@ const CAM_CLEARANCE = 0.22;
 /** On foot, running, with less than this much boom before a wall (metres) the camera swings up over it; it comes back down once the plain boom has this much. */
 const SWING_CRUSH = 1.5;
 const SWING_RELEASE = 1.9;
+/** Standing still it swings only when the plain boom would put it inside the thing behind him: a row of slot machines, say, whose backs then filled the screen. */
+const SWING_INSIDE = 0.9;
 /** The camera's swing (radians added to the player's pitch) over a wall or under a ceiling: where it is, and where it is going (src/gameCamera.ts `chooseSwing`). */
 let camSwing = 0;
 let camSwingWant = 0;
@@ -3362,8 +3368,8 @@ function step(now: number, render = true): void {
   const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
   const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
   // A wall or ceiling crushing the boom while he runs (the camera squeezed in to his flank, wall filling half the screen): swing the boom up over it
-  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait, and so does any wall
-  // with room enough for the plain boom. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
+  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait (no swing gets
+  // clear of a house), and so does any wall with room enough for the plain boom; a slot machine or a counter at his back is looked over instead. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
   const swingOk = !touchUi && !riding && !driving.active;
   const clear = swingOk ? CAM_CLEARANCE : 0;
   const placeBoom = (pitch: number): void => {
@@ -3380,7 +3386,7 @@ function step(now: number, render = true): void {
     camSwingTick = (camSwingTick + 1) & 3;
     const plainUse = boomClear(camPitch) * dist;
     if (camSwingWant === 0) {
-      if (plainUse < SWING_CRUSH && horizSpeed > 0.6) camSwingWant = chooseSwing(camPitch, 0, boomClear);
+      if (plainUse < (horizSpeed > 0.6 ? SWING_CRUSH : SWING_INSIDE)) camSwingWant = chooseSwing(camPitch, 0, boomClear);
     } else if (plainUse >= SWING_RELEASE) camSwingWant = 0;
     else if (camSwingTick === 0) camSwingWant = chooseSwing(camPitch, camSwingWant, boomClear); // the wall's distance changed: pick again
   } else camSwingWant = 0;

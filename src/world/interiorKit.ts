@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { bottle } from './barBottles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
+import { SIGHT_DITHER, SIGHT_SLOT, sightGlsl, sightLou } from '../sightLine';
+import { cameraRel } from './worldFrame';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
 import { addStool, occupyStools } from './seats';
 import { decor, looksUsable, type UsableKind } from './usable';
@@ -233,6 +235,9 @@ function ensureClock(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- slot machines (instanced)
+/** A machine between the camera and Lou is drawn see-through, like the people are (sightLine.ts): the whole cabinet at once, body and screen. */
+const SLOT_SHOWN = `vSightShown = pplShown(${cameraRel('instanceMatrix[3].xyz')});`;
+
 const SLOT_VS = /* glsl */ `
 attribute vec4 aRegion;
 attribute float aPart;
@@ -243,9 +248,12 @@ varying vec4 vRegion;
 varying float vPart;
 varying vec4 vInfo;
 varying vec3 vAccent;
+varying float vSightShown;
 #include <common>
 #include <logdepthbuf_pars_vertex>
+${sightGlsl(SIGHT_SLOT)}
 void main() {
+  ${SLOT_SHOWN}
   vUv = uv;
   vRegion = aRegion;
   vPart = aPart < 0.0 ? aInfo.w : aPart;
@@ -268,6 +276,7 @@ varying vec4 vRegion;
 varying float vPart;
 varying vec4 vInfo;
 varying vec3 vAccent;
+varying float vSightShown;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 float h1( float n ) { return fract( sin( n ) * 43758.5453123 ); }
@@ -275,6 +284,7 @@ void main() {
   #include <logdepthbuf_fragment>
   vec2 dUx = dFdx( vUv );
   vec2 dUy = dFdy( vUv );
+  ${SIGHT_DITHER}
   float theme = vInfo.x;
   float seed = vInfo.y;
   float played = vInfo.z;
@@ -373,6 +383,7 @@ function slotGlowMat(): THREE.ShaderMaterial {
       uReels: { value: new THREE.Vector4(...uvRect(R.reels)) },
       uDigits: { value: new THREE.Vector4(...uvRect(R.digits)) },
       uWheel: { value: new THREE.Vector4(...uvRect(wheelR)) },
+      uSightLou: sightLou,
     },
     vertexShader: SLOT_VS,
     fragmentShader: SLOT_FS,
@@ -386,7 +397,8 @@ function tintBodyMat(): THREE.MeshStandardMaterial {
   if (_tintMat) return _tintMat;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.45 });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace(
+    sh.uniforms.uSightLou = sightLou;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vSightShown;\n${sightGlsl(SIGHT_SLOT)}`).replace(
       '#include <color_vertex>',
       `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
         vColor = vec4( 1.0 );
@@ -396,8 +408,10 @@ function tintBodyMat(): THREE.MeshStandardMaterial {
       #endif
       #ifdef USE_INSTANCING_COLOR
         if ( color.r > 0.99 && color.g > 0.99 && color.b > 0.99 ) vColor.rgb = instanceColor.rgb;
-      #endif`
+      #endif
+      ${SLOT_SHOWN}`
     );
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSightShown;').replace('#include <color_fragment>', `#include <color_fragment>\n${SIGHT_DITHER}`);
   };
   m.customProgramCacheKey = () => 'casinoTintBody';
   _tintMat = m;

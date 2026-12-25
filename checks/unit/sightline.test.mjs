@@ -43,3 +43,18 @@ test('off in a car, on a ride and in a far shot', () => {
 test('the shader says the same numbers', () => {
   for (const n of [S.SIGHT_LOU, S.SIGHT_IN, S.SIGHT_OUT, S.SIGHT_HEAD, 1 - S.SIGHT_LEFT]) assert.ok(S.SIGHT_GLSL.includes(n.toFixed(3)), String(n));
 });
+
+test('a slot machine right in the way is see-through; the ones beside it, and the row he stands along, are whole', () => {
+  S.setSightLine(cam, lou, true);
+  const slot = (x, z, y = 0) => S.shownShare({ x, y, z }, S.SIGHT_SLOT);
+  for (const [x, z] of [[0, 2], [0.4, 2], [-0.4, 1.2]]) assert.ok(Math.abs(slot(x, z) - S.SIGHT_LEFT) < 1e-6, `${x},${z}: ${slot(x, z)}`);
+  for (const [x, z] of [[0.95, 2], [-0.95, 2], [0.9, 3], [0, -0.8], [0, 5], [0, 0.2]]) assert.equal(slot(x, z), 1, `${x},${z}`);
+  assert.equal(slot(0, 2, 5), 1); // on the floor above
+});
+
+test('the shader reads the same numbers for both sizes', () => {
+  for (const [text, size] of [[S.SIGHT_GLSL, { in: S.SIGHT_IN, out: S.SIGHT_OUT, head: S.SIGHT_HEAD }], [S.sightGlsl(S.SIGHT_SLOT), S.SIGHT_SLOT]]) {
+    assert.ok(text.includes(`smoothstep(${size.in.toFixed(3)}, ${size.out.toFixed(3)}, off)`));
+    assert.ok(text.includes(`p.y + ${size.head.toFixed(3)}`));
+  }
+});
