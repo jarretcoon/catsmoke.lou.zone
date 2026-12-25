@@ -24,7 +24,7 @@ import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { paveStrip, reachesStrip } from '../world/stripPaving.ts';
+import { paveStrip, reachesStrip } from './stripPaving.ts';
 import { YARD_TILE_M, apronTexture, deckColor, deckTexture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
