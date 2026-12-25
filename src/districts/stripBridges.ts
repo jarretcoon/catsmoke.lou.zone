@@ -166,11 +166,17 @@ export interface BridgeSet {
   stone?: boolean;
   /** Another walkway at the same height that these run into (its outline): no parapet between them. */
   joins?: Ring;
+  /** A building's terrace level with the deck that runs onto it. */
+  terrace?: Ring;
   /** Tan stone towers beside the stair heads, as at Treasure Island and Spring Mountain Road. */
   towers?: boolean;
 }
 
-const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS, joins: WALKWAY };
+/** New York-New York's terrace before the general's tomb (heroNynyCorner.ts): where the west walkway lands. */
+export const NYNY_TERRACE = { x0: -126.1, x1: -107.6, z0: 1505.1, z1: 1527.35 } as const;
+const terraceRing = ({ x0, x1, z0, z1 }: typeof NYNY_TERRACE): Ring => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+const TROPICANA: BridgeSet = { name: 'Tropicana Avenue', terrace: terraceRing(NYNY_TERRACE), zone: [-130, 100, 1470, 1645], decks: TROPICANA_DECKS, walks: 4, flights: TROPICANA_FLIGHTS, lifts: TROPICANA_LIFTS, columns: TROPICANA_COLUMNS, joins: WALKWAY };
 
 /** Park MGM to the east side, over the Boulevard: two escalators and a stair down to the west, one escalator down to the east. */
 const PARK_AVENUE: BridgeSet = {
@@ -424,6 +430,7 @@ export function bridgeKeepOut(set: BridgeSet, originX: number, originZ: number):
 function open(set: BridgeSet, x: number, z: number): boolean {
   if (set.decks.some((d) => inSpan(x, z, d))) return true;
   if (set.joins && within(set.joins, x, z)) return true;
+  if (set.terrace && within(set.terrace, x, z)) return true;
   if (set.lifts.some((l) => ((e) => Math.hypot(x - e[0], z - e[1]) < 0.95)(liftDoors(set, l).edge))) return true;
   return set.flights.some((f) => Math.hypot(x - f.to[0], z - f.to[1]) < f.width / 2 + 0.2 || inSpan(x, z, { a: f.from, b: f.to, w: f.width + 0.2 }));
 }

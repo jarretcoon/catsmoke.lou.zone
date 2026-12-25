@@ -7,7 +7,8 @@ import { Pile, glowing, solid, canvasTexture } from './heroNynyKit.ts';
 
 const X = -78.5;
 const Z = 1509.5;
-const PLINTH = 17;
+/** How high its feet are: the pedestal is heroNynyCorner.ts'. */
+export const PLINTH = 17;
 /** Turns the figure (built facing +z) to look out to the south-east. */
 const YAW = Math.atan2(1, 0.75);
 
@@ -139,37 +140,11 @@ function mantle(): THREE.BufferGeometry {
 }
 
 export function buildLiberty(b: DistrictBuilder, y0: number): void {
-  const granite = glowing(b, 0x8f8a80, 0xd8c8a8, 0.22);
-  const graniteDark = solid(b, 0x6f6a62, 0.9);
   // the copy on the Strip is a pale sea green, floodlit white after dark
   const copper = glowing(b, 0xaecbbd, 0xcfe8da, 0.42, 0);
   const copperShade = glowing(b, 0x7d9e90, 0x9fc4b2, 0.3, 0);
   const gilt = glowing(b, 0xd8b044, 0xffc23a, 1.2, 0.05);
   const dark = solid(b, 0x33423c, 0.8);
-
-  // ---- the pedestal -------------------------------------------------------------------------------------------------------------
-  const block = (m: THREE.Material, w: number, y: number, h: number, d = w) => {
-    b.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m), X, y0 + y + h / 2, Z);
-  };
-  block(graniteDark, 12, 0, 1.2);
-  block(granite, 11, 1.2, 2.4);
-  block(graniteDark, 10, 3.6, 0.6);
-  block(granite, 8.6, 4.2, 8);
-  block(graniteDark, 9.8, 12.2, 0.9);
-  block(granite, 8, 13.1, 2.4);
-  block(graniteDark, 9, 15.5, 0.6);
-  block(granite, 7.4, 16.1, PLINTH - 16.1);
-  for (let f = 0; f < 4; f++) {
-    const a = (f * Math.PI) / 2;
-    for (let i = -2; i <= 2; i++) {
-      // the pilasters round the shaft
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.75, 7.6, 0.45), granite);
-      m.position.set(X + Math.sin(a) * 4.45 + Math.cos(a) * i * 1.7, y0 + 8.2, Z + Math.cos(a) * 4.45 - Math.sin(a) * i * 1.7);
-      m.rotation.y = a;
-      b.add(m);
-    }
-  }
-  b.collider(X - 6, X + 6, Z - 6, Z + 6, y0, y0 + PLINTH, true);
 
   // ---- the figure, in its own frame (faces +z; its right hand is at -x) -----------------------------------------------------------
   const figure = new THREE.Group();
@@ -266,14 +241,14 @@ export function buildLiberty(b: DistrictBuilder, y0: number): void {
 
   // the floodlights at its foot
   const lamps = new Pile();
-  const lens = glowing(b, 0x404448, 0xeef6ff, 2.4);
+  const lens = glowing(b, 0x404448, 0xeef6ff, 0.9);
   for (const [dx, dz] of [
     [8, 2],
     [6, 7],
     [1, 8.5],
   ] as const) {
     lamps.add(new THREE.BoxGeometry(0.9, 0.4, 0.9), X + dx, y0 + 0.25, Z + dz);
-    b.light(0xe8f4ff, 26, 36, X + dx * 0.9, y0 + PLINTH + 5, Z + dz * 0.9, 0);
+    b.light(0xe8f4ff, 15, 36, X + dx * 1.5, y0 + PLINTH + 7, Z + dz * 1.5, 0);
   }
   lamps.mesh(b, lens);
 }
