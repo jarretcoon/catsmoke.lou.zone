@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
+import { courseOf } from './golfCourses.ts';
 import { addDesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
@@ -59,8 +60,8 @@ function paint({ name, size, pixel }: Picture, rows: number): { data: Uint8Clamp
 }
 
 /** The ground pictures, painted ahead of their first use, a short step each. Does nothing once they are painted. */
-export function* paintGroundPictures(): Generator<string, void, void> {
-  for (const p of [YARD, APRON, GRAVEL_STONES, DECK, GRASS]) {
+export function* paintGroundPictures(which: readonly Picture[] = [YARD, APRON, GRAVEL_STONES, DECK, GRASS]): Generator<string, void, void> {
+  for (const p of which) {
     while ((painted.get(p.name)?.rows ?? 0) < p.size) {
       paint(p, Math.ceil(BAND_PX / p.size));
       yield 'ground pictures';
@@ -155,6 +156,51 @@ const GRASS: Picture = {
     return [100 + v * 0.85, 132 + v, 62 + v * 0.6];
   },
 };
+
+/** A mown fairway, white so the vertex colour gives it its green: the mower's stripes, up and down, six metres each (12 m repeat), over fine short grass. */
+const MOWN: Picture = {
+  name: 'mown',
+  size: 512,
+  pixel: (x, y, n) => {
+    const at = (cell: number): number => noise(`mown ${cell}`, x / cell, y / cell, 512 / cell) - 0.5;
+    const edge = Math.min(1, Math.min(x % 256, 256 - (x % 256)) / 5);
+    const v = 206 + (x < 256 ? 13 : -13) * edge + at(64) * 20 + at(8) * 16 + (rand(`mown blade ${x},${y >> 2}`) - 0.5) * 38 + n * 14;
+    return [v, v, v];
+  },
+};
+
+/** Raked sand, white: fine grains and the rake's lines, a hand apart and never quite straight (4 m repeat). */
+const SAND: Picture = {
+  name: 'sand',
+  size: 256,
+  pixel: (x, y, n) => {
+    const at = (cell: number): number => noise(`sand ${cell}`, x / cell, y / cell, 256 / cell) - 0.5;
+    const v = 212 + Math.sin(((y + at(64) * 26) * Math.PI * 2 * 32) / 256) * 7 + at(32) * 16 + at(8) * 8 + n * 18;
+    return [v, v, v];
+  },
+};
+
+/** The golf courses' ground (golf.district.ts): their materials, and how many metres one repeat of each picture covers. */
+export interface GolfCovers {
+  turf: THREE.MeshStandardMaterial;
+  mown: THREE.MeshStandardMaterial;
+  sand: THREE.MeshStandardMaterial;
+  stone: THREE.MeshStandardMaterial;
+  path: THREE.MeshStandardMaterial;
+}
+export const MOWN_TILE_M = 12;
+export const SAND_TILE_M = 4;
+export function* golfCovers(res: ResourceScope): Generator<string, GolfCovers, void> {
+  yield* paintGroundPictures([GRASS, MOWN, SAND, GRAVEL_STONES, APRON]);
+  // (white pictures under a vertex colour: the lamps' light on them needs the colour said again)
+  const of = (p: Picture, night?: number): THREE.MeshStandardMaterial => lampLit(cover(res, picture(res, p)), night);
+  const out = {} as GolfCovers;
+  for (const [k, p, night] of [['turf', GRASS, 0xb0c690], ['mown', MOWN, 0x6f9a3e], ['sand', SAND, 0xd8cdb8], ['stone', GRAVEL_STONES, 0xc9bfae], ['path', APRON, 0xa58f80]] as const) {
+    out[k] = of(p, night);
+    yield 'ground pictures';
+  }
+  return out;
+}
 
 /** A flat roof: speckled membrane with a seam every 4 m and a few patches, white so the vertex colour tints it (24 m repeat). */
 const DECK: Picture = {
@@ -279,8 +325,8 @@ export interface GroundCover {
 
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
 const isLawn = (a: Area): boolean => a.k === 'grass' && a.tags.amenity !== 'festival_grounds';
-/** Whether `stripGround` lays this cover itself, with a picture: bare ground and lawns. */
-export const laidWithPicture = (a: Area): boolean => a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
+/** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
+export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 
 /**
  * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
@@ -315,6 +361,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
+    } else if (courseOf(a)) {
+      continue; // golf.district.ts lays it
     } else if (isLawn(a)) {
       if (lawnsElsewhere?.(cx, cz)) continue;
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);

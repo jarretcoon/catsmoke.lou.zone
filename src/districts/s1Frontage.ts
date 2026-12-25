@@ -4,6 +4,7 @@
 // One owner per building: a building belongs to the district its centroid is in, so a long building is drawn once. Ground cover (parking, grass, golf,
 // sand, water) is drawn by every district it touches, because a golf course is bigger than a district; the polygons are identical, so the overlap shows nothing.
 // Ground is emitted in painter's order: layer, then biggest first, then id. A `building:part` stands in for the outline it lies in (OSM's own rule).
+import { courseAt, courseOf } from '../world/golfCourses.ts';
 import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Box, Look, Parts } from '../world/buildingGen.ts';
 import { addHallmark } from '../world/namedGeometry.ts';
@@ -69,6 +70,11 @@ const NAME = (a: Area): string => (a.tags.name ?? '').toLowerCase();
 export const isTownSquare = (a: Area, cx: number, cz: number): boolean => cx < 5 && cz > 4880 && cz < 5760 && SOLID.has(a.k);
 
 export const S1_EXCLUDE: Exclusion[] = [
+  {
+    name: 'bali-hai-clubhouse',
+    why: 'The golf clubhouse is built by hand (golfClub.ts).',
+    test: (a) => a.id === 'way/133903810',
+  },
   {
     name: 'strip-resorts',
     why: 'Mandalay Bay, Four Seasons, W, the convention centre and the beach club are Strip resorts: the Phase 2 re-lay of the Strip builds them (plan section 2). The landscaped strip along the Boulevard stays.',
@@ -222,7 +228,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       continue;
     }
     const g = groundLook(a);
-    if (!g) continue;
+    if (!g || courseOf(a)) continue; // (golf.district.ts lays the course by the Welcome sign)
     const [bx0, bz0, bx1, bz1] = bboxOf(a);
     if (bx1 < tile.x0 || bx0 > tile.x1 || bz1 < tile.z0 || bz0 > tile.z1) continue;
     if (onRoad && mostlyOnRoad(a, o, onRoad, tile)) continue;
@@ -235,6 +241,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   }
   // cart paths lie on the fairways (layer 2) and under the greens and bunkers (layer 3)
   for (const p of paths) {
+    if (courseAt(...p.pts[Math.floor(p.pts.length / 2)])) continue;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of p.pts) {
       x0 = Math.min(x0, x);

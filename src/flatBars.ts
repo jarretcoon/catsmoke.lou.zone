@@ -154,6 +154,19 @@ const FLAVORS: BarFlavor[] = [
     ],
   },
   {
+    re: /tiki/i,
+    id: 'tiki',
+    sub: 'Bamboo, ceiling fans and the eighteenth green',
+    greeting: 'How was the round? Do not tell me the score.',
+    bye: 'Watch the water on eighteen',
+    items: [
+      drink('tk-maitai', 'Cocktails', 'Mai Tai', 'Two rums, lime, a paper umbrella. 🍹 for 3 min.', 15, 180, {}, 'HOUSE'),
+      drink('tk-palmer', 'Drinks', 'Iced Tea and Lemonade', 'Half and half, as golfers have it. 🍹 for 90 s.', 7, 90),
+      food('tk-sliders', 'Bites', 'Pork Sliders', 'Three of them, with pineapple. Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🍔'),
+      item('tk-mug', 'Keepsakes', 'Tiki Mug', 'It scowls. Collectible.', 12, { collect: true }),
+    ],
+  },
+  {
     re: /pool|beach|garden of the gods/i,
     id: 'pool',
     sub: 'Sun, deck chairs and a thatched bar',
