@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { lit, mesh, picture, std } from './heroLuxorKit.ts';
 import type { Ctx } from './heroLuxorKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 import { cone, lid, local, merlons, spark, walls } from './heroExcaliburKit.ts';
 import type { Lights } from './heroExcaliburKit.ts';
 import { ORIGIN, PODIUM_HEIGHT, TOWERS, TOWER_HEIGHT } from './heroExcaliburPlan.ts';
@@ -35,16 +36,18 @@ export function facade(b: DistrictBuilder, wall: string, night: string, lamp: nu
   const paint = (g: Ctx, dark: boolean) => {
     g.fillStyle = dark ? night : wall;
     g.fillRect(0, 0, 512, 512);
+    if (!dark) weather(g, 512, 512, 0.47);
     g.fillStyle = dark ? 'rgba(0,0,0,0.25)' : 'rgba(120,105,80,0.18)';
     for (let j = 0; j < 8; j++) g.fillRect(0, j * cell + cell - 4, 512, 4);
     for (let j = 0; j < 8; j++) {
       for (let i = 0; i < 8; i++) {
         g.fillStyle = dark ? (rooms[j * 8 + i] ? '#ffcf82' : '#1a1a20') : '#3e4654';
         arched(g, i * cell + 21, j * cell + 50, 22, 36);
+        finishWindow(g, dark, i * cell + 21, j * cell + 25, 22, 25, { frame: '#d9d2c0', rail: 0.5, round: true, sill: '#f1ead8' });
       }
     }
   };
-  const map = picture(b, 512, 512, (g) => paint(g, false));
+  const map = picture(b, 512, 512, (g) => paint(g, false), true, 2);
   const glow = picture(b, 512, 512, (g) => paint(g, true));
   map.repeat.set(1 / 8, 1 / 8);
   glow.repeat.set(1 / 8, 1 / 8);

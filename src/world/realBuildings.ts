@@ -303,7 +303,25 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
     if (resort.shape === 'arena') top = TOP_ARENA_M;
     groups.push({ area: a, resort, parts, height, top });
   }
-  return { groups, generic };
+  // Mandalay Bay's theatre stands inside the casino's own walls: nothing of it shows but the stretches where both draw the same one
+  const boxed = groups.filter((g) => !g.resort.shape).map((g) => ({ g, height: boxSolids(g).height }));
+  const swallowed = (a: Area): boolean => {
+    if (a.tags.name) return false;
+    const high = SURVEYED[a.id] ?? heightOf(a.tags) ?? 12;
+    return boxed.some((q) => q.height >= high && a.polys.every((p) => p.o.every((v) => q.g.area.polys.some((o) => holds(o, v)))));
+  };
+  return { groups, generic: generic.filter((a) => !swallowed(a)) };
+}
+
+/** Whether a corner is in the outline or on it. */
+function holds(poly: AreaPoly, v: readonly [number, number]): boolean {
+  if (inRing([v[0], v[1]], poly.o)) return !poly.h.some((h) => inRing([v[0], v[1]], h));
+  return poly.o.some((a, i) => {
+    const b = poly.o[(i + 1) % poly.o.length];
+    const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+    const t = Math.min(1, Math.max(0, ((v[0] - a[0]) * dx + (v[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(v[0] - a[0] - dx * t, v[1] - a[1] - dz * t) < 0.3;
+  });
 }
 
 // ---------------------------------------------------------------- geometry
@@ -379,24 +397,51 @@ const local = (r: Ring, origin: [number, number]): Ring => {
 
 /** Facade walls round a ring from y0 to y1: cut into strip-high bands, u in metres along the ring so the picture runs round corners. */
 export function addFacade(parts: Parts, ring: Ring, y0: number, y1: number, style: Strip, col: Col, uStart = 0): void {
-  const { uM, hM } = STRIPS[style];
-  const [v0, v1] = stripV(style);
   let run = uStart;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (len < 0.05) continue;
-    const u0 = run / uM;
-    const u1 = (run + len) / uM;
-    for (let y = y0; y < y1 - 0.05; y += hM) {
-      const top = Math.min(y1, y + hM);
-      const vt = v0 + (v1 - v0) * ((top - y) / hM);
-      // the same winding as buildingGen.addWalls: the face points away from the solid
-      quad(parts, facadeKey(style), [b[0], y, b[1]], [a[0], y, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], col, [[u1, v0], [u0, v0], [u0, vt], [u1, vt]]);
-    }
+    facadeWall(parts, a, b, run, y0, y1, style, col);
     run += len;
   }
+}
+
+/** One straight stretch of it from a to b, the picture starting `run` metres along. */
+function facadeWall(parts: Parts, a: Ring[number], b: Ring[number], run: number, y0: number, y1: number, style: Strip, col: Col): void {
+  const { uM, hM } = STRIPS[style];
+  const [v0, v1] = stripV(style);
+  const u0 = run / uM;
+  const u1 = (run + Math.hypot(b[0] - a[0], b[1] - a[1])) / uM;
+  for (let y = y0; y < y1 - 0.05; y += hM) {
+    const top = Math.min(y1, y + hM);
+    const vt = v0 + (v1 - v0) * ((top - y) / hM);
+    // the same winding as buildingGen.addWalls: the face points away from the solid
+    quad(parts, facadeKey(style), [b[0], y, b[1]], [a[0], y, a[1]], [a[0], top, a[1]], [b[0], top, b[1]], col, [[u1, v0], [u0, v0], [u0, vt], [u1, vt]]);
+  }
+}
+
+/**
+ * The stretches of the wall a-b, in metres from a, that none of the outlines `over` draws too: a tower's wall standing on its podium's outline
+ * is the podium's as well, and the same wall drawn twice flickers. Every outline has its outside to the right.
+ */
+export function ownStretches(a: Ring[number], b: Ring[number], over: readonly Ring[]): [number, number][] {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const [tx, tz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+  let own: [number, number][] = [[0, len]];
+  for (const ring of over) {
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i];
+      const q = ring[(i + 1) % ring.length];
+      const along = (v: Ring[number]): number => (v[0] - a[0]) * tx + (v[1] - a[1]) * tz;
+      const off = (v: Ring[number]): number => Math.abs((v[1] - a[1]) * tx - (v[0] - a[0]) * tz);
+      const [from, to] = [along(p), along(q)];
+      if (to - from < 0.3 || off(p) > 0.03 || off(q) > 0.03) continue;
+      own = own.flatMap(([s, e]) => ([[s, Math.min(e, from)], [Math.max(s, to), e]] as [number, number][]).filter(([x, y]) => y - x > 0.05));
+    }
+  }
+  return own;
 }
 
 /** Plain walls in one colour. */
@@ -405,8 +450,12 @@ function addBand(parts: Parts, key: string, ring: Ring, y0: number, y1: number, 
     const a = ring[i];
     const b = ring[(i + 1) % ring.length];
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue;
-    quad(parts, key, [b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], col);
+    bandWall(parts, key, a, b, y0, y1, col);
   }
+}
+
+function bandWall(parts: Parts, key: string, a: Ring[number], b: Ring[number], y0: number, y1: number, col: Col): void {
+  quad(parts, key, [b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], col);
 }
 
 /** A box, axis-aligned. */
@@ -685,8 +734,8 @@ function addBowl(out: Built, g: Group, origin: [number, number]): void {
 }
 
 /** A low mall under a roof of silver shards. */
-function addShards(out: Built, g: Group, origin: [number, number]): void {
-  addBox(out, g, origin);
+function addShards(out: Built, g: Group, origin: [number, number], beside: readonly Raised[]): void {
+  addBox(out, g, origin, beside);
   const o = outward(local(g.area.polys[0].o, origin));
   const c = centroid(o);
   // five peaks, each part of the way out to a corner, so they stay over the roof
@@ -820,25 +869,41 @@ function addSite(out: Built, g: Group, origin: [number, number]): void {
   }
 }
 
-function addBox(out: Built, g: Group, origin: [number, number]): void {
+interface BoxSolid { poly: AreaPoly; y0: number; y1: number; id: string }
+
+/** What addBox raises: the outline, and every part with a height of its own. */
+function boxSolids(g: Group): { solids: BoxSolid[]; hasParts: boolean; height: number } {
   const r = g.resort;
-  const col = lin(r.wall);
-  const roof = lin(r.roof ?? 0xbdb7aa);
   // an outline whose parts carry the height (Luxor's stepped towers) is only their plinth; one lone turret (Bellagio's) is not
   const covered = g.parts.filter((p) => partHeight(p, r) !== null).reduce((sum, p) => sum + polyArea(p.polys[0]), 0);
   const hasParts = covered >= polyArea(g.area.polys[0]) * 0.1;
   const height = hasParts ? Math.min(g.height, 20) : g.height;
-  const solids: { poly: AreaPoly; y0: number; y1: number; id: string }[] = g.area.polys.map((poly) => ({ poly, y0: 0, y1: height, id: g.area.id }));
+  const solids: BoxSolid[] = g.area.polys.map((poly) => ({ poly, y0: 0, y1: height, id: g.area.id }));
   for (const p of g.parts) {
     const h = partHeight(p, r);
     if (h !== null) for (const poly of p.polys) solids.push({ poly, y0: minHeightOf(p.tags), y1: h, id: p.id });
   }
+  return { solids, hasParts, height };
+}
+
+/** An outline and how high it stands. */
+interface Raised { ring: Ring; y0: number; y1: number }
+
+/** `beside`: the other buildings here, of which some stand on the same line (Veer Towers on Crystals). */
+function addBox(out: Built, g: Group, origin: [number, number], beside: readonly Raised[] = []): void {
+  const r = g.resort;
+  const col = lin(r.wall);
+  const roof = lin(r.roof ?? 0xbdb7aa);
+  const { solids, hasParts, height } = boxSolids(g);
   // the name goes on the outline, or where there are towers on the biggest of the tallest
   const tallest = Math.max(...solids.map((s) => s.y1));
   const named = hasParts && (r.sign?.y === undefined) ? solids.filter((s) => s.y1 >= tallest - 8).sort((a, b) => polyArea(b.poly) - polyArea(a.poly))[0] : solids[0];
-  for (const s of solids) {
-    const o = outward(local(s.poly.o, origin));
+  const outlines = solids.map((s) => outward(local(s.poly.o, origin)));
+  for (const [i, s] of solids.entries()) {
+    const o = outlines[i];
     if (o.length < 3) continue;
+    const over = outlines.filter((_, k) => k !== i && solids[k].y0 <= s.y0 && (solids[k].y1 > s.y1 || (solids[k].y1 === s.y1 && k < i)));
+    for (const q of beside) if (q.y0 <= s.y0 && q.y1 > s.y1) over.push(q.ring);
     const holes = s.poly.h.map((h) => outward(local(h, origin), true)).filter((h) => h.length >= 3);
     const crown = r.crown && s.y1 - s.y0 > 40 ? r.crown : null;
     const wallTop = crown ? s.y1 - crown.h : s.y1;
@@ -846,9 +911,20 @@ function addBox(out: Built, g: Group, origin: [number, number]): void {
     const paint = r.tones?.[s.id];
     const low = r.base && s.y1 < TALL_M ? r.base : null;
     for (const ring of [o, ...holes]) {
-      addFacade(out.parts, ring, s.y0, wallTop, low ? low.style : paint?.glass ? 'tint' : r.style, low ? lin(low.wall) : paint ? lin(paint.wall) : col);
-      if (crown) addBand(out.parts, r.litCrown ? 'bulbs' : 'trim', ring, wallTop, s.y1, lin(crown.color));
-      else addBand(out.parts, 'trim', ring, s.y1, s.y1 + 1.1, parapet);
+      let run = 0;
+      for (let k = 0; k < ring.length; k++) {
+        const a = ring[k];
+        const b = ring[(k + 1) % ring.length];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 0.05) continue;
+        const at = (d: number): [number, number] => (d <= 0 ? [a[0], a[1]] : d >= len ? [b[0], b[1]] : [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len]);
+        for (const [from, to] of over.length ? ownStretches(a, b, over) : ([[0, len]] as const)) {
+          facadeWall(out.parts, at(from), at(to), run + from, s.y0, wallTop, low ? low.style : paint?.glass ? 'tint' : r.style, low ? lin(low.wall) : paint ? lin(paint.wall) : col);
+          if (crown) bandWall(out.parts, r.litCrown ? 'bulbs' : 'trim', at(from), at(to), wallTop, s.y1, lin(crown.color));
+          else bandWall(out.parts, 'trim', at(from), at(to), s.y1, s.y1 + 1.1, parapet);
+        }
+        run += len;
+      }
     }
     if (r.band && s.y1 > r.band.y + r.band.h) {
       const c = centroid(o);
@@ -895,7 +971,12 @@ function addGoldRibs(out: Built, o: Ring, top: number): void {
 /** The groups' geometry, signs and footprints, in metres from `origin`. */
 export function build(groups: readonly Group[], origin: [number, number]): Built {
   const out: Built = { parts: new Map(), signs: [], footprints: [] };
+  const boxes = groups.filter((g) => !g.resort.shape || g.resort.shape === 'shards').map((g) => ({
+    g,
+    raised: boxSolids(g).solids.map((s): Raised => ({ ring: outward(local(s.poly.o, origin)), y0: s.y0, y1: s.y1 })),
+  }));
   for (const g of groups) {
+    const beside = (): Raised[] => boxes.flatMap((q) => (q.g === g ? [] : q.raised));
     if (g.resort.shape === 'castle') {
       addCastle(out, g, origin);
       if (g.resort.sign) out.signs.push(...wallSigns(outward(local(g.area.polys[0].o, origin)), g.resort.sign, g.resort.sign.y ?? 5));
@@ -906,7 +987,7 @@ export function build(groups: readonly Group[], origin: [number, number]): Built
     } else if (g.resort.shape === 'bowl') {
       addBowl(out, g, origin);
       if (g.resort.sign) out.signs.push(curvedSign(outward(local(g.area.polys[0].o, origin)), g.resort.sign, g.resort.sign.y ?? g.height));
-    } else if (g.resort.shape === 'shards') addShards(out, g, origin);
+    } else if (g.resort.shape === 'shards') addShards(out, g, origin, beside());
     else if (g.resort.shape === 'eiffel') addEiffel(out, g, origin);
     else if (g.resort.shape === 'sphere') addSphere(out, g, origin);
     else if (g.resort.shape === 'balloon') addBalloon(out, g, origin);
@@ -914,7 +995,7 @@ export function build(groups: readonly Group[], origin: [number, number]): Built
     else if (g.resort.shape === 'site') addSite(out, g, origin);
     else if (g.resort.shape === 'obelisk') addObelisk(out, g, origin);
     else if (g.resort.shape === 'turret') addTurret(out, g, origin);
-    else addBox(out, g, origin);
+    else addBox(out, g, origin, beside());
   }
   layDeck(out.parts, 'deck', origin);
   return out;

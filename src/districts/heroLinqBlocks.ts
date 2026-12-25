@@ -11,6 +11,7 @@ import type { LinqKit } from './heroLinqKit.ts';
 import { HALL_M, isRollerWall } from './heroLinqStation.ts';
 import { collector, deck, edges, flatRoof, mat, onOutline, picture, wall } from './mandalayHeroKit.ts';
 import type { Ctx, Edge, Pt } from './mandalayHeroKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 
 const TOWER_M = 66;
 const CASINO_M = 24;
@@ -33,7 +34,14 @@ function gridPictures(b: DistrictBuilder): { map: THREE.CanvasTexture; glow: THR
         g.fillRect(x + 7, y + 6, 36, 46);
         g.fillStyle = night ? (on ? '#d8a860' : '#060912') : u < 0.3 ? '#8cc63f' : u < 0.62 ? '#35b6c8' : '#5a93d6';
         g.fillRect(x + 45, y + 6, 13, 46);
+        finishWindow(g, night, x + 7, y + 6, 36, 46, { frame: '#dfe4ea', rail: 0.78 });
         if (night) continue;
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(x + 45, y + 6, 13, 1.4);
+        g.fillRect(x + 45, y + 6, 1, 46);
+        g.fillStyle = 'rgba(60,70,90,0.22)';
+        g.fillRect(x, y + 59, 64, 1.4);
+        g.fillRect(x, y, 0.8, 64);
         g.fillStyle = 'rgba(255,255,255,0.35)';
         g.fillRect(x + 7, y + 6, 36, 5);
         g.fillStyle = '#b9c0ca';
@@ -41,7 +49,7 @@ function gridPictures(b: DistrictBuilder): { map: THREE.CanvasTexture; glow: THR
       }
     }
   };
-  return { map: picture(b, 384, 384, paint(false)), glow: picture(b, 384, 384, paint(true)) };
+  return { map: picture(b, 384, 384, paint(false), 2), glow: picture(b, 384, 384, paint(true)) };
 }
 
 export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void {
@@ -68,11 +76,12 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     wash.addColorStop(1, night ? '#ffffff' : '#f6f4f6');
     g.fillStyle = wash;
     g.fillRect(0, 0, 64, 512);
-    g.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(70,70,90,0.22)';
-    for (let y = 0; y < 512; y += 25.6) g.fillRect(0, y, 64, 2);
-    for (const x of [0, 32]) g.fillRect(x, 0, 1, 512);
+    if (!night) weather(g, 64, 512, 0.55, 0.5);
+    g.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(70,70,90,0.28)';
+    for (let y = 0; y < 512; y += 25.6) g.fillRect(0, y, 64, 0.8);
+    for (const x of [0, 32]) g.fillRect(x, 0, 0.6, 512);
   };
-  const end = mat(b, { map: picture(b, 64, 512, endPic(false)), emissiveMap: picture(b, 64, 512, endPic(true)), roughness: 0.8, emissive: 0xb45ad8 }, 0.42, true);
+  const end = mat(b, { map: picture(b, 64, 512, endPic(false), 4), emissiveMap: picture(b, 64, 512, endPic(true), 2), roughness: 0.8, emissive: 0xb45ad8 }, 0.42, true);
   const tower = local(TOWER_ID);
   for (const e of edges(tower)) {
     const isEnd = Math.abs(e.n[0]) > 0.7;
@@ -143,7 +152,7 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     const back = (front.side === 'N' ? -1 : 1) * 1.9;
     return Math.sign(e.n[1]) === -Math.sign(back) ? { ...e, p: [e.p[0], e.p[1] + back], q: [e.q[0], e.q[1] + back] } : { ...e };
   };
-  for (const [ring, top] of blocks) {
+  for (const [i, [ring, top]] of blocks.entries()) {
     for (const e of edges(ring)) {
       const m: Pt = [(e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2];
       if (isRollerWall(e)) continue;
@@ -151,7 +160,7 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
       const f = behind(e);
       if (f) c.put(wall(f.p, f.q, 0, top, f.n, 0, 1, 0, 1), back);
     }
-    flatRoof(b, c, ring, top, flat);
+    flatRoof(b, c, ring, top - 0.04 - i * 0.02, flat); // under the tops of the shop fronts, and no two decks at one height
     solid(ring, top);
     if (top === SHOPS_M) drawn.push(ring);
   }

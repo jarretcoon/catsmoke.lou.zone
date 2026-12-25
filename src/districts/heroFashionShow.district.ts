@@ -10,6 +10,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 import { lanes } from './laneClear.ts';
 import { plazaFloor } from './plazaFloor.ts';
 import { finishLeds, led as ledSign } from './ledBoards.ts';
@@ -33,22 +34,59 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   b.zone('Fashion Show', SITE.x0 - ORIGIN.x, SITE.x1 - ORIGIN.x, SITE.z0 - ORIGIN.z, SITE.z1 - ORIGIN.z);
   const local = (id: string): Pt[] => rings.get(id)!.map(([x, z]) => [x - ORIGIN.x, z - ORIGIN.z]);
   const c = collector();
-  const painted = (w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, glow: number, rough = 0.8) =>
-    mat(b, { map: picture(b, w, h, paint(false)), emissiveMap: picture(b, w, h, paint(true)), emissive: 0xffffff, roughness: rough }, glow);
+  const painted = (w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, glow: number, rough = 0.8, sharp = 2) =>
+    mat(b, { map: picture(b, w, h, paint(false), sharp), emissiveMap: picture(b, w, h, paint(true), sharp / 2), emissive: 0xffffff, roughness: rough }, glow);
 
   // ---- the mall: pale stone with shop glass at the foot, and the curved front in a grid of dark glass lit from inside
   const stone = painted(128, 256, (night) => (g) => {
     g.fillStyle = night ? '#2c2218' : '#cfc4ae';
     g.fillRect(0, 0, 128, 256);
+    if (!night) weather(g, 128, 256, 0.27, 0.35);
     g.fillStyle = night ? '#000000' : '#bdb09a';
-    for (let y = 0; y < 180; y += 30) g.fillRect(0, y, 128, 2);
+    for (let y = 0; y < 180; y += 30) g.fillRect(0, y, 128, 1);
+    if (!night) {
+      // big pale slabs: their upright joints, a light edge under each course
+      for (let y = 0; y < 180; y += 30) {
+        g.fillStyle = 'rgba(255,255,255,0.3)';
+        g.fillRect(0, y + 1, 128, 0.4);
+        g.fillStyle = 'rgba(120,106,84,0.5)';
+        for (let x = (y % 60 ? 21 : 0); x < 128; x += 42) g.fillRect(x, y, 0.5, 30);
+      }
+    }
     for (let x = 6; x < 128; x += 42) {
       g.fillStyle = night ? '#ffcf8a' : '#3c4650';
       g.fillRect(x, 190, 34, 66);
+      if (!night) {
+        // what stands in the window: a pale floor, a lit back wall, and three figures in season colours
+        g.fillStyle = 'rgba(236,222,196,0.42)';
+        g.fillRect(x + 1, 200, 32, 50);
+        g.fillStyle = 'rgba(250,244,230,0.5)';
+        g.fillRect(x + 1, 248, 32, 6);
+        const wear = ['#a8322e', '#2f5d86', '#d8a93a', '#3d6b4f', '#8a4a7c', '#22252b'];
+        for (let i = 0; i < 3; i++) {
+          const m = x + 7 + i * 10;
+          g.fillStyle = '#d9c3a8';
+          g.beginPath();
+          g.arc(m, 212, 1.7, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = wear[(Math.round(x / 42) * 3 + i * 2) % 6];
+          g.fillRect(m - 2.8, 214.4, 5.6, 13);
+          g.fillStyle = '#3a3630';
+          g.fillRect(m - 2, 227.4, 1.7, 21);
+          g.fillRect(m + 0.3, 227.4, 1.7, 21);
+        }
+      }
+      finishWindow(g, night, x, 190, 34, 66, { frame: '#3a3d40', up: 1, rail: 0.14 });
       g.fillStyle = night ? '#9a6a3a' : '#6a4a3a';
       g.fillRect(x, 180, 34, 9);
+      if (!night) {
+        g.fillStyle = 'rgba(255,255,255,0.2)';
+        g.fillRect(x, 180, 34, 0.7);
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect(x, 189, 34, 1.4);
+      }
     }
-  }, 0.7);
+  }, 0.7, 0.8, 4);
   const glass = painted(256, 256, (night) => (g) => {
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {

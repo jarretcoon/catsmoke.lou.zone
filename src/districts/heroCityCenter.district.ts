@@ -44,15 +44,32 @@ function facade(b: DistrictBuilder, skin: Skin): THREE.MeshStandardMaterial {
           const glass = look.glass[Math.floor(r() * look.glass.length)];
           g.fillStyle = night ? (u < look.lit ? look.night : '#05080f') : glass;
           g.fillRect(pane * 32, row * 32, 32, 32);
+          if (night) continue;
+          const sky = g.createLinearGradient(0, row * 32, 0, row * 32 + 32);
+          sky.addColorStop(0, 'rgba(215,232,255,0.2)');
+          sky.addColorStop(0.6, 'rgba(215,232,255,0.03)');
+          sky.addColorStop(1, 'rgba(0,0,0,0.12)');
+          g.fillStyle = sky;
+          g.fillRect(pane * 32, row * 32, 32, 32);
         }
       }
       g.fillStyle = night ? look.nightSlab : look.slab;
       g.fillRect(0, row * 32 + 32 - look.slabPx, 256, look.slabPx);
+      if (night) continue;
+      g.fillStyle = 'rgba(255,255,255,0.35)';
+      g.fillRect(0, row * 32 + 32 - look.slabPx, 256, 0.6);
+      g.fillStyle = 'rgba(0,0,0,0.4)';
+      g.fillRect(0, row * 32, 256, 1.1);
     }
     g.fillStyle = night ? '#05080f' : look.mullion;
-    for (let col = 0; col < 8; col++) g.fillRect(col * 32, 0, 2, 256);
+    for (let col = 0; col < 8; col++) g.fillRect(col * 32, 0, 1.6, 256);
+    if (night) return;
+    g.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let col = 0; col < 8; col++) g.fillRect(col * 32, 0, 0.4, 256);
+    g.fillStyle = 'rgba(0,0,0,0.3)';
+    for (let col = 0; col < 8; col++) g.fillRect(col * 32 + 1.6, 0, 0.6, 256);
   };
-  return mat(b, { map: picture(b, 256, 256, paint(false)), emissiveMap: picture(b, 256, 256, paint(true)), emissive: 0xffffff, roughness: 0.22, metalness: 0.35 }, 0.8, true);
+  return mat(b, { map: picture(b, 256, 256, paint(false), 3), emissiveMap: picture(b, 256, 256, paint(true), 2), emissive: 0xffffff, roughness: 0.22, metalness: 0.35 }, 0.8, true);
 }
 
 /** The longest edge of a ring that faces `d` (and passes `where`), or undefined. */

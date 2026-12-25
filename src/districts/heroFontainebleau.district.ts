@@ -8,8 +8,10 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
+import { facadeSheets, sheetFor } from './facadePaint.ts';
 import { GARAGE, ORIGIN, PODIUM, ROADS, SITE, TOWER } from './heroFontainebleauPlan.ts';
 import { clearSolid, facing, lettering, local, near, openWalls, panel, raiseDistrict, rim, shopfront, windows } from './rowKit.ts';
+import type { Ring } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { clearing } from './laneClear.ts';
 import { led } from './ledBoards.ts';
@@ -150,22 +152,15 @@ function* sidewalk(b: DistrictBuilder, glow: Glow): Generator<string> {
 }
 
 function* parking(b: DistrictBuilder): Generator<string> {
-  const art = picture(b, 64, 64, (g) => {
-    g.fillStyle = '#cfccc4';
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#3a3c42';
-    g.fillRect(0, 6, 64, 30);
-  });
-  const glow = picture(b, 64, 64, (g) => {
-    g.fillStyle = '#3c3a34';
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#8f8a70';
-    g.fillRect(0, 6, 64, 30);
-  });
+  const sheet = sheetFor(true);
+  const [art, glow] = facadeSheets(b, { wall: '#cfccc4', glass: '#3a3c42', trim: '#b9b5ac', pattern: 'deck', bayW: 8, floorH: 3.1, lit: 0.5, light: '#ffe9c4' }, sheet);
+  for (const t of [art, glow]) t.repeat.set(1 / sheet.cells, 1 / sheet.cells);
   const decks = lit(b, { map: art, emissiveMap: glow, roughness: 0.85 }, 0, 0.7);
   const roof = std(b, { color: 0x9a968e, roughness: 0.95 });
-  openWalls(b, GARAGE, ORIGIN, 0, 34, decks, 8, 3.1, ROADS);
-  openWalls(b, GARAGE, ORIGIN, 34, 35.2, roof, 8, 1.2);
+  // the map draws the garage inside the podium's outline, on the same three walls: its decks stand a hand before them
+  const skin: Ring = inset(local(GARAGE, ORIGIN), -0.4).map((p) => [p.x + ORIGIN.x, p.y + ORIGIN.z]);
+  openWalls(b, skin, ORIGIN, 0, 34, decks, 8, 3.1, ROADS);
+  openWalls(b, skin, ORIGIN, 34, 35.2, roof, 8, 1.2);
   lid(b, local(GARAGE, ORIGIN), 34, roof);
   clearSolid(b, GARAGE, ORIGIN, 0, 34, ROADS);
   // the stair tower at its south-east corner

@@ -118,7 +118,7 @@ function cladding(b: DistrictBuilder): THREE.MeshStandardMaterial {
     for (const y of [128, 256, 384]) fill(g, dark ? '#0b0c0f' : '#5f656d', 0, y, 512, 2);
     for (const [x, y] of [[62, 230], [234, 90], [406, 300]]) fill(g, dark ? '#d6ecff' : '#3a4048', x, y, 9, 150);
   };
-  return lit(b, { map: picture(b, 512, 512, paint(false)), emissiveMap: picture(b, 512, 512, paint(true)), roughness: 0.6, metalness: 0.15 }, 0, 0.9);
+  return lit(b, { map: picture(b, 512, 512, paint(false), true, 2), emissiveMap: picture(b, 512, 512, paint(true)), roughness: 0.6, metalness: 0.15 }, 0, 0.9);
 }
 
 function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
