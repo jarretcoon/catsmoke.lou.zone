@@ -40,6 +40,11 @@ export const ROAD_TILES: readonly Tile[] = [
   ...grid('airport-roads-s', [1300, 2200, 3150], [4900, 5700]),
   // round the Rent-A-Car Center on Gilespie Street (the airport shuttle goes there)
   ...grid('airport-roads-rac', [440, 1300], [4900, 5700, 6600]),
+  // the town east of the airport and south of it, out to where the map data ends
+  ...grid('town-roads-n', [2200, 3150], [0, 600]),
+  ...grid('town-roads-ne', [3150, 4100, 4850], [0, 600, 1450]),
+  ...grid('town-roads-e', [4100, 4850], [1450, 2300, 3165, 4030, 4900]),
+  ...grid('town-roads-se', [3150, 4100, 4850], [4900, 5700]),
   // Paradise Road and what crosses it, from Tropicana Avenue up past the convention center: Harmon, Flamingo, Twain, Sands, Desert Inn, and UNLV's streets
   ...grid('east-roads', [1300, 2200, 3150], [600, 1450]),
   ...grid('east-roads-n', [1300, 2200], [-2200, -1420, -500, 600]),
@@ -390,6 +395,45 @@ export interface Plant {
   r: number;
   seed: number;
 }
+/** East and south of the field the map has the buildings and the streets and next to nothing of the ground between (`yardsOf`). */
+export const bareGround = (x: number, z: number): boolean => x > 3150 || (x > 2200 && z < 660) || (x > 1300 && z > 4850);
+
+/** A footprint's rectangle along its longest wall, `pad` metres out on every side. */
+export function padRing(ring: readonly Pt[], pad: number): Pt[] {
+  let [ux, uz, best] = [1, 0, 0];
+  ring.forEach(([x, z], i) => {
+    const [a, b] = ring[(i + 1) % ring.length];
+    const len = Math.hypot(a - x, b - z);
+    if (len > best) [ux, uz, best] = [(a - x) / len, (b - z) / len, len];
+  });
+  const us = ring.map(([x, z]) => x * ux + z * uz);
+  const vs = ring.map(([x, z]) => z * ux - x * uz);
+  const [u0, u1, v0, v1] = [Math.min(...us) - pad, Math.max(...us) + pad, Math.min(...vs) - pad, Math.max(...vs) + pad];
+  return ([[u0, v0], [u1, v0], [u1, v1], [u0, v1]] as Pt[]).map(([u, v]): Pt => [u * ux - v * uz, u * uz + v * ux]);
+}
+
+/**
+ * The ground round those buildings: the concrete lot round a big one (a warehouse, a shop, a block of flats), and in front of and behind a house
+ * a few shrubs and now and then a palm. None where `taken` says a road or a building is.
+ */
+export function yardsOf(buildings: readonly { ring: readonly Pt[]; size: number; house: boolean }[], taken: (x: number, z: number, r: number) => boolean): { pads: Pt[][]; plants: Plant[] } {
+  const pads: Pt[][] = [];
+  const plants: Plant[] = [];
+  for (const { ring, size, house } of buildings) {
+    if (!bareGround(...ring[0])) continue;
+    if (size >= 500 && !house) {
+      pads.push(padRing(ring, 7));
+      continue;
+    }
+    padRing(ring, 2.2).forEach(([x, z], i) => {
+      const u = chance(x, z, 11 + i);
+      if (u > 0.55 || taken(x, z, u < 0.08 ? 2.5 : 1.2)) return;
+      plants.push({ x, z, palm: u < 0.08, r: 0.5 + chance(x, z, 4) * 0.7, seed: Math.floor(chance(x, z, 5) * 100000) });
+    });
+  }
+  return { pads, plants };
+}
+
 /** What grows in the gravel beds: palms and low shrubs, none where `taken` says a road or a building is. */
 export function bedPlants(beds: readonly Paved[], taken: (x: number, z: number, r: number) => boolean): Plant[] {
   const out: Plant[] = [];

@@ -2,13 +2,15 @@
 // hotels on Paradise Road, the offices and the rental counters, on their outlines with their mapped heights (the same generic walls as downtown's).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { addBuilding, elongation, footprintBoxes, hash32, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import { addBuilding, addGround, elongation, footprintBoxes, hash32, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { heightOf } from '../world/realBuildings.ts';
 import { deckColor } from '../world/stripGround.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
+import { bareGround, inRing, yardsOf } from './airportPlan.ts';
 import type { Box, Pt } from './airportPlan.ts';
+import { buildBeds } from './airportBeds.ts';
 import type { Lanes } from './laneClear.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import type { Named } from './streetNames.ts';
@@ -23,6 +25,22 @@ export const clearOfRoads = (a: Area, pass: Passage): boolean =>
     const n = Math.max(1, Math.ceil(Math.hypot(u - x, v - z) / 3));
     return Array.from({ length: n }, (_, k) => pass(x + ((u - x) * k) / n, z + ((v - z) * k) / n, -0.5)).some(Boolean);
   }));
+
+/** Between the buildings out there the map has bare desert: the lots round the big ones and the planting round the houses. */
+function* buildYards(b: DistrictBuilder, list: readonly Area[], origin: Pt, all: readonly Area[], box: Box, road: Pick<Lanes, 'blocks' | 'paved'>): Generator<string, void, void> {
+  const near = all.flatMap((a) => a.polys.map((p) => p.o as Pt[])).filter((r) => r.some(([x, z]) => x > box.x0 - 40 && x < box.x1 + 40 && z > box.z0 - 40 && z < box.z1 + 40));
+  const taken = (x: number, z: number, r: number): boolean => road.blocks(x, z, r) || road.paved(x, z, r) || near.some((o) => inRing(x, z, o));
+  const { pads, plants } = yardsOf(list.map((a) => ({ ring: a.polys[0].o as Pt[], size: a.polys.reduce((s, p) => s + polyArea(p), 0), house: a.cls === 'house' })), taken);
+  yield 'yards';
+  if (pads.length) {
+    const parts: Parts = new Map();
+    // (under the roads and under the car parks the map has: it only fills what neither covers)
+    for (const o of pads) addGround(parts, { id: '', k: 'parking', cls: '', tags: {}, polys: [{ o, h: [] }] } as unknown as Area, origin, { layer: 1, color: 0x87837b }, -0.035);
+    for (const m of frontageMeshes(parts, createFrontageMaterials(b.res), b.res)) b.add(m);
+    yield 'lots';
+  }
+  yield* buildBeds(b, plants, origin);
+}
 
 /** `all` is every building near the airport (one can stand before another's sign). */
 export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt, all: readonly Area[], box: Box, road: Pick<Lanes, 'blocks' | 'paved'>): Generator<string, void, void> {
@@ -53,6 +71,7 @@ export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt
   for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, (m as THREE.MeshStandardMaterial).map ? 1.15 : UNDERSIDE_GLOW);
   yield 'building meshes';
+  if (list.some((a) => bareGround(...(a.polys[0].o[0] as Pt)))) yield* buildYards(b, list, origin, all, box, road);
   // a hotel's name, high on its longest wall
   const k = blockKit(b, origin);
   signs(k, hotels.flatMap(({ a, top }) => {
