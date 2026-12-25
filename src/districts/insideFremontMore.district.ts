@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO, GOLDEN_GATE, PLAZA } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
-import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
@@ -16,43 +15,44 @@ import { wayIn } from './insideKit.ts';
 import { dice, picture } from './peppermillKit.ts';
 
 /** Walkers go round 3.5 m off the walls, so that the machine rows along them keep their room. */
-const round = (hw: number, hd: number): Array<[number, number]> => [[3.5 - hw, 3.5 - hd], [hw - 3.5, 3.5 - hd], [hw - 3.5, hd - 3.5], [3.5 - hw, hd - 3.5]];
+export const round = (hw: number, hd: number): Array<[number, number]> => [[3.5 - hw, 3.5 - hd], [hw - 3.5, 3.5 - hd], [hw - 3.5, hd - 3.5], [3.5 - hw, hd - 3.5]];
 
-interface Plan {
+export interface Plan {
   readonly id: string;
   readonly name: string;
   readonly hw: number;
   readonly hd: number;
   readonly H: number;
   /** The wall the door is in, where along it, and the outer end of the way in from the mall (metres from the room's middle). */
-  readonly side: 'north' | 'south' | 'east';
+  readonly side: 'north' | 'south' | 'east' | 'west';
   readonly at: number;
   readonly outer: number;
 }
 type Look = Omit<CasinoSpec, 'id' | 'casinoName' | 'minX' | 'maxX' | 'minZ' | 'maxZ' | 'height' | 'entrance' | 'indoors' | 'bare' | 'pickups' | 'slotLabel'>;
 
 /** The room, the way in from the mall and the lamp over it. */
-function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: number; ceiling: number; carpet: [string, string, string]; bg: string; fg: string; sub: string }): void {
+export function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: number; ceiling: number; carpet: [string, string, string]; bg: string; fg: string; sub: string }): void {
   buildCasinoFloor(b, {
     id: p.id, casinoName: p.name, minX: -p.hw, maxX: p.hw, minZ: -p.hd, maxZ: p.hd, height: p.H,
     entrance: { side: p.side, at: p.at, width: 6 },
     indoors: true, bare: ['north', 'south', 'west', 'east'], pickups: [], slotLabel: `${p.name} slots`,
     ...look,
   });
-  const inner = p.side === 'north' ? -p.hd : p.side === 'south' ? p.hd : p.hw;
+  const inner = { north: -p.hd, south: p.hd, east: p.hw, west: -p.hw }[p.side];
+  const across = p.side === 'east' || p.side === 'west';
   wayIn(b, { side: p.side, outer: p.outer, inner, at: p.at, width: 5.5, mouth: 6, height: 4.4, wall: door.wall, ceiling: door.ceiling, carpet: door.carpet, name: { text: p.name.toUpperCase(), sub: door.sub, bg: door.bg, fg: door.fg } });
   const mid = (p.outer + inner) / 2;
-  b.light(look.light, 12, 16, p.side === 'east' ? mid : p.at, 4, p.side === 'east' ? p.at : mid, 0.9);
+  b.light(look.light, 12, 16, across ? mid : p.at, 4, across ? p.at : mid, 0.9);
 }
 
 /** A painted panel standing on a wall, lit by itself: w by h metres, its middle at (x, y, z), turned by `ry` (0 looks south). */
-function panel(b: WorldBuilder, x: number, y: number, z: number, w: number, h: number, ry: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void): void {
+export function panel(b: WorldBuilder, x: number, y: number, z: number, w: number, h: number, ry: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void): void {
   const map = picture(Math.round(w * px), Math.round(h * px), draw, false);
   const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, color: 0xd8d8d8 }), x, y, z);
   m.rotation.y = ry;
   b.add(m);
 }
-const write = (g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, wide: number, font = `900 ${size}px system-ui, sans-serif`): void => {
+export const write = (g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, wide: number, font = `900 ${size}px system-ui, sans-serif`): void => {
   g.font = font;
   g.fillStyle = fill;
   g.textAlign = 'center';
@@ -135,14 +135,10 @@ function circa(b: WorldBuilder): void {
       fill: 0.4, keepOut: [[-15, 15, -14, -1.5], [-5, 7, 9, 14], [-16, -9, 9, 14]],
     },
   }, { wall: 0x141c34, ceiling: 0x10162a, carpet: ['#0c1438', '#8a1c24', '#1c3a8a'], bg: '#0c1020', fg: '#ffc860', sub: 'resort and casino' });
-  // the screens go on beyond the book's own, to the corners, and the ticker over all of it
-  panel(b, -13, 4.6, -hd + 0.55, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 11));
-  panel(b, 13, 4.6, -hd + 0.55, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 23));
-  panel(b, 0, 9.3, -hd + 0.55, 32, 1.1, 0, 32, (g, W, H) => {
-    g.fillStyle = '#04120a';
-    g.fillRect(0, 0, W, H);
-    write(g, 'CIRCA SPORTS  •  HOME +3.5  •  OVER 47.5  •  AWAY -110  •  UNDER 221  •  CATS BY A WHISKER +900', W / 2, H / 2, H * 0.7, '#62f08a', W - 20);
-  });
+  // the screens go on beyond the book's own, to the corners
+  panel(b, -13, 4.6, -hd + 0.68, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 11));
+  panel(b, 13, 4.6, -hd + 0.68, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 23));
+
   // the stadium: two curved rows of booths facing the screens, the back row a step up, an aisle down the middle
   const steel = mat(0xc89a48, 0.3, 0.85);
   for (const [row, z, up] of [[0, -9, 0], [1, -6.4, 0.28]] as const) {
@@ -292,7 +288,7 @@ function fourQueens(b: WorldBuilder): void {
   bulbs.flush(b);
   // the four queens along the back wall
   for (const [x, suit, ink] of [[-1.5, '♠', '#14141c'], [2, '♥', '#b81c34'], [5.5, '♣', '#14141c'], [9, '♦', '#b81c34']] as const) {
-    panel(b, x, 2.9, hd - 0.55, 2, 2.9, Math.PI, 110, (g, W, H) => queen(g, W, H, suit, ink));
+    panel(b, x, 2.9, hd - 0.68, 2, 2.9, Math.PI, 110, (g, W, H) => queen(g, W, H, suit, ink));
   }
 }
 
@@ -329,7 +325,7 @@ function theD(b: WorldBuilder): void {
     interior: { ceilingY: 5.2, ceil: 0x18181e, trim: 0xc81820, cove: 0xffffff, wainscot: 0x26262e, upperWall: 0x8a1418, columnWrap: 0x26262e, seat: 0xa01218, columns: false, chandeliers: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'south', u: 0, w: 20 }], keepOut: [[-15, -12, -9, 6], [7, 14, -11, -7]] },
   }, { wall: 0x8a1418, ceiling: 0x1c1c22, carpet: ['#7a1016', '#c8702a', '#2a1014'], bg: '#14141a', fg: '#ff3a2a', sub: 'Las Vegas' });
   // the Long Bar's name over a row of screens
-  panel(b, 0, 4.55, hd - 0.62, 11, 1, Math.PI, 70, (g, W, H) => {
+  panel(b, 0, 4.55, hd - 0.72, 11, 1, Math.PI, 70, (g, W, H) => {
     g.fillStyle = '#101014';
     g.fillRect(0, 0, W, H);
     g.shadowColor = '#cfe8ff';
@@ -337,7 +333,7 @@ function theD(b: WorldBuilder): void {
     write(g, 'L O N G   B A R   at the  D', W / 2, H * 0.52, H * 0.66, '#f4fbff', W - 30, `300 ${H * 0.66}px system-ui, sans-serif`);
   });
   for (let i = -5; i <= 5; i++) {
-    panel(b, i * 1.75, 3.55, hd - 0.6, 1.6, 0.92, Math.PI, 80, (g, W, H) => {
+    panel(b, i * 1.75, 3.55, hd - 0.7, 1.6, 0.92, Math.PI, 80, (g, W, H) => {
       const k = (i + 5) % 3;
       g.fillStyle = ['#1f7a2e', '#1a3a8a', '#a86a24'][k];
       g.fillRect(0, 0, W, H);
@@ -354,7 +350,7 @@ function theD(b: WorldBuilder): void {
     });
   }
   // Vintage Vegas: the welcome diamond, the script and a frame of bulbs over the old machines' wall
-  panel(b, -hw + 0.55, 3.5, -1.5, 9, 2, Math.PI / 2, 70, (g, W, H) => {
+  panel(b, -hw + 0.92, 3.5, -1.5, 9, 2, Math.PI / 2, 70, (g, W, H) => {
     g.fillStyle = '#141014';
     g.fillRect(0, H * 0.12, W, H * 0.76);
     g.fillStyle = '#ffe9a0';
@@ -436,11 +432,11 @@ function fremontCasino(b: WorldBuilder): void {
   b.add(tiles);
   b.box(5, 0, -hd + 2.6, 11, 1.05, 0.9, mat(0x6a4224, 0.55, 0.05), true);
   b.box(5, 1.05, -hd + 2.6, 11.3, 0.08, 1.1, mat(0xe8e4dc, 0.25, 0.2), false);
-  for (let x = 0; x <= 10; x += 2) {
-    b.box(x, 3.5, -hd + 3.1, 0.03, 1.1, 0.03, mat(0x14141a, 0.5, 0.5), false);
-    b.add(mesh(new THREE.SphereGeometry(0.3, 14, 10), basic(0xfff8ea), x, 3.3, -hd + 3.1));
+  for (const x of [-0.6, 1.4, 8.6, 10.6]) {
+    b.box(x, 3.25, -hd + 3.1, 0.03, 1.35, 0.03, mat(0x14141a, 0.5, 0.5), false);
+    b.add(mesh(new THREE.SphereGeometry(0.24, 14, 10), basic(0xfff8ea), x, 3.04, -hd + 3.1));
   }
-  panel(b, 5, 3.9, -hd + 0.55, 6, 1.3, 0, 90, (g, W, H) => {
+  panel(b, 5, 3.9, -hd + 0.68, 6, 1.3, 0, 90, (g, W, H) => {
     g.fillStyle = '#14100e';
     g.fillRect(0, 0, W, H);
     g.shadowColor = '#ff3a2a';
@@ -448,7 +444,7 @@ function fremontCasino(b: WorldBuilder): void {
     write(g, 'Food Hall', W / 2, H * 0.54, H * 0.74, '#ff4a34', W - 30, `italic 700 ${H * 0.74}px Georgia, serif`);
   });
   for (const [x, items] of [[1, ['HOT DOGS', 'FOOTLONG  $9', 'CHILI DOG  $8']], [5, ['CHICKEN', 'TENDERS  $11', 'WINGS  $12']], [9, ['SHAKES', 'VANILLA  $7', 'CHOCOLATE  $7']]] as const) {
-    panel(b, x, 2.35, -hd + 0.55, 3.2, 1.4, 0, 90, (g, W, H) => {
+    panel(b, x, 2.35, -hd + 0.68, 3.2, 1.4, 0, 90, (g, W, H) => {
       g.fillStyle = '#1c1c20';
       g.fillRect(0, 0, W, H);
       items.forEach((t, i) => write(g, t, W / 2, H * (0.22 + i * 0.3), H * (i ? 0.17 : 0.22), i ? '#f4f0e4' : '#ffc84a', W - 20));
@@ -536,7 +532,7 @@ function goldenGate(b: WorldBuilder): void {
   }
   b.add(mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.04, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), dx, 1.2, dz));
   b.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.8, 8), brass, dx, 1.8, dz));
-  b.add(mesh(new THREE.CylinderGeometry(1.4, 1.55, 0.62, 4), mat(0xb8141c, 0.4, 0.2, { emissive: 0x6a080c, emissiveIntensity: 0.6 }), dx, 2.98, dz));
+  b.add(mesh(new THREE.CylinderGeometry(1.4, 1.5, 0.62, 4).rotateY(Math.PI / 4), mat(0xb8141c, 0.4, 0.2, { emissive: 0x6a080c, emissiveIntensity: 0.6 }), dx, 2.98, dz));
   for (let k = 0; k < 4; k++) {
     const a = (k * Math.PI) / 2;
     panel(b, dx + Math.sin(a) * 1.11, 2.98, dz + Math.cos(a) * 1.11, 1.9, 0.5, a, 130, (g, W, H) => {
@@ -554,14 +550,14 @@ function goldenGate(b: WorldBuilder): void {
   }
   // the old photographs and the first telephone
   for (const [x, line, kind] of [[-6, 'Hotel Nevada, 1906', 0], [-2.2, 'Fremont Street, 1920s', 1], [2.2, 'Sal Sagev, 1955', 0], [6, 'Golden Gate', 1]] as const) {
-    panel(b, x, 3, hd - 0.55, 2.6, 1.8, Math.PI, 110, (g, W, H) => sepia(g, W, H, line, kind));
+    panel(b, x, 3, hd - 0.92, 2.6, 1.8, Math.PI, 110, (g, W, H) => sepia(g, W, H, line, kind));
   }
   b.box(-8.6, 0, 6.6, 0.9, 1.05, 0.9, wood, true);
   b.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 12), mat(0x14141a, 0.3, 0.6), -8.6, 1.09, 6.6));
   b.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), mat(0x14141a, 0.3, 0.6), -8.6, 1.32, 6.6));
   b.add(mesh(new THREE.ConeGeometry(0.12, 0.14, 12, 1, true).rotateZ(-Math.PI / 2), brass, -8.46, 1.52, 6.6));
   b.add(mesh(new THREE.BoxGeometry(0.8, 0.85, 0.8), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.04, transparent: true, opacity: 0.14, depthWrite: false }), -8.6, 1.48, 6.6));
-  panel(b, -hw + 0.55, 2.4, 6.6, 1.8, 0.8, Math.PI / 2, 110, (g, W, H) => {
+  panel(b, -hw + 0.92, 2.4, 6.6, 1.8, 0.8, Math.PI / 2, 110, (g, W, H) => {
     g.fillStyle = '#2a160a';
     g.fillRect(0, 0, W, H);
     write(g, 'TELEPHONE No. 1', W / 2, H * 0.36, H * 0.26, '#ffd870', W - 16, `700 ${H * 0.26}px Georgia, serif`);
@@ -574,7 +570,7 @@ function goldenGate(b: WorldBuilder): void {
     b.add(mesh(new THREE.CylinderGeometry(0.13, 0.06, 0.26, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8f4f8, roughness: 0.04, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }), -8.55, 1.26, z));
     b.add(mesh(new THREE.TorusGeometry(0.11, 0.04, 6, 10, 4.2).rotateX(Math.PI / 2), mat(0xf07a50, 0.5, 0, { emissive: 0x5a2010, emissiveIntensity: 0.4 }), -8.55, 1.38, z));
   }
-  panel(b, -hw + 0.55, 2.6, -5, 3.6, 1.1, Math.PI / 2, 100, (g, W, H) => {
+  panel(b, -hw + 0.92, 2.6, -5, 3.6, 1.1, Math.PI / 2, 100, (g, W, H) => {
     g.fillStyle = '#7a0c10';
     g.fillRect(0, 0, W, H);
     write(g, 'SHRIMP COCKTAIL', W / 2, H * 0.38, H * 0.34, '#ffe0a0', W - 20, `900 ${H * 0.34}px Georgia, serif`);
@@ -644,7 +640,7 @@ function plaza(b: WorldBuilder): void {
       }
     }
   }
-  panel(b, -hw + 0.55, 3.2, -3.4, 9, 3.2, Math.PI / 2, 60, (g, W, H) => {
+  panel(b, -hw + 0.68, 3.2, -3.4, 9, 3.2, Math.PI / 2, 60, (g, W, H) => {
     g.fillStyle = '#0a0a14';
     g.fillRect(0, 0, W, H);
     for (let r = 0; r < 5; r++) {
@@ -675,8 +671,14 @@ function plaza(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'fse-bingo', position: new THREE.Vector3(-12.4, 0, 3.4), radius: 2.2, label: 'Plaza Bingo Counter', hint: 'cards, daubers, nachos' });
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino], [GOLDEN_GATE, goldenGate], [PLAZA, plaza]];
-
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
+  const budget = { vertices: 70000, geometryMB: 4, canvasMB: 60 };
+  return [
+    ...insideDistrict(registry, CIRCA, [circa], budget),
+    ...insideDistrict(registry, FOUR_QUEENS, [fourQueens], budget),
+    ...insideDistrict(registry, THE_D, [theD], budget),
+    ...insideDistrict(registry, FREMONT_CASINO, [fremontCasino], budget),
+    ...insideDistrict(registry, GOLDEN_GATE, [goldenGate], budget),
+    ...insideDistrict(registry, PLAZA, [plaza], budget),
+  ];
 }
