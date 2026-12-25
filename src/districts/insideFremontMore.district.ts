@@ -1,7 +1,7 @@
 // The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
 // by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
 import * as THREE from 'three';
-import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO } from '../gameplay/insides.ts';
+import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO, GOLDEN_GATE } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -457,7 +457,133 @@ function fremontCasino(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'fse-grill', position: new THREE.Vector3(5, 0, -hd + 3.9), radius: 2.6, label: 'Fremont Food Hall', hint: 'hot dogs at any hour' });
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino]];
+// ---------------------------------------------------------------- Golden Gate: 1906, the sepia photographs, the first telephone, the dancing dealers and the last Sigma Derby
+const GATE_PLAN: Plan = { id: 'golden-gate', name: 'Golden Gate', hw: 10, hd: 9, H: 5.4, side: 'north', at: 5.5, outer: -14.7 };
+
+function scrolls(): THREE.CanvasTexture {
+  return picture(256, 256, (g) => {
+    g.fillStyle = '#4a0a10';
+    g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#b8862c';
+    g.lineWidth = 6;
+    for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]]) {
+      for (const [r, a] of [[52, 0], [34, 2.2], [18, 4.4]]) {
+        g.beginPath();
+        g.arc(x, y, r, a, a + 4.6);
+        g.stroke();
+      }
+    }
+    g.fillStyle = '#d8a840';
+    for (const [x, y] of [[128, 0], [0, 128], [256, 128], [128, 256]]) {
+      g.beginPath();
+      g.arc(x, y, 14, 0, 7);
+      g.fill();
+    }
+  });
+}
+
+/** An old photograph in a dark frame: the two-story hotel as it stood, or its street. */
+function sepia(g: CanvasRenderingContext2D, W: number, H: number, line: string, kind: number): void {
+  g.fillStyle = '#2a160a';
+  g.fillRect(0, 0, W, H);
+  g.fillStyle = '#d8c49a';
+  g.fillRect(W * 0.05, H * 0.07, W * 0.9, H * 0.86);
+  g.fillStyle = '#b89a6a';
+  g.fillRect(W * 0.08, H * 0.1, W * 0.84, H * 0.62);
+  g.fillStyle = '#8a6a44';
+  g.fillRect(W * 0.08, H * 0.6, W * 0.84, H * 0.12);
+  g.fillStyle = '#e4d4ac';
+  g.fillRect(W * (kind ? 0.14 : 0.24), H * 0.26, W * (kind ? 0.34 : 0.56), H * 0.36);
+  if (kind) g.fillRect(W * 0.56, H * 0.34, W * 0.3, H * 0.28);
+  g.fillStyle = '#4a3420';
+  for (let x = 0.3; x < 0.76; x += 0.09) for (const y of [0.31, 0.46]) g.fillRect(W * x, H * y, W * 0.04, H * 0.09);
+  for (const x of [0.16, 0.2, 0.72, 0.83]) g.fillRect(W * x, H * 0.54, W * 0.025, H * 0.14);
+  write(g, line, W / 2, H * 0.83, H * 0.11, '#3a2410', W * 0.84, `italic 700 ${H * 0.11}px Georgia, serif`);
+}
+
+function goldenGate(b: WorldBuilder): void {
+  const p = GATE_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#4a0a10', '#b8862c', '#d8a840'], carpetMap: { map: scrolls(), metres: 2.6 }, wall: 0x6a2a1a, ceiling: 0xd8cca8, ceilingGlow: 0x4a3a20, light: 0xffc870, felt: 0x176034,
+    slots: { accent: '#ffc860', topper: 0xe8a030, rows: [{ x: -5, z: 1.5, count: 4, along: 'z', facing: Math.PI / 2 }] },
+    tables: [
+      { game: 'blackjack', x: 4.5, z: -2.5, label: 'Golden Gate Blackjack, dancing dealers' },
+      { game: 'blackjack', x: -3.5, z: -3.5, label: 'Golden Gate Blackjack' },
+    ],
+    tourists: [{ pts: [[-6.5, -0.5], [6.5, -0.5], [6.5, 1], [-6.5, 1]], prop: 'cig' }],
+    interior: { ceilingY: 4.3, ceil: 0xc8b890, trim: 0x8a6a2a, cove: 0xffc870, wainscot: 0x3a1e10, upperWall: 0x6a2a1a, columnWrap: 0x3a1e10, seat: 0x5a1010, fill: 0.35, columns: false, chandeliers: false, cashier: false, atm: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'east', u: 2, w: 7 }], keepOut: [[-4, 4, 1.8, 8], [2, 7, -9, -5], [-9.5, -6.5, -8.5, 8.5], [0, 9, -1, 1.5]] },
+  }, { wall: 0x6a2a1a, ceiling: 0xd8cca8, carpet: ['#4a0a10', '#b8862c', '#d8a840'], bg: '#2a0e08', fg: '#ffd870', sub: 'since 1906' });
+  const wood = mat(0x4a2610, 0.5, 0.1);
+  const brass = mat(0xc89a34, 0.3, 0.85);
+  // the Sigma Derby: an eight sided table with five horses on their rails under glass, and the red marquee overhead
+  const [dx, dz] = [0, 4.6];
+  b.add(mesh(new THREE.CylinderGeometry(1.95, 1.7, 0.75, 8), wood, dx, 0.375, dz));
+  b.add(mesh(new THREE.CylinderGeometry(2.05, 2.05, 0.12, 8), brass, dx, 0.8, dz));
+  b.add(mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.06, 8), mat(0x1f7a3a, 0.8), dx, 0.89, dz));
+  b.collider(dx - 1.8, dx + 1.8, dz - 1.8, dz + 1.8, 0, 1, true);
+  for (let i = 0; i < 5; i++) {
+    const r = 0.45 + i * 0.27;
+    b.add(mesh(new THREE.TorusGeometry(r, 0.018, 4, 40).rotateX(Math.PI / 2), mat(0xf0e8d0, 0.6), dx, 0.93, dz));
+    const a = i * 1.9 + 0.6;
+    const horse = mat([0xd81e2a, 0xf4f4f0, 0x2a5ac8, 0xe8b830, 0x14141a][i], 0.5, 0.1);
+    const [hx, hz] = [dx + Math.cos(a) * r, dz + Math.sin(a) * r];
+    const body = mesh(new THREE.BoxGeometry(0.26, 0.11, 0.1), horse, hx, 1.08, hz);
+    const neck = mesh(new THREE.BoxGeometry(0.07, 0.15, 0.08), horse, hx - Math.sin(a) * 0.14, 1.17, hz + Math.cos(a) * 0.14);
+    body.rotation.y = neck.rotation.y = -a - Math.PI / 2;
+    b.add(body);
+    b.add(neck);
+  }
+  b.add(mesh(new THREE.CylinderGeometry(1.8, 1.8, 0.55, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.04, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }), dx, 1.2, dz));
+  b.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.8, 8), brass, dx, 1.8, dz));
+  b.add(mesh(new THREE.CylinderGeometry(1.4, 1.55, 0.62, 4), mat(0xb8141c, 0.4, 0.2, { emissive: 0x6a080c, emissiveIntensity: 0.6 }), dx, 2.98, dz));
+  for (let k = 0; k < 4; k++) {
+    const a = (k * Math.PI) / 2;
+    panel(b, dx + Math.sin(a) * 1.11, 2.98, dz + Math.cos(a) * 1.11, 1.9, 0.5, a, 130, (g, W, H) => {
+      g.fillStyle = '#fff2c0';
+      g.fillRect(0, 0, W, H);
+      write(g, 'SIGMA DERBY', W / 2, H * 0.55, H * 0.58, '#b8141c', W - 16, `italic 900 ${H * 0.58}px Georgia, serif`);
+    });
+  }
+  b.gamblingSpots.push({ id: `${p.id}-derby`, casinoName: p.name, gameType: 'slots', position: new THREE.Vector3(dx, 0, dz - 2.4), label: 'Golden Gate Sigma Derby' });
+  // the stage behind the pit where the dealers dance
+  for (const [x, z] of [[7.2, -3.6]]) {
+    b.add(mesh(new THREE.CylinderGeometry(0.75, 0.8, 0.4, 16), mat(0x14141a, 0.4, 0.4), x, 0.2, z));
+    b.add(mesh(new THREE.TorusGeometry(0.76, 0.035, 6, 32).rotateX(Math.PI / 2), basic(0x6ab8ff), x, 0.4, z));
+    b.crowd.performers.push({ kind: 'showgirl', x, z, y: 0.4, facing: -Math.PI / 2 });
+  }
+  // the old photographs and the first telephone
+  for (const [x, line, kind] of [[-6, 'Hotel Nevada, 1906', 0], [-2.2, 'Fremont Street, 1920s', 1], [2.2, 'Sal Sagev, 1955', 0], [6, 'Golden Gate', 1]] as const) {
+    panel(b, x, 3, hd - 0.55, 2.6, 1.8, Math.PI, 110, (g, W, H) => sepia(g, W, H, line, kind));
+  }
+  b.box(-8.6, 0, 6.6, 0.9, 1.05, 0.9, wood, true);
+  b.add(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 12), mat(0x14141a, 0.3, 0.6), -8.6, 1.09, 6.6));
+  b.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.42, 8), mat(0x14141a, 0.3, 0.6), -8.6, 1.32, 6.6));
+  b.add(mesh(new THREE.ConeGeometry(0.12, 0.14, 12, 1, true).rotateZ(-Math.PI / 2), brass, -8.46, 1.52, 6.6));
+  b.add(mesh(new THREE.BoxGeometry(0.8, 0.85, 0.8), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.04, transparent: true, opacity: 0.14, depthWrite: false }), -8.6, 1.48, 6.6));
+  panel(b, -hw + 0.55, 2.4, 6.6, 1.8, 0.8, Math.PI / 2, 110, (g, W, H) => {
+    g.fillStyle = '#2a160a';
+    g.fillRect(0, 0, W, H);
+    write(g, 'TELEPHONE No. 1', W / 2, H * 0.36, H * 0.26, '#ffd870', W - 16, `700 ${H * 0.26}px Georgia, serif`);
+    write(g, 'The first in Las Vegas rang here.', W / 2, H * 0.72, H * 0.17, '#f4ecd8', W - 16);
+  });
+  // the shrimp cocktail counter the house is known for
+  b.box(-8.7, 0, -5, 0.9, 1.05, 3.6, wood, true);
+  b.box(-8.7, 1.05, -5, 1.05, 0.07, 3.8, mat(0xe8e4dc, 0.25, 0.2), false);
+  for (let z = -6.4; z <= -3.6; z += 0.55) {
+    b.add(mesh(new THREE.CylinderGeometry(0.13, 0.06, 0.26, 10, 1, true), new THREE.MeshStandardMaterial({ color: 0xe8f4f8, roughness: 0.04, transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }), -8.55, 1.26, z));
+    b.add(mesh(new THREE.TorusGeometry(0.11, 0.04, 6, 10, 4.2).rotateX(Math.PI / 2), mat(0xf07a50, 0.5, 0, { emissive: 0x5a2010, emissiveIntensity: 0.4 }), -8.55, 1.38, z));
+  }
+  panel(b, -hw + 0.55, 2.6, -5, 3.6, 1.1, Math.PI / 2, 100, (g, W, H) => {
+    g.fillStyle = '#7a0c10';
+    g.fillRect(0, 0, W, H);
+    write(g, 'SHRIMP COCKTAIL', W / 2, H * 0.38, H * 0.34, '#ffe0a0', W - 20, `900 ${H * 0.34}px Georgia, serif`);
+    write(g, 'on the house menu since 1959', W / 2, H * 0.74, H * 0.18, '#ffffff', W - 20);
+  });
+  b.shopSpots.push({ kind: 'store', catalog: 'fse-shrimp', position: new THREE.Vector3(-7.4, 0, -5), radius: 2.2, label: 'Golden Gate Deli', hint: 'the shrimp cocktail' });
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino], [GOLDEN_GATE, goldenGate]];
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
