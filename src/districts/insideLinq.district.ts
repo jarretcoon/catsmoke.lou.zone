@@ -39,11 +39,12 @@ function bowl(b: WorldBuilder): void {
   const g = new THREE.Group();
   k.flush(g);
   b.add(g);
+  b.zone('Brooklyn Bowl', 114, 124, -97, -88.15); // its name on the screen, and the band (sound/places.ts)
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
     ...insideDistrict(registry, LINQ_CASINO, [(b) => buildLinqWalkIn(b, { map: planks(), metres: 2.6 }), (b) => linqCeiling(b, 6.2, [27.6, 56, -138, -117.8]), casinoRoof, (b) => frame(b, 28.4, 33, -111.5, 1, 3.95, 0xd090ff)], { vertices: 260000, geometryMB: 12, canvasMB: 40 }),
-    ...insideDistrict(registry, BROOKLYN_BOWL, [bowl, brooklynBowlInterior, (b) => frame(b, 117.4, 119.8, -97, -1, 3.95, 0xff4a5a)], { vertices: 60000, geometryMB: 4, canvasMB: 8 }),
+    ...insideDistrict(registry, BROOKLYN_BOWL, [bowl, brooklynBowlInterior, (b) => frame(b, 117.4, 119.8, -97, -1, 3.95, 0xff4a5a)], { vertices: 75000, geometryMB: 4, canvasMB: 8 }),
   ];
 }

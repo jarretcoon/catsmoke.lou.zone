@@ -1192,10 +1192,10 @@
       "vertices": 36997
     },
     "inside-brooklyn-bowl": {
-      "shops": 1,
+      "shops": 2,
       "games": 0,
-      "seats": 0,
-      "stools": 0,
+      "seats": 2,
+      "stools": 3,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 0,
@@ -1204,9 +1204,9 @@
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 0,
+      "usable": 4,
       "dead": 0,
-      "vertices": 13591
+      "vertices": 70684
     },
     "inside-caesars": {
       "shops": 4,
