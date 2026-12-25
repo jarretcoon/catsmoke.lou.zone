@@ -42,6 +42,7 @@ import type { ResourceScope } from './resources.ts';
 import { terrainActive } from './terrainState.ts';
 import * as R from '../world/realScale.ts';
 import { drapedFloorGeometry } from '../world/drapedFloor.ts';
+import type { Raised } from '../world/raisedRoads.ts';
 
 /** The WorldBuilder lists a district's records are merged into the world's from (and taken out of again on unload). */
 export const MERGED_LISTS = [
@@ -97,6 +98,8 @@ export class DistrictBuilder extends WorldBuilder {
   private readonly around: Pick<WorldBuilder, 'colliders' | 'waterZones'>;
   /** The people of `crowd`, once the host has built them. */
   readonly people: PeopleSet = { tourists: [], performers: [], guards: [] };
+  /** The roads here that leave the ground, in world metres: the host hands them to world/raisedRoads.ts. */
+  readonly raised: Raised[] = [];
   /** Pictures still to be painted on sheets that are in use already: the host paints them one a step when the build is over, before anything reads them. */
   readonly paints: (() => void)[] = [];
   /** The number of the first person here: it picks who they are, so two districts do not show the same faces in the same order. */

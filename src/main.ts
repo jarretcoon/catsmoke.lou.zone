@@ -44,7 +44,9 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { headRoom, moveCat, NearSolids } from './catPhysics';
+import { CAT_HEAD, CAT_RADIUS, CAT_STEP, headRoom, moveCat, NearSolids } from './catPhysics';
+import { drawnWalls } from './streaming/drawnWalls';
+import { raisedRoads } from './world/raisedRoads';
 import { playerGround } from './world/standOn';
 import { cameraY } from './world/airportTunnel';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
@@ -2196,6 +2198,8 @@ const camAimWant = new THREE.Vector3();
 const nearSolids = new NearSolids();
 /** How far back Lou is drawn so that his head stays out of the wall he faces: wanted this frame (x and z of the world), and now. */
 const headWant = { x: 0, z: 0 };
+/** How far a bridge's wall or pier moves him. */
+const bridgeShove = { x: 0, z: 0 };
 const headBack = { x: 0, z: 0 };
 const crowdSolids = new NearSolids();
 /** And round the car he drives, which asks about them for each wheel and corner. */
@@ -2578,7 +2582,11 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
   const around = cars.length ? solids.concat(cars) : solids;
-  const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z));
+  const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z, pos.y + CAT_STEP));
+  if (raisedRoads.push(pos.x, pos.z, pos.y + CAT_STEP, pos.y + CAT_HEAD, CAT_RADIUS, bridgeShove)) {
+    pos.x += bridgeShove.x;
+    pos.z += bridgeShove.z;
+  }
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -2597,7 +2605,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
-  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant);
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {

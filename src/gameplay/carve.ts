@@ -64,6 +64,44 @@ export function splitSolid<T extends SolidBox>(c: T, spaces: readonly Space[]): 
   return touched ? { out, inside } : null;
 }
 
+/**
+ * What is left of upright walls (nine numbers each, world/raisedRoads.ts `Raised.walls`) outside every space. A tunnel's lining that crosses a hall is cut
+ * where it is drawn, and has to let him through there too. The same list comes back when nothing is cut.
+ */
+export function cutWalls(walls: readonly number[], spaces: readonly Space[]): readonly number[] {
+  const out: number[] = [];
+  let hit = false;
+  for (let i = 0; i + 8 < walls.length; i += 9) {
+    const [ax, az, bx, bz, half, loA, hiA, loB, hiB] = walls.slice(i, i + 9);
+    const [dx, dz] = [bx - ax, bz - az];
+    let left: [number, number][] = [[0, 1]];
+    for (const s of spaces) {
+      if (Math.min(loA, loB) >= s.y1 - THIN || Math.max(hiA, hiB) <= s.y0 + THIN) continue;
+      let from = 0;
+      let to = 1;
+      for (const [p, d, lo, hi] of [[ax, dx, s.x0 - half, s.x1 + half], [az, dz, s.z0 - half, s.z1 + half]]) {
+        if (Math.abs(d) < 1e-9) {
+          if (p <= lo || p >= hi) to = -1;
+          continue;
+        }
+        const [t0, t1] = [(lo - p) / d, (hi - p) / d];
+        from = Math.max(from, Math.min(t0, t1));
+        to = Math.min(to, Math.max(t0, t1));
+      }
+      if (to <= from) continue;
+      hit = true;
+      left = left.flatMap(([a, b]) => ([[a, Math.min(b, from)], [Math.max(a, to), b]] as [number, number][]).filter(([a, b]) => b - a > 1e-6));
+    }
+    const len = Math.hypot(dx, dz);
+    const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+    for (const [a, b] of left) {
+      if (a === 0 && b === 1) out.push(ax, az, bx, bz, half, loA, hiA, loB, hiB);
+      else if ((b - a) * len > 0.05) out.push(ax + dx * a, az + dz * a, ax + dx * b, az + dz * b, half, mix(loA, loB, a), mix(hiA, hiB, a), mix(loA, loB, b), mix(hiA, hiB, b));
+    }
+  }
+  return hit ? out : walls;
+}
+
 /** One corner while it is being cut: where it is in the world, then every attribute's numbers in a row. */
 type Corner = number[];
 

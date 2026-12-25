@@ -120,7 +120,11 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
     }
     g.computeVertexNormals();
     rock.add(g, x, y0 + h / 2, z);
-    b.collider(x - r * 0.65, x + r * 0.65, z - r * 0.65, z + r * 0.65, y0, y0 + h * 0.5, true);
+    // its foot is as wide as it looks: a square two thirds of that let him walk far into the hollow hill
+    for (const [low, high, wide] of [[0, 0.14, 0.95], [0.14, 0.3, 0.84], [0.3, 0.5, 0.65]]) {
+      const foot = Array.from({ length: 26 }, (_, i): Pt => [x + Math.cos((i / 13) * Math.PI) * r * wide, z + Math.sin((i / 13) * Math.PI) * r * wide]);
+      footprintColliders(b, foot, y0 + h * low, y0 + h * high);
+    }
   }
   rock.mesh(b, solid(b, 0x4b4a30, 0.98), true); // needles, ivy and shade under the pines, not bare sand
   yield 'rock';

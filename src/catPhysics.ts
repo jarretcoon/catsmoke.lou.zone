@@ -85,6 +85,14 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
   return floorY;
 }
 
+/** What is drawn further out than what is solid (streaming/drawnWalls.ts). */
+export interface Drawn {
+  facing(x: number, z: number, dx: number, dz: number, ahead: number, out: { x: number; z: number; nx: number; nz: number }): boolean;
+}
+/** A pilaster or a plinth reaches at most this far out of the box it stands on (m). */
+const PROUD_M = 1;
+const face = { x: 0, z: 0, nx: 0, nz: 0 };
+
 /** Would his body stand in this box (one he can't step on)? */
 const blocks = (x: number, y: number, z: number, r: number, b: PlatformBox) =>
   y + CAT_HEAD > b.minY && y < b.topY - 0.05 && (b.isWall || b.topY > y + CAT_STEP) && overlapsXZ(x, z, r, b);
@@ -101,7 +109,7 @@ function footing(x: number, y: number, z: number, cols: readonly PlatformBox[]):
  * Only the drawing: where he is and where he can go stay `moveCat`'s alone, so no corner, stair or gap can hold him by his nose.
  * As far as there is room: not into something behind him, and not over the edge of what he stands on.
  */
-export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], out: { x: number; z: number }): { x: number; z: number } {
+export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], out: { x: number; z: number }, drawn?: Drawn): { x: number; z: number } {
   out.x = 0;
   out.z = 0;
   const dirX = Math.sin(yaw);
@@ -111,7 +119,10 @@ export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], o
   // his head, or his neck: a thin wall can be between the two
   const inside = (dx: number, dz: number, b: PlatformBox) =>
     blocks(pos.x + dx + ax, pos.y, pos.z + dz + az, HEAD_RADIUS, b) || blocks(pos.x + dx + ax / 2, pos.y, pos.z + dz + az / 2, HEAD_RADIUS, b);
-  if (!cols.some((b) => inside(0, 0, b))) return out;
+  const met = cols.some((b) => inside(0, 0, b));
+  // the stone in front of a solid wall: only with something solid behind it, or he would hang back from what he can walk through
+  const proud = !!drawn && Math.abs(pos.y) < 0.5 && cols.some((b) => blocks(pos.x + ax + dirX * PROUD_M * 0.5, pos.y, pos.z + az + dirZ * PROUD_M * 0.5, HEAD_RADIUS + PROUD_M * 0.5, b));
+  if (!met && !proud) return out;
   // on a stair the steps ahead are higher than his head's place now, and he goes up with them
   const stands = footing(pos.x, pos.y, pos.z, cols);
   if (footing(pos.x + dirX * CAT_RADIUS, pos.y, pos.z + dirZ * CAT_RADIUS, cols) > Math.max(stands, pos.y) + 0.05) return out;
@@ -126,6 +137,15 @@ export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], o
     const dz = pos.z <= b.minZ ? b.minZ - HEAD_RADIUS - hz : pos.z >= b.maxZ ? b.maxZ + HEAD_RADIUS - hz : 0;
     if (dx && (!dz || Math.abs(dx) <= Math.abs(dz))) backX += dx;
     else backZ += dz;
+  }
+  if (proud) {
+    for (let i = 0; i < 2; i++) {
+      if (!drawn!.facing(pos.x + backX, pos.z + backZ, dirX, dirZ, HEAD_AHEAD + HEAD_RADIUS, face)) break;
+      const deep = HEAD_RADIUS - ((pos.x + ax + backX - face.x) * face.nx + (pos.z + az + backZ - face.z) * face.nz);
+      if (deep <= 0.001) break;
+      backX += face.nx * deep;
+      backZ += face.nz * deep;
+    }
   }
   for (const part of [1, 0.75, 0.5, 0.25]) {
     const x = pos.x + backX * part;

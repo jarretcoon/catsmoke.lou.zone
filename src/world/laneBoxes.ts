@@ -153,6 +153,8 @@ export function createLaneIndex(): LaneIndex {
     if (isPost(box)) return [];
     const rows = Math.max(1, Math.ceil((z1 - z0) / ROW));
     const step = (z1 - z0) / rows;
+    // a fence is thinner than a sliver to begin with: where a drive goes through one, the rest of it stands
+    const sliver = Math.min(SLIVER, (x1 - x0) * 0.9);
     const out: Box[] = [];
     let open = new Map<string, Box>();
     for (let k = 0; k < rows; k++) {
@@ -166,7 +168,7 @@ export function createLaneIndex(): LaneIndex {
       cut.sort((p, q) => p[0] - q[0]);
       const next = new Map<string, Box>();
       const keep = (from: number, to: number): void => {
-        if (to - from < SLIVER) return;
+        if (to - from < sliver) return;
         const key = `${from},${to}`;
         const piece = open.get(key) ?? [from, to, a, b];
         piece[3] = b;

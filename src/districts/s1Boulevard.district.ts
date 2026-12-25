@@ -188,6 +188,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
 
   // Poles and signal posts are solid; flat bands (road, curb, sidewalk) are the ground and need no collider.
   const placed = new Set(roads.parts.map((p) => p.id));
+  b.raised.push(walked.raised);
   for (const c of roads.colliders) {
     if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
     const [x, y, z, bw, bh, bd] = c.box;

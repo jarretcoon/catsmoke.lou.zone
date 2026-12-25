@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictOpenings } from '../streaming/districtHost.ts';
 import type { PlatformBox } from '../world/builder';
-import { cutSteps, splitSolid } from './carve.ts';
+import { cutWalls, cutSteps, splitSolid } from './carve.ts';
 import type { CutGeometry } from './carve.ts';
 import type { Space } from './carve.ts';
 
@@ -136,6 +136,8 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
             if (p.meshes.length > before) yield `opened ${inside.id}`;
           }
         }
+        // (for good, unlike the boxes: while the room is away the boxes inside it stand there)
+        for (const r of b.raised) r.walls = cutWalls(r.walls, inside.rooms);
         const list = b.colliders;
         const kept: PlatformBox[] = [];
         let hit = false;

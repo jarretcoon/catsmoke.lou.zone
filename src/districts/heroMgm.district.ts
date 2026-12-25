@@ -202,6 +202,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
       panel.rotation.y = ry;
       b.add(panel);
     }
+    footprintColliders(b, [at(u - w / 2, 0), at(u + w / 2, 0), at(u + w / 2, 1.6), at(u - w / 2, 1.6)], y0, y0 + h);
     yield 'fret';
   }
   // the tall screens either side of it
@@ -255,7 +256,11 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     const pz = fz + Math.cos(t - 0.6) * 15;
     kerb.add(new THREE.BoxGeometry(4.4, 1.1, 0.9), px, y0 + 0.55, pz, 0, t - 0.6);
     water.add(new THREE.BoxGeometry(0.16, 2.6 + (i % 3) * 0.5, 0.16), px - Math.sin(t - 0.6) * 1.6, y0 + 1.4, pz - Math.cos(t - 0.6) * 1.6);
-    b.collider(px - 1.2, px + 1.2, pz - 1.2, pz + 1.2, y0, y0 + 1.1, true);
+    // along the whole of its length: one square in the middle left a way through between it and the next
+    for (const s of [-1.5, 0, 1.5]) {
+      const [sx, sz] = [px + Math.cos(t - 0.6) * s, pz - Math.sin(t - 0.6) * s];
+      b.collider(sx - 0.7, sx + 0.7, sz - 0.7, sz + 0.7, y0, y0 + 1.1, true);
+    }
   }
   kerb.mesh(b, solid(b, 0xd2c6ac, 0.85), true);
   const spray = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ color: 0xcfe6f2, emissive: 0x9fd4ff, emissiveIntensity: 0.05, roughness: 0.2, transparent: true, opacity: 0.55 })));

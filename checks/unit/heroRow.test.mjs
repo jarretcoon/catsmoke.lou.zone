@@ -61,7 +61,8 @@ test('a box fill leaves the road through it open and fills the rest', () => {
   const road = [[20, -10], [20, 50]];
   const { b, boxes } = collect({ x: 0, z: 0 });
   clearSolid(b, ring, { x: 0, z: 0 }, 0, 10, [road], 4);
-  assert.equal(boxes.length, 2);
+  // the two halves, and the wall between them and the lane
+  for (const z of [0.5, 39.5]) for (const x of [0.5, 20 - LANE - 1.5, 20 + LANE + 1.5, 39.5]) assert.ok(boxes.some((q) => x > q[0] && x < q[1] && z > q[2] && z < q[3]), `the wall at ${x}, ${z}`);
   assert.ok(boxes.every((box) => box[1] < 20 - LANE || box[0] > 20 + LANE));
   // above the cars' heads the same road does not count
   const high = collect({ x: 0, z: 0 });
