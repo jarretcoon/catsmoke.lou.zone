@@ -1,4 +1,4 @@
-// Vegas Vic and Vegas Vickie on the mall (fremontFronts.ts), drawn from photographs as the sheet-metal and neon signs they are: a cabinet half a
+// Vegas Vic on the mall (fremontFronts.ts) and Vegas Vickie in Circa's lobby (insideFremontMore.district.ts), drawn from photographs as the sheet-metal and neon signs they are: a cabinet half a
 // metre deep cut to their outline, the features standing proud of it on both faces, and neon tubing along every edge that lights at night.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -54,7 +54,7 @@ const VIC: readonly Piece[] = [
 ];
 
 /** Vickie: seated, hand to her hat, one knee up and the other leg kicked out straight. */
-const VICKIE: readonly Piece[] = [
+export const VICKIE: readonly Piece[] = [
   [0, 0xf2c838, 0xffd040, [0.11, 0.2, 0.37, 0.18, 0.42, 0.29, 0.39, 0.4, 0.33, 0.36, 0.31, 0.28, 0.17, 0.3, 0.15, 0.38, 0.09, 0.31]],
   [1, SKIN, 0xff9a80, oval(0.245, 0.265, 0.08, 0.095, 18)],
   [1, WHITE, 0xffffff, [0.14, 0.17, 0.13, 0.05, 0.19, 0.02, 0.24, 0.06, 0.3, 0.015, 0.35, 0.05, 0.35, 0.16]],
@@ -77,7 +77,34 @@ const VICKIE: readonly Piece[] = [
   [3, GOLD, null, bar(0.19, 0.59, 0.4, 0.615)],
 ];
 
-export function buildFigures(b: DistrictBuilder, f: MallFrame, places: { readonly vic: readonly [s: number, t: number]; readonly vickie: readonly [s: number, t: number] }): void {
+/** One sign: its pieces cut out half a metre deep, the neon along both faces of each edge. It stands in the x-y plane of `stand`, its foot at the middle. */
+export function putFigure(merger: Merger, pieces: readonly Piece[], stand: THREE.Matrix4, wide: number, high: number, paint: (color: number) => THREE.Material, neon: (color: number) => THREE.Material): void {
+  const put = (g: THREE.BufferGeometry, m: THREE.Material): void => {
+    g.applyMatrix4(stand);
+    merger.add(g, m);
+  };
+  for (const [layer, color, tube, outline] of pieces) {
+    const pts: THREE.Vector2[] = [];
+    for (let i = 0; i < outline.length; i += 2) pts.push(new THREE.Vector2((outline[i] - 0.5) * wide, (1 - outline[i + 1]) * high));
+    const depth = 0.4 + layer * 0.09;
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth, bevelEnabled: false });
+    g.translate(0, 0, -depth / 2);
+    put(g, paint(color));
+    if (tube === null) continue;
+    for (const z of [-depth / 2 - 0.03, depth / 2 + 0.03]) {
+      for (let i = 0; i < pts.length; i++) {
+        const [a, c] = [pts[i], pts[(i + 1) % pts.length]];
+        const len = a.distanceTo(c);
+        if (len < 0.02) continue;
+        const rod = new THREE.CylinderGeometry(0.035, 0.035, len + 0.05, 4, 1, true);
+        rod.rotateZ(Math.atan2(c.y - a.y, c.x - a.x) - Math.PI / 2).translate((a.x + c.x) / 2, (a.y + c.y) / 2, z);
+        put(rod, neon(tube));
+      }
+    }
+  }
+}
+
+export function buildFigures(b: DistrictBuilder, f: MallFrame, places: { readonly vic: readonly [s: number, t: number] }): void {
   const merger = new Merger();
   const paints = new Map<number, THREE.MeshStandardMaterial>();
   const tubes = new Map<number, THREE.MeshStandardMaterial>();
@@ -101,32 +128,9 @@ export function buildFigures(b: DistrictBuilder, f: MallFrame, places: { readonl
   };
   const figure = (pieces: readonly Piece[], s: number, t: number, wide: number, y0: number, high: number): void => {
     // the figure stands across the mall, so that it is seen coming along it from either end
-    const stand = new THREE.Matrix4().makeTranslation(s, y0, t).multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
-    const put = (g: THREE.BufferGeometry, m: THREE.Material): void => {
-      g.applyMatrix4(stand).applyMatrix4(f.matrix);
-      merger.add(g, m);
-    };
-    for (const [layer, color, tube, outline] of pieces) {
-      const pts: THREE.Vector2[] = [];
-      for (let i = 0; i < outline.length; i += 2) pts.push(new THREE.Vector2((outline[i] - 0.5) * wide, (1 - outline[i + 1]) * high));
-      const depth = 0.4 + layer * 0.09;
-      const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth, bevelEnabled: false });
-      g.translate(0, 0, -depth / 2);
-      put(g, paint(color));
-      if (tube === null) continue;
-      for (const z of [-depth / 2 - 0.03, depth / 2 + 0.03]) {
-        for (let i = 0; i < pts.length; i++) {
-          const [a, c] = [pts[i], pts[(i + 1) % pts.length]];
-          const len = a.distanceTo(c);
-          if (len < 0.02) continue;
-          const rod = new THREE.CylinderGeometry(0.035, 0.035, len + 0.05, 4, 1, true);
-          rod.rotateZ(Math.atan2(c.y - a.y, c.x - a.x) - Math.PI / 2).translate((a.x + c.x) / 2, (a.y + c.y) / 2, z);
-          put(rod, neon(tube));
-        }
-      }
-    }
+    const stand = f.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(s, y0, t)).multiply(new THREE.Matrix4().makeRotationY(-Math.PI / 2));
+    putFigure(merger, pieces, stand, wide, high, paint, neon);
   };
   figure(VIC, places.vic[0], places.vic[1], 4.8, 5.4, 12);
-  figure(VICKIE, places.vickie[0], places.vickie[1], 7.2, 5.4, 6.4);
   adopt(b, merger.flush(b as WorldBuilder));
 }
