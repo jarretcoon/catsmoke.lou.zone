@@ -9,7 +9,7 @@ import { isTrueSize } from '../../scripts/true-size.mjs';
 const config = readFileSync('vite.config.ts', 'utf8');
 const groups = [...config.matchAll(/\{ name: '([^']+)', test: \/((?:\\.|\[[^\]]*\]|[^/])+)\//g)].map((m) => ({ name: m[1], test: new RegExp(m[2]) }));
 const files = readdirSync('src/world', { recursive: true }).map((f) => `src/world/${String(f).replaceAll('\\', '/')}`).filter((f) => f.endsWith('.ts'));
-const usesNewMap = (f) => /^(?:import|export) (?!type\b)[^;]*?from '(?:\.\.?\/)+(?:districts|gameplay)\//m.test(readFileSync(f, 'utf8'));
+const usesNewMap = (f) => /^(?:import|export) (?!type\b)[^;]*?from '(?:\.\.?\/)+(?:districts|gameplay|data\/(?:street|osm))\//m.test(readFileSync(f, 'utf8'));
 
 test('the chunk groups are found in vite.config.ts', () => {
   assert.ok(groups.some((g) => g.name === 'districts' && g.test.test('src/world/casino.ts')));

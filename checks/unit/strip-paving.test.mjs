@@ -1,10 +1,10 @@
-// The slabs in front of the resorts (src/world/stripPaving.ts): the line they follow is the real Boulevard, end to end, and the shader's
+// The slabs in front of the resorts (src/districts/stripPaving.ts): the line they follow is the real Boulevard, end to end, and the shader's
 // replacements all still find their place in three's own text.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { PAVED_M, fromStrip, paveStrip, reachesStrip, stripMiddle } from '../../src/world/stripPaving.ts';
+import { PAVED_M, fromStrip, paveStrip, reachesStrip, stripMiddle } from '../../src/districts/stripPaving.ts';
 
 test('the middle of the Boulevard is where the map has it, from Russell Road to the Strat', () => {
   const at = [];
