@@ -13,6 +13,18 @@ const food = (id: string, name: string, desc: string, price: number, tip: number
 const drink = (id: string, name: string, desc: string, price: number, buzz: number, tag?: string) => item(id, 'Bar', name, desc, price, { buzz }, tag);
 
 Object.assign(CATALOGS, {
+  'rcc-starbucks': {
+    title: 'Starbucks',
+    sub: 'Rent-A-Car Center lobby',
+    greeting: 'Name for the cup? “Lou.” They write “Lieu”.',
+    bye: 'Thanks, Lieu',
+    items: [
+      food('rcs-coldbrew', 'Venti Cold Brew', 'Caffeinated cat: sprint +30% for 60 s.', 6, 1, 1.3, 60, '☕'),
+      food('rcs-pup', 'Puppuccino', 'A cup of whipped cream. For dogs. Lou takes it anyway. Tips ×1.15.', 0, 1.15, 1, 60, '🥛', 'FREE'),
+      food('rcs-wrap', 'Egg & Bacon Wrap', 'Warm for almost the whole walk to the garage. Tips ×1.15 for 3 min.', 7, 1.15, 1, 180, '🌯'),
+      food('rcs-pop', 'Cake Pop', 'Pink, on a stick, gone. Tips ×1.1 for 2 min.', 4, 1.1, 1, 120, '🍭'),
+    ],
+  },
   't1-gifts': {
     title: 'Las Vegas Gifts',
     sub: 'Baggage claim • Terminal 1 • Harry Reid International',
