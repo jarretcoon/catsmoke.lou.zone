@@ -5,6 +5,7 @@ import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReac
 import { wadeCar } from './world/garageFlood';
 import { rigs, type TrailerRig } from './world/rig';
 import { type DeuceState, STRIP, TrafficCar } from './world/strip';
+import { raisedRoads } from './world/raisedRoads';
 import { playerGround } from './world/standOn';
 import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './driveGovernor';
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
@@ -19,6 +20,8 @@ export interface DriveInput {
 
 /** How far up a car climbs in one step (ramps are sampled per metre; kerbs and planters stay walls). */
 const STEP_UP = 0.85;
+/** What the walls of a raised road answer into. */
+const shove = { x: 0, z: 0 };
 /** Ramp slabs: the nose meets the next step before the wheels do, so a ramp only blocks when it's clearly a wall. */
 const RAMP_UP = 1.75;
 /** `?map=real` (src/realMap/): none of the old map's edges apply, and a car stays where it is left. */
@@ -83,7 +86,7 @@ export class PlayerDriving {
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
   private groundAt(x: number, z: number, y: number, colliders: readonly PlatformBox[]): number {
-    const bare = playerGround(x, z); // the real ground under `?terrain=`, the airport tunnel's floor, flat 0 otherwise
+    const bare = playerGround(x, z, y + STEP_UP); // the real ground under `?terrain=`, the airport tunnel's floor, a bridge, flat 0 otherwise
     let g = bare ? bare(x, z) : 0;
     for (const b of colliders) {
       if (b.isWall || b.topY > y + (b.ramp ? RAMP_UP : STEP_UP) || b.topY <= g) continue;
@@ -248,6 +251,14 @@ export class PlayerDriving {
           p.z += wz * push;
           if (this.hitWall(wx, wz, centerOff, inertia)) crashed = true;
         }
+      }
+      // so do the guard walls, sides and piers of the roads that leave the ground
+      const at = p.y + 0.6;
+      if (raisedRoads.push(p.x + this.fwd.x * centerOff, p.z + this.fwd.z * centerOff, at, p.y + 1.4, r, shove)) {
+        const len = Math.hypot(shove.x, shove.z);
+        p.x += shove.x;
+        p.z += shove.z;
+        if (len > 1e-6 && this.hitWall(shove.x / len, shove.z / len, centerOff, inertia)) crashed = true;
       }
       // the water's edge stops a car like a wall (`?map=real`)
       const out = this.water?.push(p.x + this.fwd.x * centerOff, p.y, p.z + this.fwd.z * centerOff, hwCar);
@@ -469,6 +480,14 @@ export class PlayerDriving {
           this.impact = Math.max(this.impact, -vn);
         }
       }
+      if (!raisedRoads.push(cx, cz, p.y + 0.6, p.y + 1.4, r, shove)) continue;
+      p.x += shove.x;
+      p.z += shove.z;
+      const len = Math.hypot(shove.x, shove.z) || 1;
+      const vn = (d.vx * shove.x + d.vz * shove.z) / len;
+      if (vn >= 0) continue;
+      d.jolt((-shove.x / len) * vn * 1.1, (-shove.z / len) * vn * 1.1, 0, Math.min(0.5, -vn * 0.03));
+      this.impact = Math.max(this.impact, -vn);
     }
   }
 

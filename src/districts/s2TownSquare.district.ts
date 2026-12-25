@@ -151,6 +151,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     b.every((_dt, tt) => furn.update(tt));
     yield 'furniture';
     const placed = new Set(roads.parts.map((p) => p.id));
+    b.raised.push(generated.raised);
     for (const c of roads.colliders) {
       if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
       const [x, y, z, bw, bh, bd] = c.box;

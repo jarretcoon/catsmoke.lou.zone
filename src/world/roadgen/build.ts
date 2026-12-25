@@ -12,6 +12,7 @@ import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 import { pavedNear } from './paved.ts';
+import { GUARD_M, raise, slabsOf, support, type Course, type End, type Slabs } from './raised.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -116,14 +117,18 @@ export function buildDistrict(input: BuildInput): District {
   let pieces = 0;
   let built = 0;
   const lines = drawnLines(net);
+  const drawn: [ChunkWay, CurvePiece[]][] = [];
   for (const w of net.ways) {
     if (w.pts.length < 2) continue;
     const clipped = lines(w, input.cut);
-    if (!clipped.length) continue;
+    if (clipped.length) drawn.push([w, clipped]);
+  }
+  const slabs = drawn.some(([w]) => climbs(net, w)) ? slabsNear(net, lines, input) : null;
+  for (const [w, clipped] of drawn) {
     built++;
     for (const piece of clipped) {
       pieces++;
-      buildPiece(out, net, w, piece, seed);
+      buildPiece(out, net, w, piece, seed, slabs);
     }
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
@@ -142,7 +147,7 @@ export function buildDistrict(input: BuildInput): District {
     vertices += p.positions.length / 3;
     triangles += p.indices.length / 3;
   }
-  return { id: input.id, seed, origin, parts, entities, colliders, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
+  return { id: input.id, seed, origin, parts, entities, colliders, raised: out.raised, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
 }
 
 // ---------------------------------------------------------------- one way, one piece
@@ -157,7 +162,52 @@ function leftTurning(w: ChunkWay): boolean {
   return cross < 0;
 }
 
-function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number): void {
+/** Whether a road leaves the ground upwards somewhere. */
+const climbs = (net: Net, w: ChunkWay): boolean => w.k === 'road' && !isUnderground(w) && !w.tags[SUNK_TAG] && heightsOf(net, w).some((h) => h > 0.05);
+
+/** A way where it is drawn, for what stands under and beside it. */
+function courseOf(net: Net, w: ChunkWay, piece: CurvePiece): Course {
+  const prim = primOf(w, net);
+  const specs = specsOf(w, prim, net);
+  const hsAll = heightsOf(net, w);
+  return {
+    w,
+    piece,
+    hs: piece.t.map((t) => atT(hsAll, t)),
+    deck: isDeck(w),
+    tilt: prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0,
+    edges: (j) => {
+      const spec = specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
+      const [lo, hi] = extent(bandsOf(prim, spec, w));
+      return { lo, hi, half: spec.width / 2 };
+    },
+  };
+}
+
+/** Every road surface in the district and a little past its edges: a ramp asks what lies beside it and under it. */
+function slabsNear(net: Net, lines: ReturnType<typeof drawnLines>, input: BuildInput): Slabs {
+  const past = 40;
+  const wider: Rect | undefined = input.cut && [input.cut[0] - past, input.cut[1] - past, input.cut[2] + past, input.cut[3] + past];
+  const courses: Course[] = [];
+  for (const w of net.ways) {
+    if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w) || w.tags[SUNK_TAG]) continue;
+    for (const piece of lines(w, wider)) courses.push(courseOf(net, w, piece));
+  }
+  return slabsOf(courses, (x, z) => input.ground.y(x, z));
+}
+
+/** What a deck comes to at each end of a piece: another deck shares one pier with it, which the first of the two has. */
+function endsOf(net: Net, w: ChunkWay, piece: CurvePiece): [End, End] {
+  const one = (t: number, last: boolean): End => {
+    const i = last ? w.nodes.length - 1 : 0;
+    if (Math.abs(t - i) > 1e-6) return last ? 'none' : 'pier'; // cut at the district's edge: the deck goes on
+    const decks = (net.nodeWays.get(w.nodes[i]) ?? []).filter((id) => id !== w.id && net.byId.get(id)!.k === 'road' && isDeck(net.byId.get(id)!) && !net.flat.has(id));
+    return !decks.length ? 'bank' : decks.every((id) => id > w.id) ? 'pier' : 'none';
+  };
+  return [one(piece.t[0], false), one(piece.t[piece.t.length - 1], true)];
+}
+
+function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: number, slabs: Slabs | null): void {
   const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
@@ -199,14 +249,20 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
   if (deck) {
     out.collide(id, 'deck', 0);
     for (const m of out.meshes.values()) if (m.entity === id && (m.material.startsWith('road/') || m.material === 'ballast')) out.collide(id, m.material, 1);
-    addSupports(out, id, piece, hs, lo, hi, s);
-    addEdgeWalls(out, id, rows, segSpec, hs, prim, 'parapet', lo, hi);
+    if (slabs && w.k === 'road') support(out, id, courseOf(net, w, piece), lo, hi, endsOf(net, w, piece), slabs, out.raised);
+    else {
+      addSupports(out, id, piece, hs, lo, hi, s);
+      addEdgeWalls(out, id, rows, segSpec, hs, prim, 'parapet', lo, hi);
+    }
   } else if (prim === 'P1' && !w.tags[SUNK_TAG]) {
-    addEdgeWalls(out, id, rows, segSpec, hs, prim, 'barrier', lo, hi);
+    // where the freeway climbs it has guard walls (raised.ts) instead
+    const low = rows.filter((seg) => !slabs || Math.min(atT(hs, seg[0].t), atT(hs, seg[seg.length - 1].t)) <= GUARD_M);
+    if (low.length) addEdgeWalls(out, id, low, segSpec, hs, prim, 'barrier', lo, hi);
   } else if (prim === 'P13') {
     out.collide(id, 'wall', 0);
     out.collide(id, 'ceiling', 1);
   }
+  if (slabs && climbs(net, w)) raise(out, id, courseOf(net, w, piece), slabs, out.raised);
   if (prim === 'P14') out.collide(id, 'canopy', 2);
   if (w.k === 'rail') addTies(out, id, piece, hs, s);
   if (w.tags.lit === 'yes' && w.k === 'road' && !isUnderground(w)) addPoles(out, id, w, prim, piece, hs, s, segSpec, seed);

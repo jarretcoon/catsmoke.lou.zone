@@ -30,6 +30,7 @@ import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
 import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
+import { raisedRoads } from '../world/raisedRoads.ts';
 import { drawnWalls } from './drawnWalls.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
@@ -417,6 +418,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     if (far) farBatches.delete(far);
     districtParts.delete(b.mount);
     drawnWalls.drop(b);
+    raisedRoads.drop(b);
     b.mount.traverse((o) => {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
@@ -544,6 +546,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         }
       });
       mounted.set(def.id, { merged, b });
+      raisedRoads.add(b, b.raised);
       if (o.batchFar) districtParts.add(b.mount, def.bounds);
       const small: THREE.Mesh[] = [];
       b.mount.traverse((x) => {

@@ -174,6 +174,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'furniture';
 
   const placed = new Set(roads.parts.map((p) => p.id));
+  b.raised.push(asMade.raised);
   for (const c of roads.colliders) {
     if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
     const [x, y, z, bw, bh, bd] = c.box;
