@@ -144,10 +144,15 @@ test('S2-W7 every parked car is a REAL car: a far car of the game\'s list that [
   // the planter: one far car per car (parked, so a driven car meets it like the Strip's parked cars), the full car stands where it stood, its box leaves the world when it is taken
   const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2LotCars.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   assert.match(src, /makeFarCar\(farKindShared\(c\.kind, c\.color\), c\.color, src, true\)/, 'each car is a parked far car of the shared kit\'s kind and colour');
-  assert.match(src, /registerDistrictFarCars\(b, far\)/, 'in the game\'s far-car list, in world metres');
+  assert.match(src, /const real = far\.filter\(\(f\) => f !== null\);\s*if \(real\.length\) registerDistrictFarCars\(b, real\)/, 'in the game\'s far-car list, in world metres');
+  // the one exception: up on the open deck of a car park, where nobody can walk. Those are drawn only for a camera above the deck, and nothing but garageTops.ts makes one
+  assert.match(src, /if \(c\.y !== undefined\) \{\s*far\.push\(null\)/);
+  assert.match(src, /c\.y === undefined \|\| cy > c\.y/);
+  const raised = fs.readdirSync(path.join(ROOT, 'src', 'districts')).filter((f) => /cars\.push\(\{ \.\.\.c, y: /.test(fs.readFileSync(path.join(ROOT, 'src', 'districts', f), 'utf8')));
+  assert.deepEqual(raised, ['garageTops.ts']);
   assert.match(src, /b\.toWorld\(c\.x, 0, c\.z, at\)/, 'at its world place');
   assert.match(src, /f\.hide = \(\) =>/, 'taken: the instance and the box go');
-  assert.match(src, /far\[i\]\.hidden = !drawn/, 'a car that is not drawn is not there to take');
+  assert.match(src, /if \(f\) f\.hidden = !drawn/, 'a car that is not drawn is not there to take');
   const pool = fs.readFileSync(path.join(ROOT, 'src', 'world', 'carPool.ts'), 'utf8');
   assert.match(pool, /export function registerDistrictFarCars/, 'the list has a district door');
   assert.match(pool, /scene = b\.hostScene/, 'a taken car is added to the real scene, not to a district\'s local one');

@@ -19,6 +19,43 @@ export function leafBlob(seed = 0): THREE.BufferGeometry {
   return g;
 }
 
+/** How wide an Italian cypress `h` tall is, half way through its thickest part. */
+export const cypressRadius = (h: number): number => 0.4 + h * 0.028;
+/** The share of that width it has at height `t` (0 the foot, 1 the tip): drawn in at the foot, thickest low down, a long taper. */
+export const cypressTaper = (t: number): number => Math.min(1, 0.62 + t * 3) * Math.pow(Math.max(0, 1 - t), 0.52) * 1.08;
+
+/** An Italian cypress's leaves from its foot at y 0 to its tip at `h`: a narrow flame, its sprays combed upward, ragged all round. Its picture runs in metres. */
+export function cypressBody(h: number, seed: number): THREE.BufferGeometry {
+  const [rows, seg] = [18, 14];
+  const r0 = cypressRadius(h);
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  const noise = (i: number, j: number): number => {
+    const v = Math.sin((i % seg) * 12.9898 + j * 78.233 + seed * 4.137) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  for (let j = 0; j <= rows; j++) {
+    const t = j / rows;
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2 + (j % 2 ? Math.PI / seg : 0);
+      const r = j === rows ? 0 : r0 * cypressTaper(t) * (0.8 + 0.42 * noise(i, j));
+      pos.push(Math.cos(a) * r, h * t + (j && j < rows ? (noise(i, j + 40) - 0.35) * 0.5 * (h / rows) : 0), Math.sin(a) * r);
+      uv.push((i / seg) * Math.max(1, Math.round(r0 * 6.3)), h * t);
+    }
+    if (j < rows) for (let i = 0; i < seg; i++) {
+      const q = j * (seg + 1) + i;
+      idx.push(q, q + seg + 1, q + 1, q + 1, q + seg + 1, q + seg + 2);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /** The leaves that stand out of a clump of radius 1, for the clumps beside the viewer (groves.ts): `count` small pointed leaves all over it, `size` of them, each bent
  *  along its middle, lit as the clump is. Without them its outline is twenty straight edges. */
 export function leafCoat(seed: number, count = 300, size = 1): THREE.BufferGeometry {

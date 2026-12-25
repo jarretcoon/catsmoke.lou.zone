@@ -113,6 +113,8 @@ test('R7 one thin turret does not flatten the outline it stands on (Bellagio)', 
 
 test('R8 every outline a landmark claims is in the map data', () => {
   const known = new Set([...all.map((a) => a.id), ...north.keys()]);
+  const town = 'data/osm/areas/downtown';
+  for (const c of fs.readdirSync(town)) for (const a of JSON.parse(fs.readFileSync(`${town}/${c}`, 'utf8')).areas ?? []) known.add(a.id);
   assert.ok(HERO_IDS.size > 0);
   assert.deepEqual([...HERO_IDS].filter((id) => !known.has(id)), []);
 });
