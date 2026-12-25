@@ -193,34 +193,40 @@ export function romanTower(b: DistrictBuilder, t: Roman, s: TowerSkins, ring: Re
   footprintColliders(b, ring, y0, eave, 3);
 }
 
-/** Tall thin cypresses, one merged pile: dense, a little ragged, widest low down. */
+/** A tall thin cypress `h` high about its middle: dense, a little ragged, widest low down. */
+export function cypressShape(b: DistrictBuilder, h: number, r: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(1, 1, h, 13, 14, true);
+  const p = g.getAttribute('position');
+  const rough = Array.from({ length: 15 * 13 }, () => b.rand());
+  for (let i = 0; i < p.count; i++) {
+    const row = Math.floor(i / 14); // 0 is the tip
+    const side = (i % 14) % 13;
+    const t = 1 - row / 14;
+    const wide = r * Math.min(1, 0.55 + t * 2.4) * Math.pow(Math.max(0.0004, 1 - t), 0.6) * 1.12;
+    const k = 0.8 + 0.4 * rough[row * 13 + side];
+    const q = (side / 13) * Math.PI * 2 + row * 0.24;
+    p.setXYZ(i, Math.cos(q) * wide * k, p.getY(i) + (row ? (rough[row * 13 + side] - 0.5) * 0.35 : 0), -Math.sin(q) * wide * k);
+  }
+  g.computeVertexNormals();
+  // (out from the middle: the bark side of a leaf is never seen)
+  const n = g.getAttribute('normal');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(n, i);
+    if (v.x * p.getX(i) + v.z * p.getZ(i) < 0) v.negate();
+    n.setXYZ(i, v.x, v.y + 0.25, v.z);
+  }
+  return g;
+}
+
+/** Cypresses of all sizes, one merged pile. */
 export function cypresses(b: DistrictBuilder, at: ReadonlyArray<Pt>, y0: number): void {
   const green = new Pile();
   const trunk = new Pile();
   for (const [x, z] of at) {
     const h = 5.5 + b.rand() * 3;
     const r = 0.62 + b.rand() * 0.2;
-    const g = new THREE.CylinderGeometry(1, 1, h, 13, 14, true);
-    const p = g.getAttribute('position');
-    const rough = Array.from({ length: 15 * 13 }, () => b.rand());
-    for (let i = 0; i < p.count; i++) {
-      const row = Math.floor(i / 14); // 0 is the tip
-      const side = (i % 14) % 13;
-      const t = 1 - row / 14;
-      const wide = r * Math.min(1, 0.55 + t * 2.4) * Math.pow(Math.max(0.0004, 1 - t), 0.6) * 1.12;
-      const k = 0.8 + 0.4 * rough[row * 13 + side];
-      const q = (side / 13) * Math.PI * 2 + row * 0.24;
-      p.setXYZ(i, Math.cos(q) * wide * k, p.getY(i) + (row ? (rough[row * 13 + side] - 0.5) * 0.35 : 0), -Math.sin(q) * wide * k);
-    }
-    g.computeVertexNormals();
-    // (out from the middle: the bark side of a leaf is never seen)
-    const n = g.getAttribute('normal');
-    const v = new THREE.Vector3();
-    for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(n, i);
-      if (v.x * p.getX(i) + v.z * p.getZ(i) < 0) v.negate();
-      n.setXYZ(i, v.x, v.y + 0.25, v.z);
-    }
+    const g = cypressShape(b, h, r);
     green.add(g, x, y0 + h / 2 + 0.3, z);
     trunk.add(new THREE.CylinderGeometry(0.09, 0.13, 0.7, 6, 1, true), x, y0 + 0.35, z);
   }

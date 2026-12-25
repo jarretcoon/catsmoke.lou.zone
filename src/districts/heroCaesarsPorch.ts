@@ -134,6 +134,8 @@ export interface Stand {
   readonly yaw: number;
   /** The height of the stone under it. */
   readonly on: number;
+  /** How wide that stone is, when not a third of the height. */
+  readonly w?: number;
 }
 
 /** Marble people on their stones: one drawing for each kind, however many there are. `fine` false: high up; `solidStone` false: what they stand in is solid already. */
@@ -141,7 +143,7 @@ export function* people(b: DistrictBuilder, y0: number, stands: readonly Stand[]
   const marble = floodlit(b, solid(b, 0xf0ebdf, 0.5), 0.52);
   const stone = new Pile();
   for (const s of stands) {
-    const w = s.h * 0.3;
+    const w = s.w ?? s.h * 0.3;
     stone.add(plinth(w, s.on), s.x, y0, s.z, 0, s.yaw);
     if (solidStone) b.collider(s.x - w * 0.6, s.x + w * 0.6, s.z - w * 0.6, s.z + w * 0.6, y0, y0 + s.on, true);
   }

@@ -8,6 +8,7 @@ import { canvasTex, fitText, lazyInterior, mapGlow, mapLit, type Px } from '../w
 import { looksUsable } from '../world/usable';
 import { lightPool, pottedPalm } from '../world/walkinKit';
 import '../world/airportCatalogs';
+import { flatBarCatalog } from '../flatBars';
 
 /*
  * Terminal 1's baggage claim, made for the true-size map: the double-height hall between the curb and the garage, with six carousels, the slot machines
@@ -860,6 +861,42 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   f.shop(x1 - 0.1, -25, -Math.PI / 2, 12, 3.5, BURGUNDY, { text: 'LAS VEGAS GIFTS', fg: '#ffffff', bg: '#6e2a2e', family: SANS }, 't1-gifts', 'Las Vegas Gifts, Terminal 1', 'a snow globe without snow, a neck pillow');
   f.food(x1 - 0.1, 32, -Math.PI / 2, 8, 3.5, 0x2a5a48, { text: 'RUNWAY COFFEE', fg: '#ffffff', bg: '#1d4a3a', family: SANS }, 't1-coffee', 'Runway Coffee', 'red eye, cold brew, a warm cookie', 0xffe0a8, [0x8a5a30, 0x2a5a48], { shirt: 0x2a5a48, vest: 0x17120e });
   f.bar(16.2, 19.5, 9, 4.2, { top: 0x3a3036, front: BURGUNDY, trim: STEEL, stool: 0x1b1d22, glow: 0x7ab8ff, bartender: [0x1b1d22, 0x6e2a2e] }, 't1-bar', 'Baggage Claim Bar', 'one while you wait for the bags', 171);
+
+  // ---- upstairs to the north, by the A gates: the gate bar, and the ramp at night behind it
+  f.bar(17.9, -29.4, 6.2, 3.8, { top: 0x2c2f36, front: 0x23417a, trim: STEEL, stool: 0x1b1d22, glow: 0xffb35a, bartender: [0x1b1d22, 0x23417a] }, flatBarCatalog('Gate Bar'), 'Terminal 1 Gate Bar', 'one more before the flight', 711, up);
+  {
+    const px = f.sheet.text(420, 72, 'GATE BAR', '#ffd9a0', '#1b1d22', SANS);
+    for (const [tx, tz] of [[15.6, -35.4], [18.8, -36.2]]) b.collider(tx - 0.35, tx + 0.35, tz - 0.35, tz + 0.35, up, up + 1.1, true);
+    f.draw((k, ppl, sheet) => k.at(0, up, 0, 0, () => {
+      k.box(vcMat(0.5), 0x1b1d22, 17.9, 3.2, -26.9, 4.4, 0.86, 0.16);
+      for (const s of [-1, 1]) {
+        sheet.quad(k, px, 17.9, 3.2, -26.9 + s * 0.09, 4.2, 0.72, s > 0 ? 0 : Math.PI);
+        k.cyl(vcMat(0.4, 0.7), STEEL, 17.9 + s * 1.9, (3.63 + h - up) / 2, -26.9, 0.02, 0.02, h - up - 3.63, 5);
+      }
+      // the window: dusk over the ramp, the tails of the planes at their gates
+      k.quad(glowMat(), 0x23365e, x1 - 0.05, 2.15, -30.6, 13.4, 2.9, -Math.PI / 2);
+      k.quad(glowMat(), 0x8a5a4a, x1 - 0.055, 1.2, -30.6, 13.4, 0.5, -Math.PI / 2);
+      k.quad(glowMat(), 0x3a3c44, x1 - 0.06, 0.85, -30.6, 13.4, 0.35, -Math.PI / 2);
+      for (const [i, z] of [-35.6, -32.2, -28.9, -25.6].entries()) {
+        const tail = new THREE.ShapeGeometry(new THREE.Shape([[-0.95, 0], [0.75, 0], [1, 1.25], [0.55, 1.25]].map(([u, v]) => new THREE.Vector2(u, v))));
+        k.add(tail, glowMat(), [0x2d4aa2, 0xe8d21a, 0x9a2030, 0x123a6e][i], x1 - 0.07, 1.25, z, -Math.PI / 2);
+        k.quad(glowMat(), 0xc9ced6, x1 - 0.068, 1.12, z + 0.5, 2.6, 0.34, -Math.PI / 2);
+        for (let q = 0; q < 6; q++) k.quad(glowMat(), 0xffe2a0, x1 - 0.075, 1.16, z + 1.5 - q * 0.32, 0.12, 0.09, -Math.PI / 2);
+      }
+      for (let q = 0; q < 16; q++) k.quad(glowMat(), q % 3 ? 0x5f9aff : 0xffe9b0, x1 - 0.072, 0.78, -36.9 + q * 0.84, 0.06, 0.05, -Math.PI / 2);
+      for (let q = 0; q < 6; q++) k.box(vcMat(0.4, 0.5), DARK, x1 - 0.04, 2.15, -37.3 + q * 2.68, 0.08, 3.02, 0.1);
+      for (const y of [0.66, 3.64]) k.box(vcMat(0.4, 0.5), DARK, x1 - 0.04, y, -30.6, 0.08, 0.1, 13.5);
+      // two high tables for those with a suitcase
+      for (const [i, [tx, tz]] of ([[15.6, -35.4], [18.8, -36.2]] as const).entries()) {
+        k.cyl(vcMat(0.3, 0.8), STEEL, tx, 0.53, tz, 0.04, 0.04, 1.06, 8);
+        k.cyl(vcMat(0.3, 0.8), STEEL, tx, 0.02, tz, 0.3, 0.32, 0.04, 14);
+        k.cyl(vcMat(0.25, 0.2), 0x2c2f36, tx, 1.08, tz, 0.4, 0.4, 0.05, 18);
+        for (const [u, v, c] of [[0.14, 0.05, 0xe8a63a], [-0.12, -0.1, 0xd8e6ea]] as const) k.cyl(vcMat(0.2), c, tx + u, 1.18, tz + v, 0.04, 0.032, 0.15, 10);
+        ppl.standing.push({ x: tx + 0.75, y: up, z: tz + 0.1, rot: -Math.PI / 2, shirt: GUEST_SHIRTS[(i * 4 + 2) % GUEST_SHIRTS.length] }, { x: tx - 0.7, y: up, z: tz - 0.25, rot: Math.PI / 2 - 0.3, shirt: GUEST_SHIRTS[(i * 4 + 5) % GUEST_SHIRTS.length] });
+      }
+      suitcase(k, 16.4, -34.6, 0.5, BAGS[3], 0.66);
+    }));
+  }
 
   f.draw((k) => {
     // on the floor in front of it: two rails of shirts, a table of snow globes, a pair of dice as tall as he is

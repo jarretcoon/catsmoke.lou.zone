@@ -53,5 +53,5 @@ test('P2 a lot gets its bed of plants, and none of them stands where the road is
 test('P3 the Strip asks its lanes and its pavement before it plants a bed', () => {
   const src = fs.readFileSync('src/districts/strip.district.ts', 'utf8');
   assert.match(src, /const open = [^\n]*bridges\.some[^\n]*!road\.blocks\(x, z, r\) && !road\.paved\(x, z, r \+ [\d.]+\);/);
-  assert.match(src, /stripGroundSteps\([^\n]*, open\)/);
+  assert.match(src, /stripGroundSteps\([^\n]*, open[,)]/);
 });
