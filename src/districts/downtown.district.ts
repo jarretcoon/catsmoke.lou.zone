@@ -29,6 +29,7 @@ import type { Tree } from './s1TreeSelect.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import type { Named } from './streetNames.ts';
+import { parkLotCars, standsNear } from './stripLotCars.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
 
@@ -212,11 +213,16 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   plantTrees(b, trees);
   yield 'planting';
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (a) => d.ids.has(a.id)).flatMap((l) => {
+  const lamps = lotLampsIn(box, { x: ox, z: oz }, d.areas, (a) => d.ids.has(a.id)).flatMap((l) => {
     const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
-  }));
+  });
+  plantLotLamps(b, lamps);
   yield 'lot lamps';
+
+  // and cars in the lots, clear of what stands in them and of the streets
+  const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear(box, { x: ox, z: oz })];
+  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lamps, standing, (a) => d.ids.has(a.id), (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz));
 }
 
 /** The hero loader's entry (`?district=downtown`). */
