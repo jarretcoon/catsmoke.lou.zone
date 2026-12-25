@@ -9,7 +9,7 @@ import { Foliage, foliageMaterial } from './foliage.ts';
 import { Glow, lit, picture, std } from './heroParisKit.ts';
 import { hash, Soup } from './roofPoolKit.ts';
 import { ROOF_DECKS, inside, offset, signedArea, toEdge } from './roofPoolsPlan.ts';
-import type { At, House, Look, Pt, Ring, RoofDeck, Round } from './roofPoolsPlan.ts';
+import type { At, Courts, House, Look, Pt, Ring, RoofDeck, Round } from './roofPoolsPlan.ts';
 
 /** How high the paving lies over the roof, so that the pools have a depth. */
 const RAISED = 0.6;
@@ -19,6 +19,7 @@ const EARTH = 0x6d5a40;
 const LAWN = 0x6f9440;
 const BRONZE = 0x6fa695;
 const WARM = new THREE.Color(0xffd29a);
+const LAMP = new THREE.Color(0xf2f6ff);
 
 /** The meshes of a deck. */
 interface Parts {
@@ -123,7 +124,7 @@ function house(p: Parts, q: House, base: number): void {
   p.stone.wall(q.ring, base, top + (q.kind === 'flat' ? 0.45 : 0), q.wall, true, 0.85);
   if (q.kind === 'flat') {
     p.stone.wall(offset(q.ring, -0.4), top, top + 0.45, q.wall, false);
-    p.stone.band(q.ring, 0, -0.4, top + 0.45, WHITE);
+    p.stone.band(q.ring, 0, -0.4, top + 0.45, q.rim ?? WHITE);
     p.stone.flat(offset(q.ring, -0.4), top, q.roof);
   } else {
     const eave = offset(q.ring, 0.7);
@@ -162,6 +163,79 @@ function round(p: Parts, q: Round): void {
   } else p.stone.drum(q.x, p.y, q.z, q.r, q.r, q.h, 24, p.look.stone, p.look.stone);
   if (q.kind === 'tent') p.plain.tent(q.x, top, q.z, q.r * 1.12, q.r * 0.72, 12, [q.color, tone(q.color, 0.86)], 0.35);
   else p.plain.ball(q.x, top, q.z, q.r * 0.96, q.color, 1, 20, 5, 0, 0.5);
+}
+
+/** What one court covers with its lines, in metres (20 by 44 feet). */
+const COURT = { w: 6.1, l: 13.41, kitchen: 2.13 };
+const courtRing = ([x, z, yaw]: At): Ring => {
+  const [c, s] = [Math.cos(yaw), Math.sin(yaw)];
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * COURT.w * c) / 2 + (j * COURT.l * s) / 2, z - (i * COURT.w * s) / 2 + (j * COURT.l * c) / 2] as const);
+};
+/** The painted ground with the courts let into it, their lines and nets, the fence of thin rails and the lamps over it all. */
+function courts(p: Parts, q: Courts): void {
+  p.plain.flat(q.ground, p.y, q.color, q.at.map(courtRing));
+  for (const at of q.at) {
+    p.plain.flat(courtRing(at), p.y, q.play);
+    p.plain.at(at[0], p.y, at[1], at[2], () => {
+      const stripe = (x: number, z: number, w: number, d: number): void => p.plain.face([[x - w / 2, 0.05, z + d / 2], [x + w / 2, 0.05, z + d / 2], [x + w / 2, 0.05, z - d / 2], [x - w / 2, 0.05, z - d / 2]], WHITE);
+      for (const s of [-1, 1]) {
+        stripe((s * COURT.w) / 2, 0, 0.09, COURT.l);
+        stripe(0, (s * COURT.l) / 2, COURT.w, 0.09);
+        stripe(0, s * COURT.kitchen, COURT.w, 0.09);
+        stripe(0, (s * (COURT.l / 2 + COURT.kitchen)) / 2, 0.09, COURT.l / 2 - COURT.kitchen);
+        p.plain.box(s * (COURT.w / 2 + 0.3), 0, 0, 0.09, 0.95, 0.09, 0x2a2d30);
+      }
+      p.plain.face([[-COURT.w / 2 - 0.3, 0.08, 0], [COURT.w / 2 + 0.3, 0.08, 0], [COURT.w / 2 + 0.3, 0.84, 0], [-COURT.w / 2 - 0.3, 0.84, 0]], 0x33383d, 1, undefined, true);
+      p.plain.face([[-COURT.w / 2 - 0.3, 0.84, 0], [COURT.w / 2 + 0.3, 0.84, 0], [COURT.w / 2 + 0.3, 0.93, 0], [-COURT.w / 2 - 0.3, 0.93, 0]], WHITE, 1, undefined, true);
+    });
+  }
+  const STEEL = 0xd5d8da;
+  for (const [a, c] of q.fence) {
+    const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const n = Math.round(l / 3);
+    p.plain.at(a[0], p.y, a[1], Math.atan2(c[0] - a[0], c[1] - a[1]), () => {
+      for (let i = 0; i <= n; i++) p.plain.box(0, 0, (i * l) / n, 0.07, 3, 0.07, STEEL);
+      for (const y of [0.1, 1.5, 2.95]) p.plain.box(0, y, l / 2, 0.05, 0.05, l, STEEL);
+    });
+  }
+  for (const [x, z] of q.masts) {
+    p.plain.drum(x, p.y, z, 0.11, 0.08, 7.4, 5, STEEL);
+    p.plain.box(x, p.y + 7.4, z, 1.5, 0.16, 0.5, 0xe9ebec);
+    for (const s of [-0.5, 0.5]) p.glow.point(x + s, p.y + 7.35, z, LAMP);
+  }
+}
+
+/** A cloth stretched flat between posts, in lanes that sag a little. */
+function sail(p: Parts, ring: Ring, h: number): void {
+  const [a, c, d, e] = ring;
+  const at = (u: number, v: number): Pt => [0, 1].map((k) => (a[k] * (1 - u) + c[k] * u) * (1 - v) + (e[k] * (1 - u) + d[k] * u) * v) as unknown as Pt;
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const [v0, vm, v1] = [i / n, (i + 0.5) / n, (i + 1) / n];
+    const top = (v: number, y: number): [[number, number, number], [number, number, number]] => [[at(0, v)[0], p.y + h + y, at(0, v)[1]], [at(1, v)[0], p.y + h + y, at(1, v)[1]]];
+    for (const [f, g, y0, y1] of [[v0, vm, 0, -0.22], [vm, v1, -0.22, 0]] as const) {
+      const [[l0, r0], [l1, r1]] = [top(f, y0), top(g, y1)];
+      p.cloth.face([l1, r1, r0, l0], WHITE, y0 ? [0.9, 0.9, 1, 1] : [1, 1, 0.9, 0.9]);
+    }
+  }
+  for (const [x, z] of ring) p.plain.box(x, p.y, z, 0.2, h + 0.1, 0.2, 0xdfe2e3);
+  for (const v of [0.25, 0.75]) p.glow.point(at(0.5, v)[0], p.y + h - 0.5, at(0.5, v)[1], WARM);
+}
+
+/** The food truck that is parked up here for good. */
+function truck(p: Parts, [x, z, yaw]: At): void {
+  p.plain.at(x, p.y, z, yaw, () => {
+    p.plain.box(0.5, 0.5, 0, 5.4, 2.4, 2.2, 0xb4262c, WHITE);
+    p.plain.box(-3, 0.5, 0, 1.6, 1.7, 2.1, 0xb4262c, WHITE);
+    p.plain.box(-3.15, 1.35, 0, 1.4, 0.62, 2.14, 0x27323a);
+    for (const e of [-2.9, 1.9]) for (const s of [-0.95, 0.95]) p.plain.box(e, 0, s, 0.85, 0.85, 0.3, 0x1c1d1f);
+    p.plain.box(0.7, 1.5, 1.02, 3, 1, 0.2, 0x3a2a20);
+    p.plain.box(0.7, 1.4, 1.3, 3.1, 0.08, 0.5, 0xe5e2da);
+  });
+  p.cloth.at(x, p.y, z, yaw, () => {
+    for (let i = 0; i < 6; i++) p.cloth.face([[-0.9 + i * 0.53, 2.35, 2.3], [-0.37 + i * 0.53, 2.35, 2.3], [-0.37 + i * 0.53, 2.75, 1.12], [-0.9 + i * 0.53, 2.75, 1.12]], i % 2 ? WHITE : 0xb4262c);
+  });
+  p.glow.point(x + Math.sin(yaw) * 1.4, p.y + 2.2, z + Math.cos(yaw) * 1.4, WARM);
 }
 
 const tone = (c: number, k: number): number => [16, 8, 0].reduce((s, b) => s + (Math.min(255, Math.round(((c >> b) & 255) * k)) << b), 0);
@@ -207,7 +281,8 @@ function* build(b: DistrictBuilder, d: RoofDeck): Generator<string> {
   // the paving, its edge, and the pools in it
   const outline = local(d.outline);
   const pools = d.water.map((w) => local(w.ring));
-  p.stone.flat(outline, y, look.paving, pools);
+  const played = d.courts && { ...d.courts, ground: local(d.courts.ground), at: d.courts.at.map(place), fence: d.courts.fence.map(([a, c]) => local([a, c]) as [Pt, Pt]), masts: local(d.courts.masts) };
+  p.stone.flat(outline, y, look.paving, played ? [...pools, played.ground] : pools);
   p.stone.wall(outline, roof, y + 0.45, look.stone, true, 0.7);
   p.stone.wall(offset(outline, -0.45), y, y + 0.45, look.stone, false);
   p.stone.band(outline, 0, -0.45, y + 0.45, look.coping);
@@ -223,7 +298,11 @@ function* build(b: DistrictBuilder, d: RoofDeck): Generator<string> {
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
     p.stone.at(X(a[0]), y + 0.05, Z(a[1]), Math.atan2(c[0] - a[0], c[1] - a[1]), () => p.stone.face([[-w / 2, 0, l], [w / 2, 0, l], [w / 2, 0, 0], [-w / 2, 0, 0]], look.band?.[2] ?? look.stone));
   }
+  for (const [x, z, r] of d.spots ?? []) p.stone.drum(X(x), y, Z(z), r, r, 0.05, 18, 0xb5573c, 0xb5573c);
   yield 'paving';
+  if (played) courts(p, played);
+  for (const [ring, h] of d.sails ?? []) sail(p, local(ring), h);
+  if (d.truck) truck(p, place(d.truck));
 
   // what grows
   for (const r of d.lawns ?? []) p.green.flat(local(r), y + 0.1, LAWN);

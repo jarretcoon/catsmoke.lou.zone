@@ -2,6 +2,7 @@
 // World frame: x = -8 + E mi, z = 3,644 - N mi (src/world/realScale.ts); north is -z. The data is data/osm/areas|chunks/downtown (OpenStreetMap, ODbL).
 import type { Area } from '../world/buildingGen.ts';
 import type { Resort } from '../world/realBuildings.ts';
+import { ROOF_DECKS } from './roofPoolsPlan.ts';
 import type { StripTile } from './stripTiles.ts';
 
 /** West of I-15's east side to past Eastern of the Arts District; north to past US 95 and the Neon Museum. */
@@ -72,7 +73,8 @@ const SOUTH: [number, number] = [-0.45, 0.89];
 
 /** Looks of the hotels, by their outline's map id. Each tower's name is on a band (`crown`) at its top: without one it would stand above the roof. */
 export const LOOKS: Record<string, Resort> = {
-  'way/33967431': { name: 'Plaza', style: 'hotel', wall: 0xd9c29c, height: 14, crown: { h: 7, color: 0xb89b72 }, sign: { text: 'PLAZA', h: 5, face: EAST, count: 2, ...NAME } },
+  // pale concrete piers with the windows deep between them, on a windowless podium of brown brick; the pool and the courts are on its roof
+  'way/33967431': { name: 'Plaza', style: 'piers', wall: 0xe6dece, base: { style: 'panel', wall: 0xb08a66 }, clear: ROOF_DECKS.find((d) => d.on === 'way/33967431')!.outline as [number, number][], height: 14, crown: { h: 7, color: 0xd8cdb8 }, sign: { text: 'PLAZA', h: 5, face: EAST, count: 2, ...NAME } },
   'way/206151446': { name: 'Golden Nugget', style: 'ribbon', wall: 0xe4d6b6, height: 14, crown: { h: 6, color: 0xc9ad7a }, sign: { text: 'GOLDEN NUGGET', h: 4, face: SOUTH, count: 2, ...NAME } },
   'way/206291994': { name: 'Four Queens', style: 'pairs', wall: 0xded0bd, height: 14, crown: { h: 5.5, color: 0xbfae97 }, sign: { text: 'FOUR QUEENS', h: 3.5, face: SOUTH, count: 2, ...NAME } },
   'way/544016673': { name: "Binion's", style: 'tint', wall: 0x6a625a, height: 12, crown: { h: 6, color: 0x2e2a27 }, sign: { text: "BINION'S", h: 4, face: SOUTH, count: 2, ...PLAIN } },

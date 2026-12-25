@@ -638,7 +638,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   run(() => edges(b, k, m, sign));
   yield 'edges';
   yield* people(b);
-  for (const [color, power, reach, u, v, y] of [[0xff4a8a, 90, 34, 39, 101, 9], [0x4ab0ff, 90, 34, 53, 101, 9], [0xfff0d0, 40, 34, 86, 48, 8], [0xfff0d0, 40, 34, 14, 40, 8], [0xffe0c0, 26, 26, 46, 12, 5.6]] as const) {
+  for (const [color, power, reach, u, v, y] of [[0xff4a8a, 90, 34, 39, 101, 9], [0x4ab0ff, 90, 34, 53, 101, 9], [0xfff0d0, 40, 34, 86, 48, 8], [0xfff0d0, 40, 34, 14, 40, 8], [0xffe0c0, 7, 26, 46, 11, 6.1]] as const) {
     const [x, z] = local(u, v);
     b.light(color, power, reach, x, y, z, 0);
   }

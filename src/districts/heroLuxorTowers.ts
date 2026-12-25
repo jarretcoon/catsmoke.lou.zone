@@ -5,6 +5,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { fitFont, font } from '../world/signKit.ts';
 import { OBELISK, ORIGIN, PODIUM, PODIUM_BOXES, PODIUM_HEIGHT, towerParts } from './heroLuxorPlan.ts';
 import { lit, mesh, metreUv, picture, slab, std } from './heroLuxorKit.ts';
+import { facadeSheets, sheetFor } from './facadePaint.ts';
 
 export function buildTowers(b: DistrictBuilder): void {
   // ---- tower glass: sixteen floors by sixteen bays a picture, some rooms lit at night
@@ -20,9 +21,15 @@ export function buildTowers(b: DistrictBuilder): void {
         const v = b.rand();
         g.fillStyle = `rgb(${Math.round(24 + v * 10)},${Math.round(27 + v * 10)},${Math.round(36 + v * 12)})`;
         g.fillRect(i * 16 + 1, j * 16 + 3, 14, 12);
+        g.fillStyle = 'rgba(150,170,205,0.12)'; // sky in the head of each pane, a dark bar down its middle
+        g.fillRect(i * 16 + 1, j * 16 + 3, 14, 4.5);
+        g.fillStyle = 'rgba(0,0,0,0.5)';
+        g.fillRect(i * 16 + 7.7, j * 16 + 3, 0.6, 12);
+        g.fillStyle = 'rgba(190,196,210,0.14)';
+        g.fillRect(i * 16, j * 16 + 2, 16, 0.6);
       }
     }
-  });
+  }, true, 3);
   const night = picture(b, 256, 256, (g) => {
     g.fillStyle = '#000';
     g.fillRect(0, 0, 256, 256);
@@ -30,8 +37,10 @@ export function buildTowers(b: DistrictBuilder): void {
       if (!on) return;
       g.fillStyle = b.rand() < 0.7 ? '#e9b86a' : '#c8d8ff';
       g.fillRect((i % 16) * 16 + 2, Math.floor(i / 16) * 16 + 5, 12, 8);
+      g.fillStyle = 'rgba(0,0,0,0.6)';
+      g.fillRect((i % 16) * 16 + 7.7, Math.floor(i / 16) * 16 + 5, 0.6, 8);
     });
-  });
+  }, true, 2);
   const glass = lit(b, { map: day, emissiveMap: night, roughness: 0.18, metalness: 0.65, envMapIntensity: 1.05 }, 0, 1.1);
   const roof = std(b, { color: 0xe9e6de, roughness: 0.85 });
   for (const p of towerParts()) {
@@ -46,23 +55,7 @@ export function buildTowers(b: DistrictBuilder): void {
   }
 
   // ---- the base: the mapped outline, white concrete with rows of windows
-  const cells = picture(b, 128, 128, (g) => {
-    g.fillStyle = '#d8d3c6';
-    g.fillRect(0, 0, 128, 128);
-    g.fillStyle = '#2a313c';
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 6, j * 32 + 8, 20, 17);
-  });
-  const glow = picture(b, 128, 128, (g) => {
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, 128, 128);
-    for (let j = 0; j < 4; j++) {
-      for (let i = 0; i < 4; i++) {
-        if (b.rand() > 0.35) continue;
-        g.fillStyle = '#d9a75a';
-        g.fillRect(i * 32 + 6, j * 32 + 8, 20, 17);
-      }
-    }
-  });
+  const [cells, glow] = facadeSheets(b, { wall: '#d8d3c6', glass: '#2a313c', trim: '#b9b3a4', pattern: 'punched', bayW: 4, floorH: 4, lit: 0.35, light: '#d9a75a' }, sheetFor(true));
   const concrete = lit(b, { map: cells, emissiveMap: glow, roughness: 0.9 }, 0, 0.9);
   const shape = new THREE.Shape(PODIUM.map(([x, z]) => new THREE.Vector2(x - ORIGIN.x, -(z - ORIGIN.z))));
   const podium = new THREE.ExtrudeGeometry(shape, { depth: PODIUM_HEIGHT, bevelEnabled: false });

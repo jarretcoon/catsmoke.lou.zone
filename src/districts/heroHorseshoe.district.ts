@@ -95,7 +95,8 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'horseshoe casino';
 
   // the porte-cochere: a deep flat roof with a lit underside on its columns, the name on the edge that faces the Strip
-  openWalls(b, CANOPY, ORIGIN, 7.5, 11.5, dark, 4, 4);
+  openWalls(b, CANOPY, ORIGIN, 7.5, 9, dark, 4, 4);
+  openWalls(b, CANOPY, ORIGIN, 10, 11.5, dark, 4, 4);
   openWalls(b, CANOPY, ORIGIN, 9, 10, tan, 4, 1);
   lid(b, local(CANOPY, ORIGIN), 11.5, roof);
   const under = new THREE.ShapeGeometry(new THREE.Shape(local(CANOPY, ORIGIN)));

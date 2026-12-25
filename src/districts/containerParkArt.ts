@@ -10,7 +10,7 @@ const dice = (seed: number) => (): number => (seed = (seed * 9301 + 49297) % 233
 export const SANS = "800 #px 'Arial Narrow', Arial, sans-serif";
 const SLAB = "700 #px Rockwell, 'Roboto Slab', Georgia, serif";
 
-export const WINDOW = { w: 1024, h: 304, rows: 4 } as const;
+export const WINDOW = { w: 1024, h: 304, rows: 7 } as const;
 export const BOARD = { w: 512, h: 96, columns: 2, rows: 10 } as const;
 
 /** Somebody behind the counter: apron, shoulders, face, hair. */
@@ -121,6 +121,173 @@ function rails(c: C, w: number, h: number): void {
   lamps(c, w, 7, 14);
 }
 
+/** A limb or a trunk: a stroke with round ends. */
+function limb(c: C, color: string, wide: number, ...at: readonly (readonly [number, number])[]): void {
+  c.strokeStyle = color;
+  c.lineWidth = wide;
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  at.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+  c.stroke();
+}
+const head = (c: C, x: number, y: number, skin: string, hair: string): void => {
+  c.fillStyle = hair;
+  c.beginPath();
+  c.ellipse(x, y - 2, 11, 13, 0, 0, 7);
+  c.ellipse(x + 3, y - 14, 6, 6, 0, 0, 7);
+  c.fill();
+  c.fillStyle = skin;
+  c.beginPath();
+  c.ellipse(x, y + 2, 8, 10, 0, 0, 7);
+  c.fill();
+};
+/** A room with a sprung floor, and what a wall of mirrors makes of it. */
+function studio(c: C, w: number, h: number, wall: string, floor: string, glow: string): void {
+  fill(c, wall, 0, 0, w, h);
+  const g = c.createLinearGradient(0, 24, 0, h * 0.7);
+  g.addColorStop(0, '#dfe8ec');
+  g.addColorStop(1, '#a9bac2');
+  fill(c, g as unknown as string, 0, 24, w, h * 0.7 - 24);
+  for (let x = 128; x < w; x += 128) fill(c, 'rgba(70,86,96,0.6)', x, 24, 2, h * 0.7 - 24);
+  for (let i = 0; i < 4; i++) {
+    // light that slants across the glass
+    c.fillStyle = 'rgba(255,255,255,0.22)';
+    c.beginPath();
+    c.moveTo(80 + i * 260, 24);
+    c.lineTo(140 + i * 260, 24);
+    c.lineTo(60 + i * 260, h * 0.7);
+    c.lineTo(0 + i * 260, h * 0.7);
+    c.fill();
+  }
+  fill(c, floor, 0, h * 0.7, w, h * 0.3);
+  for (let y = h * 0.7, i = 0; y < h; y += 9 + i * 2, i++) fill(c, 'rgba(60,34,14,0.3)', 0, y, w, 1.6);
+  for (let i = 0; i < 9; i++) {
+    const x = 60 + i * 113;
+    const s = c.createRadialGradient(x, 16, 2, x, 16, 90);
+    s.addColorStop(0, glow);
+    s.addColorStop(1, 'rgba(255,255,255,0)');
+    fill(c, s as unknown as string, x - 90, 0, 180, 110);
+    fill(c, '#fffdf4', x - 12, 8, 24, 6);
+  }
+}
+/** A dance class at the barre. */
+function dance(c: C, w: number, h: number): void {
+  studio(c, w, h, '#efe6f2', '#c99a63', 'rgba(255,246,226,0.75)');
+  fill(c, '#8a5a34', 0, h * 0.5, w, 7);
+  for (let x = 40; x < w; x += 190) fill(c, '#6d4426', x, h * 0.5, 5, h * 0.2);
+  const y = h * 0.86;
+  const skins = ['#e2b28e', '#8a5a3c', '#c98f68', '#5e3c28', '#efc9a8'];
+  const suits = ['#7a2a8a', '#1d1d24', '#d8487a', '#2a6a9a', '#7a2a8a'];
+  for (let i = 0; i < 5; i++) {
+    const x = 110 + i * 196;
+    const [skin, suit] = [skins[i], suits[i]];
+    // one leg to stand on, one out along the floor or up; the arms open
+    limb(c, skin, 9, [x, y - 78], [x + 2, y - 38], [x, y]);
+    limb(c, skin, 9, [x + 2, y - 78], ...(i % 2 ? ([[x + 40, y - 92], [x + 74, y - 112]] as const) : ([[x + 26, y - 40], [x + 46, y - 4]] as const)));
+    limb(c, suit, 17, [x, y - 128], [x + 1, y - 82]);
+    c.fillStyle = i % 2 ? suit : 'rgba(244,214,232,0.9)';
+    c.beginPath();
+    c.ellipse(x + 2, y - 78, i % 2 ? 13 : 32, 10, 0, 0, 7);
+    c.fill();
+    limb(c, skin, 6, [x - 4, y - 126], [x - 32, y - 134], [x - 52, y - 158]);
+    limb(c, skin, 6, [x + 5, y - 126], [x + 34, y - 130], [x + 56, y - 122]);
+    head(c, x, y - 148, skin, ['#2a1a10', '#120c0a', '#5a3416', '#0f0b0a', '#a8703a'][i]);
+  }
+}
+/** Brass poles from floor to ceiling, and two people who are good at them. */
+function poles(c: C, w: number, h: number): void {
+  studio(c, w, h, '#2a2230', '#7a5236', 'rgba(255,150,210,0.55)');
+  fill(c, 'rgba(60,24,80,0.42)', 0, 0, w, h * 0.7);
+  for (let i = 0; i < 6; i++) {
+    const x = 90 + i * 170;
+    const g = c.createLinearGradient(x - 6, 0, x + 6, 0);
+    g.addColorStop(0, '#7a5a22');
+    g.addColorStop(0.4, '#ffe9a8');
+    g.addColorStop(1, '#8a6a2a');
+    fill(c, g as unknown as string, x - 5, 0, 10, h * 0.9);
+    c.fillStyle = '#c9a24a';
+    c.beginPath();
+    c.ellipse(x, h * 0.9, 24, 7, 0, 0, 7);
+    c.fill();
+  }
+  for (const [x, y, skin, suit, hair, s] of [[260, 128, '#c98f68', '#ffb52e', '#2a1a10', 1], [770, 150, '#6e452e', '#e0387a', '#120c0a', -1]] as const) {
+    // held by the hands, both legs out along the air
+    limb(c, skin, 7, [x, y - 46], [x + s * 26, y - 26], [x + s * 34, y - 6]);
+    limb(c, skin, 7, [x, y + 26], [x + s * 24, y + 18], [x + s * 34, y - 2]);
+    limb(c, suit, 17, [x + s * 34, y - 2], [x + s * 74, y + 12]);
+    limb(c, skin, 10, [x + s * 74, y + 12], [x + s * 120, y - 12], [x + s * 162, y - 40]);
+    limb(c, skin, 10, [x + s * 74, y + 14], [x + s * 122, y + 30], [x + s * 164, y + 44]);
+    head(c, x + s * 26, y - 30, skin, hair);
+  }
+  for (const [x, tone] of [[470, '#e0387a'], [560, '#ffb52e'], [610, '#3aa0b8']] as const) limb(c, tone, 14, [x, h * 0.93], [x + 46, h * 0.93]); // rolled mats
+}
+/** White walls hung with pictures, a bench and a plinth. */
+function gallery(c: C, w: number, h: number): void {
+  const r = dice(71);
+  fill(c, '#f4f1ea', 0, 0, w, h);
+  fill(c, '#b8a68c', 0, h * 0.82, w, h * 0.18);
+  fill(c, '#d9d2c4', 0, h * 0.8, w, 6);
+  let x = 24;
+  for (let i = 0; x < w - 90; i++) {
+    const [pw, ph] = [70 + r() * 100, 70 + r() * 84];
+    const y = 118 - ph / 2 + r() * 16;
+    const s = c.createRadialGradient(x + pw / 2, 20, 4, x + pw / 2, y + ph / 2, 120);
+    s.addColorStop(0, 'rgba(255,232,180,0.6)');
+    s.addColorStop(1, 'rgba(255,232,180,0)');
+    fill(c, s as unknown as string, x - 40, 0, pw + 80, 230);
+    fill(c, i % 2 ? '#1c1a18' : '#a8793a', x, y, pw, ph);
+    const inner = [x + 6, y + 6, pw - 12, ph - 12] as const;
+    c.save();
+    c.beginPath();
+    c.rect(...inner);
+    c.clip();
+    const kind = i % 4;
+    if (kind === 0) {
+      // the desert at dusk
+      const g = c.createLinearGradient(0, y, 0, y + ph);
+      g.addColorStop(0, '#2a3a7a');
+      g.addColorStop(0.55, '#f08a5a');
+      g.addColorStop(0.56, '#6a3a4a');
+      g.addColorStop(1, '#c87a4a');
+      fill(c, g as unknown as string, ...inner);
+      c.fillStyle = '#ffe2a0';
+      c.beginPath();
+      c.arc(x + pw * 0.62, y + ph * 0.46, 10, 0, 7);
+      c.fill();
+    } else if (kind === 1) {
+      fill(c, '#f2e6cf', ...inner);
+      for (let k = 0; k < 9; k++) {
+        c.fillStyle = ['#d8372c', '#1d57a8', '#f2b52a', '#1c1a18'][k % 4];
+        c.beginPath();
+        c.ellipse(x + r() * pw, y + r() * ph, 8 + r() * 24, 6 + r() * 20, r() * 3, 0, 7);
+        c.fill();
+      }
+    } else if (kind === 2) {
+      // a cat, naturally
+      fill(c, '#2f8f86', ...inner);
+      const [cx, cy, s2] = [x + pw / 2, y + ph * 0.6, Math.min(pw, ph) / 90];
+      c.fillStyle = '#1c1a18';
+      c.beginPath();
+      c.ellipse(cx, cy, 26 * s2, 22 * s2, 0, 0, 7);
+      c.moveTo(cx - 24 * s2, cy - 8 * s2);
+      c.lineTo(cx - 20 * s2, cy - 38 * s2);
+      c.lineTo(cx - 4 * s2, cy - 18 * s2);
+      c.moveTo(cx + 24 * s2, cy - 8 * s2);
+      c.lineTo(cx + 20 * s2, cy - 38 * s2);
+      c.lineTo(cx + 4 * s2, cy - 18 * s2);
+      c.fill();
+      for (const e of [-9, 9]) fill(c, '#ffe27a', cx + e * s2 - 4 * s2, cy - 4 * s2, 8 * s2, 5 * s2);
+    } else for (let k = 0; k < 14; k++) fill(c, ['#e8648a', '#3aa0b8', '#ffd24a', '#2a2440'][Math.floor(r() * 4)], x + (k * pw) / 14, y, pw / 14 + 1, ph);
+    c.restore();
+    x += pw + 34 + r() * 26;
+  }
+  fill(c, '#e6e0d4', 470, 176, 54, 78);
+  limb(c, '#b8763a', 10, [480, 172], [492, 140], [508, 156], [514, 128]);
+  fill(c, '#6a4a30', 700, 226, 170, 10);
+  for (const q of [712, 850]) fill(c, '#3a2a1c', q, 236, 6, 24);
+}
+
 /** Shelves of little things: candles, jars, bundles, stones, plants. */
 function shelves(c: C, w: number, h: number): void {
   const r = dice(37);
@@ -187,7 +354,7 @@ function bar(c: C, w: number, h: number): void {
 }
 
 export function paintWindows(c: C): void {
-  [kitchen, rails, shelves, bar].forEach((paint, i) => {
+  [kitchen, rails, shelves, bar, dance, poles, gallery].forEach((paint, i) => {
     c.save();
     c.translate(0, i * WINDOW.h);
     c.beginPath();

@@ -11,6 +11,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { BACK_ID, CASINO_ID, CASINO_M, FLOORS, FRONT_ID, FRONT_M, LINK_ID, TOWER_ID, TOWER_M } from './heroFlamingoFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { weather } from './facadePaint.ts';
 import { lanes } from './laneClear.ts';
 import { category10 } from './heroCategory10.ts';
 import { PLUMES, flamingoPlumes } from './heroFlamingoPlumes.ts';
@@ -123,22 +124,45 @@ function* buildFlamingo(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): G
           g.fillRect(x + (half ? 0 : 3), row * 32 + 8, 30, 24);
           g.fillStyle = night ? 'rgba(0,0,0,0.6)' : 'rgba(214,220,236,0.28)'; // the mullion, and the sky in the upper pane
           g.fillRect(x + (half ? 0 : 3), row * 32 + 8, half ? 2 : 30, half ? 24 : 5);
+          if (night) continue;
+          // the head of the opening throws its shadow, a curtain hangs in some, and the slab under it has an edge
+          g.fillStyle = 'rgba(0,0,0,0.38)';
+          g.fillRect(x + (half ? 0 : 3), row * 32 + 8, 30, 1.3);
+          g.fillRect(x + (half ? 29.2 : 3), row * 32 + 8, 0.8, 24);
+          if (hash32(`flamingo-curtain:${row}:${room}`) % 5 < 2) {
+            g.fillStyle = 'rgba(236,226,208,0.3)';
+            g.fillRect(x + (half ? 20 : 3), row * 32 + 9, 10, 23);
+            g.fillStyle = 'rgba(0,0,0,0.1)';
+            for (let i = 0; i < 5; i++) g.fillRect(x + (half ? 21 : 4) + i * 2, row * 32 + 9, 0.6, 23);
+          }
+          g.fillStyle = 'rgba(255,255,255,0.3)';
+          g.fillRect(x, row * 32, 32, 0.8);
+          g.fillStyle = 'rgba(60,40,40,0.3)';
+          g.fillRect(x, row * 32 + 7.2, 32, 0.8);
         }
       }
     }
   };
-  const glass = mat(b, { map: picture(b, 512, 512, glassPaint(false)), emissiveMap: picture(b, 512, 512, glassPaint(true)), emissive: 0xffffff, roughness: 0.25, metalness: 0.3 }, 0.9, true);
+  const glass = mat(b, { map: picture(b, 512, 512, glassPaint(false), 2), emissiveMap: picture(b, 512, 512, glassPaint(true)), emissive: 0xffffff, roughness: 0.25, metalness: 0.3 }, 0.9, true);
   // concrete with its joints; after dark pink floods wash it from below
   const slabs = (night: boolean) => (g: Ctx) => {
     const wash = g.createLinearGradient(0, 0, 0, 512);
     for (const [s, c] of night ? [[0, '#3a2236'], [0.45, '#8a4a7c'], [1, '#ff8ac4']] as const : [[0, '#d6ccbc'], [1, '#c9bead']] as const) wash.addColorStop(s, c);
     g.fillStyle = wash;
     g.fillRect(0, 0, 256, 512);
-    g.fillStyle = night ? 'rgba(0,0,0,0.22)' : 'rgba(96,84,70,0.26)';
-    for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 2, 512);
-    for (let y = 0; y < 512; y += 37) g.fillRect(0, y, 256, 2);
+    if (!night) weather(g, 256, 512, 0.83, 0.7);
+    g.fillStyle = night ? 'rgba(0,0,0,0.22)' : 'rgba(96,84,70,0.3)';
+    for (let x = 0; x < 256; x += 64) g.fillRect(x, 0, 1.2, 512);
+    for (let y = 0; y < 512; y += 37) g.fillRect(0, y, 256, 1.2);
+    if (night) return;
+    g.fillStyle = 'rgba(255,255,255,0.3)';
+    for (let x = 0; x < 256; x += 64) g.fillRect(x + 1.2, 0, 0.7, 512);
+    for (let y = 0; y < 512; y += 37) g.fillRect(0, y + 1.2, 256, 0.7);
+    // the holes the forms were tied through
+    g.fillStyle = 'rgba(80,68,54,0.4)';
+    for (let x = 12; x < 256; x += 64) for (let y = 10; y < 512; y += 37) for (const dx of [0, 40]) g.fillRect(x + dx, y, 1.1, 1.1);
   };
-  const concrete = mat(b, { map: picture(b, 256, 512, slabs(false)), emissiveMap: picture(b, 256, 512, slabs(true)), emissive: 0xffffff, roughness: 0.9 }, 0.5, true);
+  const concrete = mat(b, { map: picture(b, 256, 512, slabs(false), 2), emissiveMap: picture(b, 256, 512, slabs(true)), emissive: 0xffffff, roughness: 0.9 }, 0.5, true);
   const cream = mat(b, { color: 0xcfc5b4, roughness: 0.85, emissive: 0x6a3a5c }, 0.4, true);
   const flat = deck(b, 0x9c8f78, true);
   const boxPaint = (night: boolean) => (g: Ctx) => {

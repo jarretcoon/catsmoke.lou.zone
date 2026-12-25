@@ -35,7 +35,8 @@ export function* buildFront(b: DistrictBuilder, glow: Glow): Generator<string> {
 
   // ---- the Louvre: two wings under grey mansards and a taller pavilion in the middle
   const block = (r: { x0: number; x1: number; z0: number; z1: number }, h: number, roofH: number, roofInset: number) => {
-    const pts = local(rect(r));
+    // a hand proud of the casino's base, whose front runs along the same line
+    const pts = inset(local(rect(r)), -0.12);
     walls(b, pts, 0, h, street, 4.2, 4.4);
     const out = inset(pts, -0.5);
     walls(b, out, h, h + 0.9, stone, 4, 1);

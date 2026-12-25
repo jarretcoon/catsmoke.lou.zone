@@ -150,7 +150,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     const w = f.z1 - f.z0;
     const x = eastFace(f.z0, f.z1) + 0.5;
     const cz = (f.z0 + f.z1) / 2;
-    const px = 14;
+    const px = 30;
     const cv = b.res.canvas(Math.round(w * px), Math.round(f.h * px));
     const ev = b.res.canvas(Math.round(w * px), Math.round(f.h * px));
     paintFront(f, w, f.h, b.rand, cv.getContext('2d')!, ev.getContext('2d')!);

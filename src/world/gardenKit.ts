@@ -232,7 +232,11 @@ export function bush(k: Kit, x: number, z: number, r: number, seed: number, bloo
     const a = (i / n) * Math.PI * 2 + q() * 1.2;
     const s = r * (0.55 + q() * 0.25);
     const o = r * 0.42;
-    k.add(leaves(seed + i).scale(s, s * (0.8 + q() * 0.3), s), vcMat(0.95), i % 2 ? green : LEAVES[(seed + i) % LEAVES.length], x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
+    const high = s * (0.8 + q() * 0.3);
+    const tone = i % 2 ? green : LEAVES[(seed + i) % LEAVES.length];
+    // a dark ball, and the leaves that stand out of it all round
+    k.add(leaves(seed + i).scale(s * 0.86, high * 0.86, s * 0.86), vcMat(0.95), new THREE.Color(tone).multiplyScalar(0.55).getHex(), x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
+    k.add(sprigs(seed + i, Math.round(34 + r * 26), 0.32 / Math.max(0.5, s)).scale(s, high, s), vcMat(0.95), tone, x + Math.cos(a) * o, y0 + s * 0.62, z + Math.sin(a) * o);
   }
   if (bloom === undefined) return;
   for (let i = 0; i < 9; i++) {
@@ -241,6 +245,36 @@ export function bush(k: Kit, x: number, z: number, r: number, seed: number, bloo
     k.add(new THREE.IcosahedronGeometry(0.07 + q() * 0.05, 0), vcMat(0.7), bloom, x + Math.cos(a) * Math.cos(e) * r * 0.86, y0 + 0.3 + Math.sin(e) * r * 0.95, z + Math.sin(a) * Math.cos(e) * r * 0.86);
   }
 }
+/** The leaves of a clump of radius 1: `count` pointed ones all over it, `size` long, one triangle each and lit as the clump is. */
+function sprigs(seed: number, count: number, size: number): THREE.BufferGeometry {
+  const q = rng(seed * 53 + 5);
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const [out, side, up, at] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (1.66 * (i + 0.5)) / count;
+    const a = i * 2.399963 + q() * 0.6;
+    const flat = Math.sqrt(Math.max(0, 1 - y * y));
+    out.set(Math.cos(a) * flat, y, Math.sin(a) * flat);
+    side.set(q() - 0.5, q() - 0.5, q() - 0.5).cross(out).normalize();
+    up.crossVectors(out, side).normalize();
+    at.copy(out).multiplyScalar(0.8 + q() * 0.16);
+    const len = size * (0.8 + q() * 0.6);
+    const wide = len * 0.3;
+    const lift = 0.35 + q() * 0.7;
+    const p = (along: number, across: number): number[] => [0, 1, 2].map((e) => at.getComponent(e) + up.getComponent(e) * along * len + side.getComponent(e) * across * wide + out.getComponent(e) * along * len * lift);
+    for (const c of [p(0, -1), p(0, 1), p(1, 0)]) {
+      pos.push(...c);
+      nor.push(out.x, out.y * 0.8 + 0.2, out.z);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  return g;
+}
+
 /** A clump of leaves: a round solid with every corner pushed in or out, lit as a ball. */
 function leaves(seed: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 1);
