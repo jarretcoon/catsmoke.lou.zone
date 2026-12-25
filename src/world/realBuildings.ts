@@ -223,6 +223,9 @@ export interface Group {
   top: number;
 }
 
+/** A car park whose top deck is open to the sky: garageTops.ts lays it. */
+export const isOpenDeck = (g: Group): boolean => g.resort.style === 'garage' && !g.parts.length;
+
 export interface Plan {
   groups: Group[];
   /** Outlines left to buildingGen's archetypes. */
@@ -411,6 +414,13 @@ export function addBlock(parts: Parts, key: string, cx: number, y0: number, cz: 
   const ring = outward([[cx - w / 2, cz - d / 2], [cx + w / 2, cz - d / 2], [cx + w / 2, cz + d / 2], [cx - w / 2, cz + d / 2]]);
   addBand(parts, key, ring, y0, y0 + h, col);
   addFlat(part(parts, key), ring, [], y0 + h, col, () => [0, 0]);
+}
+
+/** A block on any outline (local metres), with its lid. */
+export function ringBlock(parts: Parts, key: string, ring: Ring, y0: number, h: number, col: Col): void {
+  const o = outward(ring);
+  addBand(parts, key, o, y0, y0 + h, col);
+  addFlat(part(parts, key), o, [], y0 + h, col, () => [0, 0]);
 }
 
 /** Crenels: a merlon every 4 m of wall. */
@@ -845,7 +855,7 @@ function addBox(out: Built, g: Group, origin: [number, number]): void {
       addBand(out.parts, 'trim', outward(o.map((q): [number, number] => [c[0] + (q[0] - c[0]) * 1.012, c[1] + (q[1] - c[1]) * 1.012])), r.band.y, r.band.y + r.band.h, lin(r.band.color));
     }
     addFlat(part(out.parts, 'deck'), o, holes, s.y1, lin(deckColor(r.roof, s.id)), () => [0, 0]);
-    for (const q of rooftopPlant(o, holes, s.id)) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
+    if (!isOpenDeck(g)) for (const q of rooftopPlant(o, holes, s.id)) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
     if (s.y0 < 2) out.footprints.push({ poly: { o, h: holes }, top: s.y1 });
     const spire = r.spires?.[s.id];
     if (spire !== undefined) {

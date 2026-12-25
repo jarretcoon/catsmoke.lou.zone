@@ -27,6 +27,8 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { YARD_TILE_M, apronTexture, deckColor, deckTexture, laidWithPicture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { paveStrip, reachesStrip } from './stripPaving.ts';
 import { desertLeaves } from './desertLeaves.ts';
+import { garageTops } from './garageTops.ts';
+import { plantLotCars } from './s2LotCars.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -253,6 +255,13 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, shopFront));
   yield 'names';
 
+  const low = d.plan.groups.filter((g) => {
+    const [cx, cz] = centroid(g.area.polys[0].o);
+    return g.top < TALL_M && inTile(cx, cz);
+  });
+  const upstairs = garageTops(parts, low, origin);
+  yield 'garage decks';
+
   layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
   const deck = b.res.material(new THREE.MeshStandardMaterial({ map: deckTexture(b.res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
@@ -273,13 +282,10 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
   yield 'building colliders';
 
-  const low = d.plan.groups.filter((g) => {
-    const [cx, cz] = centroid(g.area.polys[0].o);
-    return g.top < TALL_M && inTile(cx, cz);
-  });
   const built = build(low, origin);
   place(b, built, false);
   solid(b, built.footprints);
+  plantLotCars(b, upstairs);
   yield 'resorts';
 
   // shop fronts on the walls that face the Boulevard, the towers' podiums included
