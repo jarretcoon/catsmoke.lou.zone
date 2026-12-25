@@ -4,6 +4,7 @@
 //
 // `?district=stripRoads` registers S1 as well, so the drive up the Boulevard from the Welcome sign has road all the way.
 import * as THREE from 'three';
+import { openFloor } from '../world/airportTunnel.ts';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -152,7 +153,8 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), { kind: 'dirt' });
-  b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
+  const bed = b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, sand, -0.08);
+  openFloor(bed.geometry as THREE.PlaneGeometry, cx, cz); // (nothing but over the airport tunnel's ramps)
   yield 'roads';
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));

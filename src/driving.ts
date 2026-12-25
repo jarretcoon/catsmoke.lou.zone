@@ -83,7 +83,7 @@ export class PlayerDriving {
 
   /** Highest drivable surface under (x, z) that the car can climb onto from height y. */
   private groundAt(x: number, z: number, y: number, colliders: readonly PlatformBox[]): number {
-    const bare = playerGround(); // the real ground under `?terrain=`, flat 0 otherwise
+    const bare = playerGround(x, z); // the real ground under `?terrain=`, the airport tunnel's floor, flat 0 otherwise
     let g = bare ? bare(x, z) : 0;
     for (const b of colliders) {
       if (b.isWall || b.topY > y + (b.ramp ? RAMP_UP : STEP_UP) || b.topY <= g) continue;

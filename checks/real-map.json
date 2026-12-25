@@ -1225,6 +1225,23 @@
       "dead": 0,
       "vertices": 114902
     },
+    "inside-california": {
+      "shops": 2,
+      "games": 14,
+      "seats": 0,
+      "stools": 38,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 79,
+      "dead": 0,
+      "vertices": 47202
+    },
     "inside-casino-royale": {
       "shops": 6,
       "games": 18,
@@ -1309,6 +1326,40 @@
       "usable": 78,
       "dead": 0,
       "vertices": 112718
+    },
+    "inside-downtown-grand": {
+      "shops": 1,
+      "games": 15,
+      "seats": 0,
+      "stools": 42,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 85,
+      "dead": 0,
+      "vertices": 65768
+    },
+    "inside-el-cortez": {
+      "shops": 1,
+      "games": 14,
+      "seats": 0,
+      "stools": 33,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 79,
+      "dead": 0,
+      "vertices": 45867
     },
     "inside-encore": {
       "shops": 7,
@@ -1700,6 +1751,23 @@
       "usable": 1069,
       "dead": 0,
       "vertices": 623571
+    },
+    "inside-main-street": {
+      "shops": 1,
+      "games": 14,
+      "seats": 0,
+      "stools": 34,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 77,
+      "dead": 0,
+      "vertices": 69143
     },
     "inside-mandalay": {
       "shops": 16,

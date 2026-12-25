@@ -1,6 +1,7 @@
 // buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
+import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
 import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
@@ -200,7 +201,7 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     for (const m of out.meshes.values()) if (m.entity === id && (m.material.startsWith('road/') || m.material === 'ballast')) out.collide(id, m.material, 1);
     addSupports(out, id, piece, hs, lo, hi, s);
     addEdgeWalls(out, id, rows, segSpec, hs, prim, 'parapet', lo, hi);
-  } else if (prim === 'P1') {
+  } else if (prim === 'P1' && !w.tags[SUNK_TAG]) {
     addEdgeWalls(out, id, rows, segSpec, hs, prim, 'barrier', lo, hi);
   } else if (prim === 'P13') {
     out.collide(id, 'wall', 0);
