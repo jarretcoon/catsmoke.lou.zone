@@ -154,6 +154,14 @@ const DECK: Picture = {
   },
 };
 
+const aprons: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
+/** The slabs' picture, one to a district. */
+export function apronTexture(res: ResourceScope): THREE.CanvasTexture {
+  let t = aprons.get(res);
+  if (!t) aprons.set(res, (t = picture(res, APRON)));
+  return t;
+}
+
 let decks: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
 /** The roof picture, one to a district. */
 export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
@@ -308,7 +316,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const meshes = [
-    flatMesh(flat, 'apron', res, cover(res, picture(res, APRON)), APRON_TILE_M, origin, 1.5),
+    flatMesh(flat, 'apron', res, cover(res, apronTexture(res)), APRON_TILE_M, origin, 1.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);

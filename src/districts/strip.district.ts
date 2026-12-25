@@ -24,7 +24,8 @@ import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
+import { paveStrip, reachesStrip } from '../world/stripPaving.ts';
+import { YARD_TILE_M, apronTexture, deckColor, deckTexture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -195,7 +196,9 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
-  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }))), 0, GROUND_NIGHT), -0.035);
+  const yard = lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }));
+  if (reachesStrip(floor)) paveStrip(yard, apronTexture(b.res)); // slabs along the Boulevard
+  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(yard), 0, GROUND_NIGHT), -0.035);
   b.zone(b.def.id === 'strip-unlv' ? 'University of Nevada, Las Vegas' : EAST_IDS.has(b.def.id) ? 'Paradise Road' : b.def.id === 'strip-sw2' ? 'Russell Road' : WEST_IDS.has(b.def.id) ? 'Sunset Road' : 'Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 
