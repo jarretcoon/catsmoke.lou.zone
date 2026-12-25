@@ -83,6 +83,8 @@ const PINES = [0x49683a, 0x3d5c36, 0x587544].map((c) => new THREE.Color(c));
 const LEAVES = [0x7c9c4c, 0x8dab58, 0x6b8d46].map((c) => new THREE.Color(c));
 const BARK = new THREE.Color(0x6b5238);
 const PINE_BARK = new THREE.Color(0x5a4632);
+const PALMS = [0x5f7d3f, 0x6b8a48, 0x557239].map((c) => new THREE.Color(c));
+const PALM_BARK = new THREE.Color(0x7d6547);
 
 type V = readonly [number, number, number];
 
@@ -190,6 +192,35 @@ export class Foliage {
         const p = (q: number, w: number): V => [m[0] + u[0] * q + v[0] * w, m[1] + u[1] * q + v[1] * w, m[2] + u[2] * q + v[2] * w];
         this.card([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], [head[0], head[1] - size * 0.4, head[2]], CLUMP, c, [0.92, 0.92]);
       }
+    }
+  }
+
+  /** A date palm, `h` metres to the foot of its crown: a stout trunk and long fronds, the young ones standing and the old ones hanging. About 120 corners. */
+  palm(x: number, y: number, z: number, h: number, seed: number): void {
+    const r = run(seed + 0.25);
+    const c = PALMS[Math.floor(r() * 3)];
+    const top: V = [x + (r() - 0.5) * h * 0.06, y + h, z + (r() - 0.5) * h * 0.06];
+    this.limb([x, y - 0.3, z], top, 0.34, 0.24, PALM_BARK);
+    const turn = r() * 6.28;
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const a = turn + i * 2.39996;
+      const rise = 1.25 - (i / n) * 1.75 + (r() - 0.5) * 0.2;
+      const len = 3.1 + r() * 0.7;
+      const wide = len * 0.17;
+      const [ca, sa] = [Math.cos(a), Math.sin(a)];
+      const first = this.corners;
+      let [out, up] = [0.12, 0.1];
+      for (let k = 0; k < 3; k++) {
+        if (k) {
+          const bend = rise - k * 0.62;
+          out += Math.cos(bend) * len * 0.5;
+          up += Math.sin(bend) * len * 0.5;
+        }
+        const u = BOUGH[0] + (BOUGH[1] - BOUGH[0]) * (k / 2);
+        for (const e of [-1, 1]) this.vertex([top[0] + ca * out - sa * e * wide, top[1] + up, top[2] + sa * out + ca * e * wide], [ca * 0.5, 1, sa * 0.5], u, e < 0 ? 0.004 : 0.996, c, 0.7 + k * 0.2);
+      }
+      for (const k of [first, first + 2]) this.idx.push(k, k + 2, k + 3, k, k + 3, k + 1, k + 3, k + 2, k, k + 1, k + 3, k);
     }
   }
 
