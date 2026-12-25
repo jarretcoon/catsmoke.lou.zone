@@ -98,9 +98,11 @@ console.log(Object.entries(data).slice(2).map(([k, v]) => `${k} ${v.length}`).jo
 // water the map does not have, and the ways over it.
 const tenth = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10) / 10, Math.round(z * 10) / 10]);
 const NAMES = { swimming_pool: 'pool', hot_tub: 'hot tub', water: 'pond' };
+// what the map leaves without a name and everybody has one for
+const CALLED = { 'way/115776193': 'Grand Canal', 'way/180831029': 'Grand Canal' };
 const bodies = areas
   .filter((a) => a.k === 'water')
-  .flatMap((a) => a.polys.map((p) => ({ id: a.id, n: a.tags.name ?? NAMES[a.cls] ?? 'water', r: tenth(p.o), ...(p.h.length ? { h: p.h.map(tenth) } : {}) })));
+  .flatMap((a) => a.polys.map((p) => ({ id: a.id, n: a.tags.name ?? CALLED[a.id] ?? NAMES[a.cls] ?? 'water', r: tenth(p.o), ...(p.h.length ? { h: p.h.map(tenth) } : {}) })));
 bodies.push(
   // New York-New York's harbour, beside the Brooklyn Bridge walk (src/districts/heroNynyStreet.ts)
   { id: 'hand/nyny-harbour', n: 'New York harbour', r: [-56.5, 1334, -51.9, 1334, -60, 1410, -64.6, 1410] },
@@ -134,6 +136,8 @@ cross.push(
   // the footbridge over the Venetian's south canal, and its lobby, whose floor lies over the end of that canal (insideVenetian.district.ts)
   [186.9, -768, 186.9, -782, 2.8, 0.2],
   [204.2, -766, 204.2, -782, 10.8, -2],
+  // the landing the gondolas leave from (heroVenetianGondolas.ts)
+  [153.2, -818, 156.95, -818, 2.6, 0.5],
   // the wooden bridge over Treasure Island's cove (insideTi.district.ts)
   [177.3, -1067.5, 223.8, -1067.5, 2.1, 0.2],
   // the Palazzo's casino, under the pools on its roof (insidePalazzo.district.ts)

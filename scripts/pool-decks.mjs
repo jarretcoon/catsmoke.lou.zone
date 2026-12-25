@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const POOLS = path.join(ROOT, 'data', 'street', 'pools.json');
 export const POOLS_BLOCKED = path.join(ROOT, 'data', 'street', 'pools-blocked.json');
 /** Water nobody swims in. */
-const NOT_A_POOL = /pond|lagoon|fountain|harbour|lake|river|hot tub|moon/i;
+const NOT_A_POOL = /pond|canal|lagoon|fountain|harbour|lake|river|hot tub|moon/i;
 /** The stretch of the map whose ground is drawn, and how far from the Boulevard a pool can be. */
 const Z = [-3700, 3600];
 const FAR_M = 700;

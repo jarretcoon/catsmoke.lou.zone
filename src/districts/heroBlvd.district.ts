@@ -22,6 +22,7 @@ import { clearing } from './laneClear.ts';
 import { local, raiseDistrict, soffit, within } from './rowKit.ts';
 import type { Ring } from './rowGeo.ts';
 import { sitters } from './sitters.ts';
+import { standers } from './standers.ts';
 
 const X = (wx: number) => wx - ORIGIN.x;
 const Z = (wz: number) => wz - ORIGIN.z;
@@ -619,7 +620,7 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   lid(b, local(pav, ORIGIN), DECK + 4.9, roof);
   b.collider(X(16.4), X(36.6), Z(990.6), Z(1000.6), DECK, DECK + 5.1, true);
 
-  // the lone block with the lift machinery in it, the bar with its shutter down, a small stage
+  // the lone block with the lift machinery in it, the bar, a small stage
   const box = (m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => mg.box(m, X((x0 + x1) / 2), (y0 + y1) / 2, Z((z0 + z1) / 2), x1 - x0, y1 - y0, z1 - z0, 0, true);
   box(mat.grey, 17, 30, DECK, DECK + 3.6, 1034, 1044);
   box(mat.concrete, 16.8, 30.2, DECK + 3.6, DECK + 3.9, 1033.8, 1044.2);
@@ -630,11 +631,37 @@ function* roofTop(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   box(mat.concrete, 45.2, 46.4, DECK, DECK + 1.1, 1006, 1014);
   box(mat.wood, 45, 46.5, DECK + 1.1, DECK + 1.2, 1005.8, 1014.2);
-  box(mat.dark, 45.6, 47.4, DECK + 1.2, DECK + 3, 1006, 1014); // the shutter
+  // its back wall and its two ends, three lit shelves of bottles, the taps, the glasses; whoever pours stands between
+  box(mat.black, 47.3, 47.5, DECK, DECK + 3, 1006, 1014);
+  for (const z of [1006.05, 1013.95]) box(mat.black, 46.4, 47.4, DECK, DECK + 3, z - 0.06, z + 0.06);
+  box(mat.wood, 46.95, 47.3, DECK, DECK + 0.95, 1006.2, 1013.8);
+  for (const y of [0.98, 1.5, 2.02]) {
+    box(mat.wood, 47, 47.3, DECK + y - 0.04, DECK + y, 1006.4, 1013.6);
+    box(mat.amber, 47.26, 47.3, DECK + y + 0.02, DECK + y + 0.4, 1006.4, 1013.6);
+    for (let i = 0; i < 24; i++) {
+      const m = [mat.blue, mat.white, mat.red, mat.cactus, mat.amber, mat.gold][(i * 7 + Math.round(y * 10)) % 6];
+      const [bx, bz] = [X(47.13), Z(1006.65 + i * 0.293)];
+      mg.at(m, new THREE.CylinderGeometry(0.036, 0.04, 0.22, 7), bx, DECK + y + 0.11, bz);
+      mg.at(m, new THREE.CylinderGeometry(0.014, 0.022, 0.11, 6), bx, DECK + y + 0.27, bz);
+    }
+  }
+  for (const z of [1007.4, 1012.6]) {
+    box(mat.steel, 45.95, 46.05, DECK + 1.2, DECK + 1.56, z - 0.03, z + 0.03);
+    box(mat.steel, 45.94, 46.06, DECK + 1.5, DECK + 1.6, z - 0.42, z + 0.42);
+    for (let i = 0; i < 4; i++) box([mat.red, mat.gold, mat.blue, mat.black][i], 45.9, 45.95, DECK + 1.56, DECK + 1.76, z - 0.33 + i * 0.22 - 0.02, z - 0.33 + i * 0.22 + 0.02);
+  }
+  for (let i = 0; i < 9; i++) mg.at(mat.glass, new THREE.CylinderGeometry(0.045, 0.034, 0.15, 8), X(46.2 + (i % 3) * 0.1), DECK + 1.275, Z(1009.7 + Math.floor(i / 3) * 0.11));
+  for (const z of [1006.6, 1008.2, 1010, 1011.8, 1013.4]) {
+    mg.at(mat.steel, new THREE.CylinderGeometry(0.035, 0.05, 0.76, 6), X(44.55), DECK + 0.38, Z(z));
+    mg.at(mat.steel, new THREE.CylinderGeometry(0.21, 0.22, 0.03, 12), X(44.55), DECK + 0.02, Z(z));
+    mg.at(mat.white, new THREE.CylinderGeometry(0.2, 0.18, 0.08, 12), X(44.55), DECK + 0.78, Z(z));
+    b.collider(X(44.38), X(44.72), Z(z - 0.17), Z(z + 0.17), DECK, DECK + 0.8, false);
+  }
+  standers(b, 'bar', [{ x: X(46.68), y: DECK, z: Z(1008.6), yaw: -Math.PI / 2, pose: 'hold' }, { x: X(46.68), y: DECK, z: Z(1011.6), yaw: -Math.PI / 2 + 0.4, pose: 'free' }, { x: X(43.95), y: DECK, z: Z(1007.4), yaw: Math.PI / 2 - 0.3, pose: 'sip' }, { x: X(43.8), y: DECK, z: Z(1012.7), yaw: Math.PI / 2 + 0.3, pose: 'talk' }]);
+  b.shopSpots.push({ kind: 'bar', position: b.toWorld(X(43.9), DECK, Z(1008.4), new THREE.Vector3()), end: b.toWorld(X(43.9), DECK, Z(1011.6), new THREE.Vector3()), radius: 1.8, label: 'BLVD Rooftop Bar' });
   box(mat.dark, 44.8, 47.6, DECK + 3, DECK + 3.2, 1005.6, 1014.4);
   b.collider(X(45), X(47.6), Z(1005.8), Z(1014.2), DECK, DECK + 3.2, true);
   signs.up(X(44.75), Z(1008), X(44.75), Z(1012), DECK + 3.25, DECK + 4.85, art.spot.bar);
-  prints.up(X(45.56), Z(1009.4), X(45.56), Z(1010.6), DECK + 1.7, DECK + 2.25, art.spot.closed);
   box(mat.black, 24, 30, DECK, DECK + 0.6, 1004, 1012);
   b.collider(X(24), X(30), Z(1004), Z(1012), DECK, DECK + 0.6, false);
   for (const z of [1004.3, 1011.7]) box(mat.steel, 28.9, 29.2, DECK + 0.6, DECK + 4.8, z - 0.15, z + 0.15);
