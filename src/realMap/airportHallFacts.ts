@@ -1,5 +1,5 @@
 // Where Terminal 1's baggage claim is on the true-size map, and its door in the curb front. Pure numbers: the room (src/districts/airportBaggage.ts), the row that
-// cuts it out of the terminal (src/gameplay/insides.ts) and the tests read them.
+// cuts it out of the terminal (src/gameplay/insides.ts) and the tests read them. Here and not in src/districts/: streets.ts is in the old map's first load.
 
 /** The middle of the hall, world metres. The hall's own numbers are metres from here. */
 export const BAGGAGE_AT = [2148, 3348] as const;

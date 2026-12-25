@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAGGAGE_DOOR as DOOR, BAGGAGE_HALL as HALL, FLIGHT_GATE, baggageWall } from './airportHallFacts.ts';
+import { BAGGAGE_DOOR as DOOR, BAGGAGE_HALL as HALL, FLIGHT_GATE, baggageWall } from '../realMap/airportHallFacts.ts';
 import { viewer, type WorldBuilder } from '../world/builder';
 import { GUEST_SHIRTS, Kit, buildSlots, glassMat, glowMat, peopleInGroups, ropeLine, slotBankSpots, usableDoor, vcMat, type GateBox, type PeopleLists, type SlotPlacement } from '../world/interiorKit';
 import { Fitout } from '../world/newFloorKit';
