@@ -1,5 +1,5 @@
-// The planting at the resort fronts, built from the plan's quadruples. Palms and the Italian cypress are the game's own (world/props.ts), street
-// trees are the Strip's (s1Trees.ts), pines are foliage.ts; flower planters and clipped hedges are here. Everything that stands is solid.
+// The planting at the resort fronts, built from the plan's quadruples. Palms are the game's own (world/props.ts), street
+// trees are the Strip's (s1Trees.ts), pines are foliage.ts; flower planters, clipped hedges and the Italian cypresses are here. Everything that stands is solid.
 import { underRail } from '../realMap/railLines.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -7,8 +7,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
 import { blooms, type Mound } from '../world/flowerBed.ts';
 import { grove, type GroveTree } from './groves.ts';
-import { leafBlob, leafCoat } from './leafBlob.ts';
-import { cypressTree, palmPieces } from '../world/props.ts';
+import { cypressBody, cypressRadius, cypressTaper, leafBlob, leafCoat } from './leafBlob.ts';
+import { palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
 import { plantTrees } from './s1Trees.ts';
 import type { Tree } from './s1TreeSelect.ts';
@@ -29,6 +29,7 @@ const BATCH = 90;
 
 /** The two greens of hedges and shrubs. */
 const GREENS = [0x679c4a, 0x80ae58] as const;
+const CYPRESS_GREEN = 0x3f7340;
 /** How near, in metres, a clump shows single leaves, and how many clumps at most do. */
 const LEAFY_M = 34;
 const LEAFY = 150;
@@ -37,6 +38,8 @@ interface Mats {
   /** Every clump that is planted: those beside the viewer get their leaves (leafCoat). */
   clumps: GroveTree[];
   hedge: THREE.Material[];
+  cypress: THREE.Material;
+  bark: THREE.Material;
   kerb: THREE.Material;
   soil: THREE.Material;
   bloom: THREE.Material;
@@ -68,6 +71,8 @@ function materials(b: DistrictBuilder): Mats {
     // smooth-lit, unlike the rest: these are the leaf clumps of hedges and shrubs
     clumps: [],
     hedge: GREENS.map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
+    cypress: b.res.material(new THREE.MeshStandardMaterial({ color: CYPRESS_GREEN, map: leaves, roughness: 1 })),
+    bark: std(0x5b4632),
     kerb: std(0xcbbca6, 0.8),
     soil: std(0x3a2c20),
     bloom: b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })),
@@ -169,7 +174,20 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
       } else if (kind === LEAF) {
         trees.push({ x, z, palm: false, h: size, seed });
       } else if (kind === CYPRESS) {
-        for (const c of cypressTree(size).children as THREE.Mesh[]) mg.add(c.geometry.clone().translate(x, 0, z), c.material as THREE.Material, true);
+        const foot = 0.55;
+        const tall = size - foot;
+        // (the picture repeats 3 by 2 to one of its own: the body's runs in metres)
+        const body = cypressBody(tall, seed);
+        const uv = body.getAttribute('uv');
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 3, uv.getY(i) / 2);
+        mg.add(body.rotateY(seed).translate(x, foot, z), m.cypress, true);
+        mg.add(new THREE.CylinderGeometry(0.1, 0.15, foot + 0.3, 6).translate(x, (foot + 0.3) / 2, z), m.bark);
+        // its sprays, as far up as is ever seen from close by
+        const step = 0.95;
+        for (let y = 0.5, i = 0; y < Math.min(tall - 0.5, 5.4); y += step, i++) {
+          const r = cypressRadius(tall) * cypressTaper(y / tall) * 1.02;
+          m.clumps.push({ kind: i % 2, x, y: foot + y, z, yaw: seed + i * 1.7, near: [r, step * 0.78, r], far: [r, step * 0.78, r], tint: 0x5d9657 });
+        }
         trunk(0.55, size);
       } else if (kind === PINE) {
         pines.pine(x, 0, z, size, seed);

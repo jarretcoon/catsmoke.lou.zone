@@ -48,6 +48,29 @@ export const inward = (r: readonly Pt[]): Pt[] =>
     return [-(c[1] - a[1]) / d, (c[0] - a[0]) / d];
   });
 
+/** The same ways in, shorter where an outline turns too sharply (or is too narrow) for a strip `deep` metres wide: there it draws in instead of folding over itself. */
+export function eased(r: readonly Pt[], ways: readonly Pt[], deep: number): Pt[] {
+  const near = ([x, z]: Pt): number => {
+    let m = Infinity;
+    for (let i = 0; i < r.length; i++) {
+      const [a, c] = [r[i], r[(i + 1) % r.length]];
+      const [dx, dz] = [c[0] - a[0], c[1] - a[1]];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+      m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+    }
+    return m;
+  };
+  const room = r.map((p, i) => {
+    let d = deep;
+    while (d > 0.3 && near([p[0] + ways[i][0] * d, p[1] + ways[i][1] * d]) < d * 0.9) d -= 0.1;
+    return d / deep;
+  });
+  return ways.map(([x, z], i) => {
+    const k = Math.min(room[i], (room[(i + 1) % r.length] + room[(i + r.length - 1) % r.length]) / 2 + 0.1);
+    return [x * k, z * k];
+  });
+}
+
 /** A strip with the same cut all along: `cut` is its section, metres in from the line and up. Its picture runs in metres over `tile`. */
 export function strip(line: readonly Pt[], ways: readonly Pt[], cut: readonly Pt[], y: number, tile: number, rough: () => number): THREE.BufferGeometry {
   const pos: number[] = [];

@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { Kit } from '../world/interiorKit.ts';
 import * as R from '../world/realScale.ts';
 import { addWater } from '../world/waterSurface.ts';
-import { areaOf, even, gardenLooks, inward, strip } from './gardenKit.ts';
+import { areaOf, eased, even, gardenLooks, inward, strip } from './gardenKit.ts';
 import { cypressShape, floodlit } from './heroCaesarsKit.ts';
 import { Pile, canvasTexture, footprintColliders, glowing, solid, throughHaze, type Pt } from './heroNynyKit.ts';
 import { clearing, lanes } from './laneClear.ts';
@@ -498,6 +498,8 @@ function* beds(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     const ways = inward(line);
     const loop = [...line, line[0]];
     const all = [...ways, ways[0]];
+    const soft = eased(line, ways, 2.12);
+    const green = [...soft, soft[0]];
     walls.push(strip(loop, all, WALL, y0, 1, () => 0));
     const flat = new THREE.ShapeGeometry(new THREE.Shape(line.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-PI / 2).translate(0, y0 + EARTH, 0);
     const p = flat.getAttribute('position');
@@ -505,12 +507,12 @@ function* beds(b: DistrictBuilder, y0: number): Generator<string, void, void> {
     for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 3.2, p.getZ(i) / 3.2);
     lawns.push(flat);
     footprintColliders(b, line, y0, y0 + EARTH + 0.1);
-    blooms.push(strip(loop, all, FLOWERS, y0, 1.5, () => (rand() - 0.5) * 0.12));
+    blooms.push(strip(loop, green, FLOWERS, y0, 1.5, () => (rand() - 0.5) * 0.12));
     if (Math.abs(areaOf(raw)) > 60) {
-      hedges.push(strip(loop, all, HEDGE, y0, 1.6, () => (rand() - 0.5) * 0.08));
+      hedges.push(strip(loop, green, HEDGE, y0, 1.6, () => (rand() - 0.5) * 0.08));
       // (what stops you is the hedge's middle)
       for (let i = 0; i < line.length; i += 2) {
-        const [p0, p1] = [i, (i + 2) % line.length].map((j) => [line[j][0] + ways[j][0] * 1.7, line[j][1] + ways[j][1] * 1.7]);
+        const [p0, p1] = [i, (i + 2) % line.length].map((j) => [line[j][0] + soft[j][0] * 1.7, line[j][1] + soft[j][1] * 1.7]);
         b.collider(Math.min(p0[0], p1[0]) - 0.24, Math.max(p0[0], p1[0]) + 0.24, Math.min(p0[1], p1[1]) - 0.24, Math.max(p0[1], p1[1]) + 0.24, y0 + EARTH, y0 + EARTH + 0.62);
       }
     }
