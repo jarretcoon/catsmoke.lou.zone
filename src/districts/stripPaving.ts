@@ -3,7 +3,7 @@
 // PAVED_M from the middle of the Boulevard the floor of a tile (strip.district.ts) shows slabs instead, and past it the yard again.
 import * as THREE from 'three';
 import kerbs from '../../data/street/boulevard.json' with { type: 'json' };
-import { APRON_TILE_M, YARD_TILE_M } from './stripGround.ts';
+import { APRON_TILE_M, YARD_TILE_M } from '../world/stripGround.ts';
 
 /** Metres from the middle of the Boulevard: slabs right up to the first, none past the second. */
 export const PAVED_M = [95, 140] as const;
