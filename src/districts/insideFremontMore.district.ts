@@ -1,7 +1,7 @@
 // The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
 // by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
 import * as THREE from 'three';
-import { CIRCA, FOUR_QUEENS, THE_D } from '../gameplay/insides.ts';
+import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -381,7 +381,83 @@ function theD(b: WorldBuilder): void {
   });
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD]];
+// ---------------------------------------------------------------- Fremont: the carpet of broken shards, the wooden race and sports book, and the food hall
+const FREMONT_PLAN: Plan = { id: 'fremont-casino', name: 'Fremont', hw: 15, hd: 12, H: 6, side: 'south', at: -10.5, outer: 17.6 };
+
+function shards(): THREE.CanvasTexture {
+  return picture(512, 512, (g) => {
+    const R = dice(77);
+    g.fillStyle = '#3a2440';
+    g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 260; i++) {
+      const [x, y, a, long] = [R() * 512, R() * 512, (Math.floor(R() * 4) * Math.PI) / 4 + 0.3, 26 + R() * 60];
+      g.fillStyle = ['#d8402a', '#e8862c', '#8a8694', '#6a2a6a', '#b0283c', '#c8c0c8'][Math.floor(R() * 6)];
+      for (const dx of [-512, 0, 512]) for (const dy of [-512, 0, 512]) {
+        g.beginPath();
+        g.moveTo(x + dx, y + dy);
+        g.lineTo(x + dx + Math.cos(a) * long, y + dy + Math.sin(a) * long);
+        g.lineTo(x + dx + Math.cos(a + 0.35) * long * 0.7, y + dy + Math.sin(a + 0.35) * long * 0.7);
+        g.fill();
+      }
+    }
+  });
+}
+
+function fremontCasino(b: WorldBuilder): void {
+  const p = FREMONT_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#3a2440', '#d8402a', '#e8862c'], carpetMap: { map: shards(), metres: 4 }, wall: 0x8a6a4a, ceiling: 0xf0ece4, ceilingGlow: 0x4a3a6a, light: 0xe8d8ff, felt: 0x1a4a8a,
+    slots: { accent: '#b080ff', topper: 0x9a60ff, rows: [-1, 1].map((s) => ({ x: s * 0.36 - 1, z: 1, count: 6, along: 'z' as const, facing: (s * Math.PI) / 2 })) },
+    tables: [
+      { game: 'blackjack', x: -9.5, z: 5, label: 'Fremont Blackjack' },
+      { game: 'roulette', x: 7, z: 5.5, label: 'Fremont Roulette' },
+      { game: 'craps', x: 8, z: 0, label: 'Fremont Craps' },
+    ],
+    tourists: [{ pts: [[-11.5, -5.5], [11.5, -5.5], [11.5, 8.5], [-11.5, 8.5]], prop: 'bag' }],
+    interior: { ceilingY: 4.6, ceil: 0xe8e2da, trim: 0xb8b0c0, cove: 0x9a6aff, wainscot: 0x4a2c18, upperWall: 0x8a6a4a, columnWrap: 0x4a2c18, seat: 0x5a3418, columns: false, chandeliers: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'sportsbook', side: 'west', u: -3, w: 9 }, { kind: 'bar', side: 'east', u: -1, w: 10 }], keepOut: [[-4, 14, -12, -6.5], [-14, -7, 8, 12]] },
+  }, { wall: 0x8a6a4a, ceiling: 0xf0ece4, carpet: ['#3a2440', '#d8402a', '#e8862c'], bg: '#1a0c2a', fg: '#ff8a5a', sub: 'hotel and casino' });
+  // the food hall at the back: a checked floor, a long counter under white globe lamps, its red name on the wall
+  const check = picture(128, 128, (g) => {
+    g.fillStyle = '#e8e4da';
+    g.fillRect(0, 0, 128, 128);
+    g.fillStyle = '#4a4648';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(64, 64);
+    g.lineTo(0, 128);
+    g.moveTo(128, 0);
+    g.lineTo(64, 64);
+    g.lineTo(128, 128);
+    g.fill();
+  });
+  check.repeat.set(12, 4);
+  const tiles = mesh(new THREE.PlaneGeometry(18, 5.2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: check, roughness: 0.4 }), 5, 0.045, -hd + 2.9);
+  b.add(tiles);
+  b.box(5, 0, -hd + 2.6, 11, 1.05, 0.9, mat(0x6a4224, 0.55, 0.05), true);
+  b.box(5, 1.05, -hd + 2.6, 11.3, 0.08, 1.1, mat(0xe8e4dc, 0.25, 0.2), false);
+  for (let x = 0; x <= 10; x += 2) {
+    b.box(x, 3.5, -hd + 3.1, 0.03, 1.1, 0.03, mat(0x14141a, 0.5, 0.5), false);
+    b.add(mesh(new THREE.SphereGeometry(0.3, 14, 10), basic(0xfff8ea), x, 3.3, -hd + 3.1));
+  }
+  panel(b, 5, 3.9, -hd + 0.55, 6, 1.3, 0, 90, (g, W, H) => {
+    g.fillStyle = '#14100e';
+    g.fillRect(0, 0, W, H);
+    g.shadowColor = '#ff3a2a';
+    g.shadowBlur = 16;
+    write(g, 'Food Hall', W / 2, H * 0.54, H * 0.74, '#ff4a34', W - 30, `italic 700 ${H * 0.74}px Georgia, serif`);
+  });
+  for (const [x, items] of [[1, ['HOT DOGS', 'FOOTLONG  $9', 'CHILI DOG  $8']], [5, ['CHICKEN', 'TENDERS  $11', 'WINGS  $12']], [9, ['SHAKES', 'VANILLA  $7', 'CHOCOLATE  $7']]] as const) {
+    panel(b, x, 2.35, -hd + 0.55, 3.2, 1.4, 0, 90, (g, W, H) => {
+      g.fillStyle = '#1c1c20';
+      g.fillRect(0, 0, W, H);
+      items.forEach((t, i) => write(g, t, W / 2, H * (0.22 + i * 0.3), H * (i ? 0.17 : 0.22), i ? '#f4f0e4' : '#ffc84a', W - 20));
+    });
+  }
+  b.shopSpots.push({ kind: 'store', catalog: 'fse-grill', position: new THREE.Vector3(5, 0, -hd + 3.9), radius: 2.6, label: 'Fremont Food Hall', hint: 'hot dogs at any hour' });
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino]];
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
