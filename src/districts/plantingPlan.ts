@@ -1,5 +1,6 @@
 // Planting at the resort fronts: what stands where, in world metres (FRAMES.md: x east, z south). Placed by hand from photos of each front and
 // filtered against the map data (© OpenStreetMap contributors, ODbL; data/osm/NOTICE.md): nothing stands in a building, a road or water.
+import { TREES as PARK_TREES } from './containerParkPlan.ts';
 import { DOWNTOWN_TREES } from './downtownTrees.ts';
 
 /** 0 fan palm, 1 date palm, 2 street tree, 3 Italian cypress, 4 pine, 5 flower planter, 6 hedge, 7 shrubs. */
@@ -479,4 +480,5 @@ export const PLANTING: ReadonlyArray<readonly [string, readonly number[]]> = [
     5, 1304.9, -3014.7, -0.488, 5, 1292.2, -2990.9, -0.488, 5, 1279.5, -2967.1, -0.501, 5, 1253.8, -2919.6, -0.492, 1, 1277.8, -2965.6, 10,
   ]],
   ...DOWNTOWN_TREES,
+  ['container-park', PARK_TREES],
 ];

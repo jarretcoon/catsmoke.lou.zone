@@ -203,4 +203,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1421481079', 'way/1421481101',
   // the Thomas & Mack Center and the Cox Pavilion (heroArena)
   'way/27146787', 'way/27146829',
+  // Downtown Container Park: its shops, its dome and the roof by the gate (heroContainerPark)
+  'way/1380168248', 'way/1380168249', 'way/1380168250', 'way/1380168251', 'way/397861232', 'way/397861233',
+  'way/397861234', 'way/397861235', 'way/397861236', 'way/397861237', 'way/397861238', 'way/397861239',
+  'way/397861240', 'way/397861241', 'way/397861242', 'way/397861243', 'way/397861244', 'way/397861245',
+  'way/397861247', 'way/397861249', 'way/397861250', 'way/479815108', 'way/479815110',
 ]);
