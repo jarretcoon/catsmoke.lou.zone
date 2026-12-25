@@ -11,7 +11,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
-import { addHouse, addTrim } from './buildingTrim.ts';
+import { addHouse, addTrim, inset } from './buildingTrim.ts';
 import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
@@ -71,6 +71,8 @@ export interface Look {
   name: string;
   facade: FacadeKind;
   height: number;
+  /** Where its floor hangs above the street (a bridge between two garages, a storey on columns): the walls start there and people go under. */
+  base?: number;
   heightFrom: 'height' | 'levels' | 'estimate';
   wall: number;
   roof: number;
@@ -367,6 +369,34 @@ export interface BuildingStats {
   skippedParts: number;
 }
 
+/** How high a building's floor hangs, 0 for one that stands on the ground. Less than Lou can walk under is a plinth, not a gap. */
+export const hangs = (look: Look): number => (!look.canopy && !look.gable && !look.hallmark && look.base && look.base >= 2.2 && look.base < look.height - 1 ? look.base : 0);
+
+/** The underside of a building that hangs, and columns under one that is more than a bridge. */
+function hang(parts: Parts, o: Ring, holes: Ring[], y: number, area: number, noPost: (x: number, z: number) => boolean): [number, number][] {
+  const soffit = part(parts, 'roof');
+  const first = soffit.pos.length / 3;
+  const start = soffit.idx.length;
+  addFlat(soffit, o, holes, y, lin(0x8f8c86), () => [0, 0]);
+  for (let i = first * 3; i < soffit.nrm.length; i++) soffit.nrm[i] = -soffit.nrm[i];
+  for (let i = start; i < soffit.idx.length; i += 3) [soffit.idx[i + 1], soffit.idx[i + 2]] = [soffit.idx[i + 2], soffit.idx[i + 1]];
+  if (area < 260 || y > 4.5) return []; // a bridge: what it joins carries it
+  const at: [number, number][] = [];
+  const steel = part(parts, 'steel');
+  const line = inset(o, 0.6);
+  for (const [i, p] of line.entries()) {
+    const q = line[(i + 1) % line.length];
+    const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8));
+    for (let k = 0; k < n; k++) {
+      const [x, z] = [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
+      if (noPost(x, z) || at.some((c) => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
+      addBox(steel, x, 0, z, 0.5, y, 0.5, 0, lin(0xa7a39b));
+      at.push([x, z]);
+    }
+  }
+  return at;
+}
+
 /**
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
  * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
@@ -378,12 +408,15 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
   const roofCol = lin(look.roof);
   const gearCol = lin(0x8d8d8d);
   const steelCol = lin(0x4a4d52);
+  const base = hangs(look);
   for (const [pi, poly] of a.polys.entries()) {
     // a gabled hallmark (the chapel) is its first ring only: the other rings of the same relation are the plain stucco buildings round it
     const gableHere = look.gable && (pi === 0 || look.name === 'house');
     const annex = look.gable && pi > 0 && look.name !== 'house';
-    const o = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
-    if (o.length < 3) continue;
+    const full = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
+    if (full.length < 3) continue;
+    // what hangs between two buildings shares their walls: a hand's breadth smaller, so that no two faces lie in one plane
+    const o = base ? inset(full, 0.12) : full;
     const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     const H = look.height;
     const tile = FACADE_TILE[look.facade];
@@ -426,11 +459,12 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const w = part(parts, look.plain && !annex ? 'paint' : `wall/${look.boarded ? 'boarded' : look.facade}`);
     const top = gableHere ? H : H + PARAPET_M; // a gable has no parapet
     const wallCol = annex ? lin(0xd6c8ae) : col;
-    addWalls(w, o, 0, top, wallCol, tile, uOff);
-    for (const h of holes) addWalls(w, h, 0, top, wallCol, tile, uOff);
+    addWalls(w, o, base, top, wallCol, tile, uOff);
+    for (const h of holes) addWalls(w, h, base, top, wallCol, tile, uOff);
+    if (base) postPoints.push(...hang(parts, o, holes, base, polyArea({ o, h: holes }), noPost));
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
     if (look.name === 'house') addHouse(parts, o, H, look, trims);
-    if (!look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
+    if (!base && !look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
     if (n > 0) {
