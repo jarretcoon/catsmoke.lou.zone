@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, SIGNATURE_ID, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint } from '../../src/districts/airportPlan.ts';
+import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, ROAD_TILES, SIGNATURE_ID, bareGround, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint, yardsOf } from '../../src/districts/airportPlan.ts';
 
 const data = JSON.parse(readFileSync('data/osm/airport.json', 'utf8'));
 const cells = ['00', '01', '02'].flatMap((e) => ['-02', '-01', '+00', '+01'].map((n) => `e+${e}_n${n}.json`));
@@ -94,4 +94,22 @@ test('the gate stands of the A to D gates are on concrete, and nothing grows on 
   assert.ok(plants.filter((p) => p.palm).length > 10 && plants.length > 40, `${plants.length} plants`);
   for (const p of plants) assert.ok(!taken(p.x, p.z, 1));
   assert.deepEqual(bedPlants(PAVED, taken), plants);
+});
+
+test('the town east of the field has lots round its sheds, planting round its houses and streets to drive', () => {
+  const square = (x, z, w) => [[x, z], [x + w, z], [x + w, z + w], [x, z + w]];
+  const house = { ring: square(3600, 900, 12), size: 144, house: true };
+  const shed = { ring: square(3700, 900, 40), size: 1600, house: false };
+  const west = { ring: square(2000, 3000, 40), size: 1600, house: false }; // by the terminals: its ground is its own
+  const { pads, plants } = yardsOf([house, shed, west], () => false);
+  assert.equal(pads.length, 1);
+  assert.ok(shed.ring.every(([x, z]) => inRing(x, z, pads[0])), "the lot reaches past the shed");
+  assert.ok(plants.length >= 1 && plants.every((p) => !inRing(p.x, p.z, house.ring)), `${plants.length} plants`);
+  assert.deepEqual(yardsOf([house], () => true).plants, []);
+  // streets: every square of 450 m out there that the map has buildings in is inside a road tile
+  for (const a of areas.filter((q) => q.k === "building")) {
+    const [x, z] = a.polys[0].o[0];
+    if (!bareGround(x, z) || x >= 4850 || z < 0 || z >= 5700) continue;
+    assert.ok(ROAD_TILES.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1) || (x >= 2200 && x < 3150 && z >= 660 && z < 1450), `no road tile at ${x}, ${z}`);
+  }
 });
