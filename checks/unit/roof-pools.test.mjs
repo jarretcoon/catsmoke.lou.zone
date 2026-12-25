@@ -7,7 +7,7 @@ import { ROOF_DECKS, inside, toEdge } from '../../src/districts/roofPoolsPlan.ts
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const areas = new Map();
-for (const part of ['south', 'strip', 'strat']) {
+for (const part of ['south', 'strip', 'strat', 'downtown']) {
   const dir = new URL(`../../data/osm/areas/${part}/`, import.meta.url);
   for (const f of readdirSync(dir)) if (f !== 'index.json') for (const a of JSON.parse(readFileSync(new URL(f, dir), 'utf8')).areas ?? []) areas.set(a.id, a);
 }
@@ -46,13 +46,18 @@ test('what stands on a deck stands on its paving: not in the water, not in a wal
       for (const h of d.houses ?? []) assert.ok(!inside(h.ring, x, z) && toEdge(h.ring, x, z) >= r * 0.9, `${at} in a house`);
       for (const h of d.rounds ?? []) assert.ok(Math.hypot(h.x - x, h.z - z) >= h.r + r, `${at} in a pavilion`);
     }
+    for (const [x, z] of [...(d.courts?.at ?? []), ...(d.courts?.masts ?? [])]) assert.ok(inside(d.courts.ground, x, z) || toEdge(d.courts.ground, x, z) < 0.01, `${d.id}: a court at ${x}, ${z} off its ground`);
+    for (const [x, z] of d.courts ? between(d.courts.ground) : []) {
+      assert.ok(inside(d.outline, x, z) && toEdge(d.outline, x, z) > 1, `${d.id}: the courts reach the edge at ${x}, ${z}`);
+      for (const h of d.houses ?? []) assert.ok(!inside(h.ring, x, z), `${d.id}: the courts run into a house at ${x}, ${z}`);
+    }
     d.beds.forEach(([x, z], i) => { for (const [p, q] of d.beds.slice(i + 1)) assert.ok(Math.hypot(p - x, q - z) > 1, `${d.id}: two loungers in one place at ${x}, ${z}`); });
     for (const [x, z] of d.pads ?? []) assert.ok(d.water.some((w) => inside(w.ring, x, z) && toEdge(w.ring, x, z) > 1.5), `${d.id}: the bed at ${x}, ${z} is not in the water`);
   }
 });
 
 test('the decks lie on the roofs, cost what they may, and put nothing solid in the rooms below', async () => {
-  const built = await solidsOf(['heroParis', 'heroWynn', 'heroVenetian', 'heroHarrahs', 'heroBellagio', 'roofPools']);
+  const built = await solidsOf(['heroParis', 'heroWynn', 'heroVenetian', 'heroHarrahs', 'heroBellagio', 'downtown', 'roofPools'], '?map=real&district=downtown');
   for (const d of ROOF_DECKS) {
     assert.equal(built.get(d.id).length, 0, `${d.id} has solids`);
     const b = built.builders.get(d.id);

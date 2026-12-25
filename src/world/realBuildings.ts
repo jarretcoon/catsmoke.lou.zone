@@ -109,6 +109,8 @@ export interface Resort {
   floorM?: number;
   /** The colour of one part (the map ids); a `glass` one is painted as tinted glass instead of `style`. */
   tones?: Record<string, { wall: number; glass?: boolean }>;
+  /** World metres: a garden or a pool deck lies here on the roof (a district of its own), so none of the roof's machinery does. */
+  clear?: Ring;
   /** What everything under 30 m is painted as, where the podium differs from the towers. */
   base?: { style: Strip; wall: number };
   /** Parts that end in a point (the map ids): a silver or stone spire on top. */
@@ -931,7 +933,8 @@ function addBox(out: Built, g: Group, origin: [number, number], beside: readonly
       addBand(out.parts, 'trim', outward(o.map((q): [number, number] => [c[0] + (q[0] - c[0]) * 1.012, c[1] + (q[1] - c[1]) * 1.012])), r.band.y, r.band.y + r.band.h, lin(r.band.color));
     }
     addFlat(part(out.parts, 'deck'), o, holes, s.y1, lin(deckColor(r.roof, s.id)), () => [0, 0]);
-    if (!isOpenDeck(g)) for (const q of rooftopPlant(o, holes, s.id)) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
+    const clear = r.clear && local(r.clear, origin);
+    if (!isOpenDeck(g)) for (const q of rooftopPlant(o, holes, s.id)) if (!clear || ![-1, 0, 1].some((i) => [-1, 0, 1].some((k) => inRing([q.x + (i * q.w) / 2, q.z + (k * q.d) / 2], clear)))) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
     if (s.y0 < 2) out.footprints.push({ poly: { o, h: holes }, top: s.y1 });
     const spire = r.spires?.[s.id];
     if (spire !== undefined) {
