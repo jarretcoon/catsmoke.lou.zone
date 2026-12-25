@@ -208,4 +208,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/397861234', 'way/397861235', 'way/397861236', 'way/397861237', 'way/397861238', 'way/397861239',
   'way/397861240', 'way/397861241', 'way/397861242', 'way/397861243', 'way/397861244', 'way/397861245',
   'way/397861247', 'way/397861249', 'way/397861250', 'way/479815108', 'way/479815110',
+  // the Downtown Las Vegas Events Center: its stage, the sheds behind it, its bars, and the tent that is up on other nights (heroEventsCenter)
+  'way/1509389720', 'way/1509389721', 'way/1509389722', 'way/1509389723', 'way/1509389724', 'way/1509389725', 'way/1509389726',
+  'way/983804135',
 ]);
