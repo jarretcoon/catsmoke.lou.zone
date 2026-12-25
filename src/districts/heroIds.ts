@@ -187,6 +187,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/116867081', 'way/27897921', 'way/115673549', 'way/543422869', 'way/839503453', 'way/983892276',
   'way/1254249180', 'way/1254249181', 'way/1254249182', 'way/1254249183', 'way/1254249184', 'way/1254249185',
   'way/1254249190', 'way/839503452', 'way/839503455', 'way/839470825',
+  'way/133903810', // Bali Hai's clubhouse (golfClub)
   // the Vanderpump Hotel (heroCromwell)
   'way/61239326', 'way/543423255',
   // Fontainebleau (heroFontainebleau)

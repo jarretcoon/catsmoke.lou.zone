@@ -27,6 +27,7 @@ import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
@@ -255,7 +256,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens
   plantStops(b, stops);
-  plantPins(b, pinsIn(tile, { x: cx, z: cz }, data.areas));
+  plantPins(b, pinsIn(tile, { x: cx, z: cz }, data.areas).filter((p) => !courseAt(p.x + cx, p.z + cz)));
   yield 'stops';
 
   // every lot of 600 m2 or more is lit by a grid of tall poles (s1LotSelect.ts)

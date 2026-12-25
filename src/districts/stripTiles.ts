@@ -1,5 +1,6 @@
 // The true-size Strip road tiles and the part of the map each one reads (stripRoads.district.ts). Plain data, so checks/unit can walk every tile.
 import type { Chunk } from '../world/roadGen.ts';
+import { isCartPath } from '../world/golfCourses.ts';
 import { boxOf } from './ringBox.ts';
 
 /** Three columns (west of the resorts' Boulevard frontage, the Boulevard with S1's width, east to Koval Lane and past it). */
@@ -74,5 +75,5 @@ function partOf(tile: StripTile, sets: Chunk[]): Chunk[] {
     const [a, b, c, d] = boxOf(pts);
     return b >= x0 && a <= x1 && d >= z0 && c <= z1;
   };
-  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !below(w) && reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
+  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !below(w) && !isCartPath(w) && reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
 }

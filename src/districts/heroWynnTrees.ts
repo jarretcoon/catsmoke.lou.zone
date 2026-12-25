@@ -77,7 +77,7 @@ const trunk = (s: Shape, h: number, r: number, lean: number): void => {
 };
 
 /** A pine one unit high: clouds of needles on the ends of its branches, wide below the middle and ending in a blunt, uneven top. */
-function pine(seed: number, fine: boolean): THREE.BufferGeometry {
+export function pine(seed: number, fine: boolean): THREE.BufferGeometry {
   const r = rng(seed * 97 + 13);
   const s: Shape = { pos: [], nor: [], uv: [], col: [] };
   trunk(s, 0.7, 0.03, (r() - 0.5) * 0.12);
@@ -94,7 +94,7 @@ function pine(seed: number, fine: boolean): THREE.BufferGeometry {
 }
 
 /** A leaf tree one unit high: a round light crown in four heaps. */
-function leafTree(seed: number, fine: boolean): THREE.BufferGeometry {
+export function leafTree(seed: number, fine: boolean): THREE.BufferGeometry {
   const r = rng(seed * 31 + 7);
   const s: Shape = { pos: [], nor: [], uv: [], col: [] };
   trunk(s, 0.55, 0.025, 0.05);
@@ -131,7 +131,7 @@ function weeping(seed: number): THREE.BufferGeometry {
 }
 
 /** Needles and small leaves, light on dark, over every clump. */
-function leafage(b: DistrictBuilder): THREE.Texture {
+export function leafage(b: DistrictBuilder): THREE.Texture {
   const r = rng(4711);
   const c = b.res.canvas(128, 128);
   const g = c.getContext('2d') as CanvasRenderingContext2D;
@@ -154,8 +154,8 @@ function leafage(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
-const PINES = [0x4c6b3a, 0x3e5c33, 0x587542, 0x456440];
-const LEAVES = [0x8fae48, 0x7f9f42, 0xa0b858];
+export const PINES = [0x4c6b3a, 0x3e5c33, 0x587542, 0x456440];
+export const LEAVES = [0x8fae48, 0x7f9f42, 0xa0b858];
 
 /** Plants them all. Two of three are pines, the rest leaf trees, with a few weeping cedars where the walk sees them. */
 export function hillWoods(b: DistrictBuilder, trees: readonly HillTree[]): void {
