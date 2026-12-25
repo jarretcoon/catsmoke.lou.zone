@@ -261,6 +261,9 @@ export function* buildFronts(b: DistrictBuilder, f: MallFrame, origin: { x: numb
           // left and right as seen from the mall
           if (side > 0) sheet.quad(part(c, 1 - u1, 1 - u0), P(z, tz, TALL), P(a, ta, TALL), P(a, ta, 0), P(z, tz, 0));
           else sheet.quad(part(c, u0, u1), P(a, ta, TALL), P(z, tz, TALL), P(z, tz, 0), P(a, ta, 0));
+          // solid as far out as it bulges: the building's own wall is behind it
+          const [p, q] = [P(a, ta, 0), P(z, tz, 0)];
+          b.collider(Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[2], q[2]), Math.max(p[2], q[2]), 0, TALL, true);
         }
       }
     } else wall(c, s0, s1, t, 0, TALL);

@@ -1,6 +1,6 @@
 // buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
-import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
+import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
 import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
 import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
@@ -123,7 +123,7 @@ export function buildDistrict(input: BuildInput): District {
     const clipped = lines(w, input.cut);
     if (clipped.length) drawn.push([w, clipped]);
   }
-  const slabs = drawn.some(([w]) => climbs(net, w)) ? slabsNear(net, lines, input) : null;
+  const slabs = drawn.some(([w]) => climbs(net, w) || primOf(w, net) === 'P1') ? slabsNear(net, lines, input) : null;
   for (const [w, clipped] of drawn) {
     built++;
     for (const piece of clipped) {
@@ -256,7 +256,7 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     }
   } else if (prim === 'P1' && !w.tags[SUNK_TAG]) {
     // where the freeway climbs it has guard walls (raised.ts) instead
-    const low = rows.filter((seg) => !slabs || Math.min(atT(hs, seg[0].t), atT(hs, seg[seg.length - 1].t)) <= GUARD_M);
+    const low = barrierRuns(out, w, rows, (j) => segSpec(j).width / 2 + SHOULDER_IN_M + BARRIER_W / 2, hs, slabs);
     if (low.length) addEdgeWalls(out, id, low, segSpec, hs, prim, 'barrier', lo, hi);
   } else if (prim === 'P13') {
     out.collide(id, 'wall', 0);
@@ -266,6 +266,32 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
   if (prim === 'P14') out.collide(id, 'canopy', 2);
   if (w.k === 'rail') addTies(out, id, piece, hs, s);
   if (w.tags.lit === 'yes' && w.k === 'road' && !isUnderground(w)) addPoles(out, id, w, prim, piece, hs, s, segSpec, seed);
+}
+
+/** The stretches of a freeway that have the barrier beside them: not where it climbs, and not across the lanes of a road that joins. Each is listed as a wall. */
+function barrierRuns(out: Out, w: ChunkWay, rows: ReturnType<typeof rowsOf>, at: (seg: number) => number, hs: number[], slabs: Slabs | null): ReturnType<typeof rowsOf> {
+  const runs: ReturnType<typeof rowsOf> = [];
+  for (const seg of rows) {
+    const o = at(seg[0].seg);
+    let run: (typeof seg)[number][] = [];
+    for (let k = 0; k + 1 < seg.length; k++) {
+      const [a, b] = [seg[k], seg[k + 1]];
+      const [ax, az, bx, bz] = [a.x + a.mx * o, a.z + a.mz * o, b.x + b.mx * o, b.z + b.mz * o];
+      const [ha, hb] = [atT(hs, a.t), atT(hs, b.t)];
+      const crossed = [0.1, 0.5, 0.9].some((f) => slabs?.at(ax + (bx - ax) * f, az + (bz - az) * f, w.id).some((s) => s.deep > 0.3 && Math.abs(s.y - out.ground.y(ax, az) - ha) < 1));
+      if (Math.max(ha, hb) > GUARD_M + 0.3 || crossed) {
+        if (run.length) runs.push(run);
+        run = [];
+        continue;
+      }
+      if (!run.length) run.push(a);
+      run.push(b);
+      const [ga, gb] = [out.ground.y(ax, az) + ha, out.ground.y(bx, bz) + hb];
+      out.raised.walls.push(ax, az, bx, bz, BARRIER_W / 2, ga - 0.2, ga + BARRIER_H, gb - 0.2, gb + BARRIER_H);
+    }
+    if (run.length) runs.push(run);
+  }
+  return runs;
 }
 
 function addEdgeWalls(out: Out, id: string, rows: ReturnType<typeof rowsOf>, segSpec: (j: number) => SegSpec, hs: number[], prim: Prim, kind: 'barrier' | 'parapet', lo: number, hi: number): void {

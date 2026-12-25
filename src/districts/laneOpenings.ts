@@ -385,6 +385,23 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
   const positions: number[] = [];
   const uvs: number[] = [];
   const origin = b.mount.position;
+  /**
+   * The lining's walls stop him themselves (world/raisedRoads.ts, `Raised.walls`): the building behind is hollow in places. One that goes on where the
+   * last on its side ended is the same wall.
+   */
+  const solid: number[] = [];
+  const stops = (p: number[], q: number[], top: number): void => {
+    for (let i = solid.length - 9; i >= Math.max(0, solid.length - 36); i -= 9) {
+      const [ax, az, bx, bz] = solid.slice(i, i + 4);
+      if (Math.hypot(bx - p[0], bz - p[2]) > 0.02 || Math.abs(solid[i + 6] - top) > 0.02) continue;
+      if (Math.abs((bx - ax) * (q[2] - p[2]) - (bz - az) * (q[0] - p[0])) > 0.01 * Math.hypot(bx - ax, bz - az) * Math.hypot(q[0] - p[0], q[2] - p[2])) continue;
+      solid[i + 2] = q[0];
+      solid[i + 3] = q[2];
+      solid[i + 7] = q[1];
+      return;
+    }
+    solid.push(p[0], p[2], q[0], q[2], 0.05, p[1], top, q[1], top);
+  };
   /** Corners at the way's start, end, end, start; the picture runs with the way, `v0` at the first two and `v1` at the others. */
   const quad = (p: number[][], at: number, long: number, v0: number, v1: number) => {
     const u0 = (at / LINING_M) % 1;
@@ -393,6 +410,7 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
       positions.push(p[i][0] - origin.x, p[i][1] - origin.y, p[i][2] - origin.z);
       uvs.push(i === 1 || i === 2 ? u1 : u0, i > 1 ? v1 : v0);
     }
+    if (p[3][1] - p[0][1] > 1) stops(p[0], p[1], p[3][1]);
   };
   let walked = 0;
   for (const [lane, stretches] of lanes) {
@@ -492,6 +510,7 @@ function* linings(b: DistrictBuilder, index: LaneIndex, cuts: Cuts, lanes: Map<n
   const mesh = new THREE.Mesh(geometry, liningMaterial(b));
   mesh.name = 'lane-lining';
   b.add(mesh);
+  b.raised.push({ floors: [], walls: solid });
 }
 
 /** Cuts what the district drew out of the lanes, and lines the ways through it opened. Run before the solids are cut: they say where a building is. */

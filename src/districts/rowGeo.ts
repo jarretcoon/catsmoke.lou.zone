@@ -30,6 +30,30 @@ export function near(x: number, z: number, roads: readonly Ring[], d: number): b
   return false;
 }
 
+/** Whether a box comes nearer than `d` to any of the roads' middles. */
+function boxNear(x0: number, x1: number, z0: number, z1: number, roads: readonly Ring[], d: number): boolean {
+  const off = (x: number, z: number): number => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+  if ([x0, x1].some((x) => [z0, z1].some((z) => near(x, z, roads, d)))) return true;
+  // no corner is near one: then only a road that ends beside the box or runs right through it can be
+  for (const r of roads) {
+    for (let i = 1; i < r.length; i++) {
+      const [[ax, az], [cx, cz]] = [r[i - 1], r[i]];
+      if (off(ax, az) < d || off(cx, cz) < d) return true;
+      let [t0, t1] = [0, 1];
+      for (const [p, run, lo, hi] of [[ax, cx - ax, x0, x1], [az, cz - az, z0, z1]] as const) {
+        if (!run) {
+          if (p < lo || p > hi) t1 = -1;
+          continue;
+        }
+        t0 = Math.max(t0, Math.min((lo - p) / run, (hi - p) / run));
+        t1 = Math.min(t1, Math.max((lo - p) / run, (hi - p) / run));
+      }
+      if (t0 <= t1) return true;
+    }
+  }
+  return false;
+}
+
 /** Where an outline crosses the line at `z`: asked once for a whole row of points. */
 export function crossings(ring: Ring, z: number): number[] {
   const out: number[] = [];
@@ -85,7 +109,7 @@ export function facing(ring: Ring, o: Place, dx: number, dz: number): { mid: THR
 }
 
 /** Solid boxes filling an outline on a grid, neighbouring cells merged; a cell that would reach a road is left open. They are walls: nobody can stand on top (roofFloor). */
-export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, roads: readonly Ring[] = [], cell = 5, wall = true): void {
+export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, roads: readonly Ring[] = [], cell = 5, wall = true, elsewhere?: (mx: number, mz: number) => boolean): void {
   const xs = ring.map((p) => p[0]);
   const zs = ring.map((p) => p[1]);
   const x0 = Math.min(...xs);
@@ -95,6 +119,7 @@ export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number,
   // a road keeps its lane: the cell's centre must be half a diagonal further off than the lane
   const keep = LANE + cell * 0.71;
   let open = new Map<string, number>();
+  const filled: Box[] = [];
   for (let k = 0; k <= nz; k++) {
     const runs = new Set<string>();
     const cz = z0 + (k + 0.5) * cell;
@@ -113,9 +138,52 @@ export function clearSolid(b: DistrictBuilder, ring: Ring, o: Place, y0: number,
     for (const [r, row] of open) {
       if (runs.has(r)) continue;
       const [i0, i1] = r.split(':').map(Number);
-      b.collider(x0 + i0 * cell - o.x, x0 + i1 * cell - o.x, z0 + row * cell - o.z, z0 + k * cell - o.z, y0, y1, wall);
+      const box: Box = [x0 + i0 * cell - o.x, x0 + i1 * cell - o.x, z0 + row * cell - o.z, z0 + k * cell - o.z];
+      filled.push(box);
+      b.collider(...box, y0, y1, wall);
     }
     open = next;
+  }
+  if (wall && cell > 1.5) skin(b, ring, o, y0, y1, roads, elsewhere, filled);
+}
+
+/** x0, x1, z0, z1. */
+type Box = [number, number, number, number];
+/** How thick the solid is that follows a wall. */
+const SKIN_M = 1.2;
+
+/**
+ * The solid right behind the drawn wall of an outline: the squares of `clearSolid` stop up to half a square short of it, and Lou walked that far into the
+ * building. Boxes along each edge, as long as the edge allows without standing out of the wall. `elsewhere`: an edge whose wall is drawn by somebody else.
+ * `filled`: solid already, so that nothing is laid there twice.
+ */
+export function skin(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, roads: readonly Ring[] = [], elsewhere?: (mx: number, mz: number) => boolean, filled: readonly Box[] = []): void {
+  const pts = local(ring, o);
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const c = pts[(i + 1) % pts.length];
+    const len = a.distanceTo(c);
+    if (len < 0.05 || elsewhere?.((a.x + c.x) / 2 + o.x, (a.y + c.y) / 2 + o.z)) continue;
+    const [ux, uz] = [(c.x - a.x) / len, (c.y - a.y) / len];
+    // a box on a slant stands out by its length times this
+    const slant = Math.abs(ux * uz);
+    const driven = y0 < HEADROOM && near((a.x + c.x) / 2 + o.x, (a.y + c.y) / 2 + o.z, roads, LANE + len / 2 + SKIN_M + 0.5);
+    const n = Math.ceil(len / Math.max(0.8, Math.min(driven ? 3 : 60, 0.3 / (slant || 1e-6))));
+    const lay = (s0: number, s1: number): void => {
+      // in from the wall, by half of what the box would stand out
+      const out = (slant * (s1 - s0)) / 2;
+      const xs = [s0, s1].flatMap((s) => [out, SKIN_M].map((d) => a.x + ux * s + uz * d));
+      const zs = [s0, s1].flatMap((s) => [out, SKIN_M].map((d) => a.y + uz * s - ux * d));
+      const box: Box = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+      if (filled.some((f) => box[0] > f[0] - 0.01 && box[1] < f[1] + 0.01 && box[2] > f[2] - 0.01 && box[3] < f[3] + 0.01)) return;
+      if (!driven || !boxNear(box[0] + o.x, box[1] + o.x, box[2] + o.z, box[3] + o.z, roads, LANE)) b.collider(...box, y0, y1, true);
+      else if (s1 - s0 > 0.8) {
+        // as far as the lane
+        lay(s0, (s0 + s1) / 2);
+        lay((s0 + s1) / 2, s1);
+      }
+    };
+    for (let k = 0; k < n; k++) lay((len * k) / n, (len * (k + 1)) / n);
   }
 }
 

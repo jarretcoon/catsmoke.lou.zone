@@ -16,6 +16,7 @@ import { led } from './ledBoards.ts';
 import type { LedPage } from './ledBoards.ts';
 import { Sheet, disc, fill, glass, panels, shop, type } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
+import { skin } from './rowGeo.ts';
 import { lettering, local, panel, raiseDistrict } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 
@@ -208,6 +209,9 @@ function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
     b.collider(X(x0), X(x1), Z(z0), Z(z1), 0, DECK - 0.4, true);
     b.collider(X(x0), X(x1), Z(z0), Z(z1), DECK - 0.4, DECK);
   }
+  // and right behind the walls drawn above, which run at a slant to those boxes
+  const glass = [1, 2, 3].map((i) => [(ring[i][0] + ring[i + 1][0]) / 2, (ring[i][1] + ring[i + 1][1]) / 2]);
+  skin(b, ring, ORIGIN, 0, DECK - 0.4, [], (mx, mz) => glass.some(([x, z]) => Math.hypot(x - mx, z - mz) < 0.1));
   b.light(0xe6ecff, 16, 26, X(-55), 4, Z(588), 0);
   b.light(0xe6ecff, 16, 26, X(-55), 4, Z(520), 0);
 }
