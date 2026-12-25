@@ -1,6 +1,6 @@
 // The real roads between the Strip and the airport's terminals, and round its west side: Paradise, Swenson, Tropicana, Russell, Sunset, the Airport
 // Connector's open stretches and the terminal drives, drivable the whole way. The same road generator, furniture and life as the Strip's
-// (stripRoads.district.ts); what differs is that every bridge and underpass is laid at grade and the long tunnel is shut (airportPlan.ts, flatRoads).
+// (stripRoads.district.ts); what differs is that every bridge and underpass is laid at grade, and the long tunnel under the runways alone at its depth (airportPlan.ts, flatRoads).
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';

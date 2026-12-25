@@ -8,6 +8,7 @@ import { buildCasinoFloor } from './casinos';
 import { mat, mesh } from './props';
 import { canopyStripeTexture, frescoCeilingTexture, paintedSkyMaterial, signAtlas, venetianFacadeAtlas, venetianFloorTexture } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, rand, statue, texFloor, texMat } from './grandInteriors';
+import { gondolaBoat } from './gondola';
 import { usableDoor } from './interiorKit';
 
 /**
@@ -536,14 +537,17 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
 
   // ---------- Gondolas on the indoor canal (rideable) ----------
   const gx = (cx0 + cx1) / 2;
-  const zN = cz0 + 3.2;
-  const zS = cz1 - 3.2;
-  const boats: Array<{ g: THREE.Group; z: number; dir: number; riding: boolean; done: boolean; dwell: number; oar: THREE.Object3D }> = [];
+  // each boat keeps to its own side of the canal, and stops with its bow clear of the kerb and the dock
+  const lane = (i: number): number => gx + (i === 0 ? -1 : 1) * ((cx1 - cx0) / 4);
+  const zN = cz0 + 5.7;
+  const zS = cz1 - 5.7;
+  const bridges = [-263, -286];
+  const boats: Array<{ g: THREE.Group; z: number; dir: number; riding: boolean; done: boolean; dwell: number; row(t: number, going: number, duck?: number): void }> = [];
   for (let i = 0; i < 2; i++) {
-    const boat = gondola(i === 0 ? 0x8a1c1c : 0x1f3f7a);
-    boat.position.set(gx, 0, i === 0 ? zS : zN);
+    const { group: boat, row } = gondolaBoat(`gcs ${i}`, i === 0 ? 0x9c1626 : 0x1d3f86);
+    boat.position.set(lane(i), 0.06, i === 0 ? zS : zN);
     g.add(boat);
-    boats.push({ g: boat, z: boat.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: i * 4, oar: boat.children[boat.children.length - 1] });
+    boats.push({ g: boat, z: boat.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: i * 4, row });
   }
   b.onReset(() => {
     const home = boats.map((gd) => ({ z: gd.z, dir: gd.dir, riding: gd.riding, done: gd.done, dwell: gd.dwell }));
@@ -551,7 +555,7 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   });
   b.every((dt, t) => {
     if (!g.visible && !boats.some((bt) => bt.riding)) return;
-    for (const gd of boats) {
+    for (const [i, gd] of boats.entries()) {
       if (gd.dwell > 0) gd.dwell -= dt;
       else {
         gd.z += gd.dir * (gd.riding ? 2.2 : 1.5) * dt;
@@ -568,9 +572,11 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
         }
       }
       gd.g.position.z = gd.z;
-      gd.g.rotation.y = gd.dir > 0 ? Math.PI : 0;
-      gd.g.position.y = Math.sin(t * 1.4 + gd.z) * 0.03;
-      gd.oar.rotation.z = Math.sin(t * 1.8) * 0.15;
+      gd.g.rotation.y = gd.dir > 0 ? 0 : Math.PI;
+      // he stands on the stern, three metres behind the middle, and bows his head under a footbridge
+      const him = gd.z - gd.dir * 2.95;
+      const near = Math.min(...bridges.map((z) => Math.abs(z - him)));
+      gd.row(t + i * 2, gd.dwell > 0 ? 0 : 1, Math.max(0, Math.min(1, (4.2 - near) / 1.8)));
     }
     sphere.rotation.y = t * 0.12;
     singer.position.y = 0.5 + Math.abs(Math.sin(t * 2.2)) * 0.03;
@@ -582,10 +588,10 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
       kind: 'gondola',
       label: 'Grand Canal Gondola',
       boardRadius: 6,
-      boardPoint: (out) => out.set(gx, 0.3, gd.z),
-      seat: (out) => out.set(gx, 0.62 + gd.g.position.y, gd.z + (gd.dir > 0 ? -0.6 : 0.6)),
+      boardPoint: (out) => out.set(lane(i), 0.3, gd.z),
+      seat: (out) => out.set(lane(i) + gd.dir * 0.2, gd.g.position.y + 0.37, gd.z - gd.dir * 0.55),
       yaw: () => (gd.dir > 0 ? 0 : Math.PI),
-      exitPoint: (out) => (gd.z > zS - 3 ? out.set(gx, 0.6, -248) : gd.z < zN + 3 ? out.set(gx, 0.2, cz0 - 2) : out.set(cx0 - 1.8, 0.2, gd.z)),
+      exitPoint: (out) => (gd.z > zS - 3 ? out.set(lane(i), 0.6, -248) : gd.z < zN + 3 ? out.set(lane(i), 0.2, cz0 - 2) : out.set(cx0 - 1.8, 0.2, gd.z)),
       canBoard: () => ({ ok: true }),
       onBoard: () => {
         gd.riding = true;
@@ -622,30 +628,3 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   b.building(75, -282, 26, 72, '#e8c4b4', 'Grand Canal Shoppes');
   b.building(53, -268, 18, 45, '#e8c4b4');
 }
-
-/** Black gondola with a red/blue seat and a singing gondolier (last child = the gondolier, for oar sway). */
-function gondola(seat: number): THREE.Group {
-  const g = new THREE.Group();
-  const black = mat(0x0c0c10, 0.3, 0.3);
-  g.add(mesh(new THREE.BoxGeometry(1.3, 0.5, 7), black, 0, 0.3, 0));
-  for (const s of [-1, 1]) {
-    const tip = mesh(new THREE.ConeGeometry(0.4, 1.6, 6), black, 0, 0.7, s * 3.8);
-    tip.rotation.x = s * 1.2;
-    g.add(tip);
-  }
-  g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 0.08), mat(0xd9ae4a, 0.3, 0.9), 0, 1.15, 4.3));
-  g.add(mesh(new THREE.BoxGeometry(1.0, 0.25, 1.6), mat(seat, 0.6), 0, 0.6, 0.6));
-  const gondolier = new THREE.Group();
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.8, 8), mat(0x1c1c1c, 0.6), 0, 0.95, 0));
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.6, 10), mat(0xf4f4f4, 0.6), 0, 1.65, 0));
-  for (let k = 0; k < 3; k++) gondolier.add(mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.06, 10), mat(0xc4141c, 0.6), 0, 1.45 + k * 0.18, 0));
-  gondolier.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xe2ae88, 0.6), 0, 2.1, 0));
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12), mat(0xe8d48a, 0.7), 0, 2.25, 0));
-  const oar = mesh(new THREE.BoxGeometry(0.06, 0.06, 3.4), mat(0x6b4a2a, 0.7), 0.4, 1.4, -0.6);
-  oar.rotation.x = 0.7;
-  gondolier.add(oar);
-  gondolier.position.z = -2.6;
-  g.add(gondolier);
-  return g;
-}
-

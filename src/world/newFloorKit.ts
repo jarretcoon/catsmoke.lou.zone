@@ -43,24 +43,30 @@ export class Fitout {
     if (fn) this.draws.push(fn);
   }
 
-  /** An island bar with its stools, its keepers and its card. Round when d is 0 (w across). */
-  bar(x: number, z: number, w: number, d: number, look: BarLook, catalog: string, label: string, hint: string, seed: number): void {
+  /** An island bar with its stools, its keepers and its card. Round when d is 0 (w across). `y`: the floor it stands on, for one upstairs. */
+  bar(x: number, z: number, w: number, d: number, look: BarLook, catalog: string, label: string, hint: string, seed: number, y = 0): void {
     const round = d === 0;
     const hw = w / 2 + (round ? 0.25 : 0.1);
     const hd = round ? hw : d / 2 + 0.1;
-    this.b.collider(x - hw, x + hw, z - hd, z + hd, 0, 1.15, true);
+    this.b.collider(x - hw, x + hw, z - hd, z + hd, y, y + 1.15, true);
     // the line in front of the counter, on the side that faces the middle of the floor: its reach covers the stools
     this.b.shopSpots.push({
       kind: 'bar',
       catalog,
-      position: new THREE.Vector3(round ? x : x - w / 2 + 0.8, 0, z + hd + 1.2),
-      end: round ? undefined : new THREE.Vector3(x + w / 2 - 0.8, 0, z + hd + 1.2),
+      position: new THREE.Vector3(round ? x : x - w / 2 + 0.8, y, z + hd + 1.2),
+      end: round ? undefined : new THREE.Vector3(x + w / 2 - 0.8, y, z + hd + 1.2),
       radius: 2,
       label,
       hint,
     });
-    this.draws.push((k, ppl) => islandBar(k, x, z, w, round ? w : d, look, ppl, seed, round));
-    this.b.zone(label, x - hw - 2, x + hw + 2, z - hd - 2, z + hd + 2);
+    this.draws.push((k, ppl) => {
+      const here: PeopleLists = { seated: [], standing: [] };
+      k.at(0, y, 0, 0, () => islandBar(k, x, z, w, round ? w : d, look, here, seed, round));
+      for (const p of here.seated) ppl.seated.push({ ...p, y: (p.y ?? 0) + y });
+      for (const p of here.standing) ppl.standing.push({ ...p, y: (p.y ?? 0) + y });
+    });
+    // (a zone has no height: one upstairs would name the floor below it)
+    if (!y) this.b.zone(label, x - hw - 2, x + hw + 2, z - hd - 2, z + hd + 2);
   }
 
   /** The front desk against a wall: `rot` turns its guest side (0 looks to +z). */

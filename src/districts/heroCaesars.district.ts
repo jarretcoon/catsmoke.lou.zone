@@ -6,6 +6,7 @@ import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
+import { CORNER_FOUNTAIN, CORNER_PEOPLE, corner } from './heroCaesarsCorner.ts';
 import { forumFront } from './heroCaesarsForum.ts';
 import { CAESARS_OSM } from './heroCaesarsMap.ts';
 import { ARCHES, BALCONY, Roman, WHITE_WALL, cypresses, lamps, palms, romanTower, type TowerSkins } from './heroCaesarsKit.ts';
@@ -29,6 +30,7 @@ const BASE: FacadeStyle = { wall: '#d8d0bd', glass: '#444b52', trim: '#efe8d7', 
 const OVAL: Pt[] = Array.from({ length: 44 }, (_, i) => [-134.3 + Math.cos((i / 44) * Math.PI * 2) * 6.5, -138.2 + Math.sin((i / 44) * Math.PI * 2) * 13.9]);
 const EAST = Math.PI / 2;
 const PEOPLE: readonly Stand[] = [
+  ...CORNER_PEOPLE,
   { kind: 'victory', x: -43, z: -124, h: 5.2, yaw: EAST, on: 2.6 }, // at the Boulevard end of the fountains, as the real one
   { kind: 'augustus', x: -134.3, z: -138.2, h: 4.4, yaw: EAST, on: 2.8 },
   { kind: 'goddess', x: -134.5, z: -122.2, h: 3.1, yaw: EAST, on: 1.7 },
@@ -269,37 +271,6 @@ function westKerb(z: number): number {
   return KERB[KERB.length - 1][1];
 }
 
-/** The tall sign by the Boulevard. */
-function marquee(b: DistrictBuilder, y0: number): void {
-  const z = -296;
-  const x = westKerb(z) - 13; // half the sign and a walk's width off the road
-  const posts = new Pile();
-  for (const s of [-1, 1]) {
-    posts.add(new THREE.BoxGeometry(2.4, 36, 3), x + s * 8, y0 + 18, z);
-    b.collider(x + s * 8 - 1.2, x + s * 8 + 1.2, z - 1.5, z + 1.5, y0, y0 + 36, true);
-  }
-  posts.add(new THREE.BoxGeometry(19, 27, 1.6), x, y0 + 20.5, z);
-  posts.mesh(b, solid(b, 0xd9d2c1, 0.75), true);
-  const t = new Roman(b);
-  t.pediment(x, y0 + 36.5, z, 0, 20, 4.5, 2.4);
-  t.mesh();
-  const bills = led(b, {
-    w: 13.4, h: 20, px: 20, hold: 6,
-    pages: [
-      show({ bg: ['#4b0f5e', '#0b0620'], art: 'singer', ink: '#f6d98a', head: ['THE', 'COLOSSEUM'], font: SERIF, sub: 'LIVE ON STAGE', move: 'rays', change: 'rise' }),
-      show({ bg: ['#8a1a1a', '#2a0508'], art: 'plate', ink: '#ffe0b0', head: ["HELL'S", 'KITCHEN'], sub: 'GORDON RAMSAY', move: 'flow', change: 'wipe' }),
-      show({ bg: ['#0f6a7a', '#04222e'], art: 'fashion', ink: '#ffe2b0', head: ['THE FORUM', 'SHOPS'], font: SERIF, sub: 'OPEN DAILY', move: 'water', change: 'blinds' }),
-    ],
-  });
-  const face = letterFace(b, { color: 0xb8191c, glow: 0xff2a18, night: 0.92, day: 0.15 });
-  const edge = solid(b, 0x7a0e12, 0.5);
-  for (const [off, ry] of [[0.8, 0], [-0.8, Math.PI]] as const) {
-    // between the two posts, which stand out in front of anything wider
-    hang(b, placed(solidWords('CAESARS\nPALACE', ROMAN, 12.6, 4.6, 0.3, 0.05), x, y0 + 31.2, z + off, ry), face, edge);
-    bills.face(x, y0 + 18, z + off * 1.1, ry);
-  }
-}
-
 function* build(b: DistrictBuilder): Generator<string, void, void> {
   const y0 = R.y(-170, -180); // the block stands level
   b.zone('Caesars Palace', -648, 0, -350, -10);
@@ -310,11 +281,11 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* towers(b, y0);
   yield* grounds(b, y0);
   yield* court(b, y0);
-  marquee(b, y0);
+  yield* corner(b, y0);
   yield* caesarsMarquee(b, y0);
   yield 'marquee';
   yield* merge(b);
-  b.add(waters(b, y0 + 0.45, FOUNTAINS));
+  b.add(waters(b, y0 + 0.45, [...FOUNTAINS, CORNER_FOUNTAIN]));
   yield* finishLeds(b);
 }
 
@@ -327,7 +298,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 258000, geometryMB: 9.8, canvasMB: 28 }, // measured: 247,381 vertices, 9.33 MB, 27.8 MB of painted canvas
+    estimate: { vertices: 614000, geometryMB: 21.9, canvasMB: 29 }, // measured headless: 613,791 vertices, 21.85 MB
     build,
   });
   return [ID];

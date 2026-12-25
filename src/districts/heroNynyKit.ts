@@ -639,7 +639,7 @@ export function* merge(b: DistrictBuilder): Generator<string, void, void> {
   const old: THREE.Mesh[] = [];
   b.root.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return;
+    if (!m.isMesh || m.userData.dynamic || (m as unknown as THREE.InstancedMesh).isInstancedMesh || Array.isArray(m.material)) return; // what moves stays its own
     const src = m.geometry;
     const geo = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(src.attributes)) geo.setAttribute(name, a.clone());

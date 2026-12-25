@@ -19,7 +19,7 @@
       "vertices": 0
     },
     "hero-blvd": {
-      "shops": 0,
+      "shops": 1,
       "games": 0,
       "seats": 95,
       "stools": 0,
@@ -987,6 +987,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-venetian": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 1,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-waldorf": {
       "shops": 1,
       "games": 0,
@@ -1208,6 +1225,23 @@
       "dead": 0,
       "vertices": 114902
     },
+    "inside-california": {
+      "shops": 2,
+      "games": 14,
+      "seats": 0,
+      "stools": 38,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 79,
+      "dead": 0,
+      "vertices": 47202
+    },
     "inside-casino-royale": {
       "shops": 6,
       "games": 18,
@@ -1292,6 +1326,40 @@
       "usable": 78,
       "dead": 0,
       "vertices": 112718
+    },
+    "inside-downtown-grand": {
+      "shops": 1,
+      "games": 15,
+      "seats": 0,
+      "stools": 42,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 85,
+      "dead": 0,
+      "vertices": 65768
+    },
+    "inside-el-cortez": {
+      "shops": 1,
+      "games": 14,
+      "seats": 0,
+      "stools": 33,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 79,
+      "dead": 0,
+      "vertices": 45867
     },
     "inside-encore": {
       "shops": 7,
@@ -1684,6 +1752,23 @@
       "dead": 0,
       "vertices": 623571
     },
+    "inside-main-street": {
+      "shops": 1,
+      "games": 14,
+      "seats": 0,
+      "stools": 34,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 77,
+      "dead": 0,
+      "vertices": 69143
+    },
     "inside-mandalay": {
       "shops": 16,
       "games": 22,
@@ -2008,10 +2093,10 @@
       "vertices": 139302
     },
     "inside-t1-baggage": {
-      "shops": 8,
+      "shops": 9,
       "games": 12,
       "seats": 101,
-      "stools": 55,
+      "stools": 65,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 3,
@@ -2020,9 +2105,9 @@
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 126,
+      "usable": 136,
       "dead": 0,
-      "vertices": 271535
+      "vertices": 296618
     },
     "inside-the-d": {
       "shops": 1,
@@ -2090,7 +2175,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 127358
+      "vertices": 150014
     },
     "inside-via-bellagio": {
       "shops": 22,

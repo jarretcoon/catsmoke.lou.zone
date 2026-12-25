@@ -1,13 +1,13 @@
-// The airfield's flat ground, fence, the parking lots and grass round the terminals, and the Airport Connector's two shut tunnel mouths
+// The airfield's flat ground, fence, the parking lots and grass round the terminals
 // (airport.district.ts). Flat things are laid in painter's order in one mesh each that writes no depth, so nothing flickers against anything.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { addFlat, addGround, groundLook, lin, part, polyArea } from '../world/buildingGen.ts';
 import type { Area, Part, Parts } from '../world/buildingGen.ts';
-import { createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
-import { chance, clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
+import { clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
 import type { AirportData, Pt, Seg, Tile } from './airportPlan.ts';
 
 type Rgb = [number, number, number];
@@ -220,42 +220,4 @@ export function* buildCover(b: DistrictBuilder, areas: readonly Area[], origin: 
   part(parts, 'ground/1'); // (never empty of keys: an all-asphalt square still sorts its layers)
   for (const m of frontageMeshes(parts, createFrontageMaterials(b.res), b.res)) b.add(m);
   yield 'lots';
-}
-
-/** A tunnel mouth, shut: a concrete headwall past the end of the road, barriers before it, and a sign that says so. */
-export function buildPortal(b: DistrictBuilder, portal: AirportData['portals'][number], origin: Pt): void {
-  const [x, z] = [portal.at[0] - origin[0], portal.at[1] - origin[1]];
-  const len = Math.hypot(portal.out[0] - portal.at[0], portal.out[1] - portal.at[1]) || 1;
-  const [nx, nz] = [(portal.out[0] - portal.at[0]) / len, (portal.out[1] - portal.at[1]) / len]; // the way back out
-  const yaw = Math.atan2(nx, nz);
-  const width = portal.lanes * 3.7 + 3;
-  const concrete = b.res.material(new THREE.MeshStandardMaterial({ color: 0xb9b2a3, roughness: 0.95 }));
-  const dark = b.res.material(new THREE.MeshStandardMaterial({ color: 0x1b1a19, roughness: 1 }));
-  const red = b.res.material(new THREE.MeshStandardMaterial({ color: 0xc4432c, roughness: 0.7 }));
-  const white = b.res.material(new THREE.MeshStandardMaterial({ color: 0xe8e6df, roughness: 0.7 }));
-  const mg = new Merger();
-  /** A point `side` metres across the road and `deep` metres into the tunnel. */
-  const at = (side: number, deep: number): [number, number] => [x + nz * side - nx * deep, z - nx * side - nz * deep];
-  const box = (m: THREE.Material, side: number, deep: number, y: number, w: number, h: number, d: number): void => {
-    const [px, pz] = at(side, deep);
-    mg.box(m, px, y, pz, w, h, d, yaw);
-  };
-  box(concrete, 0, 3.6, 3, width + 2, 6, 0.8);
-  box(dark, 0, 3.15, 2.3, width - 1.5, 4.6, 0.12);
-  for (const side of [-1, 1]) box(concrete, side * (width / 2 + 0.7), 2.2, 2.2, 0.6, 4.4, 3.6);
-  for (let s = -width / 2 + 1; s <= width / 2 - 1; s += 2.1) box(Math.round((s + width / 2) / 2.1) % 2 ? white : red, s, 1.2, 0.45, 1.9, 0.9, 0.6);
-  adopt(b, mg.flush(b));
-  for (let s = -width / 2; s <= width / 2; s += 1) {
-    for (const [deep, top] of [[1.2, 0.9], [3.6, 6]] as const) {
-      const [px, pz] = at(s, deep);
-      b.collider(px - 0.6, px + 0.6, pz - 0.6, pz + 0.6, 0, top, true);
-    }
-  }
-  const [sx, sz] = at(0, 3.1);
-  const signs = signMeshes([{ art: 'text:7a2119:ffffff:AIRPORT TUNNEL CLOSED', x: sx, y: 4.7, z: sz, nx, nz, w: Math.min(9, width - 1), h: 1, sides: 1, glow: 0.5 }], b.res);
-  for (const m of signs.meshes) b.add(m);
-  for (const { material, glow } of signs.glowing) b.nightGlow(material, 0, glow);
-  // (the lamp over the barriers, so it is seen at night)
-  const [lx, lz] = at(chance(x, z) - 0.5, 1.5);
-  b.light(0xffb468, 6, 18, lx, 5.4, lz, 0);
 }

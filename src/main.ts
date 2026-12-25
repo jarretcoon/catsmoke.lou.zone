@@ -46,6 +46,7 @@ import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
 import { headRoom, moveCat, NearSolids } from './catPhysics';
 import { playerGround } from './world/standOn';
+import { cameraY } from './world/airportTunnel';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { warmScreen } from './warmScreen';
@@ -2577,7 +2578,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
   const around = cars.length ? solids.concat(cars) : solids;
-  const floorY = moveCat(pos, catVelocity, dt, around, playerGround());
+  const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z));
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -3376,7 +3377,8 @@ function step(now: number, render = true): void {
   const clear = swingOk ? CAM_CLEARANCE : 0;
   const placeBoom = (pitch: number): void => {
     const h = Math.cos(pitch) * dist;
-    camWant.set(camTarget.x + Math.sin(camYaw) * h, Math.max(0.4, camTarget.y + Math.sin(pitch) * dist), camTarget.z + Math.cos(camYaw) * h);
+    const z = camTarget.z + Math.cos(camYaw) * h;
+    camWant.set(camTarget.x + Math.sin(camYaw) * h, cameraY(camTarget.y + Math.sin(pitch) * dist, camTarget, z), z); // never under the ground, the airport tunnel apart
   };
   /** The usable share (0..1) of the boom at this pitch: how far it runs before a wall, less the margin. */
   const boomClear = (pitch: number): number => {
@@ -3641,7 +3643,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
       // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
       const horiz = Math.cos(camPitch) * camDist;
-      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, cameraY(camTarget.y + Math.sin(camPitch) * camDist, camTarget, camTarget.z + Math.cos(camYaw) * horiz), camTarget.z + Math.cos(camYaw) * horiz);
     },
     /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
     camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {

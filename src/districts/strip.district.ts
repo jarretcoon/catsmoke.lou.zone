@@ -24,7 +24,8 @@ import type { Fronted } from '../world/streetFront.ts';
 import '../world/realShopCatalogs';
 import { STREET_SHOPS } from '../world/realShops.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
-import { YARD_TILE_M, deckColor, deckTexture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
+import { YARD_TILE_M, apronTexture, deckColor, deckTexture, laidWithPicture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
+import { paveStrip, reachesStrip } from './stripPaving.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -195,7 +196,9 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
-  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }))), 0, GROUND_NIGHT), -0.035);
+  const yard = lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }));
+  if (reachesStrip(floor)) paveStrip(yard, apronTexture(b.res)); // slabs along the Boulevard
+  b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(yard), 0, GROUND_NIGHT), -0.035);
   b.zone(b.def.id === 'strip-unlv' ? 'University of Nevada, Las Vegas' : EAST_IDS.has(b.def.id) ? 'Paradise Road' : b.def.id === 'strip-sw2' ? 'Russell Road' : WEST_IDS.has(b.def.id) ? 'Sunset Road' : 'Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 
@@ -209,12 +212,14 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     if (inTile(cx, cz) && (SOLID_KINDS.has(a.k) || !inS1Box(cx, cz))) cover.push({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) });
   }
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
-  // bare ground is laid as textured gravel (stripGround)
-  for (const { a } of cover) if (a.k !== 'dirt' && a.k !== 'sand' && a.k !== 'scrub') addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
+  // bare ground and lawns are laid with their own pictures (stripGround)
+  for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
   // the plants round a lot keep off the roads and driveways, and out of the footbridges' stairs and lifts
   const bridges = REAL_MAP ? BRIDGE_SETS.flatMap((set) => bridgeKeepOut(set, 0, 0)) : [];
   const open = (x: number, z: number, r: number): boolean => !bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) && !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  for (const m of (yield* stripGroundSteps(parts, b.res, d.all, inTile, origin, GROUND_Y, open)).meshes) b.add(m);
+  const laid = yield* stripGroundSteps(parts, b.res, d.all, inTile, origin, GROUND_Y, open, inS1Box);
+  for (const m of laid.meshes) b.add(m);
+  for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
