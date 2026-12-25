@@ -1,7 +1,7 @@
 // The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
 // by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
 import * as THREE from 'three';
-import { CIRCA, FOUR_QUEENS } from '../gameplay/insides.ts';
+import { CIRCA, FOUR_QUEENS, THE_D } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -296,7 +296,92 @@ function fourQueens(b: WorldBuilder): void {
   }
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens]];
+// ---------------------------------------------------------------- The D: the Long Bar with its white letters and row of screens, and the Vintage Vegas slots
+const D_PLAN: Plan = { id: 'the-d', name: 'The D', hw: 15, hd: 11, H: 6.4, side: 'north', at: 10.5, outer: -16.5 };
+
+function dCarpet(): THREE.CanvasTexture {
+  return picture(256, 256, (g) => {
+    g.fillStyle = '#7a1016';
+    g.fillRect(0, 0, 256, 256);
+    const R = dice(12);
+    for (let i = 0; i < 140; i++) {
+      g.strokeStyle = ['#b82430', '#4a080c', '#c8702a', '#2a1014'][Math.floor(R() * 4)];
+      g.lineWidth = 3 + R() * 5;
+      g.beginPath();
+      g.arc(24 + R() * 208, 24 + R() * 208, 6 + R() * 16, R() * 7, R() * 7 + 2.6);
+      g.stroke();
+    }
+  });
+}
+
+function theD(b: WorldBuilder): void {
+  const p = D_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#7a1016', '#c8702a', '#2a1014'], carpetMap: { map: dCarpet(), metres: 3.4 }, wall: 0x2a2a30, ceiling: 0x1c1c22, ceilingGlow: 0x2a1c1c, light: 0xfff0e0, felt: 0x8a1420,
+    slots: { accent: '#ff4a3a', topper: 0xff3a2a, rows: [-1, 1].map((s) => ({ x: s * 0.36 - 2, z: -1, count: 6, along: 'z' as const, facing: (s * Math.PI) / 2 })) },
+    tables: [
+      { game: 'blackjack', x: 9.5, z: -4, label: 'The D Blackjack' },
+      { game: 'roulette', x: -9, z: -4, label: 'The D Roulette' },
+      { game: 'craps', x: 7, z: 2.5, label: 'The D Craps' },
+    ],
+    tourists: [{ pts: round(hw, hd), prop: 'yard-drink' }],
+    interior: { ceilingY: 5.2, ceil: 0x18181e, trim: 0xc81820, cove: 0xffffff, wainscot: 0x26262e, upperWall: 0x8a1418, columnWrap: 0x26262e, seat: 0xa01218, columns: false, chandeliers: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'south', u: 0, w: 20 }], keepOut: [[-15, -12, -9, 6], [7, 14, -11, -7]] },
+  }, { wall: 0x8a1418, ceiling: 0x1c1c22, carpet: ['#7a1016', '#c8702a', '#2a1014'], bg: '#14141a', fg: '#ff3a2a', sub: 'Las Vegas' });
+  // the Long Bar's name over a row of screens
+  panel(b, 0, 4.55, hd - 0.62, 11, 1, Math.PI, 70, (g, W, H) => {
+    g.fillStyle = '#101014';
+    g.fillRect(0, 0, W, H);
+    g.shadowColor = '#cfe8ff';
+    g.shadowBlur = 14;
+    write(g, 'L O N G   B A R   at the  D', W / 2, H * 0.52, H * 0.66, '#f4fbff', W - 30, `300 ${H * 0.66}px system-ui, sans-serif`);
+  });
+  for (let i = -5; i <= 5; i++) {
+    panel(b, i * 1.75, 3.55, hd - 0.6, 1.6, 0.92, Math.PI, 80, (g, W, H) => {
+      const k = (i + 5) % 3;
+      g.fillStyle = ['#1f7a2e', '#1a3a8a', '#a86a24'][k];
+      g.fillRect(0, 0, W, H);
+      g.strokeStyle = '#e8f4e8';
+      g.lineWidth = 2;
+      g.strokeRect(6, 6, W - 12, H * 0.66);
+      for (let n = 0; n < 9; n++) {
+        g.fillStyle = n % 2 ? '#ffffff' : '#d81e2a';
+        g.fillRect(12 + ((n * 37 + i * 11 + 120) % (W - 28)), 12 + ((n * 23) % (H * 0.5)), 4, 9);
+      }
+      g.fillStyle = '#05070c';
+      g.fillRect(0, H * 0.76, W, H * 0.24);
+      write(g, ['KICKOFF', 'LIVE', 'FINAL'][k], W / 2, H * 0.88, H * 0.18, '#ffd870', W - 10);
+    });
+  }
+  // Vintage Vegas: the welcome diamond, the script and a frame of bulbs over the old machines' wall
+  panel(b, -hw + 0.55, 3.5, -1.5, 9, 2, Math.PI / 2, 70, (g, W, H) => {
+    g.fillStyle = '#141014';
+    g.fillRect(0, H * 0.12, W, H * 0.76);
+    g.fillStyle = '#ffe9a0';
+    for (let x = 10; x < W; x += 24) for (const y of [H * 0.15, H * 0.85]) {
+      g.beginPath();
+      g.arc(x, y, 6, 0, 7);
+      g.fill();
+    }
+    g.fillStyle = '#fff6e0';
+    g.strokeStyle = '#d8a020';
+    g.lineWidth = 7;
+    g.beginPath();
+    g.moveTo(W * 0.17, H * 0.04);
+    g.lineTo(W * 0.31, H * 0.5);
+    g.lineTo(W * 0.17, H * 0.96);
+    g.lineTo(W * 0.03, H * 0.5);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    write(g, 'WELCOME', W * 0.17, H * 0.4, H * 0.15, '#1a2a9a', W * 0.2);
+    write(g, 'TO', W * 0.17, H * 0.6, H * 0.12, '#c81e1e', W * 0.1);
+    write(g, 'Vintage Vegas', W * 0.64, H * 0.42, H * 0.34, '#ffd83a', W * 0.62, `italic 700 ${H * 0.34}px Georgia, serif`);
+    write(g, 'S L O T S', W * 0.66, H * 0.7, H * 0.18, '#ffffff', W * 0.4);
+  });
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD]];
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
