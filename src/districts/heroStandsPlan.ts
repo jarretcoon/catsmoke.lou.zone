@@ -40,6 +40,7 @@ export const STANDS: readonly Stand[] = [
   valet('bellagio', 'Bellagio', -246.6, 306.5, 'east'),
   valet('wynn', 'Wynn', 558.9, -1374.1, 'west'),
   valet('mandalay', 'Mandalay Bay', -162.9, 2497.8, 'east'),
+  valet('palazzo', 'The Palazzo', 289.4, -1019.4, 'south'),
   valet('four-seasons', 'Four Seasons', -72.2, 2661.5, 'east'),
   { id: 'hero-stand-shark-reef', zone: 'Mandalay Bay', kind: 'booth', x: -322, z: 2901.8, face: 'north', label: 'Shark Reef Tickets', hint: 'a ticket, a poster', catalog: 'shark', sign: 'TICKETS', sub: 'SHARK REEF AQUARIUM', board: '#06304a', ink: '#eaf6ff', cloth: ['#0f6a78', '#e8f4f4'] },
   { id: 'hero-stand-arena-box', zone: 'MGM Grand', kind: 'booth', x: 345.5, z: 1188.4, face: 'south', label: 'MGM Grand Garden Arena Box Office', hint: 'tonight’s fight, a souvenir ticket', catalog: 'do-mgm-box', sign: 'BOX OFFICE', sub: 'MGM GRAND GARDEN ARENA', board: '#0c2a1c', ink: '#e8c262', cloth: ['#14442c', '#e8c262'] },

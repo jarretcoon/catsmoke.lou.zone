@@ -49,6 +49,8 @@ export interface LotCar {
   kind: number;
   /** 0xrrggbb. */
   color: number;
+  /** Up on the open deck of a car park, this high: only to be looked at, from above (garageTops.ts). */
+  y?: number;
 }
 
 /** A thing the cars keep clear of (district-local): a disc, or a box turned by `yaw` when `len` is given (the landscape islands). */

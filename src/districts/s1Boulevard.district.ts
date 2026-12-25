@@ -21,6 +21,7 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
+import { withAddedLots } from './addedLots.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
@@ -76,7 +77,7 @@ export interface S1Data {
 
 let loaded: Promise<S1Data> | null = null;
 function chunks(): Promise<S1Data> {
-  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ ...splitCartPaths(roads, areas), areas }));
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ ...splitCartPaths(roads, areas), areas: withAddedLots(areas) }));
   return loaded;
 }
 
@@ -187,6 +188,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
 
   // Poles and signal posts are solid; flat bands (road, curb, sidewalk) are the ground and need no collider.
   const placed = new Set(roads.parts.map((p) => p.id));
+  b.raised.push(walked.raised);
   for (const c of roads.colliders) {
     if (c.shape !== 'box' || !c.box || !placed.has(c.part)) continue;
     const [x, y, z, bw, bh, bd] = c.box;

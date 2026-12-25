@@ -26,7 +26,7 @@ const inRing = (x, z, r) => {
 test('SD1 no stand is in a building or in the water', () => {
   const areas = new Map();
   for (const set of fs.readdirSync(path.join(ROOT, 'data/osm/areas'))) {
-    for (const f of fs.readdirSync(path.join(ROOT, 'data/osm/areas', set))) for (const a of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/areas', set, f), 'utf8')).areas ?? []) if (a.k === 'building' || a.k === 'water') areas.set(a.id, a);
+    for (const f of fs.readdirSync(path.join(ROOT, 'data/osm/areas', set))) for (const a of JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/areas', set, f), 'utf8')).areas ?? []) if ((a.k === 'building' && a.cls !== 'roof') || a.k === 'water') areas.set(a.id, a); // (a roof on posts is open ground)
   }
   const bad = [];
   for (const s of STANDS) {

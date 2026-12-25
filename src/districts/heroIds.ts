@@ -11,6 +11,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/503324066', // The Strat thrill rides (heroStrat)
   'way/257307259', // In-N-Out, 4888 Dean Martin Drive (insideFood)
   'way/1236770126', // In-N-Out, 3397 West Russell Road (insideFood)
+  'way/257307262', // In-N-Out, 4705 University Road (insideFood)
+  'way/432534216', // the In-N-Out Company Store (innoutCompany)
+  'way/432534217', // the roof over its patio (innoutCompany)
   'way/38618751', // the airport's Rent-A-Car Center (rentalCenter)
   'way/133773231', // its garage (rentalCenter)
   'way/133773219', // the lobby's roof (rentalCenter)
@@ -95,6 +98,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/43875964', // The Campanile (heroVenetian)
   'relation/7770314', // The Venetian Las Vegas (heroVenetian)
   'way/180584269', // The Palazzo (heroVenetian)
+  'way/180584267', // the canopy over the Palazzo's drive (heroPalazzo)
   'way/111367819', // Venetian Expo (heroVenetian)
   'way/33996627', // the Venetian's library front (heroVenetian)
   'way/115776190', // the Venetian's porte-cochere (heroVenetian)
@@ -199,4 +203,12 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1421481079', 'way/1421481101',
   // the Thomas & Mack Center and the Cox Pavilion (heroArena)
   'way/27146787', 'way/27146829',
+  // Downtown Container Park: its shops, its dome and the roof by the gate (heroContainerPark)
+  'way/1380168248', 'way/1380168249', 'way/1380168250', 'way/1380168251', 'way/397861232', 'way/397861233',
+  'way/397861234', 'way/397861235', 'way/397861236', 'way/397861237', 'way/397861238', 'way/397861239',
+  'way/397861240', 'way/397861241', 'way/397861242', 'way/397861243', 'way/397861244', 'way/397861245',
+  'way/397861247', 'way/397861249', 'way/397861250', 'way/479815108', 'way/479815110',
+  // the Downtown Las Vegas Events Center: its stage, the sheds behind it, its bars, and the tent that is up on other nights (heroEventsCenter)
+  'way/1509389720', 'way/1509389721', 'way/1509389722', 'way/1509389723', 'way/1509389724', 'way/1509389725', 'way/1509389726',
+  'way/983804135',
 ]);

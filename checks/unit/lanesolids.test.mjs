@@ -143,9 +143,11 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
    * The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. Vanderpump's door is behind
    * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing. The Flamingo Road footbridge lands before
    * Spanish Steps: the way round the foot of its stairs is held below. Diamond is a building on its corner: the nearest street lies round that corner
-   * from its door, which opens on the lot (held below too).
+   * from its door, which opens on the lot (held below too). The Grand Bazaar's way in is from the Boulevard's walk, along its south row of stalls: straight from the street behind
+   * them it is through a stall.
    */
-  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond']);
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar']);
+  assert.deepEqual(inTheWay(got, [26.5, 118.5], [41.8, 118.5]).map(([id]) => id), [], 'the way into the Grand Bazaar');
   assert.deepEqual(inTheWay(got, [-371.2, -1318.8], [-377, -1313]).map(([id]) => id), [], 'the lot before Diamond');
   const round = [[-40.6, -35], [-47, -35], [-69.4, -38.7]];
   for (let i = 0; i + 1 < round.length; i++) assert.deepEqual(inTheWay(got, round[i], round[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way round the footbridge to Spanish Steps');

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { Foliage, foliageMaterial } from './foliage.ts';
 import { rng } from '../world/buildingGen.ts';
 
 /** One tree: its foot, and how high it stands. */
@@ -11,7 +12,7 @@ export interface HillTree {
   readonly y: number;
   readonly z: number;
   readonly h: number;
-  /** Close to where people walk: drawn round, and throws a shadow. The rest, seen only from far off, has fewer faces. */
+  /** Where people see it from the street: its boughs and leaves are cut out one by one round a small dark heart. The rest is clumps with few faces. */
   readonly near: boolean;
   /** A leaf tree or a pine; left out, it is whichever comes. */
   readonly leafy?: boolean;
@@ -130,11 +131,9 @@ function weeping(seed: number): THREE.BufferGeometry {
   return done(s);
 }
 
-/** Needles and small leaves, light on dark, over every clump. */
-export function leafage(b: DistrictBuilder): THREE.Texture {
+/** Needles and small leaves, light on dark, over every clump: 128 pixels square. */
+export function paintLeafage(g: CanvasRenderingContext2D): void {
   const r = rng(4711);
-  const c = b.res.canvas(128, 128);
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = '#9aa28c';
   g.fillRect(0, 0, 128, 128);
   g.lineCap = 'round';
@@ -147,6 +146,11 @@ export function leafage(b: DistrictBuilder): THREE.Texture {
     g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7);
     g.stroke();
   }
+}
+
+export function leafage(b: DistrictBuilder): THREE.Texture {
+  const c = b.res.canvas(128, 128);
+  paintLeafage(c.getContext('2d') as CanvasRenderingContext2D);
   const t = b.res.texture(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -154,7 +158,7 @@ export function leafage(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
-export const PINES = [0x4c6b3a, 0x3e5c33, 0x587542, 0x456440];
+export const PINES = [0x5f8347, 0x507440, 0x6b8c50, 0x587c4f];
 export const LEAVES = [0x8fae48, 0x7f9f42, 0xa0b858];
 
 /** Plants them all. Two of three are pines, the rest leaf trees, with a few weeping cedars where the walk sees them. */
@@ -163,9 +167,20 @@ export function hillWoods(b: DistrictBuilder, trees: readonly HillTree[]): void 
   const m = b.res.material(new THREE.MeshStandardMaterial({ map: leafage(b), vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
   const shapes = [pine(1, true), leafTree(1, true), weeping(1), pine(3, false), leafTree(2, false)];
   const at: HillTree[][] = shapes.map(() => []);
+  const leaves = new Foliage();
   trees.forEach((t, i) => {
     const leafy = t.leafy ?? i % 3 === 1;
-    at[t.near && t.leafy === undefined && i % 23 === 7 ? 2 : (t.near ? 0 : 3) + (leafy ? 1 : 0)].push(t);
+    const weeps = t.near && t.leafy === undefined && i % 23 === 7;
+    if (!t.near || weeps) return void at[weeps ? 2 : 3 + (leafy ? 1 : 0)].push(t);
+    // the clumps are what is dark behind the leaves
+    at[leafy ? 4 : 3].push({ ...t, h: t.h * 0.84, wide: (leafy ? 0.5 : 0.3) * (t.wide ?? 1) });
+    if (leafy) {
+      leaves.broadleaf(t.x, t.y, t.z, t.h * 1.02, i);
+      leaves.broadleaf(t.x, t.y, t.z, t.h * 0.94, i + 0.31);
+    } else {
+      leaves.pine(t.x, t.y, t.z, t.h * 1.12, i);
+      leaves.pine(t.x, t.y, t.z, t.h * 1.02, i + 0.31);
+    }
   });
   const place = new THREE.Matrix4();
   const turn = new THREE.Quaternion();
@@ -182,9 +197,14 @@ export function hillWoods(b: DistrictBuilder, trees: readonly HillTree[]): void 
       me.setColorAt(i, color.setHex(list[Math.floor(r() * list.length)]).multiplyScalar(0.85 + r() * 0.35));
     });
     me.name = 'wynn-trees';
-    me.castShadow = k < 3;
+    me.castShadow = k === 2;
     me.receiveShadow = true;
     me.computeBoundingSphere();
     b.root.add(me);
   });
+  const boughs = leaves.mesh(foliageMaterial(b));
+  if (!boughs) return;
+  b.res.geometry(boughs.geometry);
+  boughs.name = 'wynn-boughs';
+  b.root.add(boughs);
 }

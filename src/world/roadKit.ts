@@ -204,7 +204,8 @@ export function createRoadKit(res: ResourceScope, glow?: (m: THREE.MeshStandardM
         tex.repeat.set(1 / (SLABS * SLAB_M), 1 / (SLABS * SLAB_M)); // u and v are metres
         m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.sidewalk.rough }), { kind: 'concrete', wear: 0.8 });
       } else if (name === 'shoulder' || name === 'corner') {
-        m = addGroundDetail(new THREE.MeshStandardMaterial({ color: FLAT[name].color, roughness: FLAT[name].rough }), { kind: 'asphalt', wear: 0.9 });
+        // (a ramp's shoulder lies across the lanes it joins, level with them: the lanes win)
+        m = addGroundDetail(new THREE.MeshStandardMaterial({ color: FLAT[name].color, roughness: FLAT[name].rough, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 0.5 }), { kind: 'asphalt', wear: 0.9 });
       } else {
         const f = FLAT[name.split('/')[0]] ?? { color: 0xff00ff, rough: 1 };
         m = new THREE.MeshStandardMaterial({ color: f.color, roughness: f.rough, metalness: f.metal ?? 0 });

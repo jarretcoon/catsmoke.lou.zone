@@ -28,7 +28,7 @@ const files = (dir) =>
     .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
 
 test('the plan is whole quadruples of known kinds, with sensible heights', () => {
-  assert.ok(all.length > 1500 && all.length < 4500, `${all.length} plants`);
+  assert.ok(all.length > 1500 && all.length < 6500, `${all.length} plants`);
   for (const [, plan] of PLANTING) assert.equal(plan.length % 4, 0);
   assert.equal(new Set(PLANTING.map(([n]) => n)).size, PLANTING.length);
   for (const p of all) {

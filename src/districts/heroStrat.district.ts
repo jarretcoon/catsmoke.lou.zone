@@ -158,10 +158,21 @@ function* buildFar(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Genera
         const lit = r() < 0.17;
         g.fillStyle = night ? (lit ? '#ffd08a' : '#000000') : lit ? '#8a7448' : '#5e5438';
         g.fillRect(col * 32, row * 42.66 + 13, 30, 22);
+        if (night) continue;
+        const y = row * 42.66 + 13;
+        g.fillStyle = 'rgba(235,240,250,0.16)';
+        g.fillRect(col * 32, y, 30, 8);
+        g.fillStyle = 'rgba(0,0,0,0.4)';
+        g.fillRect(col * 32, y, 30, 1.5);
+        g.fillRect(col * 32 + 14.6, y, 0.9, 22);
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fillRect(col * 32, y + 22, 32, 1);
+        g.fillStyle = 'rgba(90,74,40,0.25)';
+        g.fillRect(col * 32, y + 23, 32, 0.8);
       }
     }
   };
-  const windows = mat(b, { map: picture(b, 512, 512, bands(false)), emissiveMap: picture(b, 512, 512, bands(true)), emissive: 0xffffff, roughness: 0.45, metalness: 0.2 }, 0.9, true);
+  const windows = mat(b, { map: picture(b, 512, 512, bands(false), 2), emissiveMap: picture(b, 512, 512, bands(true)), emissive: 0xffffff, roughness: 0.45, metalness: 0.2 }, 0.9, true);
   const plain = mat(b, { color: 0xe6dcc0, roughness: 0.85, emissive: 0x806850 }, 0.3, true);
   const ring = rings.get(HOTEL_ID)!.map(([x, z]): Pt => [x - ox, z - oz]);
   // the picture is 16 bays of 2.6 m by 12 floors of 3.2 m

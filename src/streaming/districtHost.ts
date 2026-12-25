@@ -30,6 +30,8 @@ import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
 import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
+import { raisedRoads } from '../world/raisedRoads.ts';
+import { drawnWalls } from './drawnWalls.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
 import { lods, weldSteps } from './weld.ts';
@@ -68,7 +70,22 @@ export interface DistrictOpenings {
   mounted(id: string, b: DistrictBuilder): void;
   unmounted(id: string, b: DistrictBuilder): void;
   /** The inside whose room that spot is in, if it is there now, and the house light it wants (0 to 1). */
-  room(x: number, y: number, z: number): { readonly id: string; readonly house?: number } | null;
+  room(x: number, y: number, z: number): {
+    readonly id: string;
+    readonly house?: number;
+    readonly rooms: readonly RoomSpace[];
+  } | null;
+  /** The rooms under the open sky that an inside's own rooms look out on: he sees them as one with his. */
+  terraces(id: string): readonly RoomSpace[];
+}
+
+export interface RoomSpace {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly z0: number;
+  readonly z1: number;
 }
 
 /** The parts of the game that keep lists of their own of what a district brings. */
@@ -177,9 +194,11 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'paint' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
+  phase: 'build' | 'paint' | 'people' | 'openings' | 'walls' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
+  /** Where its walls are drawn (drawnWalls.ts), read before anything is welded. */
+  reading?: Generator<void, void, void>;
   welding?: Generator<void, void, void>;
   /** `batchFar`: the district's far-pass batches, being built and then built. */
   batching?: ReturnType<typeof FarBatch.build>;
@@ -398,6 +417,8 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     const far = batched.get(b);
     if (far) farBatches.delete(far);
     districtParts.delete(b.mount);
+    drawnWalls.drop(b);
+    raisedRoads.drop(b);
     b.mount.traverse((o) => {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
@@ -459,6 +480,14 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           const steps = p.cutting;
           if (!withRandom(draw, () => steps.next().done)) return false;
         }
+        p.phase = 'walls';
+      }
+      if (p.phase === 'walls') {
+        // (before the question for the renderer: what stands round the place he starts in is built before there is one)
+        if (o.batchFar) {
+          p.reading ??= drawnWalls.read(b, b.mount);
+          if (!p.reading.next().done) return false;
+        }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
         // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
         p.phase = b.def.near ? 'uploads' : 'weld';
@@ -517,6 +546,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         }
       });
       mounted.set(def.id, { merged, b });
+      raisedRoads.add(b, b.raised);
       if (o.batchFar) districtParts.add(b.mount, def.bounds);
       const small: THREE.Mesh[] = [];
       b.mount.traverse((x) => {

@@ -16,7 +16,11 @@ import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
+import { desertLeaves } from './desertLeaves.ts';
+import { DOWNTOWN_DIRT } from './downtownDirt.ts';
+import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
+import { garageTops } from './garageTops.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -28,6 +32,8 @@ import type { Tree } from './s1TreeSelect.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import type { Named } from './streetNames.ts';
+import { plantLotCars } from './s2LotCars.ts';
+import { parkLotCars, standsNear } from './stripLotCars.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
 
@@ -69,7 +75,7 @@ function data(): Promise<Data> {
         return true;
       }),
     }));
-    const all = [...byId.values(), ...HAND_PARTS]
+    const all = [...byId.values(), ...HAND_PARTS, ...DOWNTOWN_DIRT]
       .map((a) => (HEIGHTS[a.id] ? { ...a, tags: { ...a.tags, height: String(HEIGHTS[a.id]) } } : a))
       .sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     // a part goes with whichever outline holds it, so all of them are kept
@@ -131,9 +137,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
   for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  const laid = yield* stripGroundSteps(parts, b.res, d.mine, inBox, origin, GROUND_Y, open);
+  // (the events center lays its own ground: no apron and no yard of stones round what the map has standing on its field)
+  const laid = yield* stripGroundSteps(parts, b.res, d.mine.filter((a) => !EVENTS_CENTER.includes(a.id)), inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
+  desertLeaves(b, laid.plants);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
@@ -160,6 +168,13 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, () => false));
   yield 'names';
 
+  const groups = d.plan.groups.filter((g) => {
+    const [cx, cz] = centroid(g.area.polys[0].o);
+    return g.top < TALL_M && inBox(cx, cz);
+  });
+  const upstairs = garageTops(parts, groups, origin);
+  yield 'garage decks';
+
   layDeck(parts, 'roof', origin);
   const mats = createFrontageMaterials(b.res);
   const deck = b.res.material(new THREE.MeshStandardMaterial({ map: deckTexture(b.res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
@@ -179,12 +194,10 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
   yield 'building colliders';
 
-  const low = build(d.plan.groups.filter((g) => {
-    const [cx, cz] = centroid(g.area.polys[0].o);
-    return g.top < TALL_M && inBox(cx, cz);
-  }), origin);
+  const low = build(groups, origin);
   place(b, low, false);
   solid(b, low.footprints);
+  plantLotCars(b, upstairs);
   yield 'hotels and garages';
 
   const walls: AreaPoly['o'][] = [];
@@ -210,11 +223,16 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   plantTrees(b, trees);
   yield 'planting';
 
-  plantLotLamps(b, lotLampsIn(box, { x: ox, z: oz }, d.areas, (a) => d.ids.has(a.id)).flatMap((l) => {
+  const lamps = lotLampsIn(box, { x: ox, z: oz }, d.areas, (a) => d.ids.has(a.id)).flatMap((l) => {
     const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
-  }));
+  });
+  plantLotLamps(b, lamps);
   yield 'lot lamps';
+
+  // and cars in the lots, clear of what stands in them and of the streets
+  const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear(box, { x: ox, z: oz })];
+  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lamps, standing, (a) => d.ids.has(a.id), (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz));
 }
 
 /** The hero loader's entry (`?district=downtown`). */

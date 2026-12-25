@@ -6,7 +6,7 @@ import type { ResourceScope } from '../streaming/resources.ts';
 import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
 import { courseOf } from './golfCourses.ts';
-import { addDesertPlant } from './desertPlants.ts';
+import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 
@@ -321,6 +321,8 @@ export interface GroundCover {
   meshes: THREE.Mesh[];
   /** Those of them the street's lamps show at night by their own colours (groundGlow.ts): for `b.nightGlow(m, 0, GROUND_NIGHT)`. */
   lit: THREE.MeshStandardMaterial[];
+  /** What grows round the lots and in the yards, from the tile's origin. */
+  plants: DesertPlant[];
 }
 
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
@@ -339,6 +341,11 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
   const taken = ringsAt(blocked);
   let planted = 0;
+  const plants: DesertPlant[] = [];
+  const plant = (x: number, z: number, r: number, seed: number): void => {
+    addDesertPlant(parts, 'paint', x, y, z, r, seed);
+    plants.push({ x, y, z, r, seed });
+  };
   for (const a of areas) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
@@ -352,7 +359,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         if (home) for (const [x, z] of addBorder(flat, 'bed', local(poly.o, origin), YARD_M, y, GRAVEL.yard, 10)) {
           if (++planted % 24 === 0) yield 'plants round the lots';
           const wx = x + origin[0], wz = z + origin[1], seed = hash32(`yard@${Math.round(wx)},${Math.round(wz)}`), r = 0.36 + ((seed >>> 4) % 40) / 100;
-          if (seed % 3 === 0 && !taken(wx, wz) && open(wx, wz, r)) addDesertPlant(parts, 'paint', x, y, z, r, seed);
+          if (seed % 3 === 0 && !taken(wx, wz) && open(wx, wz, r)) plant(x, z, r, seed);
         }
       }
     } else if (a.k === 'water') {
@@ -380,7 +387,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
           const seed = hash32(`bush@${Math.round(wx)},${Math.round(wz)}`);
           if (seed % 4 === 0) continue;
           const r = 0.42 + ((seed >>> 4) % 36) / 100;
-          if (open(wx, wz, r)) addDesertPlant(parts, 'paint', x, y, z, r, seed);
+          if (open(wx, wz, r)) plant(x, z, r, seed);
         }
       }
     }
@@ -395,7 +402,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
-  return { meshes, lit: grass ? [slabs, grass] : [slabs] };
+  return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
 }
 
 /** The same in one go. */

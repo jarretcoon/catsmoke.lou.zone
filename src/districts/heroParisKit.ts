@@ -2,15 +2,22 @@
 // lines and points of added light that still show from half a mile.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { sharpPicture } from './facadePaint.ts';
 import { paintNow } from '../streaming/plainCanvas.ts';
 import { ORIGIN } from './heroParisPlan.ts';
 import type { Ring } from './heroParisPlan.ts';
 import { noteRoof } from './roofTops.ts';
+import { skin } from './rowGeo.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
 /** A picture the district owns (freed on unload). */
-export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true): THREE.CanvasTexture {
+export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true, sharp = 1): THREE.CanvasTexture {
+  if (sharp > 1) {
+    const fine = sharpPicture(b, w, h, paint, sharp);
+    if (repeat) fine.wrapS = fine.wrapT = THREE.RepeatWrapping;
+    return fine;
+  }
   const c = b.res.canvas(w, h);
   const g = c.getContext('2d') as Ctx;
   paint(g);
@@ -159,6 +166,7 @@ export function solid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y0: num
     }
     open = next;
   }
+  skin(b, pts.map((p) => [p.x, p.y] as const), { x: 0, z: 0 }, y0, y1); // the squares stop short of the walls
 }
 
 /** Steel: square bars between two points, all gathered into one mesh. */

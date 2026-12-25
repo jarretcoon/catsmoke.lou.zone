@@ -233,8 +233,8 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   let first: THREE.Vector3 | null = null;
   for (const row of s.slots.rows) {
     const half = ((row.count - 1) / 2) * 1.1 + 0.55;
-    if (row.along === 'x') b.collider(row.x - half, row.x + half, row.z - 0.5, row.z + 0.5, 0, 1.75, true);
-    else b.collider(row.x - 0.5, row.x + 0.5, row.z - half, row.z + half, 0, 1.75, true);
+    const solid = row.along === 'x' ? b.collider(row.x - half, row.x + half, row.z - 0.5, row.z + 0.5, 0, 1.75, true) : b.collider(row.x - 0.5, row.x + 0.5, row.z - half, row.z + half, 0, 1.75, true);
+    solid.see = true;
     if (!first && row.count > 0) {
       const off = (-(row.count - 1) / 2) * 1.1;
       const x = row.along === 'x' ? row.x + off : row.x;

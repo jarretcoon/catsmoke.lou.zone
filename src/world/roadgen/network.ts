@@ -2,6 +2,7 @@
 // trenches), carriageway pairing (median and couplet widths) and which primitive each way is. All of it is computed on whole
 // ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
 import { DECK_PER_LAYER_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
+import { depthAt, SUNK_TAG } from './sunk.ts';
 import { arcLengths, dir, dist } from './geom.ts';
 import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
 
@@ -325,6 +326,7 @@ function solveHeights(net: Net): void {
 /** Heights of a way's own nodes. */
 export const heightsOf = (net: Net, w: ChunkWay): number[] => {
   if (net.under.has(w.id)) return w.nodes.map(() => -UNDER_M);
+  if (w.tags[SUNK_TAG]) return w.pts.map((p) => -depthAt(w.tags[SUNK_TAG], p[1]));
   if (net.flat.has(w.id)) return w.nodes.map(() => 0);
   if (isDeck(w)) return w.nodes.map(() => deckHeight(w));
   if (isUnderground(w)) return w.nodes.map(() => -trenchDepth(w));

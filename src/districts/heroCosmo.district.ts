@@ -16,6 +16,7 @@ import { led } from './ledBoards.ts';
 import type { LedPage } from './ledBoards.ts';
 import { Sheet, disc, fill, glass, panels, shop, type } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
+import { skin } from './rowGeo.ts';
 import { lettering, local, panel, raiseDistrict } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 
@@ -117,7 +118,7 @@ function cladding(b: DistrictBuilder): THREE.MeshStandardMaterial {
     for (const y of [128, 256, 384]) fill(g, dark ? '#0b0c0f' : '#5f656d', 0, y, 512, 2);
     for (const [x, y] of [[62, 230], [234, 90], [406, 300]]) fill(g, dark ? '#d6ecff' : '#3a4048', x, y, 9, 150);
   };
-  return lit(b, { map: picture(b, 512, 512, paint(false)), emissiveMap: picture(b, 512, 512, paint(true)), roughness: 0.6, metalness: 0.15 }, 0, 0.9);
+  return lit(b, { map: picture(b, 512, 512, paint(false), true, 2), emissiveMap: picture(b, 512, 512, paint(true)), roughness: 0.6, metalness: 0.15 }, 0, 0.9);
 }
 
 function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
@@ -208,6 +209,9 @@ function* podium(b: DistrictBuilder, glow: Glow): Generator<string> {
     b.collider(X(x0), X(x1), Z(z0), Z(z1), 0, DECK - 0.4, true);
     b.collider(X(x0), X(x1), Z(z0), Z(z1), DECK - 0.4, DECK);
   }
+  // and right behind the walls drawn above, which run at a slant to those boxes
+  const glass = [1, 2, 3].map((i) => [(ring[i][0] + ring[i + 1][0]) / 2, (ring[i][1] + ring[i + 1][1]) / 2]);
+  skin(b, ring, ORIGIN, 0, DECK - 0.4, [], (mx, mz) => glass.some(([x, z]) => Math.hypot(x - mx, z - mz) < 0.1));
   b.light(0xe6ecff, 16, 26, X(-55), 4, Z(588), 0);
   b.light(0xe6ecff, 16, 26, X(-55), 4, Z(520), 0);
 }

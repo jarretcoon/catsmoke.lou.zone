@@ -113,6 +113,46 @@ test('R7 one thin turret does not flatten the outline it stands on (Bellagio)', 
 
 test('R8 every outline a landmark claims is in the map data', () => {
   const known = new Set([...all.map((a) => a.id), ...north.keys()]);
+  const town = 'data/osm/areas/downtown';
+  for (const c of fs.readdirSync(town)) for (const a of JSON.parse(fs.readFileSync(`${town}/${c}`, 'utf8')).areas ?? []) known.add(a.id);
   assert.ok(HERO_IDS.size > 0);
   assert.deepEqual([...HERO_IDS].filter((id) => !known.has(id)), []);
+});
+
+test('a wall two solids share is drawn once', async () => {
+  const { ownStretches } = await import('../../src/world/realBuildings.ts');
+  const tower = [[10, 0], [20, 0], [20, 10], [10, 10]];
+  const round = (l) => l.map((s) => s.map((v) => Math.round(v * 100) / 100));
+  // the podium's wall runs along the tower's: only its two ends are its own
+  assert.deepEqual(round(ownStretches([0, 0], [30, 0], [tower])), [[0, 10], [20, 30]]);
+  // the other way round it is the wall of whoever stands against it, and stays
+  assert.deepEqual(round(ownStretches([30, 0], [0, 0], [tower])), [[0, 30]]);
+  // a wall a hand away is another wall
+  assert.deepEqual(round(ownStretches([0, -0.1], [30, -0.1], [tower])), [[0, 30]]);
+  // the same outline twice: nothing left of the second
+  assert.deepEqual(ownStretches(tower[0], tower[1], [tower]), []);
+});
+
+test('nor one that two buildings share, and a building inside another is not built', () => {
+  const square = (x0, x1, z0, z1) => [{ o: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], h: [] }];
+  const mall = { id: 'way/1', k: 'building', tags: { name: 'Mall', building: 'retail', height: '30' }, polys: square(0, 60, 0, 40) };
+  const tower = { id: 'way/2', k: 'building', tags: { name: 'Tower', building: 'apartments', height: '100' }, polys: square(20, 40, 0, 20) };
+  const theatre = { id: 'way/3', k: 'building', tags: { building: 'theatre' }, polys: square(45, 60, 25, 40) };
+  const kiosk = { id: 'way/4', k: 'building', tags: { building: 'yes' }, polys: square(55, 70, 30, 38) };
+  const p = plan([mall, tower, theatre, kiosk], () => true, new Set());
+  assert.deepEqual(p.generic.map((a) => a.id), ['way/4'], 'the theatre is swallowed, what sticks out is not');
+  // the wall on the line z = 0: 40 m of the mall 30 high and 20 m of the tower 100 high, without their parapets
+  const area = (groups) => {
+    let sum = 0;
+    for (const [key, q] of build(groups, [0, 0]).parts) {
+      if (key !== 'facade' && key !== 'glass') continue;
+      for (let i = 0; i < q.idx.length; i += 3) {
+        const v = [0, 1, 2].map((k) => q.idx[i + k] * 3).map((k) => [q.pos[k], q.pos[k + 1], q.pos[k + 2]]);
+        if (v.some((c) => Math.abs(c[2]) > 0.01)) continue;
+        sum += Math.abs((v[1][0] - v[0][0]) * (v[2][1] - v[0][1]) - (v[2][0] - v[0][0]) * (v[1][1] - v[0][1])) / 2;
+      }
+    }
+    return Math.round(sum);
+  };
+  assert.equal(area(p.groups), 40 * 30 + 20 * 100);
 });

@@ -44,8 +44,11 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { headRoom, moveCat, NearSolids } from './catPhysics';
+import { CAT_HEAD, CAT_RADIUS, CAT_STEP, headRoom, moveCat, NearSolids } from './catPhysics';
+import { drawnWalls } from './streaming/drawnWalls';
+import { raisedRoads } from './world/raisedRoads';
 import { playerGround } from './world/standOn';
+import { cameraY } from './world/airportTunnel';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
 import { warmScreen } from './warmScreen';
@@ -229,6 +232,10 @@ if (loaderCore) {
   // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
   if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
   if (onRealMap && farRing) warmAside(renderer, farRing.farScene, farRing.camera);
+  if (farRing && 'sight' in farRing) {
+    farRing.sight.roomAt = world.roomAt;
+    farRing.sight.prime(renderer);
+  }
   const keys = onRealMap ? programKeys(deviceClass(), location.search, TIERS[startTier]) : null;
   const asked = new Set<string>();
   let warmed = { loads: 0, at: 0 };
@@ -2193,6 +2200,8 @@ const camAimWant = new THREE.Vector3();
 const nearSolids = new NearSolids();
 /** How far back Lou is drawn so that his head stays out of the wall he faces: wanted this frame (x and z of the world), and now. */
 const headWant = { x: 0, z: 0 };
+/** How far a bridge's wall or pier moves him. */
+const bridgeShove = { x: 0, z: 0 };
 const headBack = { x: 0, z: 0 };
 const crowdSolids = new NearSolids();
 /** And round the car he drives, which asks about them for each wheel and corner. */
@@ -2202,7 +2211,7 @@ viewer.solid = (x, y, z) => crowdSolids.along(world.colliders, x, z).some((c) =>
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
- * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in.
+ * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in, and a row of slot machines (they turn see-through).
  */
 function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r = 0): number {
   const dx = bx - ax;
@@ -2215,12 +2224,12 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   let best = 1;
   for (const box of nearSolids.along(world.colliders, ax, az, bx, bz)) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
-    if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
+    if (box.see || (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9)) continue;
     // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
     const minX = box.minX - r;
     const maxX = box.maxX + r;
     const minY = box.minY - r;
-    const topY = box.topY + r;
+    const topY = (box.seeOver ? box.minY + (box.topY - box.minY) * box.seeOver : box.topY) + r;
     const minZ = box.minZ - r;
     const maxZ = box.maxZ + r;
     if (ax > minX && ax < maxX && az > minZ && az < maxZ && ay > minY && ay < topY) continue;
@@ -2267,6 +2276,10 @@ const CAM_CLEARANCE = 0.22;
 /** On foot, running, with less than this much boom before a wall (metres) the camera swings up over it; it comes back down once the plain boom has this much. */
 const SWING_CRUSH = 1.5;
 const SWING_RELEASE = 1.9;
+/** Standing still it swings only when the plain boom would put it inside the thing behind him: a row of slot machines, say, whose backs then filled the screen. */
+const SWING_INSIDE = 0.9;
+/** And only for a view as near as the game opens with, or a little farther (metres): from far out the swing went ten metres up over a fence, and he was a speck. */
+const SWING_STILL = 6;
 /** The camera's swing (radians added to the player's pitch) over a wall or under a ceiling: where it is, and where it is going (src/gameCamera.ts `chooseSwing`). */
 let camSwing = 0;
 let camSwingWant = 0;
@@ -2571,7 +2584,11 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
   const around = cars.length ? solids.concat(cars) : solids;
-  const floorY = moveCat(pos, catVelocity, dt, around, playerGround());
+  const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z, pos.y + CAT_STEP));
+  if (raisedRoads.push(pos.x, pos.z, pos.y + CAT_STEP, pos.y + CAT_HEAD, CAT_RADIUS, bridgeShove)) {
+    pos.x += bridgeShove.x;
+    pos.z += bridgeShove.z;
+  }
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -2590,7 +2607,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
-  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant);
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {
@@ -3364,13 +3381,14 @@ function step(now: number, render = true): void {
   const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
   const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
   // A wall or ceiling crushing the boom while he runs (the camera squeezed in to his flank, wall filling half the screen): swing the boom up over it
-  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait, and so does any wall
-  // with room enough for the plain boom. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
+  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait (no swing gets
+  // clear of a house), and so does any wall with room enough for the plain boom; a slot machine or a counter at his back is looked over instead. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
   const swingOk = !touchUi && !riding && !driving.active;
   const clear = swingOk ? CAM_CLEARANCE : 0;
   const placeBoom = (pitch: number): void => {
     const h = Math.cos(pitch) * dist;
-    camWant.set(camTarget.x + Math.sin(camYaw) * h, Math.max(0.4, camTarget.y + Math.sin(pitch) * dist), camTarget.z + Math.cos(camYaw) * h);
+    const z = camTarget.z + Math.cos(camYaw) * h;
+    camWant.set(camTarget.x + Math.sin(camYaw) * h, cameraY(camTarget.y + Math.sin(pitch) * dist, camTarget, z), z); // never under the ground, the airport tunnel apart
   };
   /** The usable share (0..1) of the boom at this pitch: how far it runs before a wall, less the margin. */
   const boomClear = (pitch: number): number => {
@@ -3382,7 +3400,7 @@ function step(now: number, render = true): void {
     camSwingTick = (camSwingTick + 1) & 3;
     const plainUse = boomClear(camPitch) * dist;
     if (camSwingWant === 0) {
-      if (plainUse < SWING_CRUSH && horizSpeed > 0.6) camSwingWant = chooseSwing(camPitch, 0, boomClear);
+      if (plainUse < (horizSpeed > 0.6 ? SWING_CRUSH : dist < SWING_STILL ? SWING_INSIDE : 0)) camSwingWant = chooseSwing(camPitch, 0, boomClear);
     } else if (plainUse >= SWING_RELEASE) camSwingWant = 0;
     else if (camSwingTick === 0) camSwingWant = chooseSwing(camPitch, camSwingWant, boomClear); // the wall's distance changed: pick again
   } else camSwingWant = 0;
@@ -3635,7 +3653,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
       // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
       const horiz = Math.cos(camPitch) * camDist;
-      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, cameraY(camTarget.y + Math.sin(camPitch) * camDist, camTarget, camTarget.z + Math.cos(camYaw) * horiz), camTarget.z + Math.cos(camYaw) * horiz);
     },
     /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
     camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {

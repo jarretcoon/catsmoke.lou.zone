@@ -20,7 +20,7 @@ const ID = 'hero-wynn';
 const BOUNDS = { minX: 400, maxX: 940, minZ: -1700, maxZ: -1140 };
 
 const TOWER: FacadeStyle = { wall: '#6c2600', glass: '#742a00', trim: '#e9bd74', pattern: 'banded', bayW: 2.6, floorH: 3.9, lit: 0.07, light: '#ffc36a', rough: 0.6, metal: 0 };
-const CASINO: FacadeStyle = { wall: '#c9ab82', glass: '#4a352a', trim: '#e6d3ae', pattern: 'arch', bayW: 3.8, floorH: 5.4, lit: 0.45, light: '#d99a4c', fine: true };
+const CASINO: FacadeStyle = { wall: '#c9ab82', glass: '#4a352a', trim: '#e6d3ae', pattern: 'arch', bayW: 3.8, floorH: 5.4, lit: 0.45, light: '#d99a4c' };
 const DECK: FacadeStyle = { wall: '#c9b79a', glass: '#2c2824', trim: '#ddcfb2', pattern: 'deck', bayW: 6, floorH: 3.4, lit: 0.6, light: '#ffe0b0' };
 
 /** Letters drawn flat, laid along the curve of a tower's west wall: their middle at `z`, `y`, their backs a hand's width off the glass. */
@@ -120,7 +120,11 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
     }
     g.computeVertexNormals();
     rock.add(g, x, y0 + h / 2, z);
-    b.collider(x - r * 0.65, x + r * 0.65, z - r * 0.65, z + r * 0.65, y0, y0 + h * 0.5, true);
+    // its foot is as wide as it looks: a square two thirds of that let him walk far into the hollow hill
+    for (const [low, high, wide] of [[0, 0.14, 0.95], [0.14, 0.3, 0.84], [0.3, 0.5, 0.65]]) {
+      const foot = Array.from({ length: 26 }, (_, i): Pt => [x + Math.cos((i / 13) * Math.PI) * r * wide, z + Math.sin((i / 13) * Math.PI) * r * wide]);
+      footprintColliders(b, foot, y0 + h * low, y0 + h * high);
+    }
   }
   rock.mesh(b, solid(b, 0x4b4a30, 0.98), true); // needles, ivy and shade under the pines, not bare sand
   yield 'rock';
@@ -129,7 +133,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
   const tree = (x: number, y: number, z: number) => {
     const h = 6 + b.rand() * 5;
     if (x < 432 && z > -1249 && z < -1225) return; // where the waterfalls stand (wynnFalls.district.ts)
-    trees.push({ x, y: y - h * 0.1, z, h, near: x < 432 });
+    trees.push({ x, y: y - h * 0.1, z, h, near: x < 460 });
   };
   for (const [x, z, r, h] of peaks) {
     for (let n = 0; n < r * 2.4; n++) {

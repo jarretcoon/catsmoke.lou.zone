@@ -44,7 +44,7 @@ export function* porch(b: DistrictBuilder, t: Roman, y0: number): Generator<stri
     return g;
   };
   // its edge: a plain band, a moulding, the frieze and the cornice; then the top and the back
-  const edge: Pt[] = [[OUT - 0.5, 0], [OUT - 0.5, 0.3], [OUT - 0.2, 0.42], [OUT - 0.2, 0.8], [OUT - 0.4, 0.95], [OUT - 0.4, 1.95], [OUT, 2.15], [OUT, 2.35], [OUT + 0.45, 2.7], [OUT + 0.45, 2.95], [OUT + 0.3, 3.05], [BACK, 3.05], [BACK, 0]];
+  const edge: Pt[] = [[OUT - 0.5, 0], [OUT - 0.5, 0.3], [OUT - 0.2, 0.42], [OUT - 0.2, 0.8], [OUT - 0.4, 0.95], [OUT - 0.4, 1.95], [OUT, 2.15], [OUT, 2.35], [OUT + 0.45, 2.7], [OUT + 0.45, 2.95], [OUT + 0.3, 3.17], [BACK, 3.17], [BACK, 0]]; // (its top a hand over the casino's roof behind it: level with that, the two flicker)
   for (let i = 0; i + 1 < edge.length; i++) t.stone.add(strip(edge[i], edge[i + 1]));
   // the two ends
   for (const [u, turn] of [[0, 1], [1, -1]] as const) {

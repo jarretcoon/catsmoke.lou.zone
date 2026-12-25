@@ -19,7 +19,7 @@ const ID = 'hero-parkmgm';
 const BOUNDS = { minX: -650, maxX: -50, minZ: 990, maxZ: 1475 };
 
 const TOWER: FacadeStyle = { wall: '#efece2', glass: '#536170', trim: '#d3cec0', pattern: 'punched', bayW: 3.2, floorH: 3.1, lit: 0.2, light: '#ffd9a0', rough: 0.75 };
-const FRONT: FacadeStyle = { wall: '#4a443c', glass: '#6d7f8e', trim: '#b4a793', pattern: 'arch', bayW: 6, floorH: 7, lit: 0.5, light: '#ffc271', fine: true };
+const FRONT: FacadeStyle = { wall: '#4a443c', glass: '#6d7f8e', trim: '#b4a793', pattern: 'arch', bayW: 6, floorH: 7, lit: 0.5, light: '#ffc271' };
 const GARAGE: FacadeStyle = { wall: '#c3b9a6', glass: '#3a3631', trim: '#d8cfbd', pattern: 'deck', bayW: 8, floorH: 3, lit: 0.3, light: '#f2e2b8', rough: 0.85 };
 const BRONZE: FacadeStyle = { wall: '#b07c58', glass: '#8a5a3e', trim: '#d6a87e', pattern: 'banded', bayW: 6, floorH: 5.2, lit: 0.02, light: '#ffb870', rough: 0.45, metal: 0.45 };
 const LOBBY: FacadeStyle = { wall: '#5b626a', glass: '#35506a', trim: '#aeb6bd', pattern: 'curtain', bayW: 3, floorH: 4, lit: 0.75, light: '#ffe0b0', rough: 0.3 };

@@ -8,7 +8,7 @@ import { palms as boulevardPalms } from './heroLinqKit.ts';
 
 export const WHITE_WALL: FacadeStyle = { wall: '#ded8ca', glass: '#2f3943', trim: '#c4bcaa', pattern: 'piers', bayW: 4.2, floorH: 3.9, lit: 0.13, light: '#ffd9a0', rough: 0.7 };
 export const BALCONY: FacadeStyle = { wall: '#d8d0bf', glass: '#333c44', trim: '#efe9da', pattern: 'ribbon', bayW: 3.6, floorH: 3.4, lit: 0.16, light: '#ffd9a0' };
-export const ARCHES: FacadeStyle = { wall: '#ddd6c6', glass: '#333b44', trim: '#f0eadb', pattern: 'arch', bayW: 4.2, floorH: 6.5, lit: 0.3, light: '#ffd292', fine: true };
+export const ARCHES: FacadeStyle = { wall: '#ddd6c6', glass: '#333b44', trim: '#f0eadb', pattern: 'arch', bayW: 4.2, floorH: 6.5, lit: 0.3, light: '#ffd292' };
 
 /** Lamps at the foot of a wall, fading as they climb. */
 export const lamps = (from: number, reach: number, s: number) => (y: number): RGB => {

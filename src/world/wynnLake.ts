@@ -50,36 +50,11 @@ function colorAt(out: THREE.Color, t: number, shift: number): THREE.Color {
 
 // ---------------------------------------------------------------- what stands round the lake
 
-/** A tree of the slopes, one unit high: ragged skirts one over the other, darker underneath. Three kinds. */
-function treeGeo(kind: number): THREE.BufferGeometry {
-  const r = rng(kind * 53 + 5);
-  const pos: number[] = [];
-  const col: number[] = [];
-  const idx: number[] = [];
-  const rows = [6, 5, 7][kind];
-  for (let k = 0; k < rows; k++) {
-    const y0 = 0.05 + (k / rows) * 0.78;
-    const y1 = y0 + 0.36 - k * 0.022;
-    const wide = [0.24, 0.31, 0.2][kind] * (1 - (k / rows) ** 1.5 * 0.82);
-    const n = 9;
-    const base = pos.length / 3;
-    pos.push((r() - 0.5) * 0.03, Math.min(1, y1), (r() - 0.5) * 0.03);
-    col.push(1, 1, 1);
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + k * 0.7;
-      const q = wide * (i % 2 ? 0.72 : 1.08) * (0.86 + r() * 0.3);
-      pos.push(Math.cos(a) * q, y0 + (i % 2 ? 0.05 : -0.02) + r() * 0.03, Math.sin(a) * q);
-      const v = i % 2 ? 0.34 : 0.74 + r() * 0.2;
-      col.push(v, v, v);
-      idx.push(base, base + 1 + ((i + 1) % n), base + 1 + i);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+/** The shapes of its trees, one unit high: three for those by the water and three simpler ones for the slopes, and the picture of their leaves. */
+export interface Woods {
+  near: readonly THREE.BufferGeometry[];
+  far: readonly THREE.BufferGeometry[];
+  leaves: THREE.Texture;
 }
 
 /** How high the mountain stands at (x, z) (heroWynn.district.ts draws it: five cones). */
@@ -87,7 +62,7 @@ const PEAKS = [[448, -1268, 30, 34], [446, -1232, 27, 27], [452, -1302, 26, 25]]
 const slope = (x: number, z: number): number => Math.max(0, ...PEAKS.map(([px, pz, r, h]) => h * (1 - Math.hypot(x - px, z - pz) / r)));
 
 /** The woods: close behind and beside the falls, up the slopes, and round the north and south shores. Lit from below at night, in three groups. */
-export function lakeWoods(b: WorldBuilder): void {
+export function lakeWoods(b: WorldBuilder, woods: Woods): void {
   const r = rng(907);
   const spots: [number, number, number, number][] = []; // x, y, z, height
   const put = (x: number, z: number, h: number, y = 0): void => void spots.push([x, y + GROUND - 0.1, z, h]);
@@ -107,10 +82,10 @@ export function lakeWoods(b: WorldBuilder): void {
   for (const [x, z] of [[476, -1287], [480, -1286], [484, -1287.4], [487.4, -1291], [491, -1295.6], [494.4, -1297.6], [495.4, -1302], [499, -1306], [473.6, -1290], [477.6, -1292], [482, -1293], [487, -1297], [491, -1301], [471.6, -1285.4], [472.4, -1294.4], [475.4, -1297], [479.6, -1297.6], [483.6, -1301], [472, -1301.6], [478, -1303]]) put(x, z, 7 + r() * 4);
   for (const [x, z] of [[476, -1244.8], [480.6, -1244.6], [485, -1246.8], [489.6, -1247.6], [494.4, -1246.6], [499, -1243.6], [504, -1241.4], [474, -1241], [479, -1240], [484.4, -1242], [490, -1242.6], [495.6, -1241.6], [468, -1238.4], [470.4, -1235.6], [473.4, -1237.4], [467.4, -1232.6], [471.6, -1231.4], [476, -1234], [480, -1236.4]]) put(x, z, 6.5 + r() * 4);
   const mats = [0, 1, 2].map(() => {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x000000 });
+    const m = new THREE.MeshStandardMaterial({ map: woods.leaves, vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, emissive: 0x000000 });
     m.onBeforeCompile = (s) => {
-      // the lamps stand among the trunks: what sticks out of a tree is lit, what lies between is not
-      s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= smoothstep(0.012, 0.15, vColor.g);');
+      // the lamps stand among the trunks: a leaf that is light by day is lit, what lies between and underneath is not
+      s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= 1.5 * smoothstep(0.004, 0.16, diffuseColor.g);');
     };
     m.customProgramCacheKey = () => 'lake-woods';
     return m;
@@ -120,16 +95,18 @@ export function lakeWoods(b: WorldBuilder): void {
   const c = new THREE.Color();
   const greens = [0x4f7440, 0x3f6538, 0x5d8048, 0x476a4a];
   for (let k = 0; k < 3; k++) {
-    const mine = spots.filter((_, i) => i % 3 === k);
-    const me = new THREE.InstancedMesh(treeGeo(k), mats[k], mine.length);
-    mine.forEach(([x, y, z, h], i) => {
-      const w = h * (0.95 + r() * 0.35);
-      me.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.08, r() * 6.3, (r() - 0.5) * 0.08)), new THREE.Vector3(w, h, w)));
-      me.setColorAt(i, c.setHex(greens[Math.floor(r() * 4)]).multiplyScalar(0.8 + r() * 0.5));
-      if (x > 472 && x < 512) b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, GROUND, 3, true);
-    });
-    me.computeBoundingSphere();
-    b.scene.add(me);
+    for (const near of [true, false]) {
+      const mine = spots.filter(([x, y], i) => i % 3 === k && near === (y < 1 && x > 469));
+      const me = new THREE.InstancedMesh((near ? woods.near : woods.far)[k], mats[k], mine.length);
+      mine.forEach(([x, y, z, h], i) => {
+        const w = h * (0.62 + r() * 0.25);
+        me.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.08, r() * 6.3, (r() - 0.5) * 0.08)), new THREE.Vector3(w, h, w)));
+        me.setColorAt(i, c.setHex(greens[Math.floor(r() * 4)]).multiplyScalar(0.8 + r() * 0.5));
+        if (x > 472 && x < 512) b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, GROUND, 3, true);
+      });
+      me.computeBoundingSphere();
+      b.scene.add(me);
+    }
   }
   b.every((_dt, t, night) => {
     const s = t % ROUND;

@@ -9,6 +9,7 @@ import { footprintBoxes, hash32 } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { CASINO_ID, CASINO_M, COVE_IDS, COVE_M, TOWER_ID, TOWER_M } from './heroTreasureIslandFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, wall, type Ctx, type Edge, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 import { lanes } from './laneClear.ts';
 import { LAGOON_ID, buildCove, frontOf, frontPicture, type Front } from './heroTreasureIslandCove.ts';
 import { finishLeds, led } from './ledBoards.ts';
@@ -56,9 +57,9 @@ function lettering(b: DistrictBuilder, text: string, x: number, y: number, z: nu
   b.add(mesh);
 }
 
-/** A material from a day picture and a night picture drawn by the same painter. */
-function painted(b: DistrictBuilder, w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, tall: boolean, glow = 0.72): THREE.MeshStandardMaterial {
-  return mat(b, { map: picture(b, w, h, paint(false)), emissiveMap: picture(b, w, h, paint(true)), emissive: 0xffffff, roughness: 0.75 }, glow, tall);
+/** A material from a day picture and a night picture drawn by the same painter, the day one `sharp` times finer than its units and the night one half that. */
+function painted(b: DistrictBuilder, w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, tall: boolean, glow = 0.72, sharp = 2): THREE.MeshStandardMaterial {
+  return mat(b, { map: picture(b, w, h, paint(false), sharp), emissiveMap: picture(b, w, h, paint(true), sharp / 2), emissive: 0xffffff, roughness: 0.75 }, glow, tall);
 }
 
 function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Generator<string, void, void> {
@@ -70,6 +71,7 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
   const columns = painted(b, 256, 512, (night) => (g) => {
     g.fillStyle = night ? '#6b4516' : '#d97e5c';
     g.fillRect(0, 0, 256, 512);
+    if (!night) weather(g, 256, 512, 0.18, 0.6);
     for (let col = 0; col < 8; col++) {
       g.fillStyle = night ? '#76622e' : '#f4e9dc';
       g.fillRect(col * 32 + 6, 0, 20, 512);
@@ -80,6 +82,11 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
         g.fillStyle = night ? '#4a3a18' : '#f4e9dc';
         g.fillRect(col * 32 + 15, row * 32 + 6, 2, 21);
         g.fillRect(col * 32 + 9, row * 32 + 15, 14, 2);
+        finishWindow(g, night, col * 32 + 9, row * 32 + 6, 14, 21, { frame: '#efe2d2', rail: 0.47, sill: '#fff7ec' });
+        if (night) continue;
+        g.fillStyle = 'rgba(90,50,30,0.28)'; // the edge of the white column on the terracotta
+        g.fillRect(col * 32 + 26, row * 32, 0.9, 32);
+        g.fillRect(col * 32 + 9, row * 32 + 30.6, 14, 0.7);
       }
     }
   }, true);
@@ -152,21 +159,80 @@ function* buildIsland(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gen
   const resort = painted(b, 128, 128, (night) => (g) => {
     g.fillStyle = night ? '#6a3c20' : '#dcae80';
     g.fillRect(0, 0, 128, 128);
+    if (!night) {
+      weather(g, 128, 128, 0.74, 0.35);
+      // stucco over stone: the corners of the blocks show here and there
+      g.fillStyle = 'rgba(120,74,40,0.16)';
+      for (let i = 0; i < 26; i++) {
+        const bx = (hash32(`ti-block:${i}`) % 120) + 1;
+        const by = 18 + (hash32(`ti-course:${i}`) % 34) * 3;
+        g.fillRect(bx, by, 5, 0.3);
+        g.fillRect(bx, by, 0.3, 2.4);
+      }
+    }
     for (let x = 0; x < 128; x += 32) {
       g.fillStyle = night ? '#8a7440' : '#f2e6d2';
       g.beginPath();
       g.arc(x + 16, 78, 12, Math.PI, 0);
       g.fill();
       g.fillRect(x + 4, 78, 24, 50);
+      if (!night) {
+        // the arch is cut stone: its joints, a keystone, and a moulding where it springs
+        g.strokeStyle = 'rgba(120,90,60,0.5)';
+        g.lineWidth = 0.3;
+        for (let i = 1; i < 11; i++) {
+          const a = Math.PI + (i / 11) * Math.PI;
+          g.beginPath();
+          g.moveTo(x + 16 + Math.cos(a) * 8, 78 + Math.sin(a) * 8);
+          g.lineTo(x + 16 + Math.cos(a) * 12, 78 + Math.sin(a) * 12);
+          g.stroke();
+        }
+        g.fillStyle = 'rgba(120,90,60,0.4)';
+        for (let y = 84; y < 128; y += 5.5) {
+          g.fillRect(x + 4, y, 4, 0.3);
+          g.fillRect(x + 24, y, 4, 0.3);
+        }
+        g.fillStyle = '#fff6e6';
+        g.fillRect(x + 3.2, 77.2, 5.2, 1.6);
+        g.fillRect(x + 23.6, 77.2, 5.2, 1.6);
+        g.fillRect(x + 14.6, 65, 2.8, 5.4);
+        g.fillStyle = 'rgba(70,40,20,0.35)';
+        g.fillRect(x + 28, 78, 0.7, 50);
+        g.fillRect(x + 3.2, 78.8, 5.2, 0.5);
+        g.fillRect(x + 23.6, 78.8, 5.2, 0.5);
+      }
       g.fillStyle = night ? '#ffce7a' : '#4a3a34';
       g.beginPath();
       g.arc(x + 16, 78, 8, Math.PI, 0);
       g.fill();
       g.fillRect(x + 8, 78, 16, 50);
+      // tall doors of dark wood and glass, a fanlight over them
+      finishWindow(g, night, x + 8, 78, 16, 50, { frame: '#6e4a30', up: 3, rail: 0.62, round: true });
+      g.fillStyle = night ? 'rgba(0,0,0,0.8)' : '#5a3a26';
+      g.fillRect(x + 8, 114, 16, 14);
+      if (!night) {
+        g.fillStyle = 'rgba(255,220,170,0.16)';
+        for (let i = 0; i < 4; i++) g.fillRect(x + 8.8 + i * 4, 116, 2.4, 10);
+      }
     }
     g.fillStyle = night ? '#4a1c14' : '#a84c38';
     g.fillRect(0, 0, 128, 14);
-  }, false, 0.7);
+    if (!night) {
+      // clay tiles in rows, and the shadow of the eaves
+      for (let row = 0; row < 4; row++) {
+        g.fillStyle = 'rgba(60,18,10,0.4)';
+        g.fillRect(0, row * 3.5 + 3, 128, 0.5);
+        for (let i = 0; i < 64; i++) {
+          g.fillStyle = i % 3 ? 'rgba(255,190,150,0.14)' : 'rgba(60,18,10,0.16)';
+          g.fillRect(i * 2 + (row % 2), row * 3.5, 1.2, 3);
+        }
+      }
+      g.fillStyle = 'rgba(60,30,14,0.34)';
+      g.fillRect(0, 14, 128, 1.6);
+      g.fillStyle = 'rgba(60,30,14,0.16)';
+      g.fillRect(0, 15.6, 128, 1.6);
+    }
+  }, false, 0.7, 8);
   const tiles = mat(b, { color: 0x9a5040, roughness: 0.9 });
   // the cove's own fronts (heroTreasureIslandCove.ts): each wall gets its painted picture here and its solid pieces there
   const pictures = new Map<Front, { m: THREE.Material; wide: number }>();

@@ -1,0 +1,45 @@
+// Car parks (and two gardens) that the map has not drawn: the yards round the Boulevard's stand-alone buildings, which were bare sand or resort paving in the
+// game. Outlines by hand, on the US Geological Survey's public aerial photographs laid under the game's own frame; the corner of Harmon Avenue, cleared since
+// those were flown, from the lanes the map has across it. World metres. They join the map's own areas, so they get its stalls, kerbs, lamps and cars.
+import type { Area } from '../world/buildingGen.ts';
+import type { AreaChunk } from './s1Frontage.ts';
+
+type Ring = [number, number][];
+const area = (k: string, cls: string, name: string, o: Ring): Area => ({ id: `added/${name}`, k, cls, tags: {}, polys: [{ o, h: [] }] });
+const lot = (name: string, ...o: Ring): Area => area('parking', 'surface', name, o);
+const box = (x0: number, z0: number, x1: number, z1: number): Ring => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+export const ADDED_LOTS: readonly Area[] = [
+  // the cleared resort site south of Harmon Avenue, east side
+  lot('harmon', [24, 784], [56, 784], [128, 790], [128, 876], [24, 876]),
+  // south of Mandalay Bay: the drive-in's yard, the motel's court, the pad by the freeway link, the big hall by the Welcome sign
+  lot('drive-in', ...box(9, 2697, 142, 2777)),
+  lot('motel-court', ...box(32, 3058, 85, 3070)),
+  lot('link-pad', [-150, 3215], [-60, 3215], [-49, 3226], [-46, 3258], [-105, 3258], [-105, 3262], [-150, 3262]),
+  lot('hall-front', ...box(28, 3476, 64, 3578)),
+  lot('hall-back', ...box(136, 3478, 160, 3586)),
+  // north of Sahara Avenue
+  lot('north-1', [1396, -3437], [1441, -3437], [1455, -3402], [1398, -3398]),
+  lot('north-2', [1410, -3380], [1437, -3376], [1422, -3346], [1410, -3344]),
+  lot('north-3', ...box(1420, -3468, 1466, -3453)),
+  lot('north-4', [1713, -3791], [1738, -3782], [1722, -3748], [1701, -3758]),
+  lot('north-5', ...box(1672, -3938, 1748, -3915)),
+  lot('north-6', [1768, -3902], [1782, -3908], [1846, -3872], [1834, -3856]),
+];
+
+export const ADDED_LAWNS: readonly Area[] = [
+  area('grass', 'grass', 'motel-lawn', box(51, 3021, 79, 3056)),
+  area('grass', 'grass', 'motel-front', box(14, 3010, 31, 3064)),
+];
+
+/** [x, z, 1 palm / 0 other, height or 0], as the map's trees are. */
+export const ADDED_TREES: readonly [number, number, number, number][] = [
+  ...([[56, 3026], [66, 3025], [76, 3026], [58, 3037], [68, 3038], [57, 3049], [68, 3050], [18, 3016], [25, 3026], [18, 3037], [26, 3047], [19, 3058]] as const).map(([x, z]): [number, number, number, number] => [x, z, 0, 0]),
+  // round the old air terminal
+  ...([[92, 3596], [92, 3607], [100, 3614], [112, 3611], [124, 3614], [136, 3610], [30, 3622], [48, 3628], [62, 3630]] as const).map(([x, z]): [number, number, number, number] => [x, z, 0, 0]),
+];
+
+/** The map's cells with these among them. */
+export function withAddedLots(chunks: readonly AreaChunk[]): AreaChunk[] {
+  return [...chunks, { areas: [...ADDED_LOTS, ...ADDED_LAWNS], trees: ADDED_TREES.map((t) => [...t]) }];
+}

@@ -1,6 +1,6 @@
 // Mesh accumulation and the ribbon (swept cross-section) builder. Plain arrays in, typed arrays out; no three.js.
 import { atT, type Row } from './geom.ts';
-import type { Collider, Entity, Ground, MeshPart } from './types.ts';
+import type { Collider, Entity, Ground, MeshPart, Raised } from './types.ts';
 
 /** One strip of a cross-section, from (o0, y0) to (o1, y1): o = metres left of the centre line, y = metres above the road surface. */
 export interface Band {
@@ -66,6 +66,7 @@ export class Out {
   entities: Entity[] = [];
   colliders: Collider[] = [];
   dressing: Record<string, number[]> = {};
+  raised: Raised = { floors: [], walls: [] };
 
   constructor(ox: number, oz: number, ground: Ground) {
     this.ox = ox;

@@ -47,7 +47,7 @@ function* mall(b: DistrictBuilder, glow: Glow): Generator<string> {
   const top = local(MALL, ORIGIN);
   openWalls(b, MALL, ORIGIN, MALL_H, MALL_H + 1.1, trim, 8, 1.1);
   lid(b, top, MALL_H, roof);
-  clearSolid(b, MALL, ORIGIN, 0, MALL_H, ROADS);
+  clearSolid(b, MALL, ORIGIN, 0, MALL_H, ROADS, 5, true, (mx, mz) => isFront(mx) && mz > 440);
   roofFloor(b, MALL, ORIGIN, MALL_H);
   yield 'planet mall';
 

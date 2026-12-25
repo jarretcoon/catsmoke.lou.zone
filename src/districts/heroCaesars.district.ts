@@ -21,10 +21,10 @@ import { hang, letterFace, placed, solidWords } from './signLetters.ts';
 const ID = 'hero-caesars';
 const BOUNDS = { minX: -648, maxX: 6, minZ: -552, maxZ: -8 };
 
-const MALL: FacadeStyle = { wall: '#d6c3a0', glass: '#3a3f46', trim: '#eee2c6', pattern: 'arch', bayW: 6, floorH: 8, lit: 0.45, light: '#ffcf8a', fine: true };
-const DRUM: FacadeStyle = { wall: '#d9c9a6', glass: '#6e5f49', trim: '#f0e4c8', pattern: 'arch', bayW: 6.2, floorH: 10, lit: 0.3, light: '#ffc374', fine: true };
+const MALL: FacadeStyle = { wall: '#d6c3a0', glass: '#3a3f46', trim: '#eee2c6', pattern: 'arch', bayW: 6, floorH: 8, lit: 0.45, light: '#ffcf8a' };
+const DRUM: FacadeStyle = { wall: '#d9c9a6', glass: '#6e5f49', trim: '#f0e4c8', pattern: 'arch', bayW: 6.2, floorH: 10, lit: 0.3, light: '#ffc374' };
 const GARAGE: FacadeStyle = { wall: '#cfc6b2', glass: '#2b2d30', trim: '#c8bfaa', pattern: 'deck', bayW: 8, floorH: 3.2, lit: 0.5, light: '#ffe2ac' };
-const BASE: FacadeStyle = { wall: '#d8d0bd', glass: '#444b52', trim: '#efe8d7', pattern: 'arch', bayW: 6.5, floorH: 6.5, lit: 0.42, light: '#ffcf8a', fine: true };
+const BASE: FacadeStyle = { wall: '#d8d0bd', glass: '#444b52', trim: '#efe8d7', pattern: 'arch', bayW: 6.5, floorH: 6.5, lit: 0.42, light: '#ffcf8a' };
 
 /** The oval basin before the door is on the map (the ground draws its water): its rim, and its middle. */
 const OVAL: Pt[] = Array.from({ length: 44 }, (_, i) => [-134.3 + Math.cos((i / 44) * Math.PI * 2) * 6.5, -138.2 + Math.sin((i / 44) * Math.PI * 2) * 13.9]);

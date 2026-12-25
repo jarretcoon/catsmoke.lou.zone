@@ -673,8 +673,11 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
         k.sign(bankRegion(theme), 0, 3.55, 0, Math.min(L - 0.4, 2.2), Math.min(L - 0.4, 2.2) * 0.42, 0, 0x0a0a0e);
       }
     });
-    if (alongX) b.collider(x - L / 2 - 0.15, x + L / 2 + 0.15, z - 0.72, z + 0.72, 0, 2.0, true);
-    else b.collider(x - 0.72, x + 0.72, z - L / 2 - 0.15, z + L / 2 + 0.15, 0, 2.0, true);
+    // the machines, and the plain panel at each end, which stays solid for the camera too
+    for (const [u0, u1] of [[-L / 2 - 0.15, -L / 2], [-L / 2, L / 2], [L / 2, L / 2 + 0.15]]) {
+      const c = alongX ? b.collider(x + u0, x + u1, z - 0.72, z + 0.72, 0, 2.0, true) : b.collider(x - 0.72, x + 0.72, z + u0, z + u1, 0, 2.0, true);
+      c.see = u1 - u0 > 0.2;
+    }
     blocks++;
     return true;
   };

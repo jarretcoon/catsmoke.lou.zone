@@ -60,7 +60,7 @@ export const FRONT: Ring = [...MALL.slice(0, 7).reverse(), ...[...MALL.slice(MAL
 /** Where the casino's and the mall's doors are (z of their middle): the insides open here. */
 export const DOORS = { mall: 514, casino: 575 } as const;
 /** Which stretches the old wall must leave to this file. */
-export const isFront = (mx: number): boolean => mx < 27.6;
+export const isFront = (mx: number): boolean => mx < 28.3;
 
 /** Its street side, from the mall round to Harmon Avenue. */
 export const BEND: Ring = [...CORNER.slice(CORNER.findIndex(([, z]) => z === 722.08))].reverse();

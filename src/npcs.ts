@@ -581,8 +581,18 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     b.fixed(new THREE.BoxGeometry(0.15, 0.1, 0.02), BONE.hips, gold, 0, 1.0, 0.127); // the buckle
     gem(BONE.hips, 0, 1.0, 0.14, blue, 0.024);
     if (near) for (let i = -3; i <= 3; i++) if (i) gem(BONE.hips, Math.sin(i * 0.3) * 0.176, 1.0, Math.cos(i * 0.3) * 0.127, i % 2 ? red : blue, 0.011);
-    b.fixed(new THREE.BoxGeometry(0.44, 0.6, 0.016), S, 0xf4f1ea, 0, 1.13, -0.13, 0.08); // the cape
-    b.fixed(new THREE.BoxGeometry(0.46, 0.03, 0.02), S, gold, 0, 1.42, -0.12);
+    // the cape: from shoulder to shoulder, hanging in folds to the back of the knees, white outside, red inside, gold round its edge
+    b.fixed(capeGeo(0, 1, 0, 1, 0.006, near), S, 0xf4f1ea, 0, 0, 0);
+    b.fixed(capeGeo(0, 1, 0, 1, -0.006, near), S, 0xa3141f, 0, 0, 0);
+    for (const [u0, u1, v0, v1] of [[0, 1, 0.94, 1], [0, 0.05, 0, 0.94], [0.95, 1, 0, 0.94], [0, 1, 0, 0.035]] as const) b.fixed(capeGeo(u0, u1, v0, v1, 0.011, near), S, gold, 0, 0, 0);
+    // and the sunburst of stones across its back
+    const on = (u: number, v: number, c: number, rad: number): void => gem(S, ...capeAt(u, v, 0.012), c, rad);
+    on(0.5, 0.36, blue, 0.026);
+    const rays = near ? 12 : 6;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * Math.PI * 2;
+      for (let k = 1; k <= (near ? 4 : 2); k++) on(0.5 + Math.cos(a) * 0.075 * k, 0.36 + Math.sin(a) * 0.06 * k, [gold, red, gold, blue][k - 1], 0.013 - k * 0.001);
+    }
     if (seed % 2) b.fixed(new THREE.TorusGeometry(0.07, 0.017, 6, 14), S, 0xd02030, 0, 1.44, 0.012, Math.PI / 2 - 0.15); // a red lei, as at the Welcome sign
     else {
       b.fixed(new THREE.TorusGeometry(0.066, 0.017, 6, 14), S, 0x2fb5b0, 0, 1.465, 0.01, Math.PI / 2 - 0.2); // the teal scarf
@@ -918,6 +928,42 @@ export function idleRig(r: Rig, t: number, seed: number, dt: number): void {
   r.hips.position.set(0.022 * ws, HIPS_Y, 0);
   r.spine.rotation.set(0, 0, -0.035 * ws);
 }
+/** A point of Elvis's cape: `u` from his right shoulder's edge round the back to the left, `v` from the collar down to the hem, `out` off the cloth. */
+function capeAt(u: number, v: number, out: number): [number, number, number] {
+  const a = (u - 0.5) * 2; // -1 to 1 across the back
+  const half = 0.2 + 0.19 * v ** 0.8;
+  const fold = Math.cos(a * Math.PI * 4) * 0.022 * v;
+  const back = 0.115 + 0.13 * v + fold + out;
+  // it wraps a little round the arms
+  return [Math.sin(a * 1.15) * (half + out) * 1.05, 1.45 - 0.045 * a * a * (1 - v) - 0.8 * v - 0.02 * Math.cos(a * Math.PI * 4) * v, -back * Math.cos(a * 1.05) - 0.01];
+}
+
+/** The part of the cape between those edges, facing away from him where `out` is over 0 and toward him where it is under. */
+function capeGeo(u0: number, u1: number, v0: number, v1: number, out: number, near: boolean): THREE.BufferGeometry {
+  const across = Math.max(1, Math.round((u1 - u0) * (near ? 32 : 16)));
+  const down = Math.max(1, Math.round((v1 - v0) * (near ? 10 : 5)));
+  const pos: number[] = [];
+  const uv: number[] = [];
+  const idx: number[] = [];
+  for (let j = 0; j <= down; j++) {
+    for (let i = 0; i <= across; i++) {
+      pos.push(...capeAt(u0 + ((u1 - u0) * i) / across, v0 + ((v1 - v0) * j) / down, out));
+      uv.push(i / across, j / down);
+      if (i === across || j === down) continue;
+      const p = j * (across + 1) + i;
+      const q = p + across + 1;
+      if (out > 0) idx.push(p, p + 1, q, p + 1, q + 1, q);
+      else idx.push(p, q, p + 1, p + 1, q, q + 1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
 /**
  * What each street act is doing at time `t` (seconds); `n` keeps two of a kind apart. Shared by the game and the people lab. Each reads apart
  * at street distance by motion alone: Elvis swivels his hips and now and then kicks, the showgirl sways in long slow waves, the robot snaps

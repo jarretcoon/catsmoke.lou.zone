@@ -8,10 +8,11 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { forumEntrance } from '../world/caesarsFront';
 import { buildForumAtlantis } from '../world/forumAtlantis';
-import { buildCaesarsCasinoDressing, buildForumShops } from '../world/grandCaesars';
+import { buildCaesarsCasinoDressing } from '../world/grandCaesars';
 import { column, gold, Kit, marbleWhite, statue } from '../world/grandInteriors';
 import { basic, mat, neonSign } from '../world/props';
-import { buildCaesarsCasino, buildForumBoutique, buildForumLobby } from '../world/westSide';
+import { buildCaesarsCasino, buildForumBoutique } from '../world/westSide';
+import { forumHall, forumLobby } from './insideForum.ts';
 import { kickTo } from './insideNorthKit.ts';
 
 /**
@@ -63,6 +64,6 @@ const entrance = (b: WorldBuilder): void => {
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
     ...insideDistrict(registry, CAESARS, [(b) => buildCaesarsCasino(b, { indoors: true, bare: ['north', 'south', 'west', 'east'] }), buildCaesarsCasinoDressing, drive, kickTo(-37, -52)], { vertices: 120000, geometryMB: 8, canvasMB: 40 }),
-    ...insideDistrict(registry, FORUM_SHOPS, [buildForumLobby, entrance, buildForumBoutique, buildForumShops, buildForumAtlantis], { vertices: 80000, geometryMB: 5, canvasMB: 40 }),
+    ...insideDistrict(registry, FORUM_SHOPS, [forumLobby, entrance, buildForumBoutique, forumHall, buildForumAtlantis], { vertices: 285000, geometryMB: 14, canvasMB: 38 }),
   ];
 }

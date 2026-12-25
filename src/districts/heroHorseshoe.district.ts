@@ -1,13 +1,14 @@
 // The Horseshoe at true size, by hand, where the map puts it: the H of the two main slabs over the casino, the slab that reaches for the
 // Strip with its tan end wall and the name running down it under the chip, the flat porte-cochere, the tall sign with its screen, and the
-// Grand Bazaar's little coloured roofs on the sidewalk. Walls stand open where the drives run under them. Numbers: heroHorseshoePlan.ts.
+// Grand Bazaar on the sidewalk (grandBazaar.ts). Walls stand open where the drives run under them. Numbers: heroHorseshoePlan.ts.
 // Lab entry: `?district=heroHorseshoe`.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { grandBazaar } from './grandBazaar.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
-import { BAZAAR, CANOPY, CASINO_BACK, CASINO_MAIN, GARAGE, GIORDANOS, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
+import { CANOPY, CASINO_BACK, CASINO_MAIN, GARAGE, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
 import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
 import { clearing } from './laneClear.ts';
@@ -94,7 +95,8 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'horseshoe casino';
 
   // the porte-cochere: a deep flat roof with a lit underside on its columns, the name on the edge that faces the Strip
-  openWalls(b, CANOPY, ORIGIN, 7.5, 11.5, dark, 4, 4);
+  openWalls(b, CANOPY, ORIGIN, 7.5, 9, dark, 4, 4);
+  openWalls(b, CANOPY, ORIGIN, 10, 11.5, dark, 4, 4);
   openWalls(b, CANOPY, ORIGIN, 9, 10, tan, 4, 1);
   lid(b, local(CANOPY, ORIGIN), 11.5, roof);
   const under = new THREE.ShapeGeometry(new THREE.Shape(local(CANOPY, ORIGIN)));
@@ -120,34 +122,13 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
 function* front(b: DistrictBuilder, glow: Glow): Generator<string> {
   const art = picture(b, 256, 256, chip, false);
   const badge = lit(b, { map: art, emissiveMap: art, alphaTest: 0.45, roughness: 0.4 }, 0.1, 1);
-  // the Grand Bazaar: shop fronts under coloured roofs that glow at night
-  const shop = shopfront(b, { pier: '#a8927a', night: '#3a2a1a', fascia: ['#8e1f5c', '#1d5f70', '#a8641a'] });
-  const roofs = [0xc0392b, 0x2e74b8, 0xd99a1e, 0x7b3fa0, 0x1d8f70].map((c) => lit(b, { color: c, emissive: c, roughness: 0.5, metalness: 0.25 }, 0.02, 0.8));
-  const under = std(b, { color: 0x6b5a48, roughness: 0.9 });
-  BAZAAR.forEach((ring, i) => {
-    openWalls(b, ring, ORIGIN, 0, 4, shop, 12, 4, ROADS);
-    const pts = local(ring, ORIGIN);
-    const eave = inset(pts, -0.7);
-    const top = inset(pts, 1.4);
-    walls(b, eave, 4, 5.8, roofs[i % roofs.length], 4, 2, top);
-    soffit(b, eave, 4, under);
-    lid(b, top, 5.8, roofs[(i + 2) % roofs.length]);
-    clearSolid(b, ring, ORIGIN, 0, 4, ROADS, 3);
-  });
-  for (const wz of [98, 110]) slab(b, x(10.1), x(10.4), 5.8, 6.3, z(wz) - 0.15, z(wz) + 0.15, under);
-  panel(b, lettering(b, 'GRAND BAZAAR SHOPS', 13, 1.5, { color: '#ffffff', back: '#8e1f5c', night: 0.55, day: 0.2 }), x(10), 7, z(104), 13, 1.5, WEST);
-  yield 'grand bazaar';
-
-  // Ole Red on the corner and Giordano's behind it
+  // Ole Red on the corner
   const brick = windows(b, { wall: '#9a3f2c', night: '#5a2418', glass: '#2c3240', room: '#ffcf8a', cols: 3, rows: 2, w: 0.66, h: 0.62 }, 0.55, 0.6);
-  const flat = std(b, { color: 0x5c554e, roughness: 0.95 });
-  for (const [ring, h, name, at] of [[OLE_RED, 9, 'OLE RED', [6.2, 71]], [GIORDANOS, 7, "GIORDANO'S", [101.4, 61]]] as [Ring, number, string, [number, number]][]) {
-    openWalls(b, ring, ORIGIN, 0, h, brick, 8, h / 2, ROADS);
-    lid(b, local(ring, ORIGIN), h, flat);
-    clearSolid(b, ring, ORIGIN, 0, h, ROADS, 3);
-    panel(b, lettering(b, name, 11, 2.4, { color: '#fff1dc', back: '#3a120c', night: 0.9, day: 0.3 }), x(at[0]), h + 1.3, z(at[1]), 11, 2.4, WEST);
-  }
-  yield 'corner bars';
+  openWalls(b, OLE_RED, ORIGIN, 0, 9, brick, 8, 4.5, ROADS);
+  lid(b, local(OLE_RED, ORIGIN), 9, std(b, { color: 0x5c554e, roughness: 0.95 }));
+  clearSolid(b, OLE_RED, ORIGIN, 0, 9, ROADS, 3);
+  panel(b, lettering(b, 'OLE RED', 11, 2.4, { color: '#fff1dc', back: '#3a120c', night: 0.9, day: 0.3 }), x(6.2), 10.3, z(71), 11, 2.4, WEST);
+  yield 'ole red';
 
   // the tall sign: a screen between two posts and the name with its shoe on top, read from up and down the Strip
   const post2 = std(b, { color: 0x2b2b30, roughness: 0.5, metalness: 0.5 });
@@ -194,7 +175,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: SITE,
     seenFrom: 400,
     paving: 0xa59b8a,
-    estimate: { vertices: 90000, geometryMB: 4, canvasMB: 29 },
-    pieces: [slabs, casino, front],
+    estimate: { vertices: 190000, geometryMB: 9, canvasMB: 46 },
+    pieces: [slabs, casino, front, grandBazaar],
   });
 }

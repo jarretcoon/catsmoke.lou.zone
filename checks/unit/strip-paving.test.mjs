@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { PAVED_M, fromStrip, paveStrip, reachesStrip, stripMiddle } from '../../src/districts/stripPaving.ts';
+import { PAVED_M, fromStrip, isYard, paveStrip, reachesStrip, stripMiddle } from '../../src/districts/stripPaving.ts';
 
 test('the middle of the Boulevard is where the map has it, from Russell Road to the Strat', () => {
   const at = [];
@@ -34,4 +34,13 @@ test("three's shader still has the places the slabs go in", () => {
   m.onBeforeCompile(sh);
   for (const text of ['uniform sampler2D uSlabs;', 'diffuseColor.rgb *= ground;', 'totalEmissiveRadiance *= ground;']) assert.ok(sh.fragmentShader.includes(text), text);
   assert.ok(!sh.fragmentShader.includes('#include <map_fragment>') && !sh.fragmentShader.includes('#include <emissivemap_fragment>'));
+});
+
+test('slabs give way to asphalt where shops and motels stand in their own car parks', () => {
+  assert.equal(isYard('east', -2000), true); // the shops by the Peppermill
+  assert.equal(isYard('west', -2000), false); // Resorts World's plaza over the road
+  for (const side of ['west', 'east']) {
+    assert.equal(isYard(side, -3600), true); // the motels north of Sahara Avenue
+    for (const z of [-3100, -1500, -300, 200, 1400]) assert.equal(isYard(side, z), false, `${side} ${z}`);
+  }
 });
