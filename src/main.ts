@@ -45,6 +45,7 @@ import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
 import { headRoom, moveCat, NearSolids } from './catPhysics';
+import { drawnWalls } from './streaming/drawnWalls';
 import { playerGround } from './world/standOn';
 import { cameraY } from './world/airportTunnel';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
@@ -2597,7 +2598,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
-  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant);
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {
