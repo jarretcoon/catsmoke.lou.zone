@@ -20,6 +20,8 @@ export interface House {
   roof: number;
   kind: 'flat' | 'hip';
   bays?: boolean;
+  /** The rim of a flat one, white if not said. */
+  rim?: number;
 }
 /** A round one: a tent of cloth or tin, or a dome, on posts or on a drum. */
 export interface Round {
@@ -30,6 +32,18 @@ export interface Round {
   color: number;
   kind: 'tent' | 'dome';
   posts?: boolean;
+}
+/** Pickleball courts on one painted ground, inside a fence. */
+export interface Courts {
+  ground: Ring;
+  /** The paint round the courts and on them. */
+  color: number;
+  play: number;
+  /** Their middles, and which way they run. */
+  at: readonly At[];
+  /** The fence's lines, and the lamp masts that stand along it. */
+  fence: readonly (readonly [Pt, Pt])[];
+  masts: readonly Pt[];
 }
 export interface Look {
   paving: number;
@@ -83,6 +97,13 @@ export interface RoofDeck {
   arches?: readonly At[];
   houses?: readonly House[];
   rounds?: readonly Round[];
+  courts?: Courts;
+  /** Cloth stretched flat over four posts: its corners, in a row, and how high. */
+  sails?: readonly (readonly [Ring, number])[];
+  /** Round spots of red concrete in the paving. */
+  spots?: readonly (readonly [x: number, z: number, r: number])[];
+  /** A food truck, its window looking `yaw`. */
+  truck?: At;
   /** The low wall round the deck, and whether a hedge stands behind it. */
   edge: 'wall' | 'hedge';
 }
@@ -580,4 +601,58 @@ const BELLAGIO: RoofDeck = {
   edge: 'wall',
 };
 
-export const ROOF_DECKS: readonly RoofDeck[] = [PARIS, ENCORE_BEACH, ENCORE, PALAZZO, VENETIAN, VENEZIA, HARRAHS, BELLAGIO];
+// ---------------------------------------------------------------- the Plaza, downtown
+
+/** The Plaza stands askew: metres east along its towers and south along Main Street, from the corner of its south tower over the street. */
+const PLAZA_TURN = -0.4785;
+const plaza = (e: number, s: number): Pt => [2303.7 + e * Math.cos(PLAZA_TURN) + s * Math.sin(PLAZA_TURN), -6207.3 - e * Math.sin(PLAZA_TURN) + s * Math.cos(PLAZA_TURN)];
+const plazaRect = (e0: number, s0: number, e1: number, s1: number): Ring => [plaza(e0, s0), plaza(e1, s0), plaza(e1, s1), plaza(e0, s1)];
+const plazaRow = (a: Pt, b: Pt, n: number, yaw: number): At[] => row(plaza(...a), plaza(...b), n, yaw + PLAZA_TURN);
+const PLAZA_POOL: Ring = plazaRect(-13.9, -60, -5.3, -42);
+const PLAZA_SPA: Ring = Array.from({ length: 12 }, (_v, i) => plaza(-6.4 + Math.cos((i / 12) * Math.PI * 2) * 1.8, -36.6 + Math.sin((i / 12) * Math.PI * 2) * 1.8));
+const PLAZA_SPOTS = ([[-17, -39.4], [-11.6, -37.4], [-17.6, -34], [-5, -30], [-11.4, -31.4], [-17.4, -64.4], [-4.6, -64], [-11.4, -73]] as const).map(([e, s], i): [number, number, number] => [...plaza(e, s), 1.6 + (i % 3) * 0.25]);
+const PLAZA_PARASOLS: Pt[] = [[-17.4, -28.4], [-13, -28.4], [-17.4, -24], [-13, -24], [-3.6, -61.8], [-3.6, -40]].map(([e, s]) => plaza(e, s));
+const PLAZA_BEDS: readonly At[] = [
+  ...plazaRow([-15.9, -59.6], [-15.9, -42.4], 11, EAST), ...plazaRow([-3.3, -58.8], [-3.3, -43], 11, WEST),
+  ...plazaRow([-13.6, -62.2], [-5.6, -62.2], 6, 0), ...plazaRow([-15.8, -68], [-5.2, -68], 8, 0), ...plazaRow([-15.8, -71], [-5.2, -71], 8, 0), ...plazaRow([-15.8, -76.4], [-5.2, -76.4], 8, NORTH),
+];
+const PLAZA_COURTS = { e0: -62, e1: -21, s0: -77.4, s1: -20.4 };
+const PLAZA: RoofDeck = {
+  id: 'roof-pool-plaza',
+  name: 'The Pool at the Plaza',
+  on: 'way/33967431',
+  roof: 17,
+  outline: plazaRect(-63.4, -79, -1, -1.4),
+  water: [{ ids: [], ring: PLAZA_POOL }, { ids: [], ring: PLAZA_SPA }],
+  look: {
+    paving: 0xcfc3b2, band: [0.75, 1.15, 0x3fa7a6], coping: 0xf1ece2, water: 0x3fb4d6,
+    beds: [0xbfd63a, 0xdedbd3, 0xdedbd3, 0xdedbd3], parasol: [0xbfd63a], cabana: [0x35b3ad], hedge: 0x5c8640, stone: 0xc9a487,
+  },
+  courts: {
+    ground: plazaRect(PLAZA_COURTS.e0, PLAZA_COURTS.s0, PLAZA_COURTS.e1, PLAZA_COURTS.s1),
+    color: 0x2f66a8,
+    play: 0x23385f,
+    at: [0, 1, 2].flatMap((i) => [0, 1, 2, 3].map((k): At => [...plaza(-56.9 + k * 10.27, -67.9 + i * 19), PLAZA_TURN])),
+    fence: [
+      [plaza(PLAZA_COURTS.e0, PLAZA_COURTS.s0), plaza(PLAZA_COURTS.e1, PLAZA_COURTS.s0)], [plaza(PLAZA_COURTS.e1, PLAZA_COURTS.s0), plaza(PLAZA_COURTS.e1, PLAZA_COURTS.s1)],
+      [plaza(PLAZA_COURTS.e1, PLAZA_COURTS.s1), plaza(PLAZA_COURTS.e0, PLAZA_COURTS.s1)], [plaza(PLAZA_COURTS.e0, PLAZA_COURTS.s1), plaza(PLAZA_COURTS.e0, PLAZA_COURTS.s0)],
+      [plaza(-41.5, PLAZA_COURTS.s0), plaza(-41.5, PLAZA_COURTS.s1)],
+    ],
+    masts: [-77.4, -58.4, -39.4, -20.4].flatMap((s) => [plaza(-21, s), plaza(-41.5, s), plaza(-62, s)]),
+  },
+  sails: [[plazaRect(-18.4, -78, -11.5, -65.6), 4.1], [plazaRect(-11, -78, -4, -65.6), 4.1]],
+  spots: PLAZA_SPOTS,
+  truck: [...plaza(-9.6, -17.4), Math.PI + PLAZA_TURN],
+  tubs: [[-19, -37], [-3, -34], [-19, -20.6], [-3, -20.4], [-19, -62.6]].map(([e, s]) => plaza(e, s)),
+  beds: PLAZA_BEDS,
+  parasols: PLAZA_PARASOLS,
+  houses: [
+    // the cabanas of slatted wood under flat turquoise roofs, between the water and the courts
+    ...[-57.4, -51, -44.6].map((s): House => ({ ring: plazaRect(-20.2, s - 2.5, -17, s + 2.5), h: 2.9, wall: 0x8d5a36, roof: 0x35b3ad, rim: 0x35b3ad, kind: 'flat', bays: true })),
+    { ring: plazaRect(-8.4, -28.6, -2.4, -22.6), h: 3.2, wall: 0xd0622e, roof: 0x35b3ad, rim: 0x35b3ad, kind: 'flat', bays: true },
+    { ring: plazaRect(-19.6, -12.4, -8, -5), h: 3.4, wall: 0xe2d4bd, roof: 0x9c2f34, rim: 0x9c2f34, kind: 'flat', bays: true },
+  ],
+  edge: 'wall',
+};
+
+export const ROOF_DECKS: readonly RoofDeck[] = [PARIS, ENCORE_BEACH, ENCORE, PALAZZO, VENETIAN, VENEZIA, HARRAHS, BELLAGIO, PLAZA];
