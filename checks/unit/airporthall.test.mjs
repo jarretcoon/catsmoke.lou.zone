@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../../src/districts/airportHallFacts.ts';
+import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../../src/realMap/airportHallFacts.ts';
 import { TERMINAL_ONE } from '../../src/gameplay/insides.ts';
 import { DOORS } from '../../src/realMap/doors.ts';
 import { REAL_PLACES } from '../../src/realMap/places.ts';
