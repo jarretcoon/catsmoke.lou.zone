@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { bakeGroup } from '../meshBake';
+import { openFloor } from '../world/airportTunnel.ts';
 import { buildMountains } from '../world/backdrop';
 import { addGroundDetail } from '../world/groundDetail';
 import type { WorldBuilder } from '../world/builder';
@@ -11,7 +12,6 @@ import { lifeMode } from '../world/lifeMath.ts';
 import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
-import { openFloor } from '../world/airportTunnel.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
