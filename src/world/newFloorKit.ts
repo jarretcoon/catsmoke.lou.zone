@@ -226,6 +226,11 @@ export class Fitout {
     });
   }
 
+  /** Draws everything added so far into a kit of the room's own (a room with moving parts, or with more people than one batch). */
+  each(k: Kit, ppl: PeopleLists): void {
+    for (const d of this.draws) d(k, ppl, this.sheet);
+  }
+
   /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. */
   finish(id: string, gate: GateBox): void {
     const { draws, sheet } = this;
