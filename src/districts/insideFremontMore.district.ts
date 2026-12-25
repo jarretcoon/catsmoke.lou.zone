@@ -1,0 +1,190 @@
+// The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
+// by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
+import * as THREE from 'three';
+import { CIRCA } from '../gameplay/insides.ts';
+import { insideDistrict } from '../gameplay/insideDistrict.ts';
+import type { InsideRow } from '../gameplay/insides.ts';
+import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import type { DistrictRegistry } from '../streaming/registry.ts';
+import type { WorldBuilder } from '../world/builder';
+import { buildCasinoFloor } from '../world/casinos';
+import type { CasinoSpec } from '../world/casinos';
+import { basic, mat, mesh, neonSign } from '../world/props';
+import { Merger } from '../world/southKit.ts';
+import { VICKIE, putFigure } from './fremontFigures.ts';
+import { wayIn } from './insideKit.ts';
+import { dice, picture } from './peppermillKit.ts';
+
+/** Walkers go round 3.5 m off the walls, so that the machine rows along them keep their room. */
+const round = (hw: number, hd: number): Array<[number, number]> => [[3.5 - hw, 3.5 - hd], [hw - 3.5, 3.5 - hd], [hw - 3.5, hd - 3.5], [3.5 - hw, hd - 3.5]];
+
+interface Plan {
+  readonly id: string;
+  readonly name: string;
+  readonly hw: number;
+  readonly hd: number;
+  readonly H: number;
+  /** The wall the door is in, where along it, and the outer end of the way in from the mall (metres from the room's middle). */
+  readonly side: 'north' | 'south' | 'east';
+  readonly at: number;
+  readonly outer: number;
+}
+type Look = Omit<CasinoSpec, 'id' | 'casinoName' | 'minX' | 'maxX' | 'minZ' | 'maxZ' | 'height' | 'entrance' | 'indoors' | 'bare' | 'pickups' | 'slotLabel'>;
+
+/** The room, the way in from the mall and the lamp over it. */
+function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: number; ceiling: number; carpet: [string, string, string]; bg: string; fg: string; sub: string }): void {
+  buildCasinoFloor(b, {
+    id: p.id, casinoName: p.name, minX: -p.hw, maxX: p.hw, minZ: -p.hd, maxZ: p.hd, height: p.H,
+    entrance: { side: p.side, at: p.at, width: 6 },
+    indoors: true, bare: ['north', 'south', 'west', 'east'], pickups: [], slotLabel: `${p.name} slots`,
+    ...look,
+  });
+  const inner = p.side === 'north' ? -p.hd : p.side === 'south' ? p.hd : p.hw;
+  wayIn(b, { side: p.side, outer: p.outer, inner, at: p.at, width: 5.5, mouth: 6, height: 4.4, wall: door.wall, ceiling: door.ceiling, carpet: door.carpet, name: { text: p.name.toUpperCase(), sub: door.sub, bg: door.bg, fg: door.fg } });
+  const mid = (p.outer + inner) / 2;
+  b.light(look.light, 12, 16, p.side === 'east' ? mid : p.at, 4, p.side === 'east' ? p.at : mid, 0.9);
+}
+
+/** A painted panel standing on a wall, lit by itself: w by h metres, its middle at (x, y, z), turned by `ry` (0 looks south). */
+function panel(b: WorldBuilder, x: number, y: number, z: number, w: number, h: number, ry: number, px: number, draw: (g: CanvasRenderingContext2D, W: number, H: number) => void): void {
+  const map = picture(Math.round(w * px), Math.round(h * px), draw, false);
+  const m = mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, transparent: true, color: 0xd8d8d8 }), x, y, z);
+  m.rotation.y = ry;
+  b.add(m);
+}
+const write = (g: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, fill: string, wide: number, font = `900 ${size}px system-ui, sans-serif`): void => {
+  g.font = font;
+  g.fillStyle = fill;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, x, y, wide);
+};
+
+// ---------------------------------------------------------------- Circa: the sportsbook's wall of screens over rows of stadium booths, Vickie in the lobby
+const CIRCA_PLAN: Plan = { id: 'circa', name: 'Circa', hw: 17, hd: 14, H: 10, side: 'south', at: -12.5, outer: 19.6 };
+
+/** A wall of television: games, studios and the odds board, as at Circa Sports. */
+function screens(g: CanvasRenderingContext2D, W: number, H: number, seed: number): void {
+  const R = dice(seed);
+  g.fillStyle = '#05070c';
+  g.fillRect(0, 0, W, H);
+  const [cols, rows] = [Math.max(2, Math.round(W / 190)), 4];
+  for (let c = 0; c < cols; c++) {
+    for (let r = 0; r < rows; r++) {
+      const [x, y, w, h] = [(c * W) / cols + 4, (r * H) / rows + 4, W / cols - 8, H / rows - 8];
+      const kind = Math.floor(R() * 4);
+      g.save();
+      g.beginPath();
+      g.rect(x, y, w, h);
+      g.clip();
+      g.fillStyle = ['#1f7a2e', '#b8782e', '#06130a', '#1a3a7a'][kind];
+      g.fillRect(x, y, w, h);
+      if (kind === 0) {
+        g.fillStyle = '#e8f4e8';
+        for (let k = 1; k < 8; k++) g.fillRect(x + (k * w) / 8, y, 2, h);
+      } else if (kind === 1) {
+        g.strokeStyle = '#fff4e0';
+        g.lineWidth = 3;
+        g.strokeRect(x + 6, y + 6, w - 12, h - 12);
+        g.beginPath();
+        g.arc(x + w / 2, y + h / 2, h * 0.18, 0, 7);
+        g.stroke();
+      } else if (kind === 2) {
+        for (let k = 0; k < 6; k++) for (let j = 0; j < 4; j++) write(g, `${R() < 0.5 ? '+' : '-'}${100 + Math.floor(R() * 300)}`, x + (w * (j + 0.5)) / 4, y + (h * (k + 0.5)) / 6, h / 9, j ? '#62f08a' : '#f4f0d0', w / 4.4);
+      }
+      if (kind !== 2) for (let k = 0; k < 11; k++) {
+        g.fillStyle = ['#ffffff', '#d81e2a', '#ffc62a', '#10131a'][Math.floor(R() * 4)];
+        g.fillRect(x + R() * w, y + R() * h * 0.8, 6, 11);
+      }
+      g.fillStyle = 'rgba(0,0,0,0.7)';
+      g.fillRect(x, y + h - h * 0.16, w, h * 0.16);
+      write(g, ['KICKOFF', 'TIP OFF', 'LIVE ODDS', 'HALFTIME'][kind], x + w / 2, y + h * 0.92, h * 0.12, '#ffd870', w * 0.9);
+      g.restore();
+    }
+  }
+}
+
+function circaCarpet(): THREE.CanvasTexture {
+  return picture(256, 256, (g) => {
+    g.fillStyle = '#0c1438';
+    g.fillRect(0, 0, 256, 256);
+    for (const [a, wide, color] of [[8, 14, '#8a1c24'], [40, 4, '#c8502a'], [136, 14, '#1c3a8a'], [170, 4, '#c8502a'], [200, 8, '#5a1430']] as const) {
+      g.fillStyle = color;
+      g.fillRect(a, 0, wide, 256);
+      g.fillRect(0, a, 256, wide);
+    }
+  });
+}
+
+function circa(b: WorldBuilder): void {
+  const p = CIRCA_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#0c1438', '#8a1c24', '#1c3a8a'], carpetMap: { map: circaCarpet(), metres: 3.2 }, wall: 0x141c34, ceiling: 0x0c1020, ceilingGlow: 0x2a2030, light: 0xffc870, felt: 0x14406a,
+    slots: { accent: '#ffc860', topper: 0xffb040, rows: [{ x: 6, z: 4.5, count: 7, along: 'x', facing: 0 }, { x: 6, z: 3.78, count: 7, along: 'x', facing: Math.PI }] },
+    tables: [
+      { game: 'blackjack', x: -11.5, z: 6.5, label: 'Circa Blackjack' },
+      { game: 'blackjack', x: -3, z: 1, label: 'Circa Blackjack, under the screens' },
+      { game: 'roulette', x: 9, z: -1, label: 'Circa Roulette' },
+      { game: 'craps', x: 8, z: 9, label: 'Circa Craps' },
+    ],
+    tourists: [{ pts: round(hw, hd), prop: 'yard-drink' }, { pts: [[-13.5, -3.6], [13.5, -3.6]], prop: 'camera' }],
+    interior: {
+      ceilingY: 8.4, ceil: 0x0c1020, trim: 0xd8a848, cove: 0xffc860, wainscot: 0x1a2448, upperWall: 0x101830, columnWrap: 0xc89a48, seat: 0x1c3a8a, columns: false, chandeliers: false,
+      sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'sportsbook', side: 'north', u: 0, w: 18 }, { kind: 'bar', side: 'west', u: -1, w: 11 }],
+      fill: 0.4, keepOut: [[-15, 15, -14, -1.5], [-5, 7, 9, 14], [-16, -9, 9, 14]],
+    },
+  }, { wall: 0x141c34, ceiling: 0x10162a, carpet: ['#0c1438', '#8a1c24', '#1c3a8a'], bg: '#0c1020', fg: '#ffc860', sub: 'resort and casino' });
+  // the screens go on beyond the book's own, to the corners, and the ticker over all of it
+  panel(b, -13, 4.6, -hd + 0.55, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 11));
+  panel(b, 13, 4.6, -hd + 0.55, 7.2, 6.6, 0, 60, (g, W, H) => screens(g, W, H, 23));
+  panel(b, 0, 9.3, -hd + 0.55, 32, 1.1, 0, 32, (g, W, H) => {
+    g.fillStyle = '#04120a';
+    g.fillRect(0, 0, W, H);
+    write(g, 'CIRCA SPORTS  •  HOME +3.5  •  OVER 47.5  •  AWAY -110  •  UNDER 221  •  CATS BY A WHISKER +900', W / 2, H / 2, H * 0.7, '#62f08a', W - 20);
+  });
+  // the stadium: two curved rows of booths facing the screens, the back row a step up, an aisle down the middle
+  const steel = mat(0xc89a48, 0.3, 0.85);
+  for (const [row, z, up] of [[0, -9, 0], [1, -6.4, 0.28]] as const) {
+    for (const [i, x] of [-11.6, -8.8, -6, -3.2, 3.2, 6, 8.8, 11.6].entries()) {
+      const hide = mat((i + row) % 2 ? 0x1c3a8a : 0x9a1c24, 0.55, 0.05);
+      const zz = z - Math.abs(x) * 0.06;
+      if (up) b.box(x, 0, zz + 0.1, 2.7, up, 1.7, mat(0x101830, 0.8), true);
+      b.box(x, up, zz + 0.3, 2.4, 0.46, 0.8, hide, true);
+      b.box(x, up + 0.46, zz + 0.66, 2.4, 0.66, 0.2, hide, false);
+      b.box(x, up + 1.12, zz + 0.66, 2.44, 0.05, 0.24, steel, false);
+      b.box(x, up + 0.7, zz - 0.45, 2.2, 0.06, 0.36, mat(0x2a1a10, 0.4, 0.1), false);
+    }
+  }
+  // the gold columns with their rings of light
+  for (const x of [-15.4, 15.4]) {
+    for (const z of [-7, 3]) {
+      b.add(mesh(new THREE.CylinderGeometry(0.55, 0.55, 8.4, 16), steel, x, 4.2, z));
+      for (const y of [2.4, 4.6, 6.8]) b.add(mesh(new THREE.TorusGeometry(0.6, 0.07, 6, 24).rotateX(Math.PI / 2), basic(0xffdc9a), x, y, z));
+      b.collider(x - 0.55, x + 0.55, z - 0.55, z + 0.55, 0, 8.4, true);
+    }
+  }
+  // Vegas Vickie, kicking over the lobby
+  const merger = new Merger();
+  const paints = new Map<number, THREE.Material>();
+  const tubes = new Map<number, THREE.Material>();
+  const paint = (c: number): THREE.Material => paints.get(c) ?? paints.set(c, mat(c, 0.55, 0.2, { emissive: c, emissiveIntensity: 0.3 })).get(c)!;
+  const neon = (c: number): THREE.Material => tubes.get(c) ?? tubes.set(c, mat(0xdde4ea, 0.2, 0.4, { emissive: c, emissiveIntensity: 0.95 })).get(c)!;
+  const stand = new THREE.Matrix4().makeTranslation(1, 2.3, hd - 1).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+  putFigure(merger, VICKIE, stand, 5.6, 5, paint, neon);
+  merger.flush(b);
+  b.box(1, 2.1, hd - 1, 4.4, 0.2, 1.1, steel, false);
+  b.box(1, 0, hd - 0.9, 0.5, 2.1, 0.5, mat(0x101830, 0.5, 0.3), true);
+  panel(b, 1, 1.55, hd - 1.2, 3.2, 0.9, Math.PI, 90, (g, W, H) => {
+    g.fillStyle = '#171018';
+    g.fillRect(0, 0, W, H);
+    write(g, 'VEGAS VICKIE', W / 2, H * 0.34, H * 0.42, '#ffd870', W - 20, `700 ${H * 0.42}px Georgia, serif`);
+    write(g, 'She came in off the street.', W / 2, H * 0.75, H * 0.24, '#ffffff', W - 20);
+  });
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa]];
+
+export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
+  return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
+}

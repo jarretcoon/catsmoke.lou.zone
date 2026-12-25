@@ -586,6 +586,14 @@ export const BINIONS = row('inside-binions', makeTurn({ from: [0, 0], to: [2556,
   [-13.9, -8.1, 17.6, 20.6, 0.02, 4.6, 'solids'],
 ]);
 
+/** Fremont Street: Circa (insideFremontMore.district.ts). */
+export const CIRCA = row('inside-circa', makeTurn({ from: [0, 0], to: [2433, -6305.5] }), [
+  [-17.25, 17.25, -14.25, 14.25, -0.3, 10.5],
+  [-15.5, -9.5, 13.9, 20, -0.3, 5.05], // the way in
+  [-15.4, -9.6, 19.5, 20.5, 0.02, 4.4],
+  [-15.4, -9.6, 18.8, 21.6, 0.02, 4.4, 'solids'],
+]);
+
 /** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
 export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [1.1, 33.4, -261.9, -228, -0.3, 5.7],
@@ -596,6 +604,7 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
 ]);
 
 export const INSIDES: readonly InsideRow[] = [
+  CIRCA,
   ABC_FREMONT,
   GOLDEN_NUGGET,
   BINIONS,
