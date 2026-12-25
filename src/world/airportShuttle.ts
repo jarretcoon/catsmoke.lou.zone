@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { bakeGroup } from '../meshBake';
 import { viewer, type WorldBuilder } from './builder';
 import { basic, mat, mesh, neonSign } from './props';
 import { scripts, spawnVehicle } from './rig';
+import { BUS_LEN, buildShuttleBus } from './shuttleBus';
 import { signBoard } from './westKit';
 
 /*
@@ -80,8 +80,8 @@ const STOP_B: Pt = [108, CURB_Z];
 const DWELL = 14;
 const CRUISE = 6.8; // average m/s over a leg, easing in and out of each stop
 const EASE_EXTRA = 3;
-const LEN = 9.2;
-const WID = 2.6;
+const LEN = BUS_LEN;
+const WID = 2.55;
 /** Where the driver sits, in the bus's own frame: behind the driver's wall, y = where a rider's seat top is. */
 export const DRIVER = new THREE.Vector3(0.6, 1.12, 3.95);
 
@@ -90,56 +90,6 @@ interface Stop {
   name: string;
   /** Where Lou stands to board, and where he is put when he gets off. */
   curb: THREE.Vector3;
-}
-
-export function buildBus(night: THREE.MeshStandardMaterial, under = 'HARRY REID T1 • RENTAL CARS', board = 'TERMINAL 1'): THREE.Group {
-  const g = new THREE.Group();
-  const white = mat(0xf4f4f2, 0.5);
-  const blue = mat(0x1f4a8a, 0.5);
-  const dark = mat(0x16171a, 0.9);
-  const seatM = mat(0x2a3550, 0.8);
-  const hw = WID / 2;
-  // skirt, floor, roof (the windows between them are glass, so a rider is seen sitting inside)
-  g.add(mesh(new THREE.BoxGeometry(WID, 0.5, LEN), white, 0, 0.5, 0, true));
-  g.add(mesh(new THREE.BoxGeometry(WID + 0.04, 0.18, LEN + 0.04), blue, 0, 0.5, 0));
-  g.add(mesh(new THREE.BoxGeometry(WID - 0.1, 0.06, LEN - 0.2), dark, 0, 0.78, 0));
-  g.add(mesh(new THREE.BoxGeometry(WID + 0.04, 0.3, LEN + 0.04), white, 0, 2.62, 0, true));
-  g.add(mesh(new THREE.BoxGeometry(WID - 0.5, 0.12, LEN - 1.6), mat(0xd7d9dc, 0.6, 0.3), 0, 2.84, 0));
-  // pillars between the windows, a bench down each side, the driver's wall at the front
-  for (let k = -3; k <= 3; k++) for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.08, 1.8, 0.12), white, s * (hw - 0.02), 1.72, k * 1.25));
-  for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.5, 0.32, LEN - 2.8), seatM, s * 0.8, 0.98, -0.5));
-  g.add(mesh(new THREE.BoxGeometry(WID - 0.1, 1.8, 0.1), white, 0, 1.72, LEN / 2 - 1.1));
-  // the driver's seat and wheel behind the windscreen, on the left (+x) like every car in the game
-  g.add(mesh(new THREE.BoxGeometry(0.5, 0.3, 0.5), seatM, DRIVER.x, 0.95, DRIVER.z - 0.05));
-  g.add(mesh(new THREE.BoxGeometry(0.5, 0.62, 0.1), seatM, DRIVER.x, 1.4, DRIVER.z - 0.32));
-  const wheel = mesh(new THREE.TorusGeometry(0.2, 0.028, 6, 14), dark, DRIVER.x, 1.62, DRIVER.z + 0.5);
-  wheel.rotation.x = 0.9; // a bus wheel lies nearly flat, its face turned up toward the driver
-  g.add(wheel);
-  g.add(mesh(new THREE.BoxGeometry(0.07, 0.55, 0.07), dark, DRIVER.x, 1.28, DRIVER.z + 0.58));
-  // wheels
-  for (const wz of [-3.1, 3.1]) for (const wx of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.3, 0.95, 0.95), dark, wx * (hw - 0.1), 0.48, wz));
-  // glass: the side bands and the windscreen
-  const glass = new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false });
-  for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.05, 1.7, LEN - 0.3), night, s * (hw + 0.005), 1.72, 0));
-  g.add(mesh(new THREE.BoxGeometry(WID - 0.1, 1.5, 0.05), glass, 0, 1.7, LEN / 2 + 0.01));
-  // lamps: white at the front, red at the back
-  for (const s of [-1, 1]) {
-    g.add(mesh(new THREE.BoxGeometry(0.35, 0.18, 0.06), basic(0xfff1c4), s * 0.8, 0.72, LEN / 2 + 0.03));
-    g.add(mesh(new THREE.BoxGeometry(0.3, 0.16, 0.06), basic(0xff2a20), s * 0.9, 0.78, -LEN / 2 - 0.03));
-  }
-  bakeGroup(g);
-  // signs (not baked: they carry their own textures)
-  const side = neonSign('AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 4.6, 0.55, under, 0.05);
-  for (const s of [-1, 1]) {
-    const m = side.clone();
-    m.position.set(s * (hw + 0.06), 0.52, 0.3);
-    m.rotation.y = s * (Math.PI / 2);
-    g.add(m);
-  }
-  const front = neonSign(board, '#10243f', '#ffd24d', 2.1, 0.4, undefined, 0.05);
-  front.position.set(0, 2.62, LEN / 2 + 0.05);
-  g.add(front);
-  return g;
 }
 
 /** Builds the bus, its two stops and the two rideables. Called from rentalCenter.ts, where the old parked bus stood. */
@@ -175,10 +125,9 @@ export function buildAirportShuttle(b: WorldBuilder): void {
   const durBA = lenBA / CRUISE + EASE_EXTRA;
   const cycle = 2 * DWELL + durAB + durBA;
 
-  const night = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, emissive: 0xffe9b0, emissiveIntensity: 0.4 }), 0.0, 0.9);
   // the bus is a scripted vehicle: the loop below stands it (rig.ts `place`), and Lou can take it
   const car = spawnVehicle(b, {
-    build: () => buildBus(night),
+    build: () => buildShuttleBus('TERMINAL 1'),
     x: STOP_A[0],
     z: STOP_A[1],
     yaw: 0,

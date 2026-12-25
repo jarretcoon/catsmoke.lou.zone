@@ -3315,9 +3315,12 @@ function step(now: number, render = true): void {
   const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
   const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
+  // a bus (the shuttle, the Deuce): Lou sits at its very front, so the look goes to its middle, from higher up, or its roof fills the lens
+  const busCam = driving.active && driving.spec.name === 'bus' ? driving.car!.halfLen * 0.55 : 0;
+  const backCam = rigCam || busCam;
   // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
   const camLead = driving.active ? CHASE_LEAD : 0;
-  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
+  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * backCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : busCam ? 1.1 : 0), catHolder.position.z - Math.cos(driving.heading) * backCam + driving.velocity.z * camLead);
   // On foot, mouse or pad, not reduced motion: the view leans toward where he is running (to a metre and a bit at a full run), eased both ways, so
   // the street ahead is in the picture instead of the road behind. Touch, cars and rides keep the old centred view exactly.
   const aheadOk = !touchUi && !riding && !driving.active && !reduceMotion();
@@ -3341,7 +3344,7 @@ function step(now: number, render = true): void {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     camYaw += diff * damp(rev ? 1.6 : 2.5, dt);
-    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : 0.24 - camSpeedFrac * 0.05, damp(2, dt));
+    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : (busCam ? 0.33 : 0.24) - camSpeedFrac * 0.05, damp(2, dt));
   }
   // A ride can frame its own shot (a seat facing the Sphere's screen, say); dragging still wins.
   const rideView = riding?.view?.() ?? null;
@@ -3354,7 +3357,7 @@ function step(now: number, render = true): void {
   }
   // Looking up is for standing still: once he moves on, or a car or ride takes over, the view eases back down to him.
   if (camLookUp > 0 && !isDragging && (rideView || driving.active || horizSpeed > 0.6)) camLookUp -= camLookUp * damp(1.6, dt);
-  const distWant = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  const distWant = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (rigCam ? 7 : busCam ? 3.5 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
   // Into a car, onto a ride, out again: the boom and the aim glide to the new shot (0.8 s) instead of jumping (the boom cut 4.3 m in one frame).
   const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
   const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
