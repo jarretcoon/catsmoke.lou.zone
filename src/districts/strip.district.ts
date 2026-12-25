@@ -47,6 +47,7 @@ import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import { EAST_BLOCKS, inEastBlocks } from './airportPlan.ts';
 import type { Named } from './streetNames.ts';
 import { nearestSpot } from './verge.ts';
+import { withAddedLots } from './addedLots.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { plantTrees } from './s1Trees.ts';
 import { BRIDGE_SETS, bridgeKeepOut } from './stripBridges.ts';
@@ -139,7 +140,7 @@ function data(): Promise<Data> {
     // areas that straddle two cells' borders are in both: each id and each tree once
     const byId = new Map<string, Area>();
     const planted = new Set<string>();
-    const areas = chunks.map((c) => ({
+    const areas = withAddedLots(chunks).map((c) => ({
       ...c,
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => (planted.has(`${x},${z}`) ? false : (planted.add(`${x},${z}`), true))),
