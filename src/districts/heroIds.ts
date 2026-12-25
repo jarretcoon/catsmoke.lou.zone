@@ -98,6 +98,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/43875964', // The Campanile (heroVenetian)
   'relation/7770314', // The Venetian Las Vegas (heroVenetian)
   'way/180584269', // The Palazzo (heroVenetian)
+  'way/180584267', // the canopy over the Palazzo's drive (heroPalazzo)
   'way/111367819', // Venetian Expo (heroVenetian)
   'way/33996627', // the Venetian's library front (heroVenetian)
   'way/115776190', // the Venetian's porte-cochere (heroVenetian)
