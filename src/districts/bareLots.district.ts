@@ -7,6 +7,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { hash32, lin } from '../world/buildingGen.ts';
 import type { Parts } from '../world/buildingGen.ts';
 import { addDesertPlant } from '../world/desertPlants.ts';
+import { desertLeaves } from './desertLeaves.ts';
 import { Kit, vcMat } from '../world/interiorKit';
 import LOTS from '../../data/street/lots.json';
 import { STORE_HALF, planLot } from './bareLotsPlan.ts';
@@ -238,6 +239,7 @@ function* build(b: DistrictBuilder, lot: Lot, road: Lanes): Generator<string> {
     addDesertPlant(parts, 'scrub', x - ox, 0, z - oz, r, seed);
     if (++n % 60 === 0) yield 'scrub';
   }
+  desertLeaves(b, plan.plants.map(([x, z, r, seed]) => ({ x: x - ox, y: 0, z: z - oz, r, seed })));
   const p = parts.get('scrub');
   if (p) {
     const g = b.res.geometry(new THREE.BufferGeometry());

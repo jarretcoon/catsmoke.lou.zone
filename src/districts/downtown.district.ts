@@ -16,6 +16,7 @@ import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
+import { desertLeaves } from './desertLeaves.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
@@ -134,6 +135,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const laid = yield* stripGroundSteps(parts, b.res, d.mine, inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
+  desertLeaves(b, laid.plants);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];
