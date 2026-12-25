@@ -5,9 +5,9 @@ import type { DeuceState } from './strip';
 // the road code). Nobody drives until then, so nobody answers.
 export interface HireDesk {
   /** Sends a car to the curb near (x, z), drawn as `mesh`: its slot and the spot, or null when none can come or stop there. */
-  send(x: number, z: number, mesh: Object3D): { slot: number; x: number; z: number } | null;
-  /** Tells it to drive on to the curb near (x, z); false when there is no way. */
-  guide(slot: number, x: number, z: number): boolean;
+  send(x: number, z: number, mesh: Object3D, slot?: number): { slot: number; x: number; z: number } | null;
+  /** Tells it to drive on to the curb near (x, z), passed in the direction (hx, hz) if one is given; false when there is no way. */
+  guide(slot: number, x: number, z: number, hx?: number, hz?: number): boolean;
   /** Metres it has to go. */
   toGo(slot: number): number;
   /** Seconds until it is likely to be there. */
@@ -25,6 +25,9 @@ export interface HireDesk {
 }
 /** How many can be about at a time (the one he waits for or rides in, and two on their way off). */
 export const HIRES = 3;
+/** One more slot after those is the airport shuttle's (src/realMap/shuttle.ts), and half its length. */
+export const SHUTTLE = HIRES;
+export const SHUTTLE_HALF = 4.6;
 
 export const trafficCalls = {
   /** Does the device drive the far traffic too (the graphics level and a desktop, main.ts)? Without it cars drive only near Lou. */

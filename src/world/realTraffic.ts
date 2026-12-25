@@ -13,7 +13,7 @@ import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { curbsNear } from '../streaming/laneRoute.ts';
-import { BUS_AWAY, HIRES } from './trafficCalls';
+import { BUS_AWAY, HIRES, SHUTTLE, SHUTTLE_HALF } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
@@ -102,8 +102,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const cars = mode === 'stress' ? CAP_STRESS : CAP;
   // the Deuce's buses are the simulation's last slots: meshes of their own (src/realMap/deuce.ts), no far cars
   const buses = trafficCalls.buses;
-  const cap = cars + HIRES + buses.length;
-  const hired = new Array<THREE.Object3D | null>(HIRES).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts)
+  const cap = cars + HIRES + 1 + buses.length; // the phone's cars for hire, the airport shuttle, the buses
+  const hired = new Array<THREE.Object3D | null>(HIRES + 1).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts, shuttle.ts)
   const kinds = kit.paint.length;
   const tiles = new Map<string, Tile>();
   const net = createLaneNet();
@@ -195,7 +195,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     radius: mode === 'stress' ? 1e5 : TRAFFIC_R,
     seed: 11,
     buses: buses.length,
-    hire: HIRES,
+    hire: HIRES + 1,
+    hireHalf: Array.from({ length: HIRES + 1 }, (_, i) => (i === SHUTTLE ? SHUTTLE_HALF : 2.5)),
     stops: trafficCalls.stops,
     signal: signalState,
     halfOf: (c) => far[c].halfLen - 0.3, // the cars; the simulation knows the others
@@ -210,8 +211,9 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   group.userData.sim = sim; // for the lab and the probes
 
   trafficCalls.hire = {
-    send(x, z, mesh) {
-      for (let i = 0; i < HIRES; i++) {
+    send(x, z, mesh, slot) {
+      // a phone ride takes the first free one; the shuttle asks for its own
+      for (let i = slot ?? 0; i < (slot === undefined ? HIRES : slot + 1); i++) {
         if (sim.state[sim.hire0 + i]) continue;
         const at = sim.send(sim.hire0 + i, x, z);
         if (at) hired[i] = mesh;
@@ -219,7 +221,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       }
       return null;
     },
-    guide: (i, x, z) => sim.guide(sim.hire0 + i, x, z),
+    guide: (i, x, z, hx, hz) => sim.guide(sim.hire0 + i, x, z, hx, hz),
     toGo: (i) => sim.toGo(sim.hire0 + i),
     eta: (i) => sim.eta(sim.hire0 + i),
     speed: (i) => sim.v[sim.hire0 + i],
@@ -244,7 +246,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     },
   };
   const drawHired = (t: number): void => {
-    for (let i = 0; i < HIRES; i++) {
+    for (let i = 0; i <= SHUTTLE; i++) {
       const c = sim.hire0 + i;
       const mesh = hired[i];
       if (!mesh) continue;
