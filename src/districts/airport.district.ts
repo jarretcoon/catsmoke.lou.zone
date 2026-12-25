@@ -1,5 +1,5 @@
 // Harry Reid International Airport on the true-size map (MAP-FIRST). First slice: the airfield's ground (runways, taxiways, aprons, helipads and
-// their lamps), the fence round it, the parking lots and grass between the roads, the Airport Connector's two shut tunnel mouths, and the west side
+// their lamps), the fence round it, the parking lots and grass between the roads, the Airport Connector's tunnel under the runways, and the west side
 // behind the Welcome sign: Signature Aviation, its ramp of business jets, the hangars and Maverick Helicopters. The roads are
 // airportRoads.district.ts. Positions are OpenStreetMap's (data/osm/airport.json, data/osm/areas); everything is built only when Lou is near.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -11,6 +11,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
+import { TUNNEL_BOX, TUNNEL_NEAR, buildTunnel } from './airportTunnelShell.ts';
 import { flyAirliners, parkAirliners } from './airportPlanes.ts';
 import { buildBeds } from './airportBeds.ts';
 import { buildTown, clearOfRoads } from './airportTown.ts';
@@ -18,7 +19,7 @@ import { GANTRIES, buildGantries } from './airportWayfinding.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { heightOf } from '../world/realBuildings.ts';
 import type { AirportData, Box, Pt, Seg } from './airportPlan.ts';
-import { buildCover, buildFence, buildField, buildPortal, isCover } from './airportField.ts';
+import { buildCover, buildFence, buildField, isCover } from './airportField.ts';
 import { buildSignature } from './airportSignature.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
@@ -32,7 +33,7 @@ const TOWN_SQUARE = 500;
 const WEST_NEAR = { loadM: 900, keepM: 1200 } as const;
 const FENCE_NEAR = { loadM: 700, keepM: 900 } as const;
 const COVER_NEAR = { loadM: 1100, keepM: 1400 } as const;
-const PORTAL_NEAR = { loadM: 700, keepM: 900 } as const;
+const SIGNS_NEAR = { loadM: 700, keepM: 900 } as const;
 const WEST_BOX: Box = { x0: 60, x1: 520, z0: 3100, z1: 4150 };
 const FENCE_SQUARE = 600;
 const COVER_SQUARE = 800;
@@ -163,17 +164,16 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   }
 
   for (const [key, list, box] of squares(GANTRIES, 400, (g) => g.at)) {
-    add(kept, `airport-signs-${key}`, box, PORTAL_NEAR, 2000, function* (b, origin) {
+    add(kept, `airport-signs-${key}`, box, SIGNS_NEAR, 2000, function* (b, origin) {
       buildGantries(b, list, ways, pass, origin);
       yield 'direction signs';
     });
   }
 
-  for (const [key, list, box] of squares(data.portals, 400, (p) => p.at)) {
-    add(registry, `airport-portal-${key}`, box, PORTAL_NEAR, 2000, function* (b, origin) {
-      for (const p of list) buildPortal(b, p, origin);
-      yield 'tunnel mouth';
-    });
-  }
+  // the Airport Connector's bores under the runways (`data.portals` are their mouths)
+  add(registry, 'airport-tunnel', TUNNEL_BOX, TUNNEL_NEAR, 16000, function* (b, origin) {
+    buildTunnel(b, origin);
+    yield 'tunnel';
+  });
   return ids;
 }

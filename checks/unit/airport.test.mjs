@@ -26,12 +26,11 @@ test('the field is there: four runways, their numbers, and the outlines of the w
   assert.ok(roads.length > 200, `${roads.length} public roads round the field`);
 });
 
-test('the roads are laid flat, without the runway tunnel', () => {
+test('the roads are laid flat; the connector alone goes under the runways (airport-tunnel.test.mjs)', () => {
   const laid = flatRoads(chunks, data.boundary).flatMap((c) => c.ways);
-  assert.deepEqual(laid.filter(isConnectorTunnel), []);
   assert.deepEqual(laid.filter((w) => 'tunnel' in w.tags || 'bridge' in w.tags || 'cutting' in w.tags), []);
   assert.ok(ways.some(isConnectorTunnel), 'the tunnel is in the map data');
-  assert.ok(data.portals.length >= 2, 'and its mouths are shut');
+  assert.ok(data.portals.length >= 2, 'and its mouths are mapped');
 });
 
 test('the fence never crosses a public road, and no building of the west side stands on one', () => {

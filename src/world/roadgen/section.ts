@@ -2,6 +2,7 @@
 // The per-segment values (lanes, median, width) are arrays aligned to the way's original segments, so a straight span is the
 // two-node case and a bend with three nodes just has two values (the test list C1 and C3).
 import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, CURB_TOP_M, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import { SUNK_SHOULDER_M, SUNK_TAG } from './sunk.ts';
 import type { Band } from './mesh.ts';
 import type { Net } from './network.ts';
 import { isDeck, isUnderground } from './network.ts';
@@ -115,6 +116,8 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   const freeway = !inTown && (prim === 'P1' || prim === 'P2' || prim === 'P4' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8');
   if (prim === 'P20') return railBands(w);
   if (prim === 'P13') return tubeBands(s, a, isUnderground(w) && w.tags.cutting === 'yes' && w.tags.tunnel !== 'yes');
+  // between a tunnel's own walls there is room for no more than a strip of shoulder
+  if (w.tags[SUNK_TAG]) return [top(-a - SUNK_SHOULDER_M, -a, 0, 'shoulder'), top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim)), top(a, a + SUNK_SHOULDER_M, 0, 'shoulder')];
   // right side (negative offsets)
   if (freeway) {
     const so = prim === 'P5' || prim === 'P6' || prim === 'P8' ? SHOULDER_IN_M + 0.6 : SHOULDER_OUT_M;

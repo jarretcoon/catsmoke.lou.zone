@@ -11,6 +11,7 @@ import { lifeMode } from '../world/lifeMath.ts';
 import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
+import { openFloor } from '../world/airportTunnel.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
@@ -20,6 +21,7 @@ const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], [
 export function buildRealStreets(b: WorldBuilder): StripResult {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 80, 80), addGroundDetail(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 4 }), { kind: 'dirt' }));
   floor.name = 'real-floor'; // (in 500 m squares: as two triangles 25 miles across its depth was so rough that it showed through the ground 9 cm over it)
+  openFloor(floor.geometry, SIGN_X, SIGN_Z); // the ramps down into the airport tunnel
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(SIGN_X, -0.09, SIGN_Z); // just under the districts' sand (-0.08); Lou stands at 0, so any lower and he floats over it
   floor.receiveShadow = true;

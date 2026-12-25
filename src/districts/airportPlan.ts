@@ -1,6 +1,7 @@
 // Harry Reid International Airport on the true-size map, as plain numbers (no three.js: checks/unit/airport.test.mjs reads it in Node). The
 // positions are OpenStreetMap's (data/osm/airport.json from scripts/airport-bake.mjs, and the area and road chunks); world metres, x east, z south.
 import type { Chunk } from '../world/roadGen.ts';
+import { SUNK_PROFILE, SUNK_Z } from '../world/tunnelLevels.ts';
 
 export type Pt = [number, number];
 
@@ -115,22 +116,55 @@ export const midOf = (s: Seg): Pt => [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) /
 
 type Way = Chunk['ways'][number];
 
-/** The Airport Connector's long tunnel under the runways: not built (both mouths are shut, `portals`). */
+/** The Airport Connector's long tunnel under the runways, as the map tags it. */
 export const isConnectorTunnel = (w: Way): boolean => w.tags.tunnel === 'yes' && w.cls === 'motorway' && w.tags.name === 'Airport Connector';
 
 /** A service road on the airfield's side of the fence: nobody drives there, the ground tiles draw it. */
 export const isAirside = (w: Way, boundary: readonly Pt[]): boolean => w.cls === 'service' && inRing(...(w.pts[w.pts.length >> 1] as Pt), boundary);
 
+/** The connector where it runs below ground (world/airportTunnel.ts): the bores and the ramps down to them. */
+const isSunk = (w: Way): boolean => w.cls === 'motorway' && w.tags.name === 'Airport Connector' && w.pts.some(([x, z]) => x > 2300 && x < 2700 && z > SUNK_Z[0] && z < SUNK_Z[3]);
+
+/** Two freeway links leave the connector right beside its south ramps: moved a few yards out, so that the ramps' walls fit between. */
+const ASIDE: Record<number, (pts: Pt[]) => Pt[]> = {
+  172605740: (pts) => pts.map(([x, z]): Pt => (z > 4825 && z < 4880 ? [x - 4.5, z] : [x, z])),
+  1409363041: (pts) => (pts.length === 2 ? [pts[0], [2393.5, 4884], pts[1]] : pts),
+};
+
+/** `w` with those links' points moved, and on the sunk stretch a node wherever the grade changes, the depth tag and no lamps. */
+function sunken(w: Way): Way {
+  const moved = ASIDE[w.id]?.(w.pts);
+  if (moved) w = { ...w, pts: moved, nodes: moved.length === w.nodes.length ? w.nodes : [w.nodes[0], -w.id * 10, w.nodes[w.nodes.length - 1]] };
+  if (!isSunk(w)) return w;
+  const pts: Pt[] = [w.pts[0]];
+  const nodes = [w.nodes[0]];
+  for (let i = 1; i < w.pts.length; i++) {
+    const [ax, az] = w.pts[i - 1];
+    const [bx, bz] = w.pts[i];
+    for (const z of SUNK_Z.filter((s) => s > Math.min(az, bz) + 0.5 && s < Math.max(az, bz) - 0.5).sort((p, q) => (bz > az ? p - q : q - p))) {
+      pts.push([ax + ((bx - ax) * (z - az)) / (bz - az), z]);
+      nodes.push(-w.id * 10 - nodes.length);
+    }
+    pts.push(w.pts[i]);
+    nodes.push(w.nodes[i]);
+  }
+  const { tunnel: _t, covered: _c, layer: _l, lit: _i, ...tags } = w.tags;
+  return { ...w, pts, nodes, tags: { ...tags, sunk: SUNK_PROFILE } };
+}
+
 /**
  * The road chunks as the airport's road tiles read them. The map carries no drivable decks or cuttings yet (a deck is drawn but not solid, and
- * ground lies over a cutting), so every bridge and short underpass is laid flat at grade, where a car can use it.
+ * ground lies over a cutting), so every bridge and short underpass is laid flat at grade, where a car can use it. The Airport Connector is the
+ * one road that goes under: it is laid at its depth.
  */
 export function flatRoads(sets: readonly Chunk[], boundary: readonly Pt[]): Chunk[] {
   return sets.map((c) => ({
     ...c,
     ways: c.ways
-      .filter((w) => !isConnectorTunnel(w) && !(w.k === 'road' && isAirside(w, boundary)))
-      .map((w) => {
+      // (nor the emergency crossovers between the bores, down there)
+      .filter((w) => !(w.k === 'road' && (isAirside(w, boundary) || (w.tags.tunnel === 'yes' && w.tags.service === 'emergency_access'))))
+      .map((way) => {
+        const w = sunken(way);
         if (!('tunnel' in w.tags) && !('cutting' in w.tags) && !('bridge' in w.tags) && !('layer' in w.tags)) return w;
         const { tunnel: _t, cutting: _c, bridge: _b, layer: _l, ...tags } = w.tags;
         return { ...w, tags };
