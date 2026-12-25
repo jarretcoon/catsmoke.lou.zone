@@ -83,3 +83,39 @@ test('every traffic lane has asphalt under it and nothing paved over it', () => 
   assert.ok(total <= 4, report);
   assert.ok(list.every(([, v]) => v.n === 1), report);
 });
+
+test('a median ends at the curbs: its gravel lies on no curb and on no road', () => {
+  let [curbs, onCurb, gravel, onRoad] = [0, 0, 0, 0];
+  let worst = '';
+  /** Points inside a part's flat triangles, one for every `step` metres of them each way at most. */
+  const points = function* (d, material) {
+    for (const p of d.parts) {
+      if (p.material !== material) continue;
+      for (let n = 0; n + 2 < p.indices.length; n += 3) {
+        const q = [0, 1, 2].map((c) => [p.positions[p.indices[n + c] * 3] + d.origin.x, p.positions[p.indices[n + c] * 3 + 2] + d.origin.z]);
+        const area = Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) / 2;
+        if (area < 0.02) continue;
+        for (const [u, v] of [[0.33, 0.33], [0.1, 0.45], [0.45, 0.1], [0.45, 0.45]]) yield [q[0][0] * (1 - u - v) + q[1][0] * u + q[2][0] * v, q[0][1] * (1 - u - v) + q[1][1] * u + q[2][1] * v];
+      }
+    }
+  };
+  for (const tile of stripTiles(2300)) {
+    const d = clipAcross(buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 } }));
+    const median = surfaces(d, (m) => m === 'median');
+    const road = surfaces(d, (m) => m === 'shoulder' || m === 'deck' || m === 'corner' || m.startsWith('road/'));
+    for (const [x, z] of points(d, 'curb')) {
+      curbs++;
+      if (!median(x, z).length) continue;
+      onCurb++;
+      worst = `${Math.round(x)},${Math.round(z)}`;
+    }
+    for (const [x, z] of points(d, 'median')) {
+      gravel++;
+      if ([[0.12, 0], [-0.12, 0], [0, 0.12], [0, -0.12]].every(([u, v]) => road(x + u, z + v).length)) onRoad++;
+    }
+  }
+  assert.ok(curbs > 20_000 && gravel > 20_000, `only ${curbs} and ${gravel} points looked at`);
+  console.log(`gravel on ${onCurb} of ${curbs} curb points (${worst}), on the road at ${onRoad} of ${gravel}`);
+  assert.ok(onCurb < curbs * 0.01, `gravel on ${onCurb} of ${curbs} curb points, the last at ${worst}`);
+  assert.ok(onRoad < gravel * 0.01, `gravel on the road at ${onRoad} of ${gravel} points`);
+});

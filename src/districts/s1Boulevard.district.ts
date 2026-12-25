@@ -224,7 +224,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
-  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : [], (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 1) && !paved(x, z, 0.75));
+  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : [], (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75));
   yield 'palms placed';
   if (palms.length) {
     const mg = new Merger();

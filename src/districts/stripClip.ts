@@ -3,6 +3,7 @@
 import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
 import { allAtOnce } from '../world/steps.ts';
+import { CURB_TOP_M } from '../world/roadgen/consts.ts';
 import { ontoSidewalks } from '../world/resortFronts.ts';
 import type { CrowdWalk } from '../world/resortFronts.ts';
 
@@ -61,6 +62,11 @@ export function* onSidewalkSteps(walks: readonly CrowdWalk[], drawn: District, c
 /** A strip is cut into slices this long, and how far inside a carriageway a point must be to count (an edge's own curb does not). */
 const CUT = 0.6;
 const INSIDE = 0.05;
+/** An edge this near to a straight line is one, in metres; and how far from the very end of a quad (0 to 1) its end is asked for, so that the next quad's road is not. */
+const SAME = 0.03;
+const END = 0.002;
+/** No piece with a cut edge is longer than this many slices. */
+const LONGEST = 24;
 /** The two triangles of one step of a swept strip, from its first vertex. */
 const QUAD = [0, 2, 1, 1, 2, 3];
 
@@ -77,6 +83,9 @@ export function* clipSteps(d: District): Generator<string, District, void> {
   const median = roadGrid(d, (m) => m === 'median');
   const onCar = inside(car);
   const onCarOrMedian = inside((x, z) => car(x, z) || median(x, z)); // a walk stops at a median too
+  // each side of a divided road lays its half of the median, a little past the middle: where the two run close that would lie on the other side's curb
+  const curb = roadGrid(d, (m) => m === 'curb');
+  const onCarOrCurb = (x: number, z: number) => onCar(x, z) || curb(x, z);
   yield 'road clip';
   let quads = 0;
   const parts: District['parts'][number][] = [];
@@ -85,13 +94,13 @@ export function* clipSteps(d: District): Generator<string, District, void> {
       parts.push(p);
       continue;
     }
-    const gone = p.material === 'sidewalk' ? onCarOrMedian : onCar;
+    const gone = p.material === 'sidewalk' ? onCarOrMedian : p.material === 'median' ? onCarOrCurb : onCar;
     const pos: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
     let cut = false;
     for (let q = 0; q < p.indices.length; q += 6) {
-      if (++quads % 400 === 0) yield 'road clip';
+      if (++quads % 100 === 0) yield 'road clip';
       const tris = Array.from(p.indices.subarray(q, q + 6));
       const low = tris[0]; // the quad's first vertex: two of one section, two of the next
       // a part is many strips end to end (mesh.ts sweep), each quad laid out the same way; anything else in it is drawn as it is
@@ -108,39 +117,78 @@ export function* clipSteps(d: District): Generator<string, District, void> {
       const slices = Math.max(1, Math.ceil(len / CUT));
       // and across: a wide median can reach over a whole other road while its own middle stays off it
       const width = Math.max(...[0, 1].map((f) => Math.hypot(at(1, f, 0, 3, p.positions) - at(0, f, 0, 3, p.positions), at(1, f, 2, 3, p.positions) - at(0, f, 2, 3, p.positions))));
-      const cells = Math.max(1, Math.ceil(width / CUT));
+      const cells = Math.max(1, Math.ceil(width / (p.material === 'median' ? CURB_TOP_M * 0.9 : CUT))); // (fine enough that no curb slips between two of a median's)
       /** A corner `g` of the way across (0 the section's first vertex, 1 its second) and `f` of the way along. */
       const mix = (g: number, f: number, o: number, size: number, from: Float32Array) => at(0, f, o, size, from) * (1 - g) + at(1, f, o, size, from) * g;
-      /** The runs of cells this slice keeps, as [first, past the last] pairs. */
-      const kept = (k: number) => {
-        const fm = (k + 0.5) / slices;
+      const off = (g: number, f: number) => gone(mix(g, f, 0, 3, p.positions), mix(g, f, 2, 3, p.positions));
+      /** Where, between a point across that stays and one that goes, the edge is (to a couple of centimetres). */
+      const edge = (stays: number, goes: number, f: number) => {
+        let [a, b] = [stays, goes];
+        for (let n = 0; n < 5; n++) {
+          const g = (a + b) / 2;
+          if (off(g, f)) b = g;
+          else a = g;
+        }
+        return a;
+      };
+      const rim = Math.min(0.2, 0.01 / Math.max(width, 0.01));
+      /** What stays of the strip `f` of the way along it: from and to, across, one pair after another. */
+      const kept = (f: number) => {
         const runs: number[] = [];
-        let from = 0;
+        let last = -1; // the cell before, when it stays
         for (let c = 0; c <= cells; c++) {
           const g = (c + 0.5) / cells;
-          if (c < cells && !gone(mix(g, fm, 0, 3, p.positions), mix(g, fm, 2, 3, p.positions))) continue;
-          if (c < cells) cut = true;
-          if (c > from) runs.push(from, c);
-          from = c + 1;
+          const stays = c < cells && !off(g, f);
+          // (at the strip's own rims too: a lap of less than half a cell has no cell of its own)
+          if (stays && last < 0) runs.push(c === 0 && !off(rim, f) ? 0 : edge(g, c === 0 ? rim : g - 1 / cells, f));
+          if (!stays && last >= 0) runs.push(c === cells && !off(1 - rim, f) ? 1 : edge(last, c === cells ? 1 - rim : g, f));
+          last = stays ? g : -1;
         }
+        if (runs.length !== 2 || runs[0] !== 0 || runs[1] !== 1) cut = true;
         return runs;
       };
-      let first = 0;
-      let runs = kept(0);
-      for (let k = 1; k <= slices; k++) {
-        const next = k < slices ? kept(k) : null;
-        if (next && next.join() === runs.join()) continue; // slices alike are drawn as one piece, so an uncut quad stays one quad
-        for (let r = 0; r < runs.length; r += 2) {
+      const piece = (f0: number, r0: readonly number[], f1: number, r1: readonly number[]) => {
+        for (let r = 0; r < r0.length; r += 2) {
           // the piece keeps the quad's own winding
           const base = pos.length / 3;
-          for (const [v, f] of [[0, first / slices], [1, first / slices], [0, k / slices], [1, k / slices]]) {
-            const across = runs[r + v] / cells;
+          for (const [across, f] of [[r0[r], f0], [r0[r + 1], f0], [r1[r], f1], [r1[r + 1], f1]]) {
             pos.push(mix(across, f, 0, 3, p.positions), mix(across, f, 1, 3, p.positions), mix(across, f, 2, 3, p.positions));
             uv.push(mix(across, f, 0, 2, p.uvs), mix(across, f, 1, 2, p.uvs));
           }
           for (const i of tris) index.push(base + i - low);
         }
-        if (next) [first, runs] = [k, next];
+      };
+      // slice after slice, from the edges at its one end to those at its other, so a slanting cut is a straight line and not a stair. Slices that go
+      // on along the same lines are drawn as one piece, so an uncut quad stays one quad.
+      const near = SAME / Math.max(width, SAME);
+      let start = 0;
+      const at0: number[][] = [];
+      let whole = true;
+      for (let k = 0; k <= slices; k++) {
+        const m = kept(Math.min(1 - END, Math.max(END, k / slices)));
+        at0.push(m);
+        whole &&= m.length === 2 && m[0] === 0 && m[1] === 1;
+      }
+      if (whole) {
+        piece(0, at0[0], 1, at0[0]);
+        continue;
+      }
+      for (let k = 1; k <= slices; k++) {
+        const [a, b] = [at0[start], at0[k]];
+        if (a.length !== b.length) {
+          // the strip divides, begins or ends in this slice: what its middle keeps
+          if (k - 1 > start) piece(start / slices, a, (k - 1) / slices, at0[k - 1]);
+          const mid = kept((k - 0.5) / slices);
+          piece((k - 1) / slices, mid, k / slices, mid);
+          start = k;
+          continue;
+        }
+        const next = at0[k + 1];
+        let on = next?.length === a.length && k - start < LONGEST;
+        for (let n = start + 1; on && n <= k; n++) for (let r = 0; on && r < a.length; r++) on = Math.abs(at0[n][r] - (a[r] + ((next[r] - a[r]) * (n - start)) / (k + 1 - start))) < near;
+        if (on) continue;
+        piece(start / slices, a, k / slices, b);
+        start = k;
       }
     }
     parts.push(cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p);
