@@ -114,6 +114,12 @@ export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ fro
   [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3], // the doorway (over its paving; a wall left standing there may be no higher than 5 cm, or it stops him)
 ]);
 
+/** In-N-Out at 4705 University Road, by UNLV: a building of its own like the one on Dean Martin Drive (outline way/257307262), its front to the east. */
+export const INNOUT_UNLV = row('inside-innout-unlv', makeTurn({ from: [0, 0], to: [3166, 1190.4], quarter: 3 }), [
+  [-6.39, 6.39, 0.31, 19.6, -0.3, 4.6],
+  [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3],
+]);
+
 /**
  * In-N-Out at BLVD, Suite 3-150: on the roof deck (heroBlvdPlan.ts DECK), in the west arm of the third floor. The deck stays as it is under the room, and the
  * wall over the awning too.
@@ -712,6 +718,7 @@ export const INSIDES: readonly InsideRow[] = [
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
   INNOUT_DEAN_MARTIN,
+  INNOUT_UNLV,
   INNOUT_BLVD,
   LUXOR,
   NYNY,
