@@ -78,8 +78,8 @@ export function* buildSignPark(b: DistrictBuilder, sx: number, sz: number, y: nu
   const mg = new Merger();
   // Red decomposed granite: the bed fills the median around the sign (the reference's ground is terracotta gravel, not paving or soil)
   const gravel = painted(b, 128, 128, [10, 12], (ctx) => {
-    // the generator's median around it is #a8664a: the bed only adds its grain, so no edge shows across the median
-    ctx.fillStyle = '#a8664a';
+    // the generator's median around it is #a3745a: the bed only adds its grain, so no edge shows across the median
+    ctx.fillStyle = '#a3745a';
     ctx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 1400; i++) {
       ctx.fillStyle = ['#b4735a', '#9a5a42', '#ad6b50', '#bb7d5e', '#94553e'][i % 5];

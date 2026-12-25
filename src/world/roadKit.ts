@@ -77,7 +77,7 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   corner: { color: 0x51504a, rough: 0.95 }, // the asphalt of a curb return (roadgen/corners.ts), where no road mesh can take it (foldCorners)
   sidewalk: { color: 0xaba79e, rough: 0.92 }, // weathered concrete: 0xd0ccc3 burned out to white in the afternoon sun
   curb: { color: 0xbcb8ae, rough: 0.9 },
-  median: { color: 0xa8664a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
+  median: { color: 0xa3745a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
   deck: { color: 0x8c8c8e, rough: 0.9 },
   barrier: { color: 0xcfcfcc, rough: 0.9 },
   parapet: { color: 0xd2d0ca, rough: 0.9 },
@@ -111,17 +111,35 @@ export interface RoadKit {
 
 /** The planted median's crushed rock as a picture: GRAVEL_M metres of stones round FLAT.median's colour. */
 const GRAVEL_M = 2;
-const STONES = ['#a8664a', '#a8664a', '#b97a5c', '#94563e', '#c28a6b', '#844a35'];
+const STONES = ['#a3745a', '#a3745a', '#b58a6e', '#8d624b', '#c4a084', '#7c5443', '#9a8272'];
 
 function paintGravel(canvas: HTMLCanvasElement): void {
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  g.fillStyle = STONES[0];
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  // stones of 3 to 6 cm, in rows of the picture, so it tiles
-  for (let y = 0; y < canvas.height; y += 3) {
-    for (let x = 0; x < canvas.width; x += 3) {
-      g.fillStyle = STONES[Math.floor(grain(7, x, y) * STONES.length)];
-      g.fillRect(x, y, 2 + Math.floor(grain(11, x, y) * 3), 2 + Math.floor(grain(13, x, y) * 3));
+  const [w, h] = [canvas.width, canvas.height];
+  g.fillStyle = '#6d4c3d'; // the shade between the stones
+  g.fillRect(0, 0, w, h);
+  // broken stones of 3 to 7 cm, each a lopsided five-sided chip with its lit side up; one over the rim comes in on the other side, so it tiles
+  const step = 9;
+  for (let j = 0; j * step < h; j++) {
+    for (let i = 0; i * step < w; i++) {
+      const [x, y] = [(i + grain(3, i, j)) * step, (j + grain(5, i, j)) * step];
+      const r = 5 + grain(11, i, j) * 5;
+      const turn = grain(13, i, j) * 6.28;
+      const color = STONES[Math.floor(grain(7, i, j) * STONES.length)];
+      for (const dx of x < 12 ? [0, w] : x > w - 12 ? [0, -w] : [0]) {
+        for (const dy of y < 12 ? [0, h] : y > h - 12 ? [0, -h] : [0]) {
+          for (const [o, fill, s] of [[1.2, 'rgba(40,24,18,0.45)', 1.08], [0, color, 1], [-0.9, 'rgba(255,240,222,0.16)', 0.6]] as const) {
+            g.fillStyle = fill;
+            g.beginPath();
+            for (let c = 0; c < 5; c++) {
+              const a = turn + (c / 5) * 6.28;
+              const q = r * s * (0.72 + 0.4 * grain(17 + c, i, j));
+              g.lineTo(x + dx + o + Math.cos(a) * q, y + dy + o + Math.sin(a) * q * 0.85);
+            }
+            g.fill();
+          }
+        }
+      }
     }
   }
 }
@@ -176,7 +194,7 @@ export function createRoadKit(res: ResourceScope, glow?: (m: THREE.MeshStandardM
         const look = { kind: 'asphalt', wear: 0.9, roads: { pictures: res.shared(roadStack()), lane: C.LANE_M, length: CYCLE_M, width: LAYER_M } } as const;
         m = addGroundDetail(new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), look);
       } else if (name === 'median') {
-        const tex = picture(res, name, 128, 128, paintGravel);
+        const tex = picture(res, name, 512, 512, paintGravel);
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(1 / GRAVEL_M, 1 / GRAVEL_M); // u and v are metres
         m = new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.median.rough });
