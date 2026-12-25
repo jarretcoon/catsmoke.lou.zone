@@ -148,8 +148,8 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
   items.sort((p, q) => p[2] - q[2] || p[1] - q[1]);
   if (woods) {
     const tall = items.filter(([kind]) => kind === PINE || kind === LEAF);
-    // the row along each sidewalk, west and south: the first trees within a few metres' walk
-    const near = ([, x, z]: readonly number[]): boolean => !tall.some(([, px, pz]) => Math.abs(pz - z) < 4 && px < x - 4) || !tall.some(([, px, pz]) => Math.abs(px - x) < 4 && pz > z + 4);
+    // a big wood has its boughs only in the row along each sidewalk, west and south: the first trees within a few metres' walk
+    const near = ([, x, z]: readonly number[]): boolean => tall.length <= 400 || !tall.some(([, px, pz]) => Math.abs(pz - z) < 4 && px < x - 4) || !tall.some(([, px, pz]) => Math.abs(px - x) < 4 && pz > z + 4);
     hillWoods(b, tall.map(([kind, x, z, h]): HillTree => ({ x, y: 0, z, h, near: near([kind, x, z]), leafy: kind === LEAF, wide: kind === LEAF ? 1.1 : 0.75 })));
     for (const [, x, z, h] of tall) b.collider(x - 0.3, x + 0.3, z - 0.3, z + 0.3, 0, h, true);
     yield 'woods';
