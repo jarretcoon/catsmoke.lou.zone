@@ -21,10 +21,13 @@ export interface Goal {
   curbs: Curb[];
   /** Metres to go from the start of each segment. */
   from: Map<Seg, number>;
+  /** The direction its curb has to be passed in, if it matters (the airport shuttle's points along its way). */
+  hx?: number;
+  hz?: number;
 }
 
 /** Works out how far it is from the start of every loaded segment to the best of `curbs` (or, without any, toward x, z); no further out than `most` metres. */
-export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most = Infinity): Goal {
+export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most = Infinity, beyond = true): Goal {
   const from = new Map<Seg, number>();
   const heap: Array<[number, Seg]> = [];
   const push = (d: number, g: Seg): void => {
@@ -57,7 +60,7 @@ export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most 
   for (const c of curbs) push(c.s + c.d, c.seg);
   for (const t of net.tiles.values())
     for (const g of t.segs) {
-      if (g.next.length || !g.alive || g.closed) continue;
+      if (!beyond || g.next.length || !g.alive || g.closed) continue;
       const e = g.pts.length;
       push(g.len + BEYOND_M + BEYOND * Math.hypot(g.pts[e - 2] - x, g.pts[e - 1] - z), g);
     }

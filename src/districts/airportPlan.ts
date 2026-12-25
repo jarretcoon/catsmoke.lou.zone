@@ -38,6 +38,8 @@ export const ROAD_TILES: readonly Tile[] = [
   ...grid('airport-roads-n', [1300, 2200, 3150, 4100], [1450, 2300]),
   ...grid('airport-roads', [440, 1300, 2200, 3150, 4100], [2300, 3165, 4030, 4900]),
   ...grid('airport-roads-s', [1300, 2200, 3150], [4900, 5700]),
+  // round the Rent-A-Car Center on Gilespie Street (the airport shuttle goes there)
+  ...grid('airport-roads-rac', [440, 1300], [4900, 5700, 6600]),
   // Paradise Road and what crosses it, from Tropicana Avenue up past the convention center: Harmon, Flamingo, Twain, Sands, Desert Inn, and UNLV's streets
   ...grid('east-roads', [1300, 2200, 3150], [600, 1450]),
   ...grid('east-roads-n', [1300, 2200], [-2200, -1420, -500, 600]),
