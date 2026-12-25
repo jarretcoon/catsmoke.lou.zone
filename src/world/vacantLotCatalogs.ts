@@ -14,7 +14,7 @@ const food = (id: string, cat: string, name: string, desc: string, price: number
 /** One rental counter: the same protection and road-trip kit under four brands, each with its own keepsake. */
 const counter = (id: string, brand: string, line: string, keepsake: [string, string, string, number]): ShopCatalog => ({
   title: `${brand} • Rental Car Center`,
-  sub: `${line} • Strip Rental Car Center`,
+  sub: `${line} • Rental Car Center`,
   greeting: `Welcome to ${brand}. Name, licence and a credit card, and we can talk about the waiver.`,
   bye: 'Drive safe, bring it back full',
   items: [
@@ -48,5 +48,11 @@ Object.assign(CATALOGS, {
   'rcc-hertz': counter('rcc-hertz', 'Hertz', 'Gold Plus Rewards • upgrades', ['rcc-hertz-tag', 'Gold Keytag', 'A yellow keytag, number one in the queue. Collectible.', 4]),
   'rcc-avis': counter('rcc-avis', 'Avis', 'Preferred • we try harder', ['rcc-avis-mug', 'We Try Harder Mug', 'Red, white and a little chipped. Collectible.', 8]),
   'rcc-enterprise': counter('rcc-enterprise', 'Enterprise', 'Plus • we’ll pick you up', ['rcc-enterprise-pen', 'Pickup Promise Pen', 'It writes in green, and Lou knocks it under the desk. Collectible.', 3]),
+  'rcc-budget': counter('rcc-budget', 'Budget', 'Fastbreak • more car, less money', ['rcc-budget-visor', 'Budget Sun Visor', 'Orange and blue, and it fits between his ears. Collectible.', 6]),
+  'rcc-sixt': counter('rcc-sixt', 'SIXT', 'Express • the good ones are upstairs', ['rcc-sixt-model', 'Little Orange Convertible', 'Four inches long and already scratched. Collectible.', 9]),
+  'rcc-thrifty': counter('rcc-thrifty', 'Thrifty', 'Blue Chip • absolutely the best car for your money', ['rcc-thrifty-map', 'Free Fold-Out Map', 'It never folds back. Lou sleeps on it. Collectible.', 1]),
+  'rcc-payless': counter('rcc-payless', 'Payless', 'Perks Club • nothing extra, really', ['rcc-payless-tree', 'Pine Air Freshener', 'He smells of forest and menthol now. Collectible.', 3]),
+  'rcc-dollar': counter('rcc-dollar', 'Dollar', 'Express Renewal • one dollar, more or less', ['rcc-dollar-magnet', 'Dollar Fridge Magnet', 'Worth less than its name. Collectible.', 2]),
+  'rcc-alamo': counter('rcc-alamo', 'Alamo', 'Skip the counter • drive happy', ['rcc-alamo-star', 'Alamo Sheriff Star', 'Blue and gold tin. Lou pins it on and arrests nobody. Collectible.', 5]),
   'rcc-national': counter('rcc-national', 'National', 'Emerald Aisle • pick any car', ['rcc-national-tag', 'Emerald Keytag', 'Green for “choose any car in the aisle”. Collectible.', 4]),
 });

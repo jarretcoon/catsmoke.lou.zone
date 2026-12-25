@@ -78,7 +78,7 @@ function ring(ra: number, ya: number, rb: number, yb: number, tile = 1.4): THREE
 
 let _terrazzo: THREE.MeshStandardMaterial | null = null;
 /** Polished chips in a pale ground; the colour comes from what is laid with it. */
-const terrazzo = (): THREE.MeshStandardMaterial =>
+export const terrazzo = (): THREE.MeshStandardMaterial =>
   (_terrazzo ??= mapLit(
     canvasTex(512, 512, (ctx, w, hh) => {
       ctx.fillStyle = '#cfcfcf';
@@ -132,7 +132,7 @@ const slats = (): THREE.MeshStandardMaterial =>
   ));
 
 /** A flat shape on the floor (or the ceiling) with a picture every `tile` metres. */
-function flat(k: Kit, m: THREE.Material, pts: ReadonlyArray<readonly [number, number]>, y: number, tile: number, tint: number): void {
+export function flat(k: Kit, m: THREE.Material, pts: ReadonlyArray<readonly [number, number]>, y: number, tile: number, tint: number): void {
   const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))));
   g.rotateX(-Math.PI / 2);
   const p = g.getAttribute('position');
@@ -148,7 +148,7 @@ const oval = (x: number, z: number, r: number, l: number = BELT.l): Array<[numbe
   });
 
 /** A suitcase standing on its wheels, its handle up. */
-function suitcase(k: Kit, x: number, z: number, ry: number, color: number, tall = 0.66, y = 0): void {
+export function suitcase(k: Kit, x: number, z: number, ry: number, color: number, tall = 0.66, y = 0): void {
   k.at(x, y, z, ry, () => {
     k.box(vcMat(0.4, 0.1), color, 0, 0.08 + tall / 2, 0, 0.44, tall, 0.2);
     k.box(vcMat(0.4, 0.1), color, 0, 0.08 + tall / 2, 0, 0.38, tall - 0.08, 0.26);
@@ -160,7 +160,7 @@ function suitcase(k: Kit, x: number, z: number, ry: number, color: number, tall 
     k.box(vcMat(0.6), DARK, 0, 0.08 + tall + 0.35, -0.06, 0.28, 0.035, 0.04);
   });
 }
-const BAGS = [0x1d2533, 0xa8202c, 0x2d5fb8, 0x15161a, 0x6a2a8a, 0xd8902a, 0x3a3e46, 0x2a7a6a, 0xc8b8a0, 0xd86aa8];
+export const BAGS = [0x1d2533, 0xa8202c, 0x2d5fb8, 0x15161a, 0x6a2a8a, 0xd8902a, 0x3a3e46, 0x2a7a6a, 0xc8b8a0, 0xd86aa8];
 
 /** A case lying on the belt: one shape, white where its colour goes. */
 function lyingCase(): THREE.BufferGeometry {
@@ -454,6 +454,28 @@ function pictures(f: Fitout) {
   });
   const doors = ['1A', '1B'].map((s) => sheet.text(90, 90, s, '#1b1d22', '#ffd23c', SANS));
   return { welcome, shows, cards, pylons, gates, a20, bridge, flight, down, claim, curb, check, lotto, arrivals, departures, story, hacienda, flag, doors };
+}
+
+/** `n` black seats on a steel beam along z, looking to +x or to -x (`yaw`); somebody sits on those in `taken`. */
+export function seatRow(b: WorldBuilder, f: Fitout, x: number, z: number, n: number, yaw: number, y = 0, taken: readonly number[] = []): void {
+  const s = Math.sign(Math.sin(yaw));
+  b.collider(x - 0.32, x + 0.32, z - (n * 0.62) / 2, z + (n * 0.62) / 2, y, y + 0.45, true);
+  for (let i = 0; i < n; i++) if (!taken.includes(i)) b.seat({ kind: 'chair', x, y, z: z + (i - (n - 1) / 2) * 0.62, h: 0.47, yaw, furniture: true, reach: 1.5 });
+  f.draw((k, ppl) => {
+    k.at(x, y, z, yaw, () => {
+      k.box(vcMat(0.3, 0.8), 0x7c8188, 0, 0.3, -0.02, n * 0.62, 0.07, 0.09);
+      for (const u of [-1, 1]) k.box(vcMat(0.3, 0.8), 0x7c8188, u * (n * 0.31 - 0.45), 0.15, -0.02, 0.08, 0.3, 0.55);
+      for (let i = 0; i <= n; i++) {
+        const u = (i - n / 2) * 0.62;
+        k.box(vcMat(0.3, 0.8), STEEL, u, 0.62, 0.05, 0.035, 0.04, 0.42);
+        k.box(vcMat(0.3, 0.8), STEEL, u, 0.47, -0.12, 0.035, 0.3, 0.035);
+        if (i === n) break;
+        k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.42, 0.04, 0.54, 0.09, 0.5);
+        k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.74, -0.24, 0.54, 0.6, 0.08, 0, -0.16);
+      }
+    });
+    for (const i of taken) ppl.seated.push({ x: x + s * 0.05, y: y + 0.02, z: z + (i - (n - 1) / 2) * 0.62, rot: yaw, shirt: GUEST_SHIRTS[(i * 3 + Math.abs(Math.round(z))) % GUEST_SHIRTS.length] });
+  });
 }
 
 export function buildBaggageClaim(b: WorldBuilder): void {
@@ -827,27 +849,7 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   });
 
   // ---- seats: rows of black ones on a steel beam, down here by the wall and upstairs along the rail
-  const row = (x: number, z: number, n: number, yaw: number, y: number, taken: readonly number[] = []): void => {
-    // (a row runs along z; it looks to +x or to -x)
-    const s = Math.sign(Math.sin(yaw));
-    b.collider(x - 0.32, x + 0.32, z - (n * 0.62) / 2, z + (n * 0.62) / 2, y, y + 0.45, true);
-    for (let i = 0; i < n; i++) if (!taken.includes(i)) b.seat({ kind: 'chair', x, y, z: z + (i - (n - 1) / 2) * 0.62, h: 0.47, yaw, furniture: true, reach: 1.5 });
-    f.draw((k, ppl) => {
-      k.at(x, y, z, yaw, () => {
-        k.box(vcMat(0.3, 0.8), 0x7c8188, 0, 0.3, -0.02, n * 0.62, 0.07, 0.09);
-        for (const u of [-1, 1]) k.box(vcMat(0.3, 0.8), 0x7c8188, u * (n * 0.31 - 0.45), 0.15, -0.02, 0.08, 0.3, 0.55);
-        for (let i = 0; i <= n; i++) {
-          const u = (i - n / 2) * 0.62;
-          k.box(vcMat(0.3, 0.8), STEEL, u, 0.62, 0.05, 0.035, 0.04, 0.42);
-          k.box(vcMat(0.3, 0.8), STEEL, u, 0.47, -0.12, 0.035, 0.3, 0.035);
-          if (i === n) break;
-          k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.42, 0.04, 0.54, 0.09, 0.5);
-          k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.74, -0.24, 0.54, 0.6, 0.08, 0, -0.16);
-        }
-      });
-      for (const i of taken) ppl.seated.push({ x: x + s * 0.05, y: y + 0.02, z: z + (i - (n - 1) / 2) * 0.62, rot: yaw, shirt: GUEST_SHIRTS[(i * 3 + Math.abs(Math.round(z))) % GUEST_SHIRTS.length] });
-    });
-  };
+  const row = (x: number, z: number, n: number, yaw: number, y: number, taken: readonly number[] = []): void => seatRow(b, f, x, z, n, yaw, y, taken);
   for (const [i, z] of [-34, -28.5, -23, -17.5, 12, 17.5, 23, 28.5].entries()) row(x0 + 1.1, z, 6, Math.PI / 2, 0, i % 2 ? [1, 4] : [2]);
   for (const [i, z] of [-35, -29, -23, 13, 19, 25, 31].entries()) {
     row(11.9, z, 5, -Math.PI / 2, up, i % 3 === 1 ? [3] : []);
