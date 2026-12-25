@@ -4,7 +4,8 @@
 // ride, [F] takes the wheel. With nobody on board it goes round its stops while somebody is near to see it.
 import * as THREE from 'three';
 import type { Rideable } from '../rides';
-import { buildBus, DRIVER } from '../world/airportShuttle';
+import { DRIVER } from '../world/airportShuttle';
+import { buildShuttleBus } from '../world/shuttleBus';
 import { viewer, type WorldBuilder } from '../world/builder';
 import { ABOVE_POOLS } from '../world/drawOrder.ts';
 import { mat } from '../world/props';
@@ -21,6 +22,8 @@ const DROP_M = 800;
 const DWELL = 25;
 const HOLD = 10;
 const UP = new THREE.Vector3(0, 1, 0);
+/** What its sign says on the way to each stop. */
+const SAYS: Record<ShuttleStop['id'], string> = { t1: 'TERMINAL 1', t3: 'TERMINAL 3', strip: 'THE STRIP', rac: 'RENTAL CARS' };
 
 /** off: not on the road. leaving: on its way with nobody on board. gone: let go, driving off like any car. taken: Lou has the wheel. */
 type Phase = 'off' | 'coming' | 'waiting' | 'leaving' | 'riding' | 'dropping' | 'gone' | 'taken';
@@ -32,8 +35,8 @@ export function buildShuttle(b: WorldBuilder, cars: TrafficCar[]): void {
     signBoard(b, 'AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 2.8, 0.7, x, 3.35, z, face, s.name.replace('the ', '').toUpperCase(), 0.08);
     b.zone(`Airport Shuttle Stop • ${s.name}`, x - 5, x + 5, z - 5, z + 5);
   }
-  const night = b.nightGlow(new THREE.MeshStandardMaterial({ color: 0xcfe8ff, roughness: 0.15, metalness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, emissive: 0xffe9b0, emissiveIntensity: 0.4 }), 0.0, 0.9);
-  const mesh = buildBus(night, 'HARRY REID • STRIP • RENTAL CARS', 'AIRPORT SHUTTLE');
+  const mesh = buildShuttleBus(SAYS.t1);
+  const wheels = mesh.userData.wheels as THREE.Mesh[];
   mesh.traverse((o) => (o.renderOrder = ABOVE_POOLS)); // over the street lamps' glow (drawOrder.ts)
   mesh.rotation.order = 'YXZ';
   mesh.visible = false;
@@ -77,6 +80,7 @@ export function buildShuttle(b: WorldBuilder, cars: TrafficCar[]): void {
   const hired: Driven = { guide: (x, z, hx, hz) => desk!.guide(slot, x, z, hx, hz), toGo: () => desk!.toGo(slot), there: () => desk!.there(slot) };
   const drive = (from: ShuttleStop, dest: ShuttleStop): void => {
     to = dest;
+    mesh.userData.says(SAYS[dest.id]);
     leg = driveWay(from, dest);
   };
   /** Where it takes him unless he says otherwise: from the airport to the Strip, else to Terminal 1. */
@@ -167,6 +171,7 @@ export function buildShuttle(b: WorldBuilder, cars: TrafficCar[]): void {
         return;
       }
       car.speed = desk.speed(slot);
+      for (const w of wheels) w.rotation.x += (car.speed * dt) / 0.48;
       car.axis = Math.abs(Math.cos(yaw())) > 0.7 ? 'z' : 'x';
       car.dir = (car.axis === 'z' ? Math.cos(yaw()) : Math.sin(yaw())) > 0 ? 1 : -1;
       car.laneX = car.axis === 'z' ? p.x : p.z;
