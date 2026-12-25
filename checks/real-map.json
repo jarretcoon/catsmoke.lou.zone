@@ -2008,7 +2008,7 @@
       "vertices": 139302
     },
     "inside-t1-baggage": {
-      "shops": 7,
+      "shops": 8,
       "games": 12,
       "seats": 101,
       "stools": 55,
@@ -2020,9 +2020,9 @@
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 125,
+      "usable": 126,
       "dead": 0,
-      "vertices": 271283
+      "vertices": 271535
     },
     "inside-the-d": {
       "shops": 1,

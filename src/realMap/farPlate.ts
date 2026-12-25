@@ -10,12 +10,12 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { districtParts } from '../streaming/partCull.ts';
 import type { SeenPart } from '../streaming/partCull.ts';
-import { covers, firstHalf, MOST_SLICES, MOVED_M, plateSize, slicesFor } from './plateMath.ts';
+import { covers, firstHalf, HIGH_M, MOST_SLICES, movedLimit, PLANE_M, plateSize, slicesFor } from './plateMath.ts';
 
 const LAY = {
   vertexShader: 'varying vec2 vAt;\nvoid main() {\n  vAt = position.xy;\n  gl_Position = vec4(position.xy, 1.0, 1.0);\n}',
   fragmentShader:
-    'uniform sampler2D plate;\nuniform mat3 turn;\nuniform vec2 screenTan;\nuniform vec2 plateTan;\nvarying vec2 vAt;\nvoid main() {\n  vec3 d = turn * vec3(vAt * screenTan, -1.0);\n  gl_FragColor = vec4(texture2D(plate, d.xy / (-d.z * plateTan) * 0.5 + 0.5).rgb, 1.0);\n}',
+    'uniform sampler2D plate;\nuniform mat3 turn;\nuniform vec3 up;\nuniform vec3 moved;\nuniform vec2 screenTan;\nuniform vec2 plateTan;\nvarying vec2 vAt;\nvoid main() {\n  vec3 v = vec3(vAt * screenTan, -1.0);\n  vec3 d = turn * v + moved * max(0.0, -dot(up, v));\n  gl_FragColor = vec4(texture2D(plate, d.xy / (-d.z * plateTan) * 0.5 + 0.5).rgb, 1.0);\n}',
 };
 const COPY = {
   vertexShader: 'varying vec2 vAt;\nvoid main() {\n  vAt = uv;\n  gl_Position = vec4(position.xy, 1.0, 1.0);\n}',
@@ -46,6 +46,11 @@ export interface PlateScenes {
 const quat = new THREE.Quaternion();
 const turning = new THREE.Matrix4();
 const rows = new Float64Array(9);
+/** Straight up as the camera sees it, and how far it has gone since the plate, as the plate's camera sees that: over its height, so times how steeply a ray
+ *  goes down it is that ray's share of the way (plateMath.ts HIGH_M). Nothing below HIGH_M. */
+const upward = new THREE.Vector3();
+const moved = new THREE.Vector3();
+const slid = new Float64Array(9);
 
 export class FarPlate {
   /** What it did, for the timing scripts: whole plates, finished ones and slices drawn, and how many slices the plate in the making has. */
@@ -72,7 +77,7 @@ export class FarPlate {
   private restOf = '';
   /** How much of the districts' solid things is drawn before the last slice, by the number of slices. */
   private readonly shares = Array.from({ length: MOST_SLICES + 1 }, (_, n) => (n > 1 ? (n - 1) / n : 0));
-  private readonly lay = flat(LAY, { plate: { value: null }, turn: { value: new THREE.Matrix3() }, screenTan: { value: new THREE.Vector2() }, plateTan: { value: new THREE.Vector2() } });
+  private readonly lay = flat(LAY, { plate: { value: null }, turn: { value: new THREE.Matrix3() }, up: { value: upward }, moved: { value: moved }, screenTan: { value: new THREE.Vector2() }, plateTan: { value: new THREE.Vector2() } });
   private readonly copy = flat(COPY, { plate: { value: null } });
   private readonly quad = new FullScreenQuad();
 
@@ -155,13 +160,17 @@ export class FarPlate {
   private turnTo(camera: THREE.Camera, shot = this.shown): void {
     const e = turning.makeRotationFromQuaternion(quat.copy(shot.quaternion).invert().multiply(camera.quaternion)).elements;
     for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) rows[r * 3 + c] = e[c * 4 + r];
+    upward.set(0, 1, 0).applyQuaternion(quat.copy(camera.quaternion).invert());
+    moved.set(0, 0, 0);
+    if (camera.position.y > HIGH_M) moved.subVectors(camera.position, shot.position).applyQuaternion(quat.copy(shot.quaternion).invert()).divideScalar(camera.position.y - PLANE_M);
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) slid[r * 3 + c] = rows[r * 3 + c] - moved.getComponent(r) * upward.getComponent(c);
   }
 
   private fits(shot: Shot, camera: THREE.PerspectiveCamera, tanX: number, tanY: number): boolean {
     // (a view that is easing wider or narrower still lies on the plate: the turn below allows for it)
-    if (shot.aspect !== camera.aspect || Math.abs(shot.fov - camera.fov) > 3 || shot.position.distanceToSquared(camera.position) > MOVED_M * MOVED_M) return false;
+    if (shot.aspect !== camera.aspect || Math.abs(shot.fov - camera.fov) > 3 || shot.position.distanceTo(camera.position) > movedLimit(camera.position.y)) return false;
     this.turnTo(camera, shot);
-    return covers(rows, tanX, tanY, shot.tan.x, shot.tan.y);
+    return covers(rows, tanX, tanY, shot.tan.x, shot.tan.y) && covers(slid, tanX, tanY, shot.tan.x, shot.tan.y);
   }
 
   /** The next plate is drawn from here. */

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BAGGAGE_DOOR as DOOR, BAGGAGE_HALL as HALL, baggageWall } from './airportHallFacts.ts';
+import { BAGGAGE_DOOR as DOOR, BAGGAGE_HALL as HALL, FLIGHT_GATE, baggageWall } from '../realMap/airportHallFacts.ts';
 import { viewer, type WorldBuilder } from '../world/builder';
 import { GUEST_SHIRTS, Kit, buildSlots, glassMat, glowMat, peopleInGroups, ropeLine, slotBankSpots, usableDoor, vcMat, type GateBox, type PeopleLists, type SlotPlacement } from '../world/interiorKit';
 import { Fitout } from '../world/newFloorKit';
@@ -337,7 +337,49 @@ function pictures(f: Fitout) {
       fitText(ctx, sub, w / 2, hh * 0.76, hh * 0.26, w - 30, SANS, '600');
     }
   });
-  const gates = way(700, 96, '↑  A  B  C  D  Gates', 'Security checkpoint upstairs');
+  const gates = way(700, 96, '↑  A  B  C  D  Gates', 'Security checkpoint upstairs  •  Strip flights: Gate A20');
+  const a20 = way(300, 84, 'A20', 'Lou Air 711  •  Over the Strip');
+  const bridge = sheet.add(256, 304, (ctx, w, hh) => {
+    // down the jet bridge to where it turns: ribbed walls, a strip of lamps, blue carpet
+    const [l, r, t, bt] = [w * 0.33, w * 0.7, hh * 0.3, hh * 0.66];
+    const side = (pts: readonly (readonly [number, number])[], c: string): void => {
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.fill();
+    };
+    side([[0, 0], [w, 0], [r, t], [l, t]], '#d9d5c9');
+    side([[0, hh], [w, hh], [r, bt], [l, bt]], '#34406a');
+    side([[0, 0], [l, t], [l, bt], [0, hh]], '#c2bdaf');
+    side([[w, 0], [r, t], [r, bt], [w, hh]], '#aea99c');
+    ctx.fillStyle = '#e9e2cd';
+    ctx.fillRect(l, t, r - l, bt - t);
+    ctx.fillStyle = '#8d8a82';
+    ctx.fillRect(l + (r - l) * 0.62, t + 4, (r - l) * 0.38, bt - t - 4); // it goes on round to the right
+    ctx.strokeStyle = 'rgba(60,58,52,0.35)';
+    for (let i = 1; i < 9; i++) {
+      const k = 1 - (1 - i / 9) ** 1.8;
+      ctx.lineWidth = 2.4 - k * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(l * k, t * k);
+      ctx.lineTo(l * k, hh - (hh - bt) * k);
+      ctx.moveTo(w - (w - r) * k, t * k);
+      ctx.lineTo(w - (w - r) * k, hh - (hh - bt) * k);
+      ctx.stroke();
+    }
+    side([[w * 0.42, 0], [w * 0.6, 0], [w * 0.535, t], [w * 0.495, t]], '#fffbe8');
+    side([[0, hh * 0.58], [l, hh * 0.505], [l, hh * 0.525], [0, hh * 0.625]], '#e8357e');
+    side([[w, hh * 0.58], [r, hh * 0.505], [r, hh * 0.525], [w, hh * 0.625]], '#d02c70');
+  });
+  const flight = sheet.add(220, 150, (ctx, w, hh) => {
+    back(ctx, w, hh, '#3a1650', '#e8357e');
+    ctx.fillStyle = '#ffc53c';
+    fitText(ctx, 'LOU AIR', w / 2, 36, 38, w - 24, "Georgia, 'Times New Roman', serif", '900 italic');
+    ctx.fillStyle = '#ffffff';
+    fitText(ctx, 'FLIGHT 711', w / 2, 74, 24, w - 24, SANS, '700');
+    fitText(ctx, 'NOW BOARDING ALL CATS', w / 2, 104, 17, w - 24, SANS, '700');
+    fitText(ctx, 'No smoking. Lou excepted.', w / 2, 130, 13, w - 24, SANS, '600');
+  });
   const curb = way(320, 96, '←  Taxis   Rideshare', 'Hotel shuttles');
   const down = way(700, 96, '↓  Baggage Claim', 'Taxis, rideshare, hotel shuttles');
   const claim = way(320, 60, 'Baggage Claim');
@@ -411,7 +453,7 @@ function pictures(f: Fitout) {
     }
   });
   const doors = ['1A', '1B'].map((s) => sheet.text(90, 90, s, '#1b1d22', '#ffd23c', SANS));
-  return { welcome, shows, cards, pylons, gates, down, claim, curb, check, lotto, arrivals, departures, story, hacienda, flag, doors };
+  return { welcome, shows, cards, pylons, gates, a20, bridge, flight, down, claim, curb, check, lotto, arrivals, departures, story, hacienda, flag, doors };
 }
 
 export function buildBaggageClaim(b: WorldBuilder): void {
@@ -664,6 +706,9 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   const up = MEZ.y;
   b.shopSpots.push({ kind: 'store', catalog: 'ap-tsa', position: new THREE.Vector3(12.6, up, -4.6), end: new THREE.Vector3(12.6, up, 0.4), radius: 2, label: 'TSA Checkpoint', hint: 'PreCheck, a grey bin, a clear bag' });
   looksUsable('desk', 12.6, -2.2);
+  b.collider(x1 - 0.7, x1, FLIGHT_GATE.z - 2.6, FLIGHT_GATE.z - 1.6, up, up + 1.15, true);
+  looksUsable('desk', x1 - 1.1, FLIGHT_GATE.z - 2.1);
+  b.shopSpots.push({ kind: 'talk', position: new THREE.Vector3(x1 - 1.1, up, FLIGHT_GATE.z - 2.1), radius: 1.1, label: 'Lou Air gate agent', hint: 'the flight over the Strip', say: () => 'Flight 711: up the Strip, once around downtown, back down past the Sphere. Seven minutes. Walk through the doors, honey, you do not need a ticket.' });
   for (const z of [-4.6, 0.4]) b.collider(13.2, 14, z - 0.7, z + 0.7, up, up + 1.15, true);
   const lanes = [-9.6, -4.6, 0.4, 5.4];
   for (const z of lanes) b.collider(15, 21, z + 1.2, z + 2.1, up, up + 1.4, true);
@@ -708,15 +753,31 @@ export function buildBaggageClaim(b: WorldBuilder): void {
         k.box(glowMat(), i % 2 ? 0x58f088 : 0x58c8f0, 17.54, 2.36, g, 0.02, 0.06, 1.2);
       });
       // benches to put the shoes back on, and the mountains behind them
-      const sky = new THREE.PlaneGeometry(19, 2.8);
-      k.add(sky, glowMat(), 0x2d5a8e, x1 - 0.05, 2.2, -2.2, -Math.PI / 2);
-      for (let i = 0; i < 26; i++) {
+      const sky = new THREE.PlaneGeometry(14.6, 2.8);
+      k.add(sky, glowMat(), 0x2d5a8e, x1 - 0.05, 2.2, -4.4, -Math.PI / 2);
+      for (let i = 0; i < 20; i++) {
         const tall = 0.55 + ((i * 47) % 13) * 0.07;
         k.quad(glowMat(), i % 2 ? 0x8a3f2c : 0xa8543a, x1 - 0.07 - (i % 2) * 0.01, 0.8 + tall / 2, -11.3 + i * 0.73, 1.1, tall, -Math.PI / 2);
       }
-      k.box(vcMat(0.4, 0.5), DARK, x1 - 0.03, 2.2, -2.2, 0.06, 2.96, 19.2);
+      k.box(vcMat(0.4, 0.5), DARK, x1 - 0.03, 2.2, -4.4, 0.06, 2.96, 14.8);
+      // Gate A20: the open doors, the jet bridge behind them going down and round, the sign, the desk
+      const g = FLIGHT_GATE.z;
+      sheet.quad(k, pic.bridge, x1 - 0.03, 1.28, g, 2.15, 2.55, -Math.PI / 2, 0xd8d8d8);
+      for (const s of [-1, 1]) {
+        k.box(vcMat(0.35, 0.5), 0x5a5f66, x1 - 0.06, 1.3, g + s * 1.12, 0.14, 2.6, 0.14);
+        k.box(vcMat(0.35, 0.3), 0xd8dbde, x1 - 0.52, 1.24, g + s * 1.08, 0.96, 2.44, 0.05); // the leaves, held open
+        k.box(vcMat(0.4), 0x2d5a8e, x1 - 0.52, 1.5, g + s * 1.045, 0.5, 0.7, 0.02);
+      }
+      k.box(vcMat(0.35, 0.5), 0x5a5f66, x1 - 0.06, 2.62, g, 0.14, 0.14, 2.38);
+      k.box(vcMat(0.5), 0x1b1d22, x1 - 0.12, 3.14, g, 0.16, 0.84, 2.7);
+      sheet.quad(k, pic.a20, x1 - 0.21, 3.14, g, 2.6, 0.73, -Math.PI / 2);
+      k.box(vcMat(0.45), 0x3a1650, x1 - 0.42, 0.55, g - 2.1, 0.5, 1.1, 0.9);
+      k.box(vcMat(0.3, 0.3), 0xe7e4dd, x1 - 0.45, 1.12, g - 2.1, 0.62, 0.05, 1);
+      k.box(vcMat(0.5), 0xe8357e, x1 - 0.68, 0.55, g - 2.1, 0.03, 0.12, 0.9);
+      sheet.quad(k, pic.flight, x1 - 0.7, 0.72, g - 2.1, 0.8, 0.55, -Math.PI / 2);
     });
     for (const [x, z, r] of [[14.5, -4.6, -1], [14.5, 0.4, -1], [16.4, -7, 0], [19.6, 2, 0], [19.4, -3.7, 2]] as const) ppl.standing.push({ x, y: up, z, rot: r === -1 ? -Math.PI / 2 : r, shirt: 0x2b4a8c, vest: 0x1b2f5c });
+    ppl.standing.push({ x: x1 - 0.5, y: up, z: FLIGHT_GATE.z - 3, rot: -Math.PI / 2 - 0.5, shirt: 0xf0ece4, vest: 0x3a1650 }); // the gate's agent, beside the desk
     for (const [i, [x, z]] of ([[11.7, -6.2], [11, -5.4], [11.9, -3.6], [11.2, -0.6], [12, 1.7], [17.2, -9.8], [16.4, 5.3], [21.7, -6.4]] as const).entries()) ppl.standing.push({ x, y: up, z, rot: Math.PI / 2 + (i % 3) * 0.2 - 0.2, shirt: GUEST_SHIRTS[(i * 4 + 2) % GUEST_SHIRTS.length] });
   });
 

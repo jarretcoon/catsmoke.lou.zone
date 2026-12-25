@@ -338,6 +338,7 @@ const nearRings = (x: number, z: number, rings: readonly (readonly Pt[])[]): num
 export function parkedAirliners(stands: AirportData['stands'], buildings: readonly (readonly Pt[])[]): Airliner[] {
   const out: Airliner[] = [];
   const middle = (p: Airliner): Pt => [p.x - p.dx * 16, p.z - p.dz * 16];
+  const kept: Pt = [1762.5, 3076]; // stand A20, for the jet that flies him over the Strip (src/realMap/stripFlight.ts)
   for (const s of [...stands].sort((a, b) => (a.ref < b.ref ? -1 : 1) || a.pts[0][0] - b.pts[0][0])) {
     const [first, last] = [s.pts[0], s.pts[s.pts.length - 1]];
     const atLast = nearRings(last[0], last[1], buildings) <= nearRings(first[0], first[1], buildings);
@@ -349,6 +350,7 @@ export function parkedAirliners(stands: AirportData['stands'], buildings: readon
     if (chance(nose[0], nose[1], 1) < 0.2) continue;
     const [mx, mz] = middle(p);
     if ([0, 12, 24, 34].some((d) => nearRings(p.x - p.dx * d, p.z - p.dz * d, buildings) < 4)) continue;
+    if (Math.hypot(kept[0] - mx, kept[1] - mz) < 40) continue;
     if (out.some((q) => Math.hypot(middle(q)[0] - mx, middle(q)[1] - mz) < 36)) continue;
     out.push(p);
   }

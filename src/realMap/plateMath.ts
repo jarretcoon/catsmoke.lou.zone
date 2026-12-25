@@ -5,6 +5,17 @@ export const MARGIN = 0.09;
 /** How far (m) the camera may go before a plate is too old: two frames at 150 mph. */
 export const MOVED_M = 2.5;
 /**
+ * From this high up (m) the far world is mostly the ground it stands on, so the plate is not only turned but moved along with the camera as a picture lying at
+ * PLANE_M would be: what is on the ground stays where it is, and a tower's top is off by a part of the way only. It may then get as old as `movedLimit` says:
+ * three frames of the flight over the Strip (flightPath.ts) at twenty a second.
+ */
+export const HIGH_M = 60;
+export const PLANE_M = 12;
+export const MOVED_HIGH_M = 14;
+export function movedLimit(height: number): number {
+  return MOVED_M + (MOVED_HIGH_M - MOVED_M) * Math.min(1, Math.max(0, (height - HIGH_M) / 120));
+}
+/**
  * The plate starts this much nearer (m) than the far pass does. The passes meet on a plane straight across the view, so when the camera has turned since,
  * the two planes are at an angle; at the most the plate allows, they are 23 m apart at the side of the screen.
  */
