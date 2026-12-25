@@ -18,6 +18,7 @@ export interface Door {
 }
 
 export const DOORS: readonly Door[] = [
+  { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
   { inside: 'inside-abc-fremont', x: 2431, z: -6257, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-golden-nugget', x: 2530, z: -6203, glyph: '🎰', color: '#ffd24d', name: 'Golden Nugget door' },
   { inside: 'inside-binions', x: 2545, z: -6222, glyph: '🎰', color: '#ffd24d', name: "Binion's door" },

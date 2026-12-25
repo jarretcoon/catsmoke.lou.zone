@@ -8,6 +8,7 @@
 
 import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
+import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../districts/airportHallFacts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
@@ -675,6 +676,23 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
   ...slantBoxes(-1.65, 1.65, -1.6, 1.6, 0.02, 2.98, 0.33, 'solids'), // well into the hall, or slivers of the front stand in the way
 ]);
 
+/** Boxes behind the airport's slanted curb front, a stair of thin ones: from `n0` metres before the wall to `n1` behind it, or to the hall. */
+const curbBoxes = (z0: number, z1: number, n0: number, n1: number | 'hall', y1: number, step: number, solids?: 'solids'): OldRoom[] => {
+  const boxes: OldRoom[] = [];
+  for (let z = z0; z < z1 - 0.01; z += step) {
+    const x = baggageWall(z + step / 2);
+    boxes.push([x - n0, n1 === 'hall' ? BAGGAGE_HALL.x0 - 0.3 : x + n1, z, z + step, 0.02, y1, ...(solids ? [solids] as const : [])] as OldRoom);
+  }
+  return boxes;
+};
+
+/** Harry Reid, Terminal 1: the baggage claim behind the curb doors where he arrives. New, in metres from its own middle (airportHallFacts.ts). */
+export const TERMINAL_ONE = row('inside-t1-baggage', makeTurn({ from: [0, 0], to: BAGGAGE_AT }), [
+  [BAGGAGE_HALL.x0 - 0.5, BAGGAGE_HALL.x1 + 0.5, BAGGAGE_HALL.z0 - 0.5, BAGGAGE_HALL.z1 + 0.5, -0.3, BAGGAGE_HALL.h + 0.5],
+  ...curbBoxes(BAGGAGE_DOOR.z0, BAGGAGE_DOOR.z1, 0.4, 'hall', BAGGAGE_DOOR.h, 0.43), // the lobby between the front and the hall
+  ...curbBoxes(BAGGAGE_DOOR.z0, BAGGAGE_DOOR.z1, 1.6, 1.6, BAGGAGE_DOOR.h, 0.43, 'solids'),
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -686,6 +704,7 @@ export const INSIDES: readonly InsideRow[] = [
   THE_D,
   FOUR_QUEENS,
   CIRCA,
+  TERMINAL_ONE,
   ABC_FREMONT,
   GOLDEN_NUGGET,
   BINIONS,

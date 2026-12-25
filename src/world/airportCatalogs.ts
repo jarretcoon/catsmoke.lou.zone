@@ -10,7 +10,48 @@ import { CATALOGS } from '../shopCatalogs';
 const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Counter', name, desc, price, { tip, speed, secs, icon }, tag);
 
+const drink = (id: string, name: string, desc: string, price: number, buzz: number, tag?: string) => item(id, 'Bar', name, desc, price, { buzz }, tag);
+
 Object.assign(CATALOGS, {
+  't1-gifts': {
+    title: 'Las Vegas Gifts',
+    sub: 'Baggage claim • Terminal 1 • Harry Reid International',
+    greeting: 'Welcome to Las Vegas! Or goodbye. Either way you need a magnet.',
+    bye: 'Your bag is on belt four',
+    items: [
+      item('t1-globe', 'Souvenirs', 'Desert Snow Globe', 'The Strip under glass. It snows glitter. Collectible.', 16, { collect: true, degen: [4, 'Souvenir Hoarder'] }),
+      item('t1-dice', 'Souvenirs', 'Retired Casino Dice', 'Two of them, with a hole drilled through so nobody asks. Collectible.', 9, { collect: true }),
+      item('t1-cessna', 'Souvenirs', 'Little Hacienda Cessna', 'The plane over your head, small enough for a shelf. Collectible.', 24, { collect: true, degen: [5, 'Frequent Flyer'] }, 'LOU’S PICK'),
+      item('t1-pillow', 'Travel', 'Neck Pillow', 'It fits right round a cat. He will not take it off. Collectible.', 14, { collect: true }),
+      item('t1-shades', 'Travel', 'Neon Plastic Shades', 'Wearable • +1 Swag. It is bright out there.', 12, { wear: 'cheap-shades' }),
+      food('t1-water', 'Airport Water', 'Costs what water costs in an airport. A little faster for 2 min.', 6, 1.0, 1.06, 120, '💧'),
+    ],
+  },
+  't1-coffee': {
+    title: 'Runway Coffee',
+    sub: 'Baggage claim • Terminal 1',
+    greeting: 'Long flight? Short night? Both? I will make it a double.',
+    bye: 'Watch your step on the belt',
+    items: [
+      food('t1-redeye', 'Red Eye', 'Drip coffee with a shot in it. Faster for 4 min.', 6, 1.0, 1.14, 240, '☕', 'STRONG'),
+      food('t1-coldbrew', 'Cold Brew', 'It is a hundred and ten outside. Faster for 3 min.', 6, 1.0, 1.12, 180, '🧋'),
+      food('t1-cream', 'Cup of Cream', 'Off the menu. For the cat. Tips ×1.2 for 2 min.', 2, 1.2, 1, 120, '🥛'),
+      food('t1-cookie', 'Warm Cookie', 'As big as his head. Tips ×1.1 for 2 min.', 4, 1.1, 1, 120, '🍪'),
+      food('t1-burrito', 'Breakfast Burrito', 'Served all day, like everything here. Tips ×1.15 for 3 min.', 11, 1.15, 1, 180, '🌯'),
+    ],
+  },
+  't1-bar': {
+    title: 'Baggage Claim Bar',
+    sub: 'Terminal 1 • no last call',
+    greeting: 'First one in Las Vegas, or the last one? I pour them the same.',
+    bye: 'There goes your suitcase',
+    items: [
+      drink('t1-beer', 'Tall Draft', 'Cold, in plastic, and you can take it with you. 🍹 for 40 s.', 12, 40),
+      drink('t1-bloody', 'Bloody Mary', 'It is always morning somewhere. 🍹 for 50 s.', 16, 50),
+      drink('t1-oldf', 'Old Fashioned', 'One big ice cube. 🍹 for 60 s.', 18, 60, 'TOP SHELF'),
+      food('t1-nuts', 'Bar Nuts', 'Salted. Nobody knows since when. Tips ×1.1 for 90 s.', 5, 1.1, 1, 90, '🥜'),
+    ],
+  },
   'ap-checkin-wn': {
     title: 'Southwest • Check-in & bag drop',
     sub: 'Row A • Terminal 1 • Harry Reid International',
