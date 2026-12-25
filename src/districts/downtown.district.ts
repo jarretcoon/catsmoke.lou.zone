@@ -17,6 +17,7 @@ import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { desertLeaves } from './desertLeaves.ts';
+import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
@@ -71,7 +72,7 @@ function data(): Promise<Data> {
         return true;
       }),
     }));
-    const all = [...byId.values(), ...HAND_PARTS]
+    const all = [...byId.values(), ...HAND_PARTS, ...DOWNTOWN_DIRT]
       .map((a) => (HEIGHTS[a.id] ? { ...a, tags: { ...a.tags, height: String(HEIGHTS[a.id]) } } : a))
       .sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     // a part goes with whichever outline holds it, so all of them are kept
