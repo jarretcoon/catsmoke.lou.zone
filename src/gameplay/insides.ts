@@ -534,8 +534,7 @@ export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: 
  * under the ground: they only say where the loader measures to.
  */
 export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
-  [39, 46, 87, 119, -0.3, -0.2, 'solids'],
-  [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
+  [6, 102.6, 50, 124.4, -0.3, -0.2, 'solids'],
 ]);
 
 /** Every inside, one a line. */
