@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PuffCloud } from './smokePuffs';
 import type { Puff } from './smokePuffs';
 
@@ -73,13 +74,36 @@ function createSmokeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** How solid one skin of a ring is, of the ring's own opacity: several lie over each other, all of them only in the middle. */
+const RING_SKIN = 0.24;
+
+/** A ring of smoke: tubes in tubes, each a little wider and uneven, so that it is dense inside and thins out to nothing. One hard tube looked like plastic. */
+function ringGeometry(): THREE.BufferGeometry {
+  const tubes = [0.006, 0.0105, 0.015, 0.0195, 0.0245, 0.03].map((tube, n) => {
+    const g = new THREE.TorusGeometry(0.055, tube, 9, 34);
+    const p = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+      const a = Math.atan2(y, x);
+      // (whole waves round the ring: its ends meet)
+      const swell = 1 + 0.2 * Math.sin(a * 3 + n * 1.3) + 0.13 * Math.sin(a * 7 - n * 2.1);
+      const [cx, cy] = [Math.cos(a) * 0.055, Math.sin(a) * 0.055];
+      p.setXYZ(i, cx + (x - cx) * swell, cy + (y - cy) * swell, z * swell + 0.004 * Math.sin(a * 2 + n));
+    }
+    return g;
+  });
+  const all = mergeGeometries(tubes);
+  for (const t of tubes) t.dispose();
+  return all;
+}
+
 export class SmokeSystem {
   private readonly scene: THREE.Scene;
   /** All the puffs as one mesh; the rings are meshes of their own. */
   private readonly cloud: PuffCloud;
   private readonly particles: SmokeParticle[] = [];
   private readonly rings: SmokeRing[] = [];
-  private readonly ringGeo: THREE.TorusGeometry;
+  private readonly ringGeo: THREE.BufferGeometry;
   /** The randomness for puffs: Math.random, until the PR check resets it to one fixed stream (reset()). */
   private rand: () => number = Math.random;
   private emitTimer = 0;
@@ -89,7 +113,7 @@ export class SmokeSystem {
     this.scene = scene;
     this.cloud = new PuffCloud(createSmokeTexture());
     scene.add(this.cloud.mesh);
-    this.ringGeo = new THREE.TorusGeometry(0.055, 0.015, 10, 26);
+    this.ringGeo = ringGeometry();
   }
 
   public spawnWisp(
@@ -132,7 +156,7 @@ export class SmokeSystem {
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0xe6ecf8,
       transparent: true,
-      opacity: 0.68,
+      opacity: 0.68 * RING_SKIN,
       depthWrite: false,
     });
     const ringMesh = new THREE.Mesh(this.ringGeo, ringMat);
@@ -183,7 +207,7 @@ export class SmokeSystem {
     const color = new THREE.Color(FLAVOR_COLORS[flavor]).lerp(new THREE.Color(0xffffff), 0.35);
     if (trick === 'orings') {
       for (let r = 0; r < 6; r++) {
-        const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
+        const ringMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 * RING_SKIN, depthWrite: false });
         const ring = new THREE.Mesh(this.ringGeo, ringMat);
         ring.position.copy(mouth).addScaledVector(forwardDir, 0.08);
         ring.lookAt(ring.position.clone().add(forwardDir));
@@ -254,7 +278,7 @@ export class SmokeSystem {
       const ringMat = new THREE.MeshBasicMaterial({
         color: cloudColor,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.78 * RING_SKIN,
         depthWrite: false,
       });
       const ringMesh = new THREE.Mesh(this.ringGeo, ringMat);
@@ -380,6 +404,7 @@ export class SmokeSystem {
     for (let i = this.rings.length - 1; i >= 0; i--) {
       const r = this.rings[i];
       r.age += dt;
+      r.mesh.visible = r.age >= 0; // (the next ring of a trick is still in his mouth)
       if (r.age < 0) continue;
       if (r.age >= r.maxAge) {
         this.scene.remove(r.mesh);
@@ -395,7 +420,7 @@ export class SmokeSystem {
       r.mesh.scale.set(s, s, s);
       r.mesh.rotation.x += dt * 0.3;
       const mat = r.mesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = 0.72 * Math.pow(1 - t, 1.3);
+      mat.opacity = 0.72 * RING_SKIN * Math.pow(1 - t, 1.3);
     }
   }
 }

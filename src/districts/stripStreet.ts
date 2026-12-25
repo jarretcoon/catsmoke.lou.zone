@@ -8,6 +8,7 @@ import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Parts } from '../world/buildingGen.ts';
 import { addDesertPlant } from '../world/desertPlants.ts';
+import { desertLeaves } from './desertLeaves.ts';
 import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
@@ -278,6 +279,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   // the medians' planting: shrubs, agaves and bunch grass, all in one mesh
   const beds: Parts = new Map();
   for (const s of shrubs) addDesertPlant(beds, 'plants', s.x, s.y, s.z, s.r * 1.25, s.seed);
+  desertLeaves(b, shrubs.map((s) => ({ ...s, r: s.r * 1.25 })));
   const bed = beds.get('plants');
   if (bed) {
     const g = b.res.geometry(new THREE.BufferGeometry());

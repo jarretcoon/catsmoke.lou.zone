@@ -6,6 +6,8 @@ import type { Parts } from './buildingGen.ts';
 const SHRUBS = [0x5a6f3c, 0x6d7f45, 0x7f8757, 0x506542];
 const AGAVES = [0x7c9385, 0x6f8a78, 0x8b9c84];
 const GRASSES = [0xa39c62, 0x93955a, 0xb3a670];
+/** How many of the plants are shrubs. */
+const SHRUB_SHARE = 0.5;
 /** A shrub's sprigs. */
 const SPRIGS = 13;
 /** How far a plant goes into the ground. */
@@ -23,6 +25,17 @@ const roll = (seed: number, k: number): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
+/** The color of the shrub that a seed grows into, or null: it is an agave or a tuft of grass. */
+export const shrubColor = (seed: number): number | null => (roll(seed, 0) < SHRUB_SHARE ? SHRUBS[Math.floor(roll(seed, 1) * SHRUBS.length)] : null);
+
+export interface DesertPlant {
+  x: number;
+  y: number;
+  z: number;
+  r: number;
+  seed: number;
+}
+
 /** One plant about (x, z) that reaches `r` from its middle, standing on `y`. */
 export function addDesertPlant(parts: Parts, key: string, x: number, y: number, z: number, r: number, seed: number): void {
   const p = part(parts, key);
@@ -34,7 +47,7 @@ export function addDesertPlant(parts: Parts, key: string, x: number, y: number, 
     p.uv.push(0, 0);
     p.col.push(c[0] * shade, c[1] * shade, c[2] * shade);
   };
-  if (kind < 0.5) {
+  if (kind < SHRUB_SHARE) {
     // a dark heart, and sprigs that stick out of it all round and upwards: leaves, not a boulder
     const c = pick(SHRUBS);
     const heart = p.pos.length / 3;

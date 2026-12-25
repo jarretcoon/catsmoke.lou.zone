@@ -73,7 +73,12 @@ export function grove(b: DistrictBuilder, kinds: readonly GroveKind[], trees: re
     for (const s of sets) {
       if (!s.cap) continue;
       const near: number[] = [];
-      for (let i = 0; i < s.mine.length && near.length < s.cap; i++) if (Math.hypot(s.mine[i].x - ex, s.mine[i].z - ez) < reach) near.push(i);
+      const far = (i: number): number => Math.hypot(s.mine[i].x - ex, s.mine[i].z - ez);
+      for (let i = 0; i < s.mine.length; i++) if (far(i) < reach) near.push(i);
+      if (near.length > s.cap) {
+        near.sort((p, q) => far(p) - far(q));
+        near.length = s.cap;
+      }
       const key = near.join();
       if (key === s.last && s.far?.count) continue;
       s.last = key;

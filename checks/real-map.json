@@ -120,6 +120,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-horseshoe": {
+      "shops": 0,
+      "games": 0,
+      "seats": 10,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-linq": {
       "shops": 30,
       "games": 0,
@@ -1192,10 +1209,10 @@
       "vertices": 36997
     },
     "inside-brooklyn-bowl": {
-      "shops": 1,
+      "shops": 2,
       "games": 0,
-      "seats": 0,
-      "stools": 0,
+      "seats": 2,
+      "stools": 3,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 0,
@@ -1204,9 +1221,9 @@
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 0,
+      "usable": 4,
       "dead": 0,
-      "vertices": 13591
+      "vertices": 70684
     },
     "inside-caesars": {
       "shops": 4,
@@ -1466,19 +1483,19 @@
     "inside-forum-shops": {
       "shops": 28,
       "games": 0,
-      "seats": 6,
+      "seats": 8,
       "stools": 0,
       "rides": 2,
       "restaurants": 0,
       "cigarettes": 4,
       "water": 2,
-      "people": 4,
+      "people": 6,
       "performers": 0,
       "guards": 0,
       "props": 0,
       "usable": 29,
       "dead": 0,
-      "vertices": 95476
+      "vertices": 284541
     },
     "inside-four-queens": {
       "shops": 1,
@@ -1549,7 +1566,7 @@
       "vertices": 45874
     },
     "inside-grand-bazaar": {
-      "shops": 9,
+      "shops": 18,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -1557,13 +1574,13 @@
       "restaurants": 0,
       "cigarettes": 0,
       "water": 0,
-      "people": 2,
+      "people": 7,
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 9,
+      "usable": 18,
       "dead": 0,
-      "vertices": 3004
+      "vertices": 5956
     },
     "inside-harrahs": {
       "shops": 4,
@@ -1683,6 +1700,23 @@
       "usable": 2,
       "dead": 0,
       "vertices": 23698
+    },
+    "inside-innout-unlv": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 1,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 1,
+      "dead": 0,
+      "vertices": 14327
     },
     "inside-jd-blvd": {
       "shops": 1,
@@ -1804,7 +1838,7 @@
       "vertices": 143296
     },
     "inside-miracle-mile-shops": {
-      "shops": 11,
+      "shops": 15,
       "games": 0,
       "seats": 7,
       "stools": 0,
@@ -1812,13 +1846,13 @@
       "restaurants": 0,
       "cigarettes": 0,
       "water": 0,
-      "people": 3,
+      "people": 6,
       "performers": 0,
       "guards": 0,
       "props": 0,
-      "usable": 12,
+      "usable": 16,
       "dead": 0,
-      "vertices": 25189
+      "vertices": 236692
     },
     "inside-mms-world": {
       "shops": 1,
@@ -2243,7 +2277,7 @@
       "props": 0,
       "usable": 13,
       "dead": 0,
-      "vertices": 101172
+      "vertices": 102648
     },
     "mandalay-tram-express-excalibur-north": {
       "shops": 0,
@@ -3146,6 +3180,23 @@
       "dead": 0,
       "vertices": 3648
     },
+    "store-innout-company": {
+      "shops": 1,
+      "games": 0,
+      "seats": 16,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 13128
+    },
     "store-innout-deanmartin": {
       "shops": 0,
       "games": 0,
@@ -3179,6 +3230,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 51443
+    },
+    "store-innout-unlv": {
+      "shops": 0,
+      "games": 0,
+      "seats": 6,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 8066
     },
     "street-13": {
       "shops": 0,

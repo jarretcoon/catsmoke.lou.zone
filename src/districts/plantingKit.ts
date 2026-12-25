@@ -6,7 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
 import { blooms, type Mound } from '../world/flowerBed.ts';
-import { leafBlob } from './leafBlob.ts';
+import { grove, type GroveTree } from './groves.ts';
+import { leafBlob, leafCoat } from './leafBlob.ts';
 import { cypressTree, palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
 import { plantTrees } from './s1Trees.ts';
@@ -26,7 +27,15 @@ export const SHRUB = 7;
 /** How many plants go into one merge: keeps each build step short and each mesh local enough to be culled. */
 const BATCH = 90;
 
+/** The two greens of hedges and shrubs. */
+const GREENS = [0x679c4a, 0x80ae58] as const;
+/** How near, in metres, a clump shows single leaves, and how many clumps at most do. */
+const LEAFY_M = 34;
+const LEAFY = 150;
+
 interface Mats {
+  /** Every clump that is planted: those beside the viewer get their leaves (leafCoat). */
+  clumps: GroveTree[];
   hedge: THREE.Material[];
   kerb: THREE.Material;
   soil: THREE.Material;
@@ -57,12 +66,18 @@ function materials(b: DistrictBuilder): Mats {
   const std = (color: number, roughness = 0.95) => b.res.material(new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }));
   return {
     // smooth-lit, unlike the rest: these are the leaf clumps of hedges and shrubs
-    hedge: [0x679c4a, 0x80ae58].map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
+    clumps: [],
+    hedge: GREENS.map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
     kerb: std(0xcbbca6, 0.8),
     soil: std(0x3a2c20),
     bloom: b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })),
   };
 }
+
+/** Notes a clump's leaves: half as wide as `size` says, its middle at (x, y, z). */
+const coat = (m: Mats, x: number, y: number, z: number, yaw: number, size: readonly [number, number, number], seed: number): void => {
+  m.clumps.push({ kind: seed % 2, x, y, z, yaw, near: size, far: size, tint: GREENS[seed % 2] });
+};
 
 /** The leaves in a planter: five clumps in a row that run into each other. */
 const MOUNDS: readonly Mound[] = [-0.92, -0.46, 0, 0.46, 0.92].map((z, i) => ({ y: 0.46, z, rx: 0.51, ry: i % 2 ? 0.34 : 0.28, rz: 0.42 }));
@@ -72,7 +87,10 @@ function bedInto(mg: Merger, flowers: THREE.BufferGeometry[], m: Mats, x: number
   const put = (g: THREE.BufferGeometry, mat: THREE.Material) => mg.add(g.rotateY(yaw).translate(x, 0, z), mat);
   put(new THREE.BoxGeometry(1.3, 0.45, 3).translate(0, 0.225, 0), m.kerb);
   put(new THREE.BoxGeometry(1.1, 0.12, 2.8).translate(0, 0.4, 0), m.soil);
-  for (const [i, o] of MOUNDS.entries()) put(leafBlob(seed + i).scale(o.rx, o.ry, o.rz).translate(0, o.y, o.z), m.hedge[(seed + i) % 2]);
+  for (const [i, o] of MOUNDS.entries()) {
+    put(leafBlob(seed + i).scale(o.rx, o.ry, o.rz).translate(0, o.y, o.z), m.hedge[(seed + i) % 2]);
+    coat(m, x + Math.sin(yaw) * o.z, o.y, z + Math.cos(yaw) * o.z, yaw, [o.rx, o.ry, o.rz], seed + i);
+  }
   flowers.push(blooms(MOUNDS, 2.6, 64, seed).rotateY(yaw).translate(x, 0, z));
 }
 
@@ -83,14 +101,21 @@ function hedgeInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed:
   for (let i = 0; i < 3; i++) {
     const r = 0.34 + (((seed >> i) & 3) * 0.04);
     put(leafBlob(seed + i).scale(r * 1.1, r * 0.85, r * 1.15).rotateY(seed + i).translate(0, 0.45, (i - 1) * 0.68), m.hedge[(seed + i) % 2]);
+    // the heads' leaves, and more down the sides of the base
+    const [cx, cz] = [x + Math.sin(yaw) * (i - 1) * 0.68, z + Math.cos(yaw) * (i - 1) * 0.68];
+    coat(m, cx, 0.4, cz, yaw, [r * 1.15, r * 1.05, 0.44], seed + i);
+    coat(m, cx, 0.12, cz, yaw + 0.4, [0.36, 0.3, 0.42], seed);
   }
 }
 
 /** A clump of garden shrubs about `r` across, the green layer under the palms and pines. */
 function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: number): void {
+  // a mound of mulch: it stands in the sidewalk or in a lawn
+  mg.add(new THREE.SphereGeometry(1, 11, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(r * 1.35, 0.24, r * 1.25).rotateY(seed).translate(x, 0, z), m.soil);
   for (let i = 0; i < 3; i++) {
     const a = seed + i * 2.1;
     const k = i === 0 ? 1 : 0.7;
+    coat(m, x + (i && Math.cos(a) * r * 0.8), r * k * 0.6, z + (i && Math.sin(a) * r * 0.8), a, [r * k, r * k * 0.85, r * k], seed + i);
     mg.add(leafBlob(seed + i).scale(r * k, r * k * 0.85, r * k).rotateY(a).translate(x + (i && Math.cos(a) * r * 0.8), r * k * 0.6, z + (i && Math.sin(a) * r * 0.8)), m.hedge[(seed + i) % 2]);
   }
 }
@@ -174,5 +199,10 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
       b.add(mesh);
     }
     yield `planted ${Math.min(items.length, start + BATCH)} of ${items.length}`;
+  }
+  if (m.clumps.length) {
+    const leaf = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    grove(b, [1, 2].map((s) => ({ near: [{ geo: leafCoat(s), mat: leaf, cast: false }], far: null })), m.clumps, LEAFY_M, LEAFY);
+    yield 'leaves';
   }
 }

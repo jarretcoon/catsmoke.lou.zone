@@ -52,6 +52,21 @@ test('a slot machine right in the way is see-through; the ones beside it, and th
   assert.equal(slot(0, 2, 5), 1); // on the floor above
 });
 
+test('a shelf opens a window round Lou and stays whole beyond it', () => {
+  S.setSightLine(cam, lou, true);
+  for (const [x, y, z] of [[0, 1, 2], [0.4, 1, 2], [0, 0.7, 1.2]]) assert.ok(Math.abs(S.windowShare({ x, y, z }) - S.SIGHT_LEFT) < 1e-6, `${x},${y},${z}`);
+  for (const [x, y, z] of [[1, 1, 2], [-1.2, 1, 2], [0, 2.4, 2], [0, 0.4, -0.5], [0, 0.4, 0.2]]) assert.equal(S.windowShare({ x, y, z }), 1, `${x},${y},${z}`);
+  let was = S.windowShare({ x: -1.2, y: 1, z: 2 });
+  for (let x = -1.2; x <= 1.2; x += 0.02) {
+    const now = S.windowShare({ x, y: 1, z: 2 });
+    assert.ok(Math.abs(now - was) < 0.12, `at ${x.toFixed(2)}`);
+    was = now;
+  }
+  S.setSightLine(cam, lou, false);
+  assert.equal(S.windowShare({ x: 0, y: 1, z: 2 }), 1);
+  for (const n of [S.SIGHT_WINDOW.in, S.SIGHT_WINDOW.out, S.SIGHT_LOU, S.SIGHT_GAP]) assert.ok(S.SIGHT_WINDOW_GLSL.includes(n.toFixed(3)), String(n));
+});
+
 test('the shader reads the same numbers for both sizes', () => {
   for (const [text, size] of [[S.SIGHT_GLSL, { in: S.SIGHT_IN, out: S.SIGHT_OUT, head: S.SIGHT_HEAD }], [S.sightGlsl(S.SIGHT_SLOT), S.SIGHT_SLOT]]) {
     assert.ok(text.includes(`smoothstep(${size.in.toFixed(3)}, ${size.out.toFixed(3)}, off)`));

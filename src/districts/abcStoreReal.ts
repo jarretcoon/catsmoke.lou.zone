@@ -6,6 +6,7 @@ import { buildHuman } from '../npcs';
 import type { WorldBuilder } from '../world/builder';
 import { usableDoor } from '../world/interiorKit';
 import { basic, mat } from '../world/props';
+import { sightWindow } from '../world/sightWindow';
 import { Merger } from '../world/southKit';
 import { dice, picture } from './peppermillKit';
 
@@ -453,22 +454,23 @@ export function abcStoreReal(b: WorldBuilder, x: number, z: number, rotY: number
   const P = (lx: number, lz: number): [number, number] => [x + lx * c + lz * s, z - lx * s + lz * c];
   const solid = (x0: number, x1: number, z0: number, z1: number, y0: number, y1: number) => {
     const [a, e] = [P(x0, z0), P(x1, z1)];
-    b.collider(Math.min(a[0], e[0]), Math.max(a[0], e[0]), Math.min(a[1], e[1]), Math.max(a[1], e[1]), y0, y1, true);
+    return b.collider(Math.min(a[0], e[0]), Math.max(a[0], e[0]), Math.min(a[1], e[1]), Math.max(a[1], e[1]), y0, y1, true);
   };
   const [L, R, B, F] = [-W / 2, W / 2, -D / 2, D / 2];
   const m = new Merger();
 
-  const goods = new THREE.MeshStandardMaterial({ map: goodsPicture(), alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide });
-  goods.emissive.set(0x565656);
-  goods.emissiveMap = goods.map;
+  const goodsPlain = new THREE.MeshStandardMaterial({ map: goodsPicture(), alphaTest: 0.5, roughness: 0.45, side: THREE.DoubleSide });
+  goodsPlain.emissive.set(0x565656);
+  goodsPlain.emissiveMap = goodsPlain.map;
+  const goods = sightWindow(goodsPlain);
   const sheet = lettersPicture();
   const letters = new THREE.MeshStandardMaterial({ map: sheet, alphaTest: 0.4, roughness: 0.6, side: THREE.DoubleSide, emissive: 0x9a9a9a, emissiveMap: sheet });
-  const dark = o.red ? mat(0x17161a, 0.35, 0.2) : mat(0x3c342d, 0.7);
-  const board = o.red ? mat(0x232126, 0.4, 0.2) : mat(0x54483c, 0.65);
+  const dark = sightWindow(o.red ? mat(0x17161a, 0.35, 0.2) : mat(0x3c342d, 0.7));
+  const board = sightWindow(o.red ? mat(0x232126, 0.4, 0.2) : mat(0x54483c, 0.65));
   const black = mat(0x131417, 0.5, 0.2);
   const steel = mat(0xa8acb4, 0.3, 0.8);
   const pale = mat(0xf0ebe0, 0.85);
-  const rail = mat(0xf4f4f0, 0.5, 0, { emissive: 0x2a2a28 });
+  const rail = sightWindow(mat(0xf4f4f0, 0.5, 0, { emissive: 0x2a2a28 }));
   const lamp = basic(0xf6f4ec);
   const litBack = mat(0xf2f4f6, 0.6, 0, { emissive: 0x8c9096 });
 
@@ -604,7 +606,7 @@ export function abcStoreReal(b: WorldBuilder, x: number, z: number, rotY: number
         stock(q > 0 ? (i % 2 ? GIFTS : CHOC) : CHIPS, 0.84, 0.245, gx, y + 0.012, ez + q * 0.17, q > 0 ? 0 : Math.PI, k * 0.2 + i * 0.4 + 0.05);
       }
     }
-    solid(gx - 0.46, gx + 0.46, z0 - 0.34, z1 + 0.34, 0, 1.62);
+    solid(gx - 0.46, gx + 0.46, z0 - 0.34, z1 + 0.34, 0, 1.62).seeOver = 0.5;
   });
 
   // ---- the open cooler, the whole of the back

@@ -51,10 +51,10 @@ export function buildForumAtlantis(b: WorldBuilder): void {
   const sheet = signAtlas(['THE FALL OF ATLANTIS', '50,000 GALLON AQUARIUM'], 'forum-atlantis', 'Georgia, "Times New Roman", serif');
   const plateM = texMat('forum-atlantis-plate', () => new THREE.MeshBasicMaterial({ map: sheet.tex }));
   for (const s of [-1, 1]) {
-    k.box(stoneM, AX, 0.55, AZ + s * 3.95, 3.8, 0.9, 0.5);
-    k.box(gilt, AX, 1.05, AZ + s * 3.95, 3.9, 0.08, 0.6);
-    k.at(plateM, quad(3.2, 0.4, 0, 1 - 1 / sheet.rows, 1, 1), AX, 0.7, AZ + s * 4.21, s > 0 ? 0 : Math.PI);
-    k.at(plateM, quad(3.2, 0.4, 0, 0, 1, 1 / sheet.rows), AX, 0.28, AZ + s * 4.21, s > 0 ? 0 : Math.PI);
+    k.box(stoneM, AX, 0.55, AZ + s * 4.08, 3.8, 0.9, 0.76); // (out past the step's edge, which hid the lower plate)
+    k.box(gilt, AX, 1.05, AZ + s * 4.08, 3.9, 0.08, 0.86);
+    k.at(plateM, quad(3.2, 0.4, 0, 1 - 1 / sheet.rows, 1, 1), AX, 0.7, AZ + s * 4.47, s > 0 ? 0 : Math.PI);
+    k.at(plateM, quad(3.2, 0.4, 0, 0, 1, 1 / sheet.rows), AX, 0.28, AZ + s * 4.47, s > 0 ? 0 : Math.PI);
   }
 
   // ---- The tank: glass drum, lit water, a cap of lights over the rim ----

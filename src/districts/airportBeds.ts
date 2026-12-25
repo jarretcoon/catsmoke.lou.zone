@@ -3,6 +3,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Parts } from '../world/buildingGen.ts';
 import { createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { addDesertPlant } from '../world/desertPlants.ts';
+import { desertLeaves } from './desertLeaves.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Plant, Pt } from './airportPlan.ts';
@@ -19,6 +20,7 @@ export function* buildBeds(b: DistrictBuilder, plants: readonly Plant[], origin:
     } else addDesertPlant(parts, 'paint', x, -0.02, z, p.r, p.seed);
     if (++n % 80 === 0) yield 'plants';
   }
+  desertLeaves(b, plants.filter((p) => !p.palm).map((p) => ({ x: p.x - origin[0], y: -0.02, z: p.z - origin[1], r: p.r, seed: p.seed })));
   adopt(b, mg.flush(b));
   yield 'palms';
   if (parts.size) for (const m of frontageMeshes(parts, createFrontageMaterials(b.res), b.res)) b.add(m);

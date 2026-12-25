@@ -130,11 +130,9 @@ function weeping(seed: number): THREE.BufferGeometry {
   return done(s);
 }
 
-/** Needles and small leaves, light on dark, over every clump. */
-export function leafage(b: DistrictBuilder): THREE.Texture {
+/** Needles and small leaves, light on dark, over every clump: 128 pixels square. */
+export function paintLeafage(g: CanvasRenderingContext2D): void {
   const r = rng(4711);
-  const c = b.res.canvas(128, 128);
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
   g.fillStyle = '#9aa28c';
   g.fillRect(0, 0, 128, 128);
   g.lineCap = 'round';
@@ -147,6 +145,11 @@ export function leafage(b: DistrictBuilder): THREE.Texture {
     g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7);
     g.stroke();
   }
+}
+
+export function leafage(b: DistrictBuilder): THREE.Texture {
+  const c = b.res.canvas(128, 128);
+  paintLeafage(c.getContext('2d') as CanvasRenderingContext2D);
   const t = b.res.texture(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
