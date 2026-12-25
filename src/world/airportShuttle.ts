@@ -83,7 +83,7 @@ const EASE_EXTRA = 3;
 const LEN = 9.2;
 const WID = 2.6;
 /** Where the driver sits, in the bus's own frame: behind the driver's wall, y = where a rider's seat top is. */
-const DRIVER = new THREE.Vector3(0.6, 1.12, 3.95);
+export const DRIVER = new THREE.Vector3(0.6, 1.12, 3.95);
 
 interface Stop {
   id: 0 | 1;
@@ -92,7 +92,7 @@ interface Stop {
   curb: THREE.Vector3;
 }
 
-function buildBus(night: THREE.MeshStandardMaterial): THREE.Group {
+export function buildBus(night: THREE.MeshStandardMaterial, under = 'HARRY REID T1 • RENTAL CARS', board = 'TERMINAL 1'): THREE.Group {
   const g = new THREE.Group();
   const white = mat(0xf4f4f2, 0.5);
   const blue = mat(0x1f4a8a, 0.5);
@@ -129,14 +129,14 @@ function buildBus(night: THREE.MeshStandardMaterial): THREE.Group {
   }
   bakeGroup(g);
   // signs (not baked: they carry their own textures)
-  const side = neonSign('AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 4.6, 0.55, 'HARRY REID T1 • RENTAL CARS', 0.05);
+  const side = neonSign('AIRPORT SHUTTLE', '#1f4a8a', '#ffffff', 4.6, 0.55, under, 0.05);
   for (const s of [-1, 1]) {
     const m = side.clone();
     m.position.set(s * (hw + 0.06), 0.52, 0.3);
     m.rotation.y = s * (Math.PI / 2);
     g.add(m);
   }
-  const front = neonSign('TERMINAL 1', '#10243f', '#ffd24d', 2.1, 0.4, undefined, 0.05);
+  const front = neonSign(board, '#10243f', '#ffd24d', 2.1, 0.4, undefined, 0.05);
   front.position.set(0, 2.62, LEN / 2 + 0.05);
   g.add(front);
   return g;

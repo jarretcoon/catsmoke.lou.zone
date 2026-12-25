@@ -97,6 +97,8 @@ export interface SimOptions {
   stops?: ReadonlyArray<{ x: number; z: number; side: 1 | -1 }>;
   /** How many of the slots, those before the buses, are cars for hire: they come when they are sent, drive where they are told and wait there. */
   hire?: number;
+  /** Half the length of each of those, where it is not a car's (the airport shuttle's). */
+  hireHalf?: readonly number[];
 }
 
 export interface TrafficSim {
@@ -139,8 +141,9 @@ export interface TrafficSim {
   readonly hire0: number;
   /** Puts car for hire `c` on the road, out of sight, on its way to the curb near (x, z). Null when no road leads there from where it could start. */
   send(c: number, x: number, z: number): { x: number; z: number } | null;
-  /** Sends one that is on the road on to the curb near (x, z), which may be off the roads that are loaded. False when no way leads there. */
-  guide(c: number, x: number, z: number): boolean;
+  /** Sends one that is on the road on to the curb near (x, z), which may be off the roads that are loaded. False when no way leads there. With
+   * (hx, hz) only a curb passed in that direction will do (the airport shuttle's points along its way). */
+  guide(c: number, x: number, z: number, hx?: number, hz?: number): boolean;
   /** Metres it has to go (0: it stands there). */
   toGo(c: number): number;
   /** Seconds until it is likely to be there: the road, the lights and the cars before it. */
@@ -1193,9 +1196,21 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     extend(c);
   };
   /** The best of the places at the curb near (x, z) for a car that is `s` metres into `g`. */
-  const goalFor = (x: number, z: number, g: Seg, s: number): Goal | null => {
-    const curbs = curbsNear(net, x, z, CURB_R);
+  const goalFor = (x: number, z: number, g: Seg, s: number, hx = 0, hz = 0): Goal | null => {
+    let curbs = curbsNear(net, x, z, CURB_R);
+    if (hx || hz)
+      curbs = curbs.filter((p) => {
+        along(p.seg.pts, p.seg.cum, p.s, spot);
+        return spot.dx * hx + spot.dz * hz > 0.5;
+      });
     if (curbs.length) {
+      // the shuttle's next point is a few hundred metres up the road: the way there on the loaded roads is the way, never a road's end that looks nearer
+      if (hx || hz) {
+        const sure = routeTo(net, x, z, curbs, Infinity, false);
+        sure.hx = hx;
+        sure.hz = hz;
+        if (toGo(sure, g, s) < Infinity) return sure;
+      }
       const goal = routeTo(net, x, z, curbs);
       if (toGo(goal, g, s) < Infinity) return goal;
     }
@@ -1208,7 +1223,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     goalsV = net.version;
     for (let c = HIRE0; c < BUS0; c++) {
       if (state[c] !== 1 || !goals[c] || atStop[c] >= 0) continue;
-      goals[c] = goalFor(goals[c]!.x, goals[c]!.z, seg0(c), S[c]) ?? goals[c];
+      goals[c] = goalFor(goals[c]!.x, goals[c]!.z, seg0(c), S[c], goals[c]!.hx, goals[c]!.hz) ?? goals[c];
       reroute(c);
     }
   };
@@ -1500,7 +1515,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     born[c] = sim.now;
     sim.count++;
     rng[c] = Math.floor(roll() * 4294967296);
-    half[c] = c >= BUS0 ? BUS_HALF : c >= HIRE0 ? 2.5 : opt.halfOf(c, roll());
+    half[c] = c >= BUS0 ? BUS_HALF : c >= HIRE0 ? (opt.hireHalf?.[c - HIRE0] ?? 2.5) : opt.halfOf(c, roll());
     eager[c] = 0.84 + rnd(c) * 0.32;
     head[c] = tail[c] = 0;
     end[c] = 1;
@@ -1778,9 +1793,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       along(at0.seg.pts, at0.seg.cum, at0.s, spot);
       return { x: spot.x, z: spot.z };
     },
-    guide(c, x, z) {
+    guide(c, x, z, hx, hz) {
       if (state[c] !== 1) return false;
-      const goal = goalFor(x, z, seg0(c), S[c]);
+      const goal = goalFor(x, z, seg0(c), S[c], hx, hz);
       if (!goal) return false;
       goals[c] = goal;
       atStop[c] = -1;
