@@ -8,7 +8,7 @@
 
 import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
-import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../districts/airportHallFacts.ts';
+import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/airportHallFacts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';

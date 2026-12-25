@@ -2,7 +2,7 @@
 // flightPath.ts and the jet is stripJet.ts; this is the ride. Fetched when Lou first comes near the terminal (streets.ts), and not part of a district: the airport
 // is put away while he is over Fremont Street.
 import * as THREE from 'three';
-import { BAGGAGE_AT, FLIGHT_GATE } from '../districts/airportHallFacts.ts';
+import { BAGGAGE_AT, FLIGHT_GATE } from './airportHallFacts.ts';
 import type { Rideable, RideView } from '../rides';
 import { bus, type Loop } from '../sound/bus';
 import { viewer, type WorldBuilder } from '../world/builder';
