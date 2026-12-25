@@ -151,6 +151,7 @@ export function buildLion(b: DistrictBuilder, x: number, y0: number, z: number, 
     const px = x + (v + 0.3) * s;
     const pz = z + (v + 0.3) * c;
     b.collider(px - 4.6, px + 4.6, pz - 2.2, pz + 2.2, y0, y0 + PEDESTAL, true);
+    b.collider(px - 5.8, px + 5.8, pz - 1.6, pz + 1.6, y0, y0 + 2.2); // the bottom step: he can sit on it, at the lion's feet
   }
 }
 

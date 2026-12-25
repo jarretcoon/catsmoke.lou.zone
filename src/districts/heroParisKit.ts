@@ -6,6 +6,7 @@ import { paintNow } from '../streaming/plainCanvas.ts';
 import { ORIGIN } from './heroParisPlan.ts';
 import type { Ring } from './heroParisPlan.ts';
 import { noteRoof } from './roofTops.ts';
+import { skin } from './rowGeo.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
@@ -159,6 +160,7 @@ export function solid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y0: num
     }
     open = next;
   }
+  skin(b, pts.map((p) => [p.x, p.y] as const), { x: 0, z: 0 }, y0, y1); // the squares stop short of the walls
 }
 
 /** Steel: square bars between two points, all gathered into one mesh. */
