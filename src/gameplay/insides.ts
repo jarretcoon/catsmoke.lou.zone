@@ -626,6 +626,14 @@ export const GOLDEN_GATE = row('inside-golden-gate', makeTurn({ from: [0, 0], to
   [2.6, 8.4, -16.7, -13.9, 0.02, 4.4, 'solids'],
 ]);
 
+/** Fremont Street: Plaza (insideFremontMore.district.ts). */
+export const PLAZA = row('inside-plaza', makeTurn({ from: [0, 0], to: [2335, -6314.5] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 7.5],
+  [14.9, 23.6, 4, 10, -0.3, 5.05], // the way in
+  [23.1, 24.1, 4.1, 9.9, 0.02, 4.4],
+  [22.4, 25.2, 4.1, 9.9, 0.02, 4.4, 'solids'],
+]);
+
 /** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
 export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [1.1, 33.4, -261.9, -228, -0.3, 5.7],
@@ -636,6 +644,7 @@ export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to
 ]);
 
 export const INSIDES: readonly InsideRow[] = [
+  PLAZA,
   GOLDEN_GATE,
   FREMONT_CASINO,
   THE_D,

@@ -1,7 +1,7 @@
 // The rest of Fremont Street's casinos to walk into (their rows are in src/gameplay/insides.ts), each built from photographs of the real floor and known
 // by its own thing: Circa's wall of screens over stadium booths, with Vegas Vickie in the lobby. Each loads only near its own door.
 import * as THREE from 'three';
-import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO, GOLDEN_GATE } from '../gameplay/insides.ts';
+import { CIRCA, FOUR_QUEENS, THE_D, FREMONT_CASINO, GOLDEN_GATE, PLAZA } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { InsideRow } from '../gameplay/insides.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -583,7 +583,99 @@ function goldenGate(b: WorldBuilder): void {
   b.shopSpots.push({ kind: 'store', catalog: 'fse-shrimp', position: new THREE.Vector3(-7.4, 0, -5), radius: 2.2, label: 'Golden Gate Deli', hint: 'the shrimp cocktail' });
 }
 
-const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino], [GOLDEN_GATE, goldenGate]];
+// ---------------------------------------------------------------- Plaza: the bingo room behind its big lit letters, the red quilted chairs and the pink coves
+const PLAZA_PLAN: Plan = { id: 'plaza', name: 'Plaza', hw: 15, hd: 12, H: 7, side: 'east', at: 7, outer: 23.2 };
+
+function medallions(): THREE.CanvasTexture {
+  return picture(256, 256, (g) => {
+    g.fillStyle = '#7a1420';
+    g.fillRect(0, 0, 256, 256);
+    for (const [x, y] of [[0, 0], [256, 0], [0, 256], [256, 256], [128, 128]]) {
+      for (const [r, color] of [[62, '#c8742a'], [48, '#2a1a3a'], [34, '#d8a030'], [20, '#a81c2a'], [8, '#f0d080']] as const) {
+        g.fillStyle = color;
+        g.beginPath();
+        for (let k = 0; k <= 16; k++) {
+          const rr = k % 2 ? r * 0.82 : r;
+          g.lineTo(x + Math.cos((k * Math.PI) / 8) * rr, y + Math.sin((k * Math.PI) / 8) * rr);
+        }
+        g.fill();
+      }
+    }
+  });
+}
+
+function plaza(b: WorldBuilder): void {
+  const p = PLAZA_PLAN;
+  const { hw, hd } = p;
+  casino(b, p, {
+    carpet: ['#7a1420', '#c8742a', '#d8a030'], carpetMap: { map: medallions(), metres: 3 }, wall: 0x5a1830, ceiling: 0x3a1020, ceilingGlow: 0x3a1430, light: 0xffc0b0, felt: 0x176034,
+    slots: { accent: '#ff5ac0', topper: 0xff4ab0, rows: [-1, 1].map((s) => ({ x: 2, z: s * 0.36 - 1, count: 7, along: 'x' as const, facing: s > 0 ? 0 : Math.PI })) },
+    tables: [
+      { game: 'blackjack', x: 8, z: 7, label: 'Plaza Blackjack' },
+      { game: 'roulette', x: 0, z: 6, label: 'Plaza Roulette' },
+      { game: 'craps', x: 9, z: -6.5, label: 'Plaza Craps' },
+    ],
+    tourists: [{ pts: [[-2.5, -4.5], [11.5, -4.5], [11.5, 3], [-2.5, 3]], prop: 'cig' }],
+    interior: { ceilingY: 5.4, ceil: 0x3a1020, trim: 0xd8a030, cove: 0xff50a0, wainscot: 0x3a1418, upperWall: 0x5a1830, columnWrap: 0x3a1418, seat: 0x9a1418, columns: false, chandeliers: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'north', u: 6, w: 8 }], keepOut: [[-15, -3.6, -12, 6], [11, 15, 4, 10]] },
+  }, { wall: 0x5a1830, ceiling: 0x3a1020, carpet: ['#7a1420', '#c8742a', '#d8a030'], bg: '#3a0820', fg: '#ff6a8a', sub: 'hotel and casino' });
+  // the bingo room: a pale floor, rows of tables with their screens, the board of called numbers and the counter
+  b.add(mesh(new THREE.PlaneGeometry(10.6, 16).rotateX(-Math.PI / 2), mat(0xc8c0b0, 0.9), -hw + 5.6, 0.05, -3.4));
+  const desk = mat(0x2a2024, 0.5, 0.1);
+  const screen = picture(64, 48, (g) => {
+    g.fillStyle = '#10205a';
+    g.fillRect(0, 0, 64, 48);
+    for (let c = 0; c < 5; c++) for (let r = 0; r < 4; r++) {
+      g.fillStyle = (c * 3 + r * 5) % 7 < 2 ? '#ffd83a' : '#e8ecf8';
+      g.fillRect(5 + c * 11, 5 + r * 10, 9, 8);
+    }
+  }, false);
+  const lit = new THREE.MeshBasicMaterial({ map: screen });
+  for (const z of [-8, -4.8, -1.6, 1.6]) {
+    for (const x of [-11.8, -7.2]) {
+      b.box(x, 0.68, z, 3.6, 0.07, 0.75, desk, false);
+      b.box(x, 0, z, 3.4, 0.68, 0.1, desk, false);
+      b.collider(x - 1.8, x + 1.8, z - 0.38, z + 0.38, 0, 0.76, true);
+      for (const dx of [-1.2, 0, 1.2]) {
+        const o = mesh(new THREE.PlaneGeometry(0.55, 0.4), lit, x + dx, 1.02, z - 0.12);
+        o.rotation.x = -0.18;
+        b.add(o);
+        b.box(x + dx, 0.45, z + 0.72, 0.55, 0.1, 0.5, mat(0x9a1418, 0.6), false);
+        b.box(x + dx, 0.55, z + 0.95, 0.55, 0.6, 0.08, mat(0x9a1418, 0.6), false);
+      }
+    }
+  }
+  panel(b, -hw + 0.55, 3.2, -3.4, 9, 3.2, Math.PI / 2, 60, (g, W, H) => {
+    g.fillStyle = '#0a0a14';
+    g.fillRect(0, 0, W, H);
+    for (let r = 0; r < 5; r++) {
+      write(g, 'BINGO'[r], W * 0.035, H * (0.1 + r * 0.2), H * 0.14, '#ffd83a', W * 0.05);
+      for (let c = 0; c < 15; c++) {
+        const n = r * 15 + c + 1;
+        write(g, String(n), W * (0.1 + c * 0.062), H * (0.1 + r * 0.2), H * 0.11, (n * 17) % 23 < 7 ? '#ffffff' : '#3a3a5a', W * 0.055);
+      }
+    }
+  });
+  const gold = mat(0xd8a030, 0.3, 0.85);
+  for (const z of [-11, 4.6]) b.box(-4.2, 0, z, 0.5, 4.2, 0.5, gold, true);
+  b.box(-4.2, 4.2, -3.2, 0.5, 1.2, 16.1, mat(0xf0ece4, 0.7), false);
+  panel(b, -3.9, 4.8, -3.2, 7, 1.15, Math.PI / 2, 90, (g, W, H) => {
+    g.fillStyle = '#f0ece4';
+    g.fillRect(0, 0, W, H);
+    g.shadowColor = '#ffd870';
+    g.shadowBlur = 18;
+    write(g, 'B I N G O', W / 2, H * 0.54, H * 0.86, '#5a5664', W - 20);
+  });
+  b.box(-12.4, 0, 4.6, 4, 1.1, 0.8, mat(0x4a1a28, 0.5, 0.1), true);
+  b.box(-12.4, 1.1, 4.6, 4.2, 0.07, 1, gold, false);
+  panel(b, -12.4, 2.2, 5.05, 3.4, 0.7, Math.PI, 90, (g, W, H) => {
+    g.fillStyle = '#3a0820';
+    g.fillRect(0, 0, W, H);
+    write(g, 'BINGO CARDS AND DAUBERS', W / 2, H * 0.54, H * 0.5, '#ffd870', W - 16);
+  });
+  b.shopSpots.push({ kind: 'store', catalog: 'fse-bingo', position: new THREE.Vector3(-12.4, 0, 3.4), radius: 2.2, label: 'Plaza Bingo Counter', hint: 'cards, daubers, nachos' });
+}
+
+const PARTS: ReadonlyArray<readonly [InsideRow, (b: WorldBuilder) => void]> = [[CIRCA, circa], [FOUR_QUEENS, fourQueens], [THE_D, theD], [FREMONT_CASINO, fremontCasino], [GOLDEN_GATE, goldenGate], [PLAZA, plaza]];
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return PARTS.flatMap(([row, build]) => insideDistrict(registry, row, [build], { vertices: 70000, geometryMB: 4, canvasMB: 60 }));
