@@ -10,6 +10,7 @@ import { farBatches } from '../streaming/farBatch.ts';
 import { districtParts } from '../streaming/partCull.ts';
 import { NEAR_ONLY_LAYER } from '../world/lifeMath.ts';
 import { FarPlate } from './farPlate.ts';
+import { indoorSight } from './indoorSight.ts';
 import { EARLIER_M, MAX_PIXELS } from './plateMath.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
@@ -23,7 +24,7 @@ export const VIEW_FAR_M = 12000;
  * renderer changes programs a hundred times a frame and not five hundred. Far away nothing depends on the order within one renderOrder;
  * the near pass keeps three's own order.
  */
-function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.Camera, draw: () => void, leaveOut?: () => () => void): void {
+function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, draw: () => void, leaveOut?: () => () => void): void {
   const program = (m: THREE.Material): number => (renderer.properties.get(m) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
   renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || program(a.material!) - program(b.material!) || a.material!.id - b.material!.id || a.z - b.z || a.id - b.id);
   districtParts.hideUnseen(camera);
@@ -42,6 +43,29 @@ function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.Camera, draw: () =
 }
 
 /**
+ * The last thing in the scene, and nothing at all. The renderer first asks everything in the scene whether it is visible, in order, and then draws the shadow
+ * map: being asked, this one brings back what the walls hide from the camera. So the picture does without it and the shadow map does not.
+ */
+const gate = new THREE.Object3D();
+let asked: (() => void) | null = null;
+Object.defineProperty(gate, 'visible', {
+  get(): boolean {
+    asked?.();
+    asked = null;
+    return false;
+  },
+  set() {},
+});
+function gateLast(scene: THREE.Scene): void {
+  const all = scene.children;
+  if (all[all.length - 1] === gate) return;
+  const i = all.indexOf(gate);
+  if (i < 0) return void scene.add(gate);
+  all.splice(i, 1);
+  all.push(gate);
+}
+
+/**
  * The near pass's draw: the far pass has just placed every object, so the renderer need not go through them all again. Districts out of its reach
  * are left out of it, and of the shadow map it draws (that one reaches 260 m, src/vegasWorld.ts).
  */
@@ -49,9 +73,13 @@ function drawNear(scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () 
   const auto = scene.matrixWorldAutoUpdate;
   scene.matrixWorldAutoUpdate = false;
   districtParts.hideBeyond(camera.position.x, camera.position.z, camera.far);
+  gateLast(scene);
+  districtParts.hideBehind(camera, true);
+  asked = () => districtParts.showBehind();
   try {
     draw();
   } finally {
+    asked = null;
     districtParts.show();
     scene.matrixWorldAutoUpdate = auto;
   }
@@ -70,6 +98,8 @@ export class FarView {
   /** False: the far world is drawn every frame (the timing scripts switch it). */
   plateOn = true;
   plate: FarPlate | null = null;
+  /** What the room the camera is in hides; main.ts tells it where the rooms are. */
+  readonly sight = indoorSight;
   private readonly main: THREE.PerspectiveCamera;
   private readonly ranges: THREE.Object3D[] = [];
 
@@ -115,6 +145,7 @@ export class FarView {
   /** The composer's three passes; the plate stands for the first two. */
   passes(scene: THREE.Scene, _camera: THREE.Camera): RenderPass[] {
     const sync = () => this.syncCamera();
+    const view = this.nearCamera;
     this.plate?.dispose();
     const plate = new FarPlate({
       sky: this.farScene,
@@ -128,6 +159,7 @@ export class FarView {
     const sky = new (class extends RenderPass {
       override render(...args: Parameters<RenderPass['render']>): void {
         sync();
+        indoorSight.look(args[0], view, args[3] > 0);
         if (!plated(args[2])) super.render(...args);
       }
     })(this.farScene, this.camera);
@@ -136,7 +168,7 @@ export class FarView {
         if (plated(args[2])) return plate.render(args[0], args[2], this.camera as THREE.PerspectiveCamera, args[3] > 0);
         const shadows = args[0].shadowMap.autoUpdate;
         args[0].shadowMap.autoUpdate = false; // the near pass draws the shadow map
-        drawFar(args[0], this.camera, () => super.render(...args));
+        drawFar(args[0], this.camera as THREE.PerspectiveCamera, () => super.render(...args));
         args[0].shadowMap.autoUpdate = shadows;
       }
       override dispose(): void {
@@ -159,6 +191,7 @@ export class FarView {
   /** Without a composer (Low graphics): the same three draws straight to the canvas. */
   drawDirect(renderer: THREE.WebGLRenderer, scene: THREE.Scene, _camera: THREE.Camera): void {
     this.syncCamera();
+    indoorSight.look(renderer, this.nearCamera, true);
     const auto = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
     renderer.autoClear = true;
