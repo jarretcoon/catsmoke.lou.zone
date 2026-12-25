@@ -92,7 +92,7 @@ async function main() {
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(`${url}?stats=0`, { waitUntil: 'load' });
+    await page.goto(`${url}?map=old&stats=0`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 500 });
     if (!(await page.evaluate(() => !!window.__game?.popin))) throw new Error('this build has no window.__game.popin: build it with `bun run build:check`');
     await page.click('#btn-new-game');

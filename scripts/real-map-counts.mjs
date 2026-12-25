@@ -26,7 +26,7 @@ const gl = process.argv.includes('--swiftshader') ? ['--use-angle=swiftshader', 
 const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: [...gl, '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 try {
   const page = await browser.newPage();
-  await page.goto(`http://127.0.0.1:${server.address().port}/?stats=0`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?map=old&stats=0`);
   await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 250 });
   const counts = await page.evaluate(() => window.__game.realMapCounts());
   for (const [id, c] of Object.entries(counts.places)) console.log(`${id}: ${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ')}`);
