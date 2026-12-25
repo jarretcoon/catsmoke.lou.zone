@@ -2222,7 +2222,7 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
     const minX = box.minX - r;
     const maxX = box.maxX + r;
     const minY = box.minY - r;
-    const topY = box.topY + r;
+    const topY = (box.seeOver ? box.minY + (box.topY - box.minY) * box.seeOver : box.topY) + r;
     const minZ = box.minZ - r;
     const maxZ = box.maxZ + r;
     if (ax > minX && ax < maxX && az > minZ && az < maxZ && ay > minY && ay < topY) continue;

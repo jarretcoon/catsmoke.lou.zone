@@ -480,7 +480,7 @@ export function seatRow(b: WorldBuilder, f: Fitout, x: number, z: number, n: num
 }
 
 export function buildBaggageClaim(b: WorldBuilder): void {
-  const f = new Fitout(b, 'Terminal 1', [1024, 2048]);
+  const f = new Fitout(b, 'Terminal 1', [1024, 2560]);
   const pic = pictures(f);
   const mid = (DOOR.z0 + DOOR.z1) / 2;
 

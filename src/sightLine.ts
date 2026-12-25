@@ -82,5 +82,31 @@ float pplShown(vec3 p) {
 }
 `;
 export const SIGHT_GLSL = sightGlsl(PERSON);
+/** Round a point of a shelf or a rack (metres off the line from the camera to Lou): the window in it is this wide. */
+export const SIGHT_WINDOW = { in: 0.5, out: 0.8 } as const;
+/** The share left of a point at `at` of something long (a shelf down an aisle), which opens only where the line goes through it. The shader below, line for line. */
+export function windowShare(at: P3): number {
+  const lou = sightLou.value;
+  if (lou.w < 0.5) return 1;
+  const p = { x: at.x - sightCam.x, y: at.y - sightCam.y, z: at.z - sightCam.z };
+  const to = { x: lou.x, y: lou.y + SIGHT_LOU, z: lou.z };
+  const len = Math.max(Math.hypot(to.x, to.y, to.z), 0.01);
+  const along = (p.x * to.x + p.y * to.y + p.z * to.z) / len;
+  const off = Math.hypot(p.x - (to.x * along) / len, p.y - (to.y * along) / len, p.z - (to.z * along) / len);
+  return 1 - (1 - SIGHT_LEFT) * (1 - smooth(SIGHT_WINDOW.in, SIGHT_WINDOW.out, off)) * (1 - smooth(len - SIGHT_GAP - 0.25, len - SIGHT_GAP, along));
+}
+/** For the head of a lit material's fragment shader, and for its body: `vViewPosition` is the point from the camera, in the camera's axes. */
+export const SIGHT_WINDOW_HEAD = 'uniform vec4 uSightLou;';
+export const SIGHT_WINDOW_GLSL = `
+if (uSightLou.w > 0.5) {
+  vec3 sightP = -vViewPosition;
+  vec3 sightTo = mat3(viewMatrix) * (uSightLou.xyz + vec3(0.0, ${f(SIGHT_LOU)}, 0.0));
+  float sightLen = max(length(sightTo), 0.01);
+  float sightAlong = dot(sightP, sightTo) / sightLen;
+  float sightOff = length(sightP - sightTo * (sightAlong / sightLen));
+  float sightShown = 1.0 - ${f(1 - SIGHT_LEFT)} * (1.0 - smoothstep(${f(SIGHT_WINDOW.in)}, ${f(SIGHT_WINDOW.out)}, sightOff)) * (1.0 - smoothstep(sightLen - ${f(SIGHT_GAP + 0.25)}, sightLen - ${f(SIGHT_GAP)}, sightAlong));
+  if (sightShown < 0.97 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= sightShown) discard;
+}
+`;
 /** The fragment shader's half: drops the pixels of what is `shown` in part, in the pattern the people use. */
 export const SIGHT_DITHER = `if (vSightShown < 0.97 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vSightShown) discard;`;
