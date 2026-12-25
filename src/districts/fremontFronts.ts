@@ -394,19 +394,16 @@ export function* buildFronts(b: DistrictBuilder, f: MallFrame, origin: { x: numb
     shop(b, origin, wx, wz, 'Slotzilla ticket window', 'the gift shelf under the zip line', 'fse-souvenirs');
   }
 
-  // --- Vegas Vic across from Circa, over his souvenir sign, and Vickie at Circa's door (fremontFigures.ts)
+  // --- Vegas Vic across from Circa, over his souvenir sign; Vickie is inside Circa (fremontFigures.ts)
   {
     const vic = [66, FACE.pioneer - 3.2] as const;
-    const vickie = [63, FACE.circa + 3.8] as const;
-    buildFigures(b, f, { vic, vickie });
+    buildFigures(b, f, { vic });
     const post = (s: number, t: number, top: number): void => {
       box(trim(0x22242a), s, top / 2, t, 0.3, top, 0.3);
       const [px, , pz] = f.local(s, t);
       b.collider(px - 0.2, px + 0.2, pz - 0.2, pz + 0.2, 0, top, true);
     };
     post(vic[0], vic[1], 5.5);
-    post(vickie[0], vickie[1], 6);
-    box(gold, vickie[0], 6.6, vickie[1] - 1.3, 1, 0.45, 3.6); // the ledge she sits on
     const stock = cell(5.2, 3.2, (m, _g, dark) => {
       m.box(0, 0, 5.2, 3.2, dark ? '#8a0c0c' : '#a81414');
       for (const [word, y] of [['SOUVENIRS', 2.55], ['GIFTS', 1.6], ['T-SHIRTS', 0.65]] as const) m.word(word, 2.6, y, 4.6, 0.85, SLAB, '#ffd040');
@@ -414,16 +411,6 @@ export function* buildFronts(b: DistrictBuilder, f: MallFrame, origin: { x: numb
     });
     const [t0, t1] = [vic[1] - 2.6, vic[1] + 2.6];
     for (const [ds, l, r] of [[-0.35, t0, t1], [0.35, t1, t0]]) sheet.quad(stock, P(vic[0] + ds, l, 5.3), P(vic[0] + ds, r, 5.3), P(vic[0] + ds, r, 2.6), P(vic[0] + ds, l, 2.6));
-    const plate = cell(3.6, 1.3, (m) => {
-      m.box(0, 0, 3.6, 1.3, '#c89a34');
-      m.box(0.08, 0.08, 3.44, 1.14, '#171018');
-      m.word('VEGAS VICKIE', 1.8, 0.95, 3, 0.45, SERIF, '#ffd870');
-      m.word("Her home is Circa's lobby now.", 1.8, 0.56, 3.2, 0.3, NARROW, '#ffffff');
-      m.word('Here she is out front.', 1.8, 0.24, 3.2, 0.3, NARROW, '#ffffff');
-    });
-    const p = vickie[1] + 0.2;
-    wall(plate, vickie[0] - 1.8, vickie[0] + 1.8, p, 1.2, 2.5);
-    box(trim(0x22242a), vickie[0], 0.6, p - 0.1, 0.12, 1.2, 0.12);
   }
 
   // --- the carts between the columns

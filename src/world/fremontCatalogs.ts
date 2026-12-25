@@ -13,6 +13,16 @@ const keep = (id: string, name: string, desc: string, price: number, degen?: [nu
 const cat = (title: string, sub: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub, greeting, bye, items });
 
 const FREMONT: Record<string, ShopCatalog> = {
+  'fse-shrimp': cat('Golden Gate Deli', '1 Fremont Street • since 1906', 'Cold glass, pink tails. Sit still.', 'Mind the tail', [
+    food('fse-shrimp-cocktail', 'Shrimp Cocktail', 'In the tall glass, red sauce and lemon.', 8, 3, 40, '🦐', 'House classic'),
+    food('fse-shrimp-big', 'Big Shrimp Cocktail', 'Twice the tails. He counted.', 14, 5, 60, '🦐'),
+    drink('fse-gate-soda', 'Old Fashioned Soda', 'In a bottle, the way 1906 liked it.', 4, 6),
+  ]),
+  'fse-bingo': cat('Plaza Bingo', '1 Main Street • the bingo room', 'Eyes down. The next game is about to be called.', 'Good luck', [
+    keep('fse-dauber', 'Purple Dauber', 'For marking numbers. Or paws.', 5, [3, 'Eyes Down']),
+    keep('fse-card', 'Bingo Card Pack', 'Six cards, none of them winners yet.', 10),
+    food('fse-nachos', 'Bingo Hall Nachos', 'Cheese first, numbers second.', 9, 3, 45, '🧀'),
+  ]),
   'fse-souvenirs': cat('Fremont Souvenirs', 'Fremont Street • under the canopy', 'Howdy, partner. Paws off the snow globes.', 'Come back now', [
     keep('fse-hat', 'Tiny Cowboy Hat', 'Like the big fellow outside wears. It fits.', 14, [6, 'Howdy Pardner']),
     keep('fse-globe', 'Neon Snow Globe', 'It snows on a casino. It never does.', 18),
