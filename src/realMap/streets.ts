@@ -12,6 +12,7 @@ import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
 import { buildDeuces } from './deuce.ts';
+import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
 
 const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x1d1f24], ['sport', 0xc4161c], ['pickup', 0xf2f2f0], ['sedan', 0xe8e8ea]];
@@ -34,8 +35,11 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
     b.scene.add(c.group);
     return { mesh: c.group, laneX: p.car[0], dir: -1, speed: 0, cruise: 0, halfLen: c.length / 2 + 0.3, axis: 'z', parked: true, empty: true, kind, color };
   });
+  // nobody drives with `?life=off`: no buses, and no stops that nothing would come to
+  const life = lifeMode(location.search) !== 'off';
+  if (life) buildShuttle(b, cars);
   return {
-    buses: lifeMode(location.search) === 'off' ? [] : buildDeuces(b),
+    buses: life ? buildDeuces(b) : [],
     cars,
     // the drivers of the road tiles (world/realTraffic.ts)
     panic: (x, z) => trafficCalls.panic(x, z),
