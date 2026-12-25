@@ -85,6 +85,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/134949713', // Caesars Palace Self Parking (heroCaesars)
   'way/135459231', // Caesars Palace Self Parking (heroCaesars)
   'way/364846541', // the Absinthe tent (heroCaesars)
+  'way/180831020', // the round temple by the Colosseum drive (heroCaesarsCorner)
   'way/115672897', // Caesars Palace's corner block (heroCaesars)
   'way/34000287', // Gordon Ramsay's Hell’s Kitchen (heroCaesars)
   'way/1168129083', // Caesars Palace's porte-cochere roof (heroCaesars)

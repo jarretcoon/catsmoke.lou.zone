@@ -14,7 +14,8 @@ import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageM
 import { TALL_M, addBlock, build, heightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
-import { YARD_TILE_M, deckColor, deckTexture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
+import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
+import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
@@ -116,7 +117,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const dz = box.z1 - box.z0;
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(box.x0 / YARD_TILE_M, -box.z1 / YARD_TILE_M);
-  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.res.material(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 })), -0.035);
+  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }))), 0, GROUND_NIGHT), -0.035);
   b.zone('Downtown Las Vegas', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 
@@ -128,9 +129,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     if (inBox(...centroid(a.polys[0].o))) cover.push({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) });
   }
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
-  for (const { a } of cover) if (a.k !== 'dirt' && a.k !== 'sand' && a.k !== 'scrub') addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
+  for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  for (const m of (yield* stripGroundSteps(parts, b.res, d.mine, inBox, origin, GROUND_Y, open)).meshes) b.add(m);
+  const laid = yield* stripGroundSteps(parts, b.res, d.mine, inBox, origin, GROUND_Y, open);
+  for (const m of laid.meshes) b.add(m);
+  for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'ground cover';
 
   const boxes: { poly: AreaPoly; top: number }[] = [];

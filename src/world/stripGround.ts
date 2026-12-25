@@ -7,12 +7,14 @@ import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome,
 import type { Area, Parts, Ring } from './buildingGen.ts';
 import { addDesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
+import { lampLit } from './groundGlow.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
 export const APRON_TILE_M = 12;
 export const GRAVEL_TILE_M = GRAVEL_REPEAT_M;
 export const DECK_TILE_M = 24;
+export const GRASS_TILE_M = 8;
 
 /** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
 const rand = (s: string): number => {
@@ -58,7 +60,7 @@ function paint({ name, size, pixel }: Picture, rows: number): { data: Uint8Clamp
 
 /** The ground pictures, painted ahead of their first use, a short step each. Does nothing once they are painted. */
 export function* paintGroundPictures(): Generator<string, void, void> {
-  for (const p of [YARD, APRON, GRAVEL_STONES, DECK]) {
+  for (const p of [YARD, APRON, GRAVEL_STONES, DECK, GRASS]) {
     while ((painted.get(p.name)?.rows ?? 0) < p.size) {
       paint(p, Math.ceil(BAND_PX / p.size));
       yield 'ground pictures';
@@ -139,6 +141,18 @@ const GRAVEL_STONES: Picture = {
     const at = (cell: number): number => noise(`stones ${cell}`, x / cell, y / cell, 256 / cell) - 0.5; // (round: squares of one shade read as tiles)
     const v = 222 + at(4) * 52 + at(16) * 26 + n * 30;
     return [v, v, v];
+  },
+};
+
+/** Mown grass, thicker and thinner in soft patches (8 m repeat). */
+const GRASS: Picture = {
+  name: 'grass',
+  size: 256,
+  pixel: (x, y, n) => {
+    const at = (cell: number, tall = 1): number => noise(`grass ${cell} ${tall}`, x / cell, y / cell, 256 / cell) - 0.5;
+    const blade = (rand(`blade ${x},${y >> 2}`) - 0.5) * 44; // (blades stand a few pixels long)
+    const v = at(64) * 26 + at(16) * 22 + at(4) * 16 + blade + n * 16;
+    return [100 + v * 0.85, 132 + v, 62 + v * 0.6];
   },
 };
 
@@ -259,14 +273,21 @@ const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
 export interface GroundCover {
   meshes: THREE.Mesh[];
+  /** Those of them the street's lamps show at night by their own colours (groundGlow.ts): for `b.nightGlow(m, 0, GROUND_NIGHT)`. */
+  lit: THREE.MeshStandardMaterial[];
 }
+
+/** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
+const isLawn = (a: Area): boolean => a.k === 'grass' && a.tags.amenity !== 'festival_grounds';
+/** Whether `stripGround` lays this cover itself, with a picture: bare ground and lawns. */
+export const laidWithPicture = (a: Area): boolean => a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 
 /**
  * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
  * desert plants round each of its parking lots. The plants go into `parts` under 'paint' (the tile's vertex-coloured material), and none where `open` says
- * no: a bed runs right across the lot's own driveways and along the street. `inTile` asks by centroid.
+ * no: a bed runs right across the lot's own driveways and along the street. `inTile` asks by centroid; so does `lawnsElsewhere`: another district lays those.
  */
-export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true): Generator<string, GroundCover, void> {
+export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true, lawnsElsewhere?: (x: number, z: number) => boolean): Generator<string, GroundCover, void> {
   const flat: Parts = new Map();
   const blocked: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
@@ -294,6 +315,9 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
+    } else if (isLawn(a)) {
+      if (lawnsElsewhere?.(cx, cz)) continue;
+      for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {
@@ -315,12 +339,15 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   }
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
+  const slabs = lampLit(cover(res, apronTexture(res)));
+  const grass = flat.has('grass') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
-    flatMesh(flat, 'apron', res, cover(res, apronTexture(res)), APRON_TILE_M, origin, 1.5),
+    flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
+    grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
-  return { meshes };
+  return { meshes, lit: grass ? [slabs, grass] : [slabs] };
 }
 
 /** The same in one go. */

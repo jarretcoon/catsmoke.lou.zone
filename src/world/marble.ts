@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export type Figure = 'augustus' | 'goddess' | 'senator' | 'victory' | 'oceanus' | 'seahorse';
+export type Figure = 'augustus' | 'goddess' | 'senator' | 'victory' | 'oceanus' | 'seahorse' | 'horse';
 type V = readonly [x: number, y: number, z: number];
 /** One height of a body: how wide and deep it is there, where its middle is, and how deep the cloth folds. */
 type Row = readonly [y: number, rx: number, rz: number, cx: number, cz: number, fold: number];
@@ -205,10 +205,37 @@ function seaHorse(g: Stone, fine: boolean): Stone {
   return g;
 }
 
+/** A horse rearing on its hind legs, a rock under its belly: one unit from the hoofs to the ears. */
+function horse(g: Stone, fine: boolean): Stone {
+  const n = fine ? 14 : 8;
+  const k = fine ? 4 : 2;
+  g.limb([[0, 0.38, -0.4], [0, 0.42, -0.26], [0, 0.5, -0.04], [0, 0.6, 0.12], [0, 0.78, 0.18], [0, 0.92, 0.25]], [0.09, 0.165, 0.155, 0.14, 0.088, 0.064], n, k);
+  g.limb([[0, 0.93, 0.19], [0, 0.925, 0.28], [0, 0.86, 0.38], [0, 0.8, 0.455], [0, 0.78, 0.48]], [0.05, 0.069, 0.052, 0.038, 0.026], n, k, 1.15);
+  for (const s of [-1, 1] as const) {
+    g.limb([[s * 0.033, 0.955, 0.2], [s * 0.04, 0.99, 0.195], [s * 0.036, 1.02, 0.21]], [0.016, 0.018, 0.004], 6, 2, 0.6); // ears
+    const up = s > 0 ? 0.09 : 0;
+    g.limb([[s * 0.09, 0.54, 0.1], [s * 0.11, 0.54 + up, 0.25], [s * 0.11, 0.57 + up, 0.37], [s * 0.11, 0.45 + up, 0.42], [s * 0.11, 0.35 + up, 0.38]], [0.075, 0.058, 0.038, 0.028, 0.024], fine ? 10 : 6, 3);
+    g.limb([[s * 0.11, 0.36 + up, 0.383], [s * 0.11, 0.325 + up, 0.37], [s * 0.11, 0.29 + up, 0.365]], [0.025, 0.032, 0.036], 8, 1);
+    const back = s > 0 ? -0.05 : 0.03; // the hind legs, one before the other
+    g.limb([[s * 0.09, 0.4, -0.3], [s * 0.115, 0.27, -0.22 + back], [s * 0.115, 0.205, -0.33 + back], [s * 0.115, 0.11, -0.37 + back], [s * 0.115, 0.045, -0.34 + back]], [0.115, 0.082, 0.046, 0.029, 0.03], fine ? 10 : 6, 3);
+    g.limb([[s * 0.115, 0.05, -0.34 + back], [s * 0.115, 0.022, -0.325 + back], [s * 0.115, 0, -0.32 + back]], [0.03, 0.038, 0.043], 8, 1);
+  }
+  g.limb([[0, 0.43, -0.42], [0, 0.47, -0.5], [0, 0.36, -0.6], [0.02, 0.18, -0.62], [0.01, 0.03, -0.56]], [0.028, 0.045, 0.058, 0.05, 0.012], 8, 3);
+  g.limb([[0.02, 0, 0.02], [-0.02, 0.14, 0.03], [0.01, 0.3, 0.0], [0, 0.42, -0.02]], [0.15, 0.1, 0.075, 0.07], 9, 2); // what carries him
+  const locks = fine ? 13 : 6;
+  for (let i = 0; i < locks; i++) {
+    const t = i / (locks - 1); // the mane, thrown back
+    const [y, z, s] = [0.965 - 0.34 * t, 0.17 - 0.12 * t, i % 2 ? 1 : -1];
+    g.limb([[0, y, z], [s * 0.04, y + 0.012, z - 0.075], [s * 0.07, y - 0.05, z - 0.14], [s * 0.055, y - 0.11, z - 0.2]], [0.023, 0.032, 0.026, 0.005], 6, 2, 0.6);
+  }
+  return g;
+}
+
 /** A marble figure `h` metres high. `fine` false is for one that stands high up or far away (a fifth of the corners). */
 export function marbleFigure(kind: Figure, h: number, fine = true): THREE.BufferGeometry {
   const g = new Stone(fine);
   if (kind === 'seahorse') return seaHorse(g, fine).take(h);
+  if (kind === 'horse') return horse(g, fine).take(h);
   const n = fine ? 48 : 20;
   const folds = fine ? 12 : 5;
   if (kind === 'augustus') {
