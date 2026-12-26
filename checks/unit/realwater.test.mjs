@@ -36,7 +36,11 @@ function samples(body) {
 
 test('the file holds every water area of the map data (run scripts/real-map-draw.mjs after it changes)', () => {
   const held = new Set(data.bodies.map((b) => b.id));
-  assert.deepEqual([...mapped.keys()].filter((id) => !held.has(id)), []);
+  // the map still has a harbour round New York-New York's statue; it has been a lawn since 2013 (src/districts/heroNynyCorner.ts)
+  const LAWN = 'way/115544403';
+  assert.ok(mapped.has(LAWN), 'the map has caught up: take the exception out here and in scripts/real-map-draw.mjs');
+  assert.ok(!wet(-68, 1512), 'the lawn is dry');
+  assert.deepEqual([...mapped.keys()].filter((id) => !held.has(id)), [LAWN]);
   assert.ok(mapped.size > 300);
 });
 
