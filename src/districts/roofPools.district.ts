@@ -2,6 +2,7 @@
 // below its rim, loungers with their feet to it, parasols, cabanas, hedges and trees. Where each one is and what stands on it: roofPoolsPlan.ts.
 // Nobody walks up here, so nothing is solid; the rooms underneath are walked in, and the map's own water for these pools lies down there, out of sight.
 import * as THREE from 'three';
+import { soft } from './leafBlob.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { driftWater, waterMaterial } from '../world/poolWater.ts';
@@ -359,7 +360,7 @@ function* build(b: DistrictBuilder, d: RoofDeck): Generator<string> {
   const paving = lit(b, { map: slabs(b), vertexColors: true, roughness: 0.92, emissive: 0xffc890 }, 0, 0.07);
   paving.emissiveMap = paving.map;
   p.stone.mesh(b, paving, 'paving');
-  p.green.mesh(b, std(b, { map: foliagePicture(b), vertexColors: true, roughness: 1 }), 'hedges');
+  p.green.mesh(b, soft(std(b, { map: foliagePicture(b), vertexColors: true, roughness: 1 })), 'hedges');
   p.plain.mesh(b, std(b, { vertexColors: true, roughness: 0.8 }), 'furniture');
   p.cloth.mesh(b, lit(b, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffcf9a }, 0, 0.26), 'cloth');
   const trees = p.leaves.mesh(foliageMaterial(b));

@@ -1867,7 +1867,7 @@ function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
 }
 
 function exitCar(): void {
-  driving.exit(tmpV);
+  driving.exit(tmpV, nearSolids.along(world.colliders, catHolder.position.x, catHolder.position.z));
   const riderLeft = cab?.reading().state === 'riding';
   cab?.update(0, { impact: 0, nearMiss: 0 });
   catHolder.position.copy(tmpV);
@@ -2610,7 +2610,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
-  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined);
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined, raisedRoads);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {

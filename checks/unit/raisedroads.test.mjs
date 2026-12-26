@@ -1,6 +1,6 @@
 // The roads that leave the ground are roads: whoever drives up one stands on it, its edges stop him, and nothing that holds it up is in the lanes below
-// (src/world/roadgen/raised.ts draws and lists them, src/world/raisedRoads.ts answers for them). Synthetic cases are exact; R5 and R6 take every lane of
-// the real map.
+// (src/world/roadgen/raised.ts draws and lists them, src/world/raisedRoads.ts answers for them). Synthetic cases are exact; R5 to R7 take every lane and
+// every side of the real map.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -84,12 +84,14 @@ const read = (d) => {
 const chunks = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
 const real = new RaisedRoads();
 const lanes = [];
+const built = [];
 for (const t of [...stripTiles(2300), ...ROAD_TILES]) {
   const input = { id: t.id, sets: [{ id: 'south', chunks: localChunks(t, chunks) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 } };
   const p = pathsOf(input);
   lanes.push(...p.lanes, ...p.gaps);
   const d = buildDistrict(input);
   real.add(d, [d.raised]);
+  built.push(d);
 }
 /** Every two metres of every lane: where it is and how high. */
 function* driven() {
@@ -125,4 +127,29 @@ test('R6 hardly a lane of the real map has a wall in it: under one place in a th
     if (real.push(x, z, y + 0.6, y + 1.4, 0.95, out)) hit.push(`${id} ${x.toFixed(0)},${z.toFixed(0)}`);
   }
   assert.ok(hit.length / all < 0.001, `${hit.length} of ${all}: ${hit.slice(0, 12).join('  ')}`);
+});
+
+test('R7 nobody walks into the side of a climb from the street, also where another road meets it at the top', () => {
+  let all = 0;
+  const open = [];
+  for (const d of built) {
+    for (const part of d.parts) {
+      if (part.material !== 'wall' || !part.entity.endsWith('/side')) continue;
+      const p = part.positions;
+      // each piece of a side is four corners: foot and top at one end, top and foot at the other
+      for (let i = 0; i + 11 < p.length; i += 12) {
+        const long = Math.hypot(p[i + 9] - p[i], p[i + 11] - p[i + 2]);
+        for (let s = 0.5; s < long; s++) {
+          const f = s / long;
+          const at = (a, b) => a + (b - a) * f;
+          const [x, z, foot, top] = [at(p[i], p[i + 9]), at(p[i + 2], p[i + 11]), at(p[i + 1], p[i + 10]), at(p[i + 4], p[i + 7])];
+          if (top - foot < 1.5) continue; // lower, and the road that meets it may be one step up
+          all++;
+          if (!real.push(d.origin.x + x, d.origin.z + z, foot + 0.56, foot + 0.65, 0.28, out)) open.push(`${part.id} ${(d.origin.x + x).toFixed(0)},${(d.origin.z + z).toFixed(0)}`);
+        }
+      }
+    }
+  }
+  assert.ok(all > 5000, `${all} metres of side`);
+  assert.equal(open.length, 0, `${open.length} of ${all} m: ${open.filter((_, i) => i % 40 === 0).slice(0, 10).join('  ')}`);
 });

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
+import { openSpot } from './catPhysics';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
 import { wadeCar } from './world/garageFlood';
@@ -132,15 +133,19 @@ export class PlayerDriving {
     if (i >= 0) this.abandoned.splice(i, 1);
   }
 
-  /** Leave the car where it is; returns where the cat hops out (driver's side). */
-  exit(out: THREE.Vector3): THREE.Vector3 {
+  /** Leave the car where it is; returns where the cat hops out: the driver's side, or with a wall there the other side, behind it or before it. */
+  exit(out: THREE.Vector3, colliders: readonly PlatformBox[] = []): THREE.Vector3 {
     const car = this.car!;
     car.hijacked = false;
     car.parked = true;
     car.speed = 0;
     this.abandoned.push({ car, t: 0, roll: THREE.MathUtils.clamp(this.speed, 0, 16) });
     const side = new THREE.Vector3(Math.cos(this.d.heading), 0, -Math.sin(this.d.heading));
-    out.copy(car.mesh.position).addScaledVector(side, Math.max(1.8, (car.halfWidth ?? 0.95) + 0.95));
+    const ahead = new THREE.Vector3(Math.sin(this.d.heading), 0, Math.cos(this.d.heading));
+    const wide = Math.max(1.8, (car.halfWidth ?? 0.95) + 0.95);
+    const at = car.mesh.position;
+    const spot = (way: THREE.Vector3, m: number): THREE.Vector3 => at.clone().addScaledVector(way, m);
+    out.copy(openSpot(at, [spot(side, wide), spot(side, -wide), spot(ahead, -car.halfLen - 0.9), spot(ahead, car.halfLen + 0.9)], colliders, raisedRoads));
     out.y = car.mesh.position.y + 0.3;
     car.mesh.rotation.x = 0;
     car.mesh.rotation.z = 0;

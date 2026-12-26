@@ -2,6 +2,7 @@
 // picture and one material a district, and everything planted together is one draw call. A card has four corners, so a whole tree is lighter than the solid
 // cones and balls it replaces (a pine about 120 corners, a canopy tree about 150, against 114 and 1,200).
 import * as THREE from 'three';
+import { soft } from './leafBlob.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 
 const W = 512;
@@ -249,7 +250,7 @@ const made = new WeakMap<object, THREE.Material>();
 export function foliageMaterial(b: DistrictBuilder): THREE.Material {
   let m = made.get(b);
   if (!m) {
-    m = b.res.material(new THREE.MeshStandardMaterial({ map: paint(b), vertexColors: true, alphaTest: 0.38, roughness: 1 }));
+    m = b.res.material(soft(new THREE.MeshStandardMaterial({ map: paint(b), vertexColors: true, alphaTest: 0.38, roughness: 1 })));
     made.set(b, m);
   }
   return m;

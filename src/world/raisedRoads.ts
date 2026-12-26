@@ -99,10 +99,10 @@ export class RaisedRoads {
     return best;
   }
 
-  /** Whether any road off the ground, or anything that holds one up, is near (x, z). */
+  /** Whether any road off the ground is near (x, z). (Walls alone are no floor: without one the ground is what it is anywhere.) */
   near(x: number, z: number): boolean {
     const key = keyOf(Math.floor(x / CELL), Math.floor(z / CELL));
-    for (const h of this.held.values()) if (h.floorsAt.has(key) || h.wallsAt.has(key)) return true;
+    for (const h of this.held.values()) if (h.floorsAt.has(key)) return true;
     return false;
   }
 

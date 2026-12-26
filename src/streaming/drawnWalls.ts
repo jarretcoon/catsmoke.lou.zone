@@ -16,9 +16,13 @@ const CELL_M = 4;
 export const WALL_REACH_M = 1.5;
 /** Triangles read before the loader gets its turn back. */
 const SLICE = 30000;
+/** Or so many lines: one that is kept costs far more than a triangle that is passed over. */
+const KEPT = 1500;
 
 /** ax, az, bx, bz, and the way the face looks (nx, nz); then 1 when it is seen from both sides. */
-const STRIDE = 7;
+export const STRIDE = 7;
+/** Told of every line that is read: the mesh it is of, its numbers, and how high the face goes (m). */
+export type Took = (mesh: THREE.Mesh, line: readonly number[], top: number) => void;
 type Cells = Map<number, number[]>;
 const keyOf = (i: number, j: number): number => i * 65536 + j;
 
@@ -33,16 +37,20 @@ export class DrawnWalls {
   private readonly held = new Map<object, Cells>();
 
   /** Reads what stands under `root` (in the world's metres once its matrices are). One yield a slice. */
-  *read(owner: object, root: THREE.Object3D): Generator<void, void, void> {
+  *read(owner: object, root: THREE.Object3D, took?: Took): Generator<void, void, void> {
     root.updateMatrixWorld(true);
     const meshes: THREE.Mesh[] = [];
-    root.traverseVisible((o) => {
+    const look = (o: THREE.Object3D): void => {
+      if (!o.visible || o.userData.dynamic) return; // what moves takes along whatever hangs on it
       if (readable(o)) meshes.push(o);
-    });
+      for (const c of o.children) look(c);
+    };
+    look(root);
     const cells: Cells = new Map();
     const box = new THREE.Box3();
     const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     let read = 0;
+    let kept = 0;
     for (const m of meshes) {
       const g = m.geometry;
       if (!g.boundingBox) g.computeBoundingBox();
@@ -82,7 +90,10 @@ export class DrawnWalls {
           else [x1, z1] = [s.x + (t.x - s.x) * f, s.z + (t.z - s.z) * f];
         }
         if (got < 2 || Math.hypot(x1 - x0, z1 - z0) < SHORT_M) continue;
-        put(cells, [x0, z0, x1, z1, nx / flat, nz / flat, both]);
+        const line = [x0, z0, x1, z1, nx / flat, nz / flat, both];
+        put(cells, line);
+        took?.(m, line, Math.max(ya, yb, yc));
+        if (++kept % KEPT === 0) yield;
       }
     }
     this.held.set(owner, cells);

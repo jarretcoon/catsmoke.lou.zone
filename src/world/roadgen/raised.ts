@@ -1,6 +1,7 @@
 // What stands under and beside a road that has left the ground: concrete sides down to the ground along the climb to a bridge, a guard wall along every
 // edge you could drive off, piers that keep out of the lanes below; and the same things as numbers, for whoever drives or walks there
-// (world/raisedRoads.ts): the surfaces to stand on and the walls that stop you. Where another road joins at the same height there is no wall.
+// (world/raisedRoads.ts): the surfaces to stand on and the walls that stop you. Where another road joins at the same height there is no wall on top, and
+// the side below them is shut up to the lower of the two.
 import { DECK_THICK_M, PARAPET_H, PARAPET_W, PIER_SPACING_M, PIER_W } from './consts.ts';
 import { arcLengths, atT, dist, left, pointAt, rowsOf, type Piece, type Row } from './geom.ts';
 import { box, type Out } from './mesh.ts';
@@ -139,6 +140,8 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
     const side: boolean[] = [];
     const guard: boolean[] = [];
     const stops: boolean[] = [];
+    /** Where a side goes down from a place that two roads share: how high the lower of them is. */
+    const under: number[] = [];
     for (let i = 0; i < parts; i++) {
       const f = (i + 0.5) / parts;
       const p = mix(a, b, f);
@@ -148,12 +151,14 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
       const here = slabs.at(p[0] - n[0] * 0.2, p[1] - n[1] * 0.2, way);
       const level = (o: { y: number }): boolean => Math.abs(o.y - p[2]) < LEVEL_M;
       const driven = own < 0 && slabs.at(p[0] - n[0] * 0.2, p[1] - n[1] * 0.2, own).some((o) => o.deep > IN_WAY_M && level(o));
-      const wedge = driven && [1.2, WEDGE_M].some((d) => slabs.at(p[0] + n[0] * d, p[1] + n[1] * d, own).some(level));
-      const joins = wedge || beyond.some(level) || here.some((o) => o.deep > IN_WAY_M && level(o));
+      const across = driven ? [1.2, WEDGE_M].flatMap((d) => slabs.at(p[0] + n[0] * d, p[1] + n[1] * d, own).filter(level)) : [];
+      const met = [...across, ...beyond.filter(level), ...here.filter((o) => o.deep > IN_WAY_M && level(o))];
+      const joins = met.length > 0;
       const passes = [...beyond, ...here].some((o) => o.deep > -1 && o.y < p[2] - 0.3 && (o.y < p[2] - BELOW_M || !joins));
       side.push(!c.deck && h > LOW_M && !passes && !beyond.some((o) => o.y > p[2] - 0.3 && level(o)));
       guard.push((c.deck || h > GUARD_M) && !joins);
       stops.push(side[i] && !joins);
+      under.push(side[i] && joins ? Math.min(p[2], ...met.map((o) => o.y)) : -Infinity);
     }
     for (const [from, to] of runs(side)) {
       const [p, q] = [mix(a, b, from / parts), mix(a, b, to / parts)];
@@ -167,6 +172,12 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
       const [p, q] = [mix(a, b, from / parts), mix(a, b, to / parts)];
       into.walls.push(p[0], p[1], q[0], q[1], 0.05, ground(p[0], p[1]), p[2], ground(q[0], q[1]), q[2]);
     }
+    // whoever is on either of the two is over the top of it (he is asked about from a step above his feet)
+    under.forEach((top, i) => {
+      const [p, q] = [mix(a, b, i / parts), mix(a, b, (i + 1) / parts)];
+      const [gp, gq] = [ground(p[0], p[1]), ground(q[0], q[1])];
+      if (top - Math.min(gp, gq) > LOW_M) into.walls.push(p[0], p[1], q[0], q[1], 0.05, gp, top, gq, top);
+    });
     for (const [from, to] of runs(guard)) {
       const inward = (e: number[], n: XZ, d: number): number[] => [e[0] - n[0] * d, e[1] - n[1] * d, e[2]];
       const [f0, f1] = [from / parts, to / parts];
@@ -241,6 +252,11 @@ export type End = 'bank' | 'pier' | 'none';
 /** How far a pier may stand from its even place along the deck, to be out of the lanes below. */
 const SHIFT_M = 12;
 
+/** Whether something round of radius `r`, as high as `top`, would stand in a lane of any road but `id` that passes under there. */
+export function standsInLane(slabs: Slabs, id: number, x: number, z: number, top: number, r: number): boolean {
+  return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => slabs.at(x + dx, z + dz, id).some((o) => o.deep > 0 && o.y < top - 1));
+}
+
 /**
  * What holds a deck up: piers no further apart than PIER_SPACING_M, and an abutment at an end that goes on as a road on its own bank of earth. An end
  * that goes on as another deck has a pier like any other, or none when the other deck has it. None of them stands in the lanes of a road underneath: it moves along the deck, and where
@@ -262,8 +278,7 @@ export function support(out: Out, id: string, c: Course, lo: number, hi: number,
     const y = out.ground.y(p.p[0], p.p[1]);
     return { p, lat, y, top: Math.max(0.5, atT(c.hs, t) - DECK_THICK_M), x: p.p[0] + lat[0] * mid, z: p.p[1] + lat[1] * mid, yaw: Math.atan2(p.d[1], p.d[0]) };
   };
-  const inLane = (x: number, z: number, top: number, r: number): boolean =>
-    [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => slabs.at(x + dx, z + dz, c.w.id).some((o) => o.deep > 0 && o.y < top - 1));
+  const inLane = (x: number, z: number, top: number, r: number): boolean => standsInLane(slabs, c.w.id, x, z, top, r);
   at.forEach((sa, k) => {
     const end = k === 0 || k === at.length - 1;
     const kind = end ? ends[k === 0 ? 0 : 1] : 'pier';
