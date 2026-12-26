@@ -88,7 +88,7 @@ export class GoalTracker {
       : lg
         ? `Legend goal: ${lg.title} (+$${lg.cash}, +${lg.points.toLocaleString()} Degen Points) [L]`
         : left.length
-          ? 'Every goal the new Strip has so far is done.'
+          ? 'Every goal on this map is done.'
           : 'All hustle goals complete. You own this Strip.';
     const rows = GOALS.map((g) => {
       const li = document.createElement('li');
@@ -97,7 +97,7 @@ export class GoalTracker {
       const t = document.createElement('strong');
       t.textContent = `${done ? '✓ ' : ''}${g.title}`;
       const h = document.createElement('span');
-      h.textContent = done || goalPossible(g.id, location.search) ? `${g.hint} • +$${g.reward}` : `${g.hint} • ${isRealMap(location.search) ? 'not on the new Strip yet' : 'only on the new Strip'}`;
+      h.textContent = done || goalPossible(g.id, location.search) ? `${g.hint} • +$${g.reward}` : `${g.hint} • ${isRealMap(location.search) ? 'not on this map yet' : 'only on the real-size Strip'}`;
       li.append(t, h);
       return li;
     });

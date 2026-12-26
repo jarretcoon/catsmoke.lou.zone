@@ -146,6 +146,7 @@ if (otherMap) {
     row.hidden = false;
   }
 }
+if (!isRealMap(location.search)) document.querySelector('.title-kicker')!.textContent = 'Las Vegas Blvd • Welcome sign to Slots-A-Fun';
 const titleSaveInfo = $('title-save-info');
 const titleLoading = $('title-loading');
 const btnPuff = $<HTMLButtonElement>('btn-puff');
