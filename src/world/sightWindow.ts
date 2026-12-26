@@ -16,6 +16,7 @@ export function sightWindow(from: THREE.MeshStandardMaterial): THREE.MeshStandar
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${SIGHT_WINDOW_HEAD}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${SIGHT_WINDOW_GLSL}`);
     };
     m.customProgramCacheKey = () => 'sight-window';
+    m.userData.holes = true;
     m.userData.sightWindow = true; // for the static batch, which folds plain colours into one material (staticBatch.ts)
     made.set(from, m);
   }

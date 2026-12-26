@@ -66,6 +66,9 @@ export interface Keepout {
 /** The landscape islands as things the cars keep clear of. */
 export const islandKeepouts = (trees: readonly LotTree[]): Keepout[] => trees.map((t) => ({ x: t.x, z: t.z, len: ISLAND_LEN_M, wid: ISLAND_WID_M, yaw: t.yaw }));
 
+/** Longer than any car (m): nothing farther than this outside a lot is in the way of a car in it. */
+const BESIDE_M = 8;
+
 const edgeDistance = (ring: Ring, x: number, z: number): number => {
   let best = Infinity;
   for (let i = 0; i < ring.length; i++) {
@@ -268,6 +271,10 @@ export function lotCarsIn(
         if (x1 >= wx0 - FILL_FAR_M && x0 <= wx1 + FILL_FAR_M && z1 >= wz0 - FILL_FAR_M && z0 <= wz1 + FILL_FAR_M) lotSolids.push(k);
       }
       lotSegs = segs.filter(([ax, az, bx, bz]) => Math.max(ax, bx) >= wx0 - CAR_ROAD_M && Math.min(ax, bx) <= wx1 + CAR_ROAD_M && Math.max(az, bz) >= wz0 - CAR_ROAD_M && Math.min(az, bz) <= wz1 + CAR_ROAD_M);
+      // what stands in or beside this lot, for a stall to ask: a street's planting has thousands
+      const beside = (x: number, z: number, r: number): boolean => x > wx0 - origin.x - r && x < wx1 - origin.x + r && z > wz0 - origin.z - r && z < wz1 - origin.z + r;
+      const lotLamps = lamps.filter((l) => beside(l.x, l.z, BESIDE_M));
+      const lotKeepClear = keepClear.filter((k) => beside(k.x, k.z, BESIDE_M + (k.len === undefined || k.wid === undefined ? (k.radius ?? 0.5) : k.len + k.wid)));
       const inside = (wx: number, wz: number): boolean => inRing([wx, wz], p.o) && !p.h.some((h) => inRing([wx, wz], h));
       for (let j = Math.floor((v0 - ROW_PITCH_M / 2) / ROW_PITCH_M); j * ROW_PITCH_M <= v1 + ROW_PITCH_M / 2; j++) {
         // a double row: the back-to-back line at v = j * 18, a stall either side, a stall every 2.7 m along u (the separators of the picture are at u = 0 mod 2.7, so a stall's middle is at 1.35 mod 2.7)
@@ -290,9 +297,8 @@ export function lotCarsIn(
             const lz = (u + jitterU) * s + v * c;
             const wx = lx + origin.x;
             const wz = lz + origin.z;
-            if (!inside(wx, wz)) continue;
             // thickest by a shop, thinning to the far corner of the lot
-            if (draw >= FILL_NEAR * lotFill) continue;
+            if (draw >= FILL_NEAR * lotFill || !inside(wx, wz)) continue;
             const d = buildingDistance(wx, wz);
             const fill = FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - d / FILL_FAR_M));
             if (draw >= fill) continue;
@@ -306,8 +312,8 @@ export function lotCarsIn(
             if (!corners.every(([qx, qz]) => inside(qx, qz) && edgeDistance(p.o, qx, qz) >= CAR_EDGE_M)) continue;
             if (nearBuilding(corners, wx, wz)) continue;
             if (roadNear(wx, wz)) continue;
-            if (lamps.some((l) => hit({ x: l.x, z: l.z, radius: 0.6 }, lx, lz, yaw, len, wid))) continue;
-            if (keepClear.some((k) => hit(k, lx, lz, yaw, len, wid))) continue;
+            if (lotLamps.some((l) => hit({ x: l.x, z: l.z, radius: 0.6 }, lx, lz, yaw, len, wid))) continue;
+            if (lotKeepClear.some((k) => hit(k, lx, lz, yaw, len, wid))) continue;
             let color = VAN_COLOR;
             if (kind !== 2) {
               let cd = colorDraw;

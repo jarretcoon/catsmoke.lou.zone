@@ -23,6 +23,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { rollPointLightLoop, rollPointLights } from './pointLightLoop';
+import { lightsOnce } from './lightsOnce';
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
@@ -191,6 +192,7 @@ renderer.toneMappingExposure = 1.12;
 capSpecularHighlights();
 // the point lights as one loop in the shader, on a desktop only (src/pointLightLoop.ts; ?unrolled=1 / ?rolled=1 override)
 if (rollPointLights(deviceClass(), location.search)) rollPointLightLoop();
+const sendsLightsOnce = lightsOnce(renderer);
 softShadowFilter();
 // Ultra draws the generated textures (roads, pavers, facades, signs) at twice the resolution; decided at load.
 const startTier = startingQuality(); // the level the load starts at, known before anything builds (decideTier in tier.ts)
@@ -3571,7 +3573,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
     /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
     /** What makes the real-size map's frames cheaper, for a timing script to switch off and on. */
-    savings: { nearSolids, farBatches: async () => (await import('./streaming/farBatch')).farBatches },
+    savings: { nearSolids, lights: sendsLightsOnce, farBatches: async () => (await import('./streaming/farBatch')).farBatches, districtParts: async () => (await import('./streaming/partCull')).districtParts },
     realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),

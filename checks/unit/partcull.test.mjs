@@ -80,3 +80,75 @@ test('a district that is gone is not touched again', () => {
   assert.deepEqual([a.mount.visible, b.mount.visible], [true, false]);
   cull.show();
 });
+
+/** A district with a thing that has moved since it was last placed. */
+function moved(x, more) {
+  const d = district(x, more);
+  d.go = () => (d.m.position.y += 5);
+  d.placed = () => d.m.matrixWorld.elements[13] === d.m.position.y;
+  return d;
+}
+
+test('while a frame is drawn only what it can show is placed anew: what the far pass sees, and what is near on any side', () => {
+  const [ahead, near, behind, off] = [moved(2000), moved(-200), moved(-2000), moved(-700)];
+  const all = [ahead, near, behind, off];
+  const scene = new THREE.Scene().add(...all.map((d) => d.mount));
+  const cull = setUp(...all);
+  measureAll(cull, 4);
+  const camera = new THREE.PerspectiveCamera(56, 1.6, 295, 12000);
+  camera.lookAt(1, 0, 0);
+  camera.updateMatrixWorld(true);
+  const frame = () => {
+    for (const d of all) d.go();
+    cull.hideUnseen(camera);
+    cull.withRest(0, 0, 330, () => scene.updateMatrixWorld());
+    cull.show();
+    return all.map((d) => d.placed());
+  };
+  assert.deepEqual(frame(), [true, true, false, false]);
+  // he turns round
+  camera.lookAt(-1, 0, 0);
+  camera.updateMatrixWorld(true);
+  assert.deepEqual(frame(), [false, true, true, true]);
+  // whoever asks outside of the drawing gets the truth, and so does everybody with the saving switched off
+  for (const d of all) d.go();
+  scene.updateMatrixWorld();
+  assert.ok(all.every((d) => d.placed()));
+  cull.restOn = false;
+  assert.deepEqual(frame(), [true, true, true, true]);
+});
+
+test('what moves in a district nobody sees is followed all the same, so the district comes into the picture with it', () => {
+  const train = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 2), new THREE.MeshBasicMaterial());
+  train.userData.dynamic = true;
+  train.position.x = -3000;
+  const line = district(-3000, [train]);
+  const scene = new THREE.Scene().add(line.mount);
+  const cull = setUp(line);
+  measureAll(cull, 1);
+  const camera = new THREE.PerspectiveCamera(56, 1.6, 295, 12000);
+  camera.lookAt(1, 0, 0);
+  camera.updateMatrixWorld(true);
+  let shown = false;
+  const frame = () => {
+    cull.hideUnseen(camera);
+    shown = line.mount.visible;
+    cull.withRest(0, 0, 330, () => scene.updateMatrixWorld());
+    cull.show();
+    cull.measure();
+  };
+  frame();
+  assert.equal(shown, false);
+  train.position.x = 2000;
+  frame();
+  frame();
+  assert.equal(shown, true);
+  assert.equal(train.matrixWorld.elements[12], 2000);
+});
+
+test('a district that has gone is placed by three itself again', () => {
+  const d = moved(5000);
+  const cull = setUp(d);
+  cull.delete(d.mount);
+  assert.equal(d.mount.updateMatrixWorld, THREE.Object3D.prototype.updateMatrixWorld);
+});

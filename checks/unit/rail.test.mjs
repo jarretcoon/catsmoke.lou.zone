@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Train } from '../../src/realMap/rail.ts';
-import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, RAIL_OPENINGS, SCREEN, lift } from '../../src/realMap/railLines.ts';
+import { CAR, FLOOR_UP, PLATFORM, PLATFORM_HALF, RAIL_LINES, RAIL_OPENINGS, SCREEN, lift, underRail } from '../../src/realMap/railLines.ts';
 import { splitSolid } from '../../src/gameplay/carve.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { eachDrawnPoint } from './lib/drawn.mjs';
@@ -263,4 +263,25 @@ test('asking whether the doors are open does not run the train ahead; reading wh
   } finally {
     Train.prototype.eta = eta;
   }
+});
+
+test('what is under a track is found by measuring to the track itself, wherever it is asked, and far from one it is quickly no', () => {
+  const under = (x, z, tall, r) => RAIL_LINES.some((line) => tall >= line.height - 1.2 && line.tracks.some(({ track, calls }) => {
+    const { s, d } = track.nearest(x, z);
+    if (d < CAR.half + 0.3 + r) return true;
+    const p = track.at(s);
+    const side = p.ux * (z - p.z) - p.uz * (x - p.x) > 0 ? 1 : -1;
+    return d <= PLATFORM.to + 0.5 + r && calls.some((c) => c.side === side && Math.abs(c.s - s) < PLATFORM_HALF + 0.5 + r);
+  }));
+  let yes = 0;
+  for (const line of RAIL_LINES) for (const { track } of line.tracks) for (let s = 0, i = 0; s < track.length; s += 7.3, i++) {
+    const p = track.at(s);
+    const [x, z, r] = [p.x + ((i * 37) % 61) - 30, p.z + ((i * 53) % 59) - 29, [0.4, 1, 2.8, 5][i % 4]];
+    const want = under(x, z, 11, r);
+    assert.equal(underRail(x, z, 11, r), want, `${line.id} at ${x.toFixed(1)}, ${z.toFixed(1)}, ${r} m`);
+    yes += +want;
+  }
+  assert.ok(yes > 200);
+  const { track } = RAIL_LINES[1].tracks[0];
+  assert.equal(underRail(track.at(900).x, track.at(900).z, 5), false); // the train is over it
 });
