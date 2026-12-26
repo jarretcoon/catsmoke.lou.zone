@@ -213,11 +213,25 @@ const boxes = RAIL_LINES.map((l) => {
   return box;
 });
 
+/** The squares of the ground, `SQUARE` metres wide, within `ROUND` metres of a line. Streets are planted by asking about every few inches of them, and nearly all of it is nowhere near one. */
+const SQUARE = 16;
+const ROUND = 16;
+const square = (x: number, z: number): number => Math.floor(x / SQUARE) * 65536 + Math.floor(z / SQUARE);
+const close = RAIL_LINES.map((l) => {
+  const all = new Set<number>();
+  for (const { track } of l.tracks) for (let s = 0; s < track.length + 2; s += 2) {
+    const p = track.at(Math.min(s, track.length));
+    for (const dx of [-ROUND, 0, ROUND]) for (const dz of [-ROUND, 0, ROUND]) all.add(square(p.x + dx, p.z + dz));
+  }
+  return all;
+});
+
 /** Whether something `tall` metres high at (x, z), reaching `r` metres round itself up there, would be in the way of a train or a platform. */
 export function underRail(x: number, z: number, tall: number, r = 0.4): boolean {
+  const near = PLATFORM.to + 0.5 + r < ROUND - 2 ? square(x, z) : null;
   return RAIL_LINES.some((line, i) => {
     const b = boxes[i];
-    if (tall < line.height - 1.2 || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return false;
+    if (tall < line.height - 1.2 || x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || (near !== null && !close[i].has(near))) return false;
     return line.tracks.some(({ track, calls }) => {
       const { s, d } = track.nearest(x, z);
       if (d < CAR.half + 0.3 + r) return true;

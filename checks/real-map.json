@@ -4353,10 +4353,27 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-104": {
+    "street-pool-103": {
       "shops": 0,
       "games": 0,
-      "seats": 4,
+      "seats": 5,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 6962
+    },
+    "street-pool-106": {
+      "shops": 0,
+      "games": 0,
+      "seats": 5,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -4404,24 +4421,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-109": {
-      "shops": 0,
-      "games": 0,
-      "seats": 4,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 1,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 6962
-    },
-    "street-pool-113": {
+    "street-pool-112": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4438,7 +4438,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-118": {
+    "street-pool-117": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4455,10 +4455,10 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-120": {
+    "street-pool-119": {
       "shops": 0,
       "games": 0,
-      "seats": 4,
+      "seats": 5,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -4489,7 +4489,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-141": {
+    "street-pool-140": {
       "shops": 0,
       "games": 0,
       "seats": 4,
@@ -4523,6 +4523,23 @@
       "dead": 0,
       "vertices": 6962
     },
+    "street-pool-152": {
+      "shops": 1,
+      "games": 0,
+      "seats": 13,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 14835
+    },
     "street-pool-153": {
       "shops": 1,
       "games": 0,
@@ -4541,23 +4558,6 @@
       "vertices": 14835
     },
     "street-pool-154": {
-      "shops": 1,
-      "games": 0,
-      "seats": 14,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 3,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 14835
-    },
-    "street-pool-155": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4574,10 +4574,10 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-156": {
+    "street-pool-155": {
       "shops": 0,
       "games": 0,
-      "seats": 4,
+      "seats": 5,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -4591,7 +4591,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-163": {
+    "street-pool-162": {
       "shops": 0,
       "games": 0,
       "seats": 5,
@@ -4625,10 +4625,10 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-186": {
+    "street-pool-185": {
       "shops": 0,
       "games": 0,
-      "seats": 5,
+      "seats": 4,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -4642,7 +4642,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-191": {
+    "street-pool-190": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4676,7 +4676,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-212": {
+    "street-pool-211": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4693,7 +4693,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-213": {
+    "street-pool-212": {
       "shops": 0,
       "games": 0,
       "seats": 4,
@@ -4710,7 +4710,24 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-218": {
+    "street-pool-217": {
+      "shops": 0,
+      "games": 0,
+      "seats": 4,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 6962
+    },
+    "street-pool-219": {
       "shops": 0,
       "games": 0,
       "seats": 5,
@@ -4730,6 +4747,23 @@
     "street-pool-220": {
       "shops": 0,
       "games": 0,
+      "seats": 9,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 8524
+    },
+    "street-pool-221": {
+      "shops": 0,
+      "games": 0,
       "seats": 4,
       "stools": 0,
       "rides": 0,
@@ -4744,7 +4778,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-221": {
+    "street-pool-222": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4761,7 +4795,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-222": {
+    "street-pool-231": {
       "shops": 0,
       "games": 0,
       "seats": 5,
@@ -4778,7 +4812,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-223": {
+    "street-pool-232": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4795,10 +4829,10 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-232": {
+    "street-pool-234": {
       "shops": 0,
       "games": 0,
-      "seats": 4,
+      "seats": 5,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -4811,23 +4845,6 @@
       "usable": 0,
       "dead": 0,
       "vertices": 6962
-    },
-    "street-pool-233": {
-      "shops": 0,
-      "games": 0,
-      "seats": 9,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 2,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 8524
     },
     "street-pool-235": {
       "shops": 0,
@@ -4846,7 +4863,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-236": {
+    "street-pool-240": {
       "shops": 0,
       "games": 0,
       "seats": 4,
@@ -4863,24 +4880,7 @@
       "dead": 0,
       "vertices": 6962
     },
-    "street-pool-241": {
-      "shops": 0,
-      "games": 0,
-      "seats": 4,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 1,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 6962
-    },
-    "street-pool-244": {
+    "street-pool-243": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4897,7 +4897,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-245": {
+    "street-pool-244": {
       "shops": 1,
       "games": 0,
       "seats": 13,
@@ -4948,6 +4948,23 @@
       "dead": 0,
       "vertices": 14835
     },
+    "street-pool-269": {
+      "shops": 0,
+      "games": 0,
+      "seats": 9,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 8524
+    },
     "street-pool-27": {
       "shops": 0,
       "games": 0,
@@ -4965,7 +4982,7 @@
       "dead": 0,
       "vertices": 8524
     },
-    "street-pool-270": {
+    "street-pool-273": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -4983,23 +5000,6 @@
       "vertices": 8524
     },
     "street-pool-274": {
-      "shops": 0,
-      "games": 0,
-      "seats": 9,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 2,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 8524
-    },
-    "street-pool-275": {
       "shops": 1,
       "games": 0,
       "seats": 14,
@@ -5016,10 +5016,10 @@
       "dead": 0,
       "vertices": 14835
     },
-    "street-pool-276": {
+    "street-pool-275": {
       "shops": 1,
       "games": 0,
-      "seats": 13,
+      "seats": 14,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -5049,6 +5049,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 6962
+    },
+    "street-pool-282": {
+      "shops": 1,
+      "games": 0,
+      "seats": 14,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 14835
     },
     "street-pool-283": {
       "shops": 1,
@@ -5085,23 +5102,6 @@
       "vertices": 14835
     },
     "street-pool-285": {
-      "shops": 1,
-      "games": 0,
-      "seats": 13,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 3,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 14835
-    },
-    "street-pool-286": {
       "shops": 0,
       "games": 0,
       "seats": 9,
@@ -5134,6 +5134,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 8524
+    },
+    "street-pool-296": {
+      "shops": 0,
+      "games": 0,
+      "seats": 4,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 6962
     },
     "street-pool-297": {
       "shops": 0,
@@ -5170,23 +5187,6 @@
       "vertices": 6962
     },
     "street-pool-299": {
-      "shops": 0,
-      "games": 0,
-      "seats": 5,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 1,
-      "water": 0,
-      "people": 1,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 6962
-    },
-    "street-pool-300": {
       "shops": 0,
       "games": 0,
       "seats": 9,

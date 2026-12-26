@@ -11,7 +11,7 @@ import { districtParts } from '../streaming/partCull.ts';
 import { NEAR_ONLY_LAYER } from '../world/lifeMath.ts';
 import { FarPlate } from './farPlate.ts';
 import { indoorSight } from './indoorSight.ts';
-import { EARLIER_M, MAX_PIXELS } from './plateMath.ts';
+import { EARLIER_M, MAX_PIXELS, MOVED_HIGH_M } from './plateMath.ts';
 
 /** Where the two world passes meet, with a little overlap so there is no seam (m). */
 const SPLIT_M = 300;
@@ -32,7 +32,8 @@ function drawFar(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera,
   for (const b of batches) b.begin();
   const back = leaveOut?.();
   try {
-    draw();
+    // (the near pass goes from where the camera is now, a few metres from where this picture may have been begun)
+    districtParts.withRest(camera.position.x, camera.position.z, SPLIT_M + MOVED_HIGH_M * 2, draw);
   } finally {
     back?.();
     for (const b of batches) b.end();
@@ -75,6 +76,7 @@ function drawNear(scene: THREE.Scene, camera: THREE.PerspectiveCamera, draw: () 
   districtParts.hideBeyond(camera.position.x, camera.position.z, camera.far);
   gateLast(scene);
   districtParts.hideBehind(camera, true);
+  districtParts.hideCovered(camera, scene);
   asked = () => districtParts.showBehind();
   try {
     draw();

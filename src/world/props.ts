@@ -336,6 +336,8 @@ function palmKit(): PalmKit {
     fanCrowns: [0, 1, 2, 3].map(fanCrownGeometry),
     skirts: [0, 1, 2, 3].map(skirtGeometry),
   };
+  // they never change, so copies may wear a material of their own (src/streaming/cheapDraws.ts)
+  for (const m of [palmKitCache.trunk, palmKitCache.frond, palmKitCache.dates, palmKitCache.fanTrunk, palmKitCache.fanFrond, palmKitCache.skirt]) m.userData.still = true;
   return palmKitCache;
 }
 

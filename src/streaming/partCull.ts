@@ -3,6 +3,9 @@
 // of it, objects and all.
 
 import * as THREE from 'three';
+import { Cover } from '../realMap/cover.ts';
+import { hasOwnRoom, isStill, piecesOf, shapeOf, stands, wallsOf } from './coverWalls.ts';
+import type { MeshWalls, Shape } from './coverWalls.ts';
 
 /** Room around a district's box (m): what moves in it may have gone this far since the box was last measured. */
 export const PART_SLACK_M = 120;
@@ -10,6 +13,7 @@ export const PART_SLACK_M = 120;
 const ENDLESS_M = 4000;
 
 interface Part {
+  mount: THREE.Object3D;
   box: THREE.Box3;
   /** Asked for every pass: it holds a light (leaving one out would rebuild every shader), or something without an end. */
   always: boolean;
@@ -22,15 +26,81 @@ interface Part {
   weight: number;
   /** What stands still, each with a box of its own: a road under the camera is not hidden as a whole when only its lamps can be seen. */
   pieces: Piece[];
+  /** Its large solid walls (coverWalls.ts), and what of its moving things may be left out one by one. */
+  walls: readonly MeshWalls[];
+  loose: Loose[];
+  /** Whether it is placed anew in this frame (`rest`). */
+  awake: boolean;
+  /** Whether some of it was in the far pass's view. */
+  seen: boolean;
 }
 
 interface Piece {
   o: THREE.Mesh;
   box: THREE.Box3;
-  /** Where it was when the box was taken. */
+  /** How far (m) it may be drawn outside of its box; null: also when something is in front of it. */
+  slack: number | null;
+  /** Where it was when the box was taken, and as what. */
   at: THREE.Matrix4;
+  shape: Shape;
   /** Whether some of it is in that room, before its walls (`reaches`): a shop window by the door, the coaster's track in its station. Null: not known yet. */
   in?: { room: string; yes: boolean | null };
+}
+
+/** Something that moves, or comes in copies. */
+interface Loose {
+  o: THREE.Mesh;
+  slack: number;
+  shape: Shape;
+  /** Of its copies: which state of them the sphere round it is of. */
+  version: number;
+}
+
+/**
+ * The sphere round all copies, as they are now. three makes one the first time it draws them and then keeps it, wherever they are put later: the wheel of
+ * a roulette table, made at the middle of the world and then set on its table, was not drawn from most sides. `more`: how far (m) they may go until next time.
+ */
+function roundCopies(m: THREE.InstancedMesh, more = 0): number {
+  const old = m.boundingSphere;
+  m.computeBoundingSphere();
+  const now = m.boundingSphere!;
+  if (now.radius < 0) m.boundingSphere = old; // there are none yet
+  else if (old && old.center.distanceTo(now.center) + now.radius <= old.radius + 1e-3) m.boundingSphere = old; // given more room, by hand or here
+  else now.radius += more;
+  return m.instanceMatrix.version;
+}
+
+/** How far (m) out of its shape something may be drawn: hardly; by a shader of its own (palms in the wind); as points with a size; moving its limbs. */
+function slackOf(m: THREE.Mesh): number | null {
+  const all = [m.material].flat();
+  if (!m.frustumCulled || !all.every((x) => x.depthTest)) return null;
+  if ((m as unknown as THREE.Points).isPoints || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) return 1.5;
+  return all.some((x) => (x as THREE.ShaderMaterial).isShaderMaterial || Object.hasOwn(x, 'onBeforeCompile')) ? 0.6 : 0.02;
+}
+
+/** Room round a district that something moves in (m), for asking about it as a whole. */
+const MOVES_M = 12;
+
+/** Room round a car, a bus or someone on foot (m): doors open, arms are stretched out. */
+const ABOUT_M = 1.5;
+/** Something wider than this (m) is no car. */
+const ABOUT_MOST_M = 25;
+/** Frames until it is measured again: a driver gets in, a trailer is hitched. */
+const ABOUT_AGAIN = 90;
+
+/** How far (m) what hangs on `o` reaches from where it is; -1: it is not to be left out. */
+export function reachOf(o: THREE.Object3D): number {
+  let ok = true;
+  o.traverse((c) => {
+    if ((c as THREE.Light).isLight) ok = false; // leaving one out would rebuild every shader
+    const { material } = c as THREE.Mesh;
+    if (material && ![material].flat().every((m) => m.depthTest)) ok = false; // drawn over what stands before it
+  });
+  if (!ok) return -1;
+  const { min, max } = around.setFromObject(o);
+  const e = o.matrixWorld.elements;
+  const r = Math.hypot(Math.max(max.x - e[12], e[12] - min.x), Math.max(max.y - e[13], e[13] - min.y), Math.max(max.z - e[14], e[14] - min.z));
+  return r < ABOUT_MOST_M ? r + ABOUT_M : -1;
 }
 
 const sphere = new THREE.Sphere();
@@ -141,11 +211,18 @@ export class PartCull {
   /** What may reach into the room, and is not looked at yet. */
   private unsure: Piece[] = [];
   private readonly left = { at: 0, n: 0 };
+  private resting = false;
+  /** False: every district is placed anew in every frame (the timing scripts switch it). */
+  restOn = true;
 
   /** `mount` is in the scene; `bounds` is the ground it stands on. It is drawn as ever until it has been measured (one a frame). */
   add(mount: THREE.Object3D, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
     const box = new THREE.Box3(new THREE.Vector3(bounds.minX, 0, bounds.minZ), new THREE.Vector3(bounds.maxX, 10, bounds.maxZ));
-    this.parts.set(mount, { box, always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [] });
+    const part: Part = { mount, box, always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [], walls: [], loose: [], awake: true, seen: true };
+    this.parts.set(mount, part);
+    mount.updateMatrixWorld = (force) => {
+      if (!this.resting || part.awake) THREE.Object3D.prototype.updateMatrixWorld.call(mount, force);
+    };
     this.fresh.push(mount);
     this.version++;
   }
@@ -158,7 +235,7 @@ export class PartCull {
   version = 0;
 
   delete(mount: THREE.Object3D): void {
-    this.parts.delete(mount);
+    if (this.parts.delete(mount)) delete (mount as { updateMatrixWorld?: unknown }).updateMatrixWorld; // three's own again
     this.version++;
     this.order = [...this.parts.values()];
     const i = this.fresh.indexOf(mount);
@@ -176,21 +253,52 @@ export class PartCull {
         const m = o as THREE.Mesh;
         if ((o as THREE.Light).isLight) part.always = true;
         if (!m.geometry || !m.geometry.attributes.position) return;
+        const copies = m as unknown as THREE.InstancedMesh;
+        const version = copies.isInstancedMesh ? roundCopies(copies) : 0;
         take(part, m);
         part.weight++;
-        if (o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) part.moving.push(m);
-        else if (!m.children.length) {
-          if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
-          part.pieces.push({ o: m, box: new THREE.Box3().copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld), at: m.matrixWorld.clone() });
+        if (o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) {
+          part.moving.push(m);
+          const slack = slackOf(m);
+          if (slack !== null && !m.children.length) part.loose.push({ o: m, slack, shape: shapeOf(m), version });
+        } else if (!m.children.length) {
+          const shape = shapeOf(m);
+          const box = hasOwnRoom(shape.g) ? shape.g.boundingSphere!.getBoundingBox(new THREE.Box3()) : new THREE.Box3().copy(shape.g.boundingBox!);
+          part.pieces.push({ o: m, shape, box: box.applyMatrix4(m.matrixWorld), at: m.matrixWorld.clone(), slack: slackOf(m) });
         }
       });
+      part.walls = wallsOf(mount);
+      for (const w of part.walls) w.shape = shapeOf(w.mesh);
       layersOf(mount, part.clear, part.solid);
       this.order = [...this.parts.values()];
       return;
     }
     if (!this.order.length) return;
     const part = this.order[this.next++ % this.order.length];
+    if (!part.awake && part.moving.length) part.mount.updateMatrixWorld(true); // what moves out of sight may come into it
+    for (const l of part.loose) {
+      const copies = l.o as unknown as THREE.InstancedMesh;
+      if (copies.isInstancedMesh && copies.visible && copies.instanceMatrix.version !== l.version) l.version = roundCopies(copies, 4);
+    }
     for (const m of part.moving) if (m.visible) take(part, m);
+  }
+
+  /**
+   * The renderer places every object of the scene anew in every frame, some 5,500 of them. While `draw` runs, it does so only with the districts that this
+   * frame can show: those `hideUnseen` found in the far pass's view, and those within `reach` metres of (x, z), for the near pass and its shadows.
+   */
+  withRest(x: number, z: number, reach: number, draw: () => void): void {
+    const r2 = (reach + PART_SLACK_M) ** 2;
+    for (const part of this.parts.values()) {
+      const { min, max } = part.box;
+      part.awake = part.always || part.seen || Math.max(min.x - x, 0, x - max.x) ** 2 + Math.max(min.z - z, 0, z - max.z) ** 2 <= r2;
+    }
+    this.resting = this.restOn;
+    try {
+      draw();
+    } finally {
+      this.resting = false;
+    }
   }
 
   /** Leaves out what stands wholly beyond `reach` metres of (x, z). */
@@ -202,7 +310,7 @@ export class PartCull {
   /** Leaves out what stands wholly outside `camera`'s view, or behind the walls around it. */
   hideUnseen(camera: THREE.PerspectiveCamera): void {
     frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
-    this.hide((box) => !frustum.intersectsBox(around.copy(box).expandByScalar(PART_SLACK_M)));
+    this.hide((box, part) => !(part.seen = frustum.intersectsBox(around.copy(box).expandByScalar(PART_SLACK_M))));
     this.hideBehind(camera);
   }
 
@@ -235,6 +343,102 @@ export class PartCull {
       }
       if (gone) part.pieces = part.pieces.filter((p) => !part.moving.includes(p.o));
     }
+  }
+
+  /** False: what stands behind the walls outside is drawn too (the timing scripts switch it). */
+  coverOn = true;
+  readonly cover = new Cover();
+  /** How many districts and how many other things the last frame's walls hid. */
+  readonly covered = { districts: 0, things: 0 };
+
+  /** Leaves out what the large walls in `camera`'s view hide, and what is not in its view, until `showBehind`. */
+  hideCovered(camera: THREE.PerspectiveCamera, scene?: THREE.Scene): void {
+    if (!this.coverOn) return;
+    this.frame++;
+    const { cover, covered } = this;
+    covered.districts = covered.things = 0;
+    const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.zoom;
+    frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+    cover.begin(camera.matrixWorld.elements, tanY * camera.aspect, tanY, camera.far);
+    for (const [mount, part] of this.parts) {
+      if (!mount.visible || !part.walls.length || !frustum.intersectsBox(part.box)) continue;
+      for (const w of part.walls) {
+        const { min, max } = w.box;
+        if (!cover.beside(min.x, min.y, min.z, max.x, max.y, max.z) && stands(w)) cover.walls(w);
+      }
+    }
+    cover.end();
+    for (const [mount, part] of this.parts) {
+      if (!mount.visible) continue;
+      const { min, max } = part.box;
+      const more = part.moving.length ? MOVES_M : 1;
+      if (!part.always && cover.hides(min.x - more, min.y - more, min.z - more, max.x + more, max.y + more, max.z + more)) {
+        mount.visible = false;
+        this.behind.push(mount);
+        covered.districts++;
+        continue;
+      }
+      for (const p of part.pieces) {
+        if (p.slack === null || !p.o.visible) continue;
+        const { min: a, max: b } = p.box;
+        const s = p.slack;
+        if (!(cover.hides(a.x - s, a.y - s, a.z - s, b.x + s, b.y + s, b.z + s) || this.allHidden(p.o, s)) || !p.at.equals(p.o.matrixWorld) || !isStill(p.o, p.shape)) continue;
+        p.o.visible = false;
+        this.behind.push(p.o);
+        covered.things++;
+      }
+      for (const { o, slack, shape, version } of part.loose) {
+        if (!o.visible) continue;
+        const copies = o as unknown as THREE.InstancedMesh; // (or a skinned one: both have a sphere of their own)
+        if (copies.isInstancedMesh && copies.instanceMatrix.version !== version) continue;
+        const whole = copies.boundingSphere ?? (copies.isInstancedMesh ? null : o.geometry.boundingSphere);
+        if (!whole || whole.radius < 0) continue;
+        const { center: c, radius } = sphere.copy(whole).applyMatrix4(o.matrixWorld);
+        const r = radius + slack;
+        if (!cover.hides(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r) && !this.allHidden(o, slack)) continue;
+        if (!isStill(o, shape)) continue;
+        o.visible = false;
+        this.behind.push(o);
+        covered.things++;
+      }
+    }
+    if (scene) this.hideAbout(scene);
+  }
+
+  private frame = 0;
+  private readonly about = new WeakMap<THREE.Object3D, { r: number; again: number }>();
+
+  /** The same for what goes about by itself: cars, buses, people. */
+  private hideAbout(scene: THREE.Scene): void {
+    for (const o of scene.children) {
+      if (!o.visible || o.type !== 'Group' || !o.children.length || this.parts.has(o)) continue;
+      let a = this.about.get(o);
+      if (!a || a.again <= this.frame) {
+        if (!a) this.about.set(o, (a = { r: 0, again: 0 }));
+        a.r = reachOf(o);
+        a.again = this.frame + ABOUT_AGAIN + (o.id % 30);
+      }
+      if (a.r < 0) continue;
+      const e = o.matrixWorld.elements;
+      if (!this.cover.hides(e[12] - a.r, e[13] - a.r, e[14] - a.r, e[12] + a.r, e[13] + a.r, e[14] + a.r)) continue;
+      o.visible = false;
+      this.behind.push(o);
+      this.covered.things++;
+    }
+  }
+
+  /** Whether every piece of something long is hidden. */
+  private allHidden(o: THREE.Mesh, s: number): boolean {
+    const p = piecesOf(o);
+    if (!p) return false;
+    const { boxes: b } = p;
+    const n = b.length;
+    for (let k = 0, i = p.seen; k < n; k += 6, i = i + 6 === n ? 0 : i + 6) {
+      if (this.cover.hides(b[i] - s, b[i + 1] - s, b[i + 2] - s, b[i + 3] + s, b[i + 4] + s, b[i + 5] + s)) continue;
+      p.seen = i;
+      return false;
+    }
+    return true;
   }
 
   private enter(room: Room): void {
@@ -314,9 +518,9 @@ export class PartCull {
     this.showBehind();
   }
 
-  private hide(out: (box: THREE.Box3) => boolean): void {
+  private hide(out: (box: THREE.Box3, part: Part) => boolean): void {
     for (const [mount, part] of this.parts) {
-      if (part.always || !mount.visible || !out(part.box)) continue;
+      if (part.always || !mount.visible || !out(part.box, part)) continue;
       mount.visible = false;
       this.hidden.push(mount);
     }

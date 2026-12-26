@@ -31,9 +31,11 @@ import { FarBatch, farBatches } from './farBatch.ts';
 import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { raisedRoads } from '../world/raisedRoads.ts';
+import { readWalls } from './coverWalls.ts';
 import { drawnWalls } from './drawnWalls.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
+import { cheapDraws } from './cheapDraws.ts';
 import { lods, weldSteps } from './weld.ts';
 import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
@@ -199,6 +201,8 @@ interface Prep {
   cutting?: Generator<unknown, void, void>;
   /** Where its walls are drawn (drawnWalls.ts), read before anything is welded. */
   reading?: Generator<void, void, void>;
+  /** Its large walls (coverWalls.ts), read then too. */
+  covering?: Generator<void, void, void>;
   welding?: Generator<void, void, void>;
   /** `batchFar`: the district's far-pass batches, being built and then built. */
   batching?: ReturnType<typeof FarBatch.build>;
@@ -487,6 +491,9 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         if (o.batchFar) {
           p.reading ??= drawnWalls.read(b, b.mount);
           if (!p.reading.next().done) return false;
+          p.covering ??= readWalls(b.mount);
+          if (!p.covering.next().done) return false;
+          cheapDraws(b.mount, (m) => b.res.shared(m));
         }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
         // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
