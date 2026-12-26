@@ -1,9 +1,15 @@
-// `?map=real`: the true-size map on its own. The old squeezed map is not built; every district file in src/districts/ is registered, Lou starts at the
+// The true-size map, the game's own since the swap (`?map=real` in the comments; `?map=old` opens the squeezed one it replaced, and so does a phone).
+// The old map is not built; every district file in src/districts/ is registered, Lou starts at the
 // Welcome sign, and the old map's limits are lifted. `&at=<name>` starts him at a named place instead, with a car beside him.
 // Plain data and pure functions (erasable TypeScript): checks/unit/realmap.test.mjs reads it in Node.
 
-export function isRealMap(search: string): boolean {
-  return new URLSearchParams(search).get('map') === 'real';
+/** A phone or a tablet: the real map is too heavy for one, so it keeps the old map until there is a lighter real one. */
+const touchFirst = (): boolean => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+
+/** Which map this address opens: the real one, unless it asks for the old one or is opened on a phone (`?map=real` opens the real one there too). */
+export function isRealMap(search: string, touch = touchFirst()): boolean {
+  const map = new URLSearchParams(search).get('map');
+  return map === 'real' || (map !== 'old' && !touch);
 }
 
 export interface MapSwitch {
@@ -13,23 +19,23 @@ export interface MapSwitch {
 }
 
 /**
- * The link between the two maps on the title screen and in the menu, until the real one replaces the old one. Each map keeps its own save.
+ * The link between the two maps on the title screen and in the menu, for as long as the old one is kept. Each map keeps its own save.
  * Touch devices are not offered the real map (it is too heavy for a phone), but one that is already there gets the way back.
  */
 export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
   const params = new URLSearchParams(search);
-  const real = isRealMap(search);
+  const real = isRealMap(search, touch);
   if (!real && touch) return null;
   params.delete('at');
-  if (real) params.delete('map');
-  else params.set('map', 'real');
+  if (real && !touch) params.set('map', 'old');
+  else params.delete('map');
   const query = params.toString();
   return {
     href: query ? `/?${query}` : '/',
-    label: real ? 'Back to the regular Strip' : 'Try the new Strip',
+    label: real ? 'Play the old map' : 'Back to the real-size Strip',
     note: real
-      ? 'The new real-size Strip, still being built. Some casinos, shops, food, rides and missions are open. The Deuce and cabs run.'
-      : 'Real size and unfinished. It has its own save, so your game here is safe.',
+      ? 'The small first version of the Strip. It has its own save, so your game here is safe.'
+      : 'Las Vegas at its real size, from the airport to Fremont Street. This map keeps its own save too.',
   };
 }
 

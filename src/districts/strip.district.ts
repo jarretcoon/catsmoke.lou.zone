@@ -10,6 +10,7 @@
 //
 // `?district=strip` also registers S1, so the Boulevard and the Welcome sign are there to look from.
 import * as THREE from 'three';
+import { isRealMap } from '../realMap/places.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
@@ -66,7 +67,7 @@ const NORTH_AREAS = import.meta.glob(['../../data/osm/areas/south/e{-01,+00}_n+0
 const X0 = -1200;
 const X1 = 1300;
 /** North of z 1,000 the old map stands, so that stretch (to Harmon Avenue) is built only with `?map=real`. */
-const REAL_MAP = typeof location !== 'undefined' && new URLSearchParams(location.search).get('map') === 'real';
+const REAL_MAP = typeof location !== 'undefined' && isRealMap(location.search);
 const Z_NORTH = REAL_MAP ? -4500 : 1000;
 /** Harmon Avenue: north of it the box is wider (the Rio stands a mile west). */
 const HARMON_Z = 660;

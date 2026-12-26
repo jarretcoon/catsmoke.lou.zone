@@ -91,7 +91,7 @@ import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
-import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
+import { CosmeticId, defaultState, GameState, justMoved, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
 import { viewer } from './world/builder';
 import { NEAR_ONLY_LAYER } from './world/lifeMath';
@@ -146,6 +146,7 @@ if (otherMap) {
     row.hidden = false;
   }
 }
+if (!isRealMap(location.search)) document.querySelector('.title-kicker')!.textContent = 'Las Vegas Blvd • Welcome sign to Slots-A-Fun';
 const titleSaveInfo = $('title-save-info');
 const titleLoading = $('title-loading');
 const btnPuff = $<HTMLButtonElement>('btn-puff');
@@ -1189,7 +1190,7 @@ if (saved) {
   btnContinue.hidden = false;
   const zone = world.getZoneName(S.position[0], S.position[2]);
   titleSaveInfo.hidden = false;
-  titleSaveInfo.textContent = `Saved hustle: $${S.cash.toLocaleString()} • ${S.cigStash} smokes • ${S.goalsDone.length} goals • last seen at ${zone}`;
+  titleSaveInfo.textContent = `Saved hustle: $${S.cash.toLocaleString()} • ${S.cigStash} smokes • ${S.goalsDone.length} goals • ${justMoved() ? 'ready for the real-size Strip' : `last seen at ${zone}`}`;
 }
 btnNewGame.disabled = true;
 btnContinue.disabled = true;
@@ -1230,7 +1231,9 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       ? `Run ${carry.legacy + 1}: a fresh Strip. Your perks came along, and goals pay +${Math.round((legacyMult(S) - 1) * 100)}%.`
       : fresh
         ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].'
-        : 'Back on the Strip. The hustle never sleeps.',
+        : justMoved()
+          ? 'Welcome to the real-size Strip! Your cash, smokes, swag and goals came along.'
+          : 'Back on the Strip. The hustle never sleeps.',
     4200
   );
   if (!fresh) missions.restore(S.mission); // a mission he was in the middle of

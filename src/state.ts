@@ -167,16 +167,30 @@ export interface SaveBackend {
   clear(): void;
 }
 
-/** `?map=real` keeps its own save (and marks it as the real map's, whose positions reach farther): it never touches a player's. */
+/** Each map keeps its own save (the real map's is marked as such: its positions reach farther), so the old map finds its game as it was left. */
 const REAL = typeof location !== 'undefined' && isRealMap(location.search);
-const SAVE_KEY = REAL ? SAVE_KEY_PREVIEW : 'smoking-cat-sim.save.v1';
+const OLD_KEY = 'smoking-cat-sim.save.v1';
+const SAVE_KEY = REAL ? SAVE_KEY_PREVIEW : OLD_KEY;
+
+let moved = false;
+/** Whether this game was brought over from the old map just now. */
+export const justMoved = (): boolean => moved;
+
+/** A player's first visit to the real map: all he has comes along but where he stood and the mission he was in the middle of. The old save is only read. */
+function moveIn(): GameState | null {
+  const raw = localStorage.getItem(OLD_KEY);
+  const state = raw ? migrate(JSON.parse(raw)) : null;
+  if (!state) return null;
+  const { lou, face } = placeFor('');
+  moved = true;
+  return { ...state, position: [lou[0], 0.3, lou[1]], yaw: face, mission: null, world: 2 };
+}
 
 export const localSaveBackend: SaveBackend = {
   load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      const state = migrate(JSON.parse(raw));
+      const state = raw ? migrate(JSON.parse(raw)) : REAL ? moveIn() : null;
       // `&at=<place>` puts him there, whether he starts anew or continues
       if (REAL && state && new URLSearchParams(location.search).has('at')) {
         const { lou, face } = placeFor(location.search);
