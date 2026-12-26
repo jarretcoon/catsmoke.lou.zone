@@ -26,7 +26,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 300)));
 page.on('console', (m) => m.type() === 'error' && console.log('console.error', m.text().slice(0, 300)));
-await page.goto(base + '/');
+await page.goto(base + '/?map=old');
 const MI = 1609.34;
 const out = await page.evaluate(
   async ({ FLAT, MI, relExpr }) => {

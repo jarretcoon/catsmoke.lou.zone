@@ -162,6 +162,8 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
+/** The postcards, the walks and the frame counts are the old map's; the real map has steps of its own at the end. */
+const oldMap = `${url}?map=old`;
 
 const gpuArgs = useGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({
@@ -210,7 +212,7 @@ let streaming = null;
 const views_out = [];
 let walkInfo = null;
 try {
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(oldMap, { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
     timeout: cfg.maxLoadSeconds * 1000,
     polling: 500,
@@ -474,7 +476,7 @@ try {
         if (m.type() === 'error') errors.push(m.text());
       });
       lp.on('pageerror', (e) => errors.push(String(e)));
-      await lp.goto(url, { waitUntil: 'load' });
+      await lp.goto(oldMap, { waitUntil: 'load' });
       await lp.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
         timeout: cfg.maxLoadSeconds * 1000,
         polling: 500,

@@ -51,7 +51,7 @@ async function main() {
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await page.goto(`${url}?stats=0${query}`, { waitUntil: 'load' });
+    await page.goto(`${url}?map=old&stats=0${query}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 250 });
     const readyAt = await page.evaluate(() => performance.getEntriesByName('game-ready')[0]?.startTime ?? performance.now());
     await page.click('#btn-new-game');

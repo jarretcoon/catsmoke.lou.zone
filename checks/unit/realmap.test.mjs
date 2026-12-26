@@ -10,29 +10,29 @@ import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../..
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
 
-test('only ?map=real turns the true-size map on', () => {
-  assert.equal(isRealMap('?map=real'), true);
-  assert.equal(isRealMap('?map=real&at=luxor'), true);
-  for (const s of ['', '?map=old', '?at=sign', '?mapreal', '?map=REAL ']) assert.equal(isRealMap(s), false, s);
+test('the true-size map is the game, but for ?map=old and for a phone that does not ask for it', () => {
+  for (const s of ['', '?map=real', '?map=real&at=luxor', '?at=sign', '?mapold', '?map=OLD ']) assert.equal(isRealMap(s, false), true, s);
+  for (const s of ['?map=old', '?map=old&quality=low']) for (const touch of [false, true]) assert.equal(isRealMap(s, touch), false, s);
+  for (const s of ['', '?at=sign']) assert.equal(isRealMap(s, true), false, `a phone: ${s}`);
+  assert.equal(isRealMap('?map=real', true), true);
 });
 
 test('the title screen links each map to the other, and never sends a phone to the real one', () => {
-  assert.equal(mapSwitch('', false).href, '/?map=real');
-  assert.equal(mapSwitch('?quality=low', false).href, '/?quality=low&map=real');
-  assert.equal(mapSwitch('?map=real&at=luxor', false).href, '/');
-  assert.equal(mapSwitch('?map=real&quality=low', false).href, '/?quality=low');
+  assert.equal(mapSwitch('', false).href, '/?map=old');
+  assert.equal(mapSwitch('?quality=low', false).href, '/?quality=low&map=old');
+  assert.equal(mapSwitch('?at=luxor', false).href, '/?map=old');
+  assert.equal(mapSwitch('?map=old&quality=low', false).href, '/?quality=low');
   assert.equal(mapSwitch('', true), null);
   assert.equal(mapSwitch('?map=real', true).href, '/', 'a phone already there can leave');
-  for (const s of ['', '?map=real&at=luxor']) assert.equal(isRealMap(mapSwitch(s, false).href.slice(1)), !isRealMap(s));
+  for (const s of ['', '?map=real&at=luxor', '?map=old']) assert.equal(isRealMap(mapSwitch(s, false).href.slice(1), false), !isRealMap(s, false));
 });
 
-test('the title note says what the real-size map has and has not, in a line', () => {
-  const { note } = mapSwitch('?map=real', false);
+test('each title note is one line and says that no game is lost', () => {
+  const { note } = mapSwitch('', false);
+  assert.match(mapSwitch('?map=old', false).note, /keeps its own save/);
   assert.ok(note.length <= 130 && !/[\u2013\u2014]/.test(note), note);
-  assert.match(note, /The Deuce and cabs run\./);
-  assert.match(note, /still being built/);
-  assert.match(note, /Some casinos, shops, food, rides and missions are open/);
-  for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `the note says it is open: ${id}`);
+  assert.match(note, /your game here is safe/);
+  for (const id of ['inside-bellagio', 'inside-abc-miracle-mile', 'inside-innout-linq']) assert.ok(INSIDES.some((i) => i.id === id), `an inside of the real map: ${id}`);
 });
 
 test('every place &at= promises is there, in order, with a car a few metres from him', () => {

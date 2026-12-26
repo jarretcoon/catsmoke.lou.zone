@@ -985,7 +985,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   page.on('pageerror', (e) => errors.push(String(e)));
   let code = 1;
   try {
-    await page.goto(base + (arg('no-lightpool') ? '?lightpool=0' : ''), { waitUntil: 'load' });
+    await page.goto(`${base}?map=old${arg('no-lightpool') ? '&lightpool=0' : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 500 });
     await page.click('#btn-new-game');
     await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });
