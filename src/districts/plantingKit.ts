@@ -7,7 +7,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
 import { blooms, type Mound } from '../world/flowerBed.ts';
 import { grove, type GroveTree } from './groves.ts';
-import { cypressBody, cypressRadius, cypressTaper, leafBlob, leafCoat } from './leafBlob.ts';
+import { cypressBody, cypressRadius, cypressTaper, leafBlob, leafCoat, soft } from './leafBlob.ts';
 import { palmPieces } from '../world/props.ts';
 import { Merger } from '../world/southKit.ts';
 import { plantTrees } from './s1Trees.ts';
@@ -71,7 +71,7 @@ function materials(b: DistrictBuilder): Mats {
   return {
     // smooth-lit, unlike the rest: these are the leaf clumps of hedges and shrubs
     clumps: [],
-    hedge: GREENS.map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 }))),
+    hedge: GREENS.map((color) => b.res.material(soft(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 })))),
     cypress: b.res.material(new THREE.MeshStandardMaterial({ color: CYPRESS_GREEN, map: leaves, roughness: 1 })),
     bark: std(0x5b4632),
     kerb: std(0xcbbca6, 0.8),

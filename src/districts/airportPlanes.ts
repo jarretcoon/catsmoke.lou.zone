@@ -104,6 +104,7 @@ export function flyAirliners(b: DistrictBuilder, runways: AirportData['runways']
   const planes = [airliner(LIVERIES[0]), airliner(LIVERIES[1])].map((g) => {
     const mesh = new THREE.Mesh(b.res.geometry(g), m);
     mesh.name = 'airport/flight';
+    mesh.userData.dynamic = true;
     mesh.rotation.order = 'YXZ';
     b.add(mesh);
     return mesh;

@@ -89,6 +89,11 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
 export interface Drawn {
   facing(x: number, z: number, dx: number, dz: number, ahead: number, out: { x: number; z: number; nx: number; nz: number }): boolean;
 }
+/** Upright walls at any slant (world/raisedRoads.ts). */
+export interface Slants {
+  push(x: number, z: number, from: number, to: number, radius: number, out: { x: number; z: number }): boolean;
+}
+const shove = { x: 0, z: 0 };
 /** A pilaster or a plinth reaches at most this far out of the box it stands on (m). */
 const PROUD_M = 1;
 const face = { x: 0, z: 0, nx: 0, nz: 0 };
@@ -96,6 +101,23 @@ const face = { x: 0, z: 0, nx: 0, nz: 0 };
 /** Would his body stand in this box (one he can't step on)? */
 const blocks = (x: number, y: number, z: number, r: number, b: PlatformBox) =>
   y + CAT_HEAD > b.minY && y < b.topY - 0.05 && (b.isWall || b.topY > y + CAT_STEP) && overlapsXZ(x, z, r, b);
+
+/**
+ * The first of `spots` that he gets to from `from` in a straight line with nothing solid on the way; the first of all when every one is walled off.
+ * For where he hops out of a car: beside a wall that is only as thick as a line, the wrong side of the car is the wrong side of the wall.
+ */
+export function openSpot<T extends Vec3>(from: Vec3, spots: readonly T[], cols: readonly PlatformBox[], slants?: Slants): T {
+  const free = (to: Vec3): boolean => {
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.25);
+    for (let i = 0; i <= steps; i++) {
+      const x = from.x + ((to.x - from.x) * i) / steps;
+      const z = from.z + ((to.z - from.z) * i) / steps;
+      if (cols.some((b) => blocks(x, from.y, z, CAT_RADIUS, b)) || slants?.push(x, z, from.y + CAT_STEP, from.y + CAT_HEAD, CAT_RADIUS, shove)) return false;
+    }
+    return true;
+  };
+  return spots.find(free) ?? spots[0];
+}
 
 /** The highest box top under his feet (minus infinity with none). */
 function footing(x: number, y: number, z: number, cols: readonly PlatformBox[]): number {
@@ -109,7 +131,7 @@ function footing(x: number, y: number, z: number, cols: readonly PlatformBox[]):
  * Only the drawing: where he is and where he can go stay `moveCat`'s alone, so no corner, stair or gap can hold him by his nose.
  * As far as there is room: not into something behind him, and not over the edge of what he stands on.
  */
-export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], out: { x: number; z: number }, drawn?: Drawn): { x: number; z: number } {
+export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], out: { x: number; z: number }, drawn?: Drawn, slants?: Slants): { x: number; z: number } {
   out.x = 0;
   out.z = 0;
   const dirX = Math.sin(yaw);
@@ -121,7 +143,9 @@ export function headRoom(pos: Vec3, yaw: number, cols: readonly PlatformBox[], o
     blocks(pos.x + dx + ax, pos.y, pos.z + dz + az, HEAD_RADIUS, b) || blocks(pos.x + dx + ax / 2, pos.y, pos.z + dz + az / 2, HEAD_RADIUS, b);
   const met = cols.some((b) => inside(0, 0, b));
   // the stone in front of a solid wall: only with something solid behind it, or he would hang back from what he can walk through
-  const proud = !!drawn && Math.abs(pos.y) < 0.5 && cols.some((b) => blocks(pos.x + ax + dirX * PROUD_M * 0.5, pos.y, pos.z + az + dirZ * PROUD_M * 0.5, HEAD_RADIUS + PROUD_M * 0.5, b));
+  const [px, pz] = [pos.x + ax + dirX * PROUD_M * 0.5, pos.z + az + dirZ * PROUD_M * 0.5];
+  const near = HEAD_RADIUS + PROUD_M * 0.5;
+  const proud = !!drawn && Math.abs(pos.y) < 0.5 && (cols.some((b) => blocks(px, pos.y, pz, near, b)) || !!slants?.push(px, pz, pos.y + CAT_STEP, pos.y + CAT_HEAD, near, shove));
   if (!met && !proud) return out;
   // on a stair the steps ahead are higher than his head's place now, and he goes up with them
   const stands = footing(pos.x, pos.y, pos.z, cols);

@@ -2,6 +2,12 @@
 // so it reads as foliage and not as a cut stone. Same triangle count as the plain solid. Pair it with a smooth-shaded material.
 import * as THREE from 'three';
 
+/** Marks a material as leaves: Lou walks through it, where any other wall that is drawn stops him (streaming/shutWalls.ts). */
+export function soft<T extends THREE.Material>(m: T): T {
+  m.userData.soft = true;
+  return m;
+}
+
 /** A clump of radius 1 about the origin; `seed` picks which corners stand out. Scale and place it as the caller likes. */
 export function leafBlob(seed = 0): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 0);

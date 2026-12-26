@@ -12,7 +12,7 @@ import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 import { pavedNear } from './paved.ts';
-import { GUARD_M, raise, slabsOf, support, type Course, type End, type Slabs } from './raised.ts';
+import { GUARD_M, raise, slabsOf, standsInLane, support, type Course, type End, type Slabs } from './raised.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -251,7 +251,7 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     for (const m of out.meshes.values()) if (m.entity === id && (m.material.startsWith('road/') || m.material === 'ballast')) out.collide(id, m.material, 1);
     if (slabs && w.k === 'road') support(out, id, courseOf(net, w, piece), lo, hi, endsOf(net, w, piece), slabs, out.raised);
     else {
-      addSupports(out, id, piece, hs, lo, hi, s);
+      addSupports(out, id, piece, hs, lo, hi, s, slabs, w.id);
       addEdgeWalls(out, id, rows, segSpec, hs, prim, 'parapet', lo, hi);
     }
   } else if (prim === 'P1' && !w.tags[SUNK_TAG]) {
@@ -306,7 +306,8 @@ function addEdgeWalls(out: Out, id: string, rows: ReturnType<typeof rowsOf>, seg
   out.collide(eid, kind, 0);
 }
 
-function addSupports(out: Out, id: string, piece: Piece, hs: number[], lo: number, hi: number, s: number[]): void {
+/** What holds up a bridge for trains or for walkers. With the roads known (`slabs`), nothing of it stands in a lane, and all of it is solid. */
+function addSupports(out: Out, id: string, piece: Piece, hs: number[], lo: number, hi: number, s: number[], slabs: Slabs | null, own: number): void {
   const len = s[s.length - 1];
   const interior = Math.max(0, Math.ceil(len / PIER_SPACING_M) - 1);
   const at: number[] = [0, len];
@@ -321,14 +322,24 @@ function addSupports(out: Out, id: string, piece: Piece, hs: number[], lo: numbe
     const yaw = Math.atan2(p.d[1], p.d[0]);
     const end = k === 0 || k === at.length - 1;
     const eid = `${id}/${end ? 'abutment' : 'pier'}#${k}`;
-    const m = out.mesh(eid, end ? 'abutment' : 'pier');
     const mid = (lo + hi) / 2;
     const lat = left(p.d);
     const cx = p.p[0] + lat[0] * mid;
     const cz = p.p[1] + lat[1] * mid;
-    if (end) box(m, cx, ground, cz, 1.6, Math.max(0.5, underside), hi - lo + 0.6, yaw);
-    else {
-      for (const side of [-0.5, 0.5]) box(m, cx + lat[0] * (hi - lo) * side * 0.6, ground, cz + lat[1] * (hi - lo) * side * 0.6, PIER_W, Math.max(0.5, underside), PIER_W, yaw);
+    const high = Math.max(0.5, underside);
+    const wide = hi - lo + 0.6;
+    // an abutment is one block across the whole bridge, a pier two columns: each a wall along its middle, half as thick as it is deep
+    const blocks = end ? [{ x: cx, z: cz, deep: 1.6, wide }] : [-0.3, 0.3].map((f) => ({ x: cx + lat[0] * (hi - lo) * f, z: cz + lat[1] * (hi - lo) * f, deep: PIER_W, wide: PIER_W }));
+    const clear = blocks.filter((q) => {
+      const parts = Math.ceil(q.wide / 1.5);
+      return !slabs || Array.from({ length: parts + 1 }, (_, i) => (i / parts - 0.5) * q.wide).every((o) => !standsInLane(slabs, own, q.x + lat[0] * o, q.z + lat[1] * o, high, q.deep / 2));
+    });
+    if (!clear.length) return;
+    const m = out.mesh(eid, end ? 'abutment' : 'pier');
+    for (const q of clear) {
+      box(m, q.x, ground, q.z, q.deep, high, q.wide, yaw);
+      const w = Math.max(0.1, (q.wide - q.deep) / 2);
+      if (slabs) out.raised.walls.push(q.x - lat[0] * w, q.z - lat[1] * w, q.x + lat[0] * w, q.z + lat[1] * w, q.deep / 2, ground, ground + high, ground, ground + high);
     }
     out.entity({ id: eid, kind: end ? 'abutment' : 'pier', prim: 'P2', role: 'solid', at: [p.p[0], ground, p.p[1]] });
     out.collide(eid, end ? 'abutment' : 'pier', 0);
@@ -514,12 +525,17 @@ function buildExitSigns(out: Out, net: Net, seed: number, inCut: (x: number, z: 
       const pm = out.mesh(eid, 'sign');
       const uv = cellUV(row.cell);
       const hRef = net.h.get(f.id) ?? 0;
+      const leg = (x: number, z: number, wide: number, high: number): void => {
+        const y = out.ground.y(x, z) + hRef;
+        box(m, x, y, z, wide, high, wide, yaw);
+        out.raised.walls.push(x - p.d[0] * 0.05, z - p.d[1] * 0.05, x + p.d[0] * 0.05, z + p.d[1] * 0.05, wide / 2, y, y + high, y, y + high);
+      };
       if (gantry) {
         for (const side of [-1, 1]) {
           const o = side > 0 ? a + SHOULDER_IN_M + 0.8 : -(a + SHOULDER_OUT_M + 0.8);
           const x = p.p[0] + l[0] * o;
           const z = p.p[1] + l[1] * o;
-          box(m, x, out.ground.y(x, z) + hRef, z, 0.6, GANTRY_H_M + 1.0, 0.6, yaw);
+          leg(x, z, 0.6, GANTRY_H_M + 1.0);
         }
         const oL = a + SHOULDER_IN_M + 0.8;
         const oR = -(a + SHOULDER_OUT_M + 0.8);
@@ -533,7 +549,7 @@ function buildExitSigns(out: Out, net: Net, seed: number, inCut: (x: number, z: 
         const x = p.p[0] + l[0] * o;
         const z = p.p[1] + l[1] * o;
         const y0 = out.ground.y(x, z) + hRef;
-        box(m, x, y0, z, 0.3, 3.2, 0.3, yaw);
+        leg(x, z, 0.3, 3.2);
         panel(pm, x - p.d[0] * 0.25, y0 + 3.2 + 0.9, z - p.d[1] * 0.25, 3.6, 1.8, Math.atan2(l[1], l[0]), uv);
       }
       out.entity({ id: eid, kind: gantry ? 'gantry' : 'exit-sign', prim: 'P15', role: 'solid', row: row.id, at: [p.p[0], out.ground.y(p.p[0], p.p[1]) + hRef, p.p[1]] });

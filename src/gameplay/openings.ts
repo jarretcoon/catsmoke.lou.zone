@@ -102,6 +102,12 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
     }
   };
 
+  /** The insides with a room in that district. */
+  const within = (b: DistrictBuilder): Inside[] => {
+    const d = b.def.bounds;
+    return ids.has(b.def.id) ? [] : insides.filter((i) => i.rooms.some((s) => s.x0 < d.maxX && s.x1 > d.minX && s.z0 < d.maxZ && s.z1 > d.minZ));
+  };
+
   return {
     isOpen: (id) => open.has(id),
     room(x, y, z) {
@@ -116,9 +122,7 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
       return insides.filter((i) => i.outdoors && i.id !== id && i.rooms.some((a) => mine.some((s) => by(a, s)))).flatMap((i) => i.rooms);
     },
     *cut(b) {
-      if (ids.has(b.def.id)) return;
-      const d = b.def.bounds;
-      const here = insides.filter((i) => i.rooms.some((s) => s.x0 < d.maxX && s.x1 > d.minX && s.z0 < d.maxZ && s.z1 > d.minZ));
+      const here = within(b);
       if (!here.length) return;
       b.mount.updateMatrixWorld(true);
       const meshes: THREE.Mesh[] = [];
@@ -163,6 +167,7 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
         yield `opened ${inside.id}`;
       }
     },
+    clear: (b, walls) => cutWalls(walls, within(b).flatMap((i) => i.rooms)),
     mounted(id, b) {
       if (ids.has(id)) {
         open.add(id);

@@ -31,8 +31,10 @@ import { FarBatch, farBatches } from './farBatch.ts';
 import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { raisedRoads } from '../world/raisedRoads.ts';
+import type { Raised } from '../world/raisedRoads.ts';
 import { readWalls } from './coverWalls.ts';
 import { drawnWalls } from './drawnWalls.ts';
+import { ShutWalls } from './shutWalls.ts';
 import { districtParts } from './partCull.ts';
 import { coverGlow } from '../world/drawOrder.ts';
 import { cheapDraws } from './cheapDraws.ts';
@@ -68,6 +70,8 @@ export interface HostOptions {
 export interface DistrictOpenings {
   /** Called when a district's build is over, before anything of it is batched, uploaded or shown: one yield a step. */
   cut(b: DistrictBuilder): Generator<unknown, void, void>;
+  /** What is left of upright walls (`Raised.walls`) of that district outside every room: also where a room only takes the solid things out and leaves what is drawn. */
+  clear(b: DistrictBuilder, walls: readonly number[]): readonly number[];
   /** A district is in the world, or is leaving it. */
   mounted(id: string, b: DistrictBuilder): void;
   unmounted(id: string, b: DistrictBuilder): void;
@@ -201,6 +205,9 @@ interface Prep {
   cutting?: Generator<unknown, void, void>;
   /** Where its walls are drawn (drawnWalls.ts), read before anything is welded. */
   reading?: Generator<void, void, void>;
+  /** Which of them nothing makes solid (shutWalls.ts). */
+  shut?: ShutWalls;
+  shutting?: Generator<void, Raised | null, void>;
   /** Its large walls (coverWalls.ts), read then too. */
   covering?: Generator<void, void, void>;
   welding?: Generator<void, void, void>;
@@ -489,8 +496,13 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       if (p.phase === 'walls') {
         // (before the question for the renderer: what stands round the place he starts in is built before there is one)
         if (o.batchFar) {
-          p.reading ??= drawnWalls.read(b, b.mount);
+          p.shut ??= new ShutWalls(b.def.bounds);
+          p.reading ??= drawnWalls.read(b, b.mount, p.shut.take);
           if (!p.reading.next().done) return false;
+          p.shutting ??= p.shut.shut(b.colliders, b.raised);
+          const more = p.shutting.next();
+          if (!more.done) return false;
+          if (more.value) b.raised.push({ floors: [], walls: o.openings?.()?.clear(b, more.value.walls) ?? more.value.walls });
           p.covering ??= readWalls(b.mount);
           if (!p.covering.next().done) return false;
           cheapDraws(b.mount, (m) => b.res.shared(m));
