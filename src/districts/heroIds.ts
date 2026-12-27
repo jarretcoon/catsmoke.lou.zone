@@ -239,4 +239,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27925846', 'way/565876959', 'way/948550322',
   // the Westgate: its podium, its tower, the roof over its drive and the Paradise Event Center (heroWestgate)
   'way/134691921', 'way/85402000', 'way/1183910831', 'way/134687304', 'way/134687305',
+  // the Trump International and the roof over its drive (heroTrumpPlan)
+  'way/111380666', 'way/1582509674',
+  // the Rio: its casino, both towers, the roof over its drive (heroRioPlan)
+  'way/116876230', 'way/27998223', 'way/134938481', 'way/134938477', 'way/134938479', 'way/27998220', 'way/133755305',
+  // Allure on Sahara Avenue, and the low house with its lobby (heroAllurePlan)
+  'way/134935559', 'way/977762386',
 ]);

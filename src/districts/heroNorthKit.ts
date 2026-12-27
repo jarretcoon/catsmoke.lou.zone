@@ -47,8 +47,8 @@ export function belt(f: Faces, ring: readonly P2[], y0: number, y1: number, d: n
   f.shelf(shut(inner), shut(loop), y1, true, c);
 }
 
-/** Desert gravel over a ring of the map, on the block's concrete and under its roads (plazaFloor's height). */
-export function gravel(b: DistrictBuilder, ring: readonly P[], o: { readonly x: number; readonly z: number }): void {
+/** Desert gravel over a ring of the map, or over several in one drawing, on the block's concrete and under its roads (plazaFloor's height). */
+export function gravel(b: DistrictBuilder, ring: readonly P[] | readonly (readonly P[])[], o: { readonly x: number; readonly z: number }): void {
   const map = picture(b, 256, 256, (g) => {
     g.fillStyle = '#b59a86';
     g.fillRect(0, 0, 256, 256);
@@ -60,7 +60,8 @@ export function gravel(b: DistrictBuilder, ring: readonly P[], o: { readonly x: 
       g.fillRect(x, y, w, w * (0.6 + r() * 0.5));
     }
   }, true);
-  const g = b.res.geometry(new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z)))).rotateX(-Math.PI / 2));
+  const rings = (typeof ring[0][0] === 'number' ? [ring] : ring) as readonly (readonly P[])[];
+  const g = b.res.geometry(new THREE.ShapeGeometry(rings.map((r) => new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z))))).rotateX(-Math.PI / 2));
   const [at, uv] = [g.attributes.position, g.attributes.uv];
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / 2.6, at.getZ(i) / 2.6);
   const floor = mesh(b, g, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.95, ...SITE_PAVING })));
