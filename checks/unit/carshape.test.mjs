@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { BODIES, carShape, lampSpots } from '../../src/world/carShape.ts';
+import { BODIES, CAB_BODY, COUPE_BODY, CROSSOVER_BODY, CRUISER_BODY, cabinBack, carShape, driveParts, faceSpots, flankPatch, lampSpots, roofOver, screenAt } from '../../src/world/carShape.ts';
 import { placeLamp, poseMatrix } from '../../src/world/lifeMath.ts';
 
 const box = (g) => { g.computeBoundingBox(); return g.boundingBox; };
@@ -127,3 +127,49 @@ for (const [look, spec] of BODIES.entries()) {
     assert.ok(within(own, turned), `brake lamp at ${JSON.stringify(turned)} outside ${JSON.stringify(own)}`);
   });
 }
+
+// the car Lou takes is cut from the same body: nothing may lie across the cabin he sits in, and the outside stays the street car's
+for (const spec of [...BODIES, CAB_BODY, CRUISER_BODY, COUPE_BODY, CROSSOVER_BODY]) {
+  test(`${spec.name}, cut open: a roof over the driver and nothing between it and the floor`, () => {
+    const cut = driveParts(spec, { open: true }, false);
+    const mesh = new THREE.Group();
+    for (const g of [...cut.paint, ...cut.dark, ...cut.glass]) mesh.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+    mesh.updateMatrixWorld(true);
+    const from = Math.max(cabinBack(spec) + spec.rear + 0.2, spec.cab.ft[0] - 0.9), to = spec.cab.ft[0];
+    for (const z of [from, (from + to) / 2, to]) for (const x of [-0.42, 0, 0.42]) {
+      const hits = new THREE.Raycaster(new THREE.Vector3(x, spec.sill + 0.12, z), new THREE.Vector3(0, 1, 0)).intersectObject(mesh, true).map((h) => h.point.y);
+      assert.ok(hits.length, `no roof over ${x} ${z.toFixed(2)}`);
+      assert.ok(Math.min(...hits) > roofOver(spec, z) - 0.09, `something at ${Math.min(...hits).toFixed(2)} m over the seats at ${x} ${z.toFixed(2)}`);
+      const down = new THREE.Raycaster(new THREE.Vector3(x, spec.sill + 0.12, z), new THREE.Vector3(0, -1, 0)).intersectObject(mesh, true);
+      assert.ok(down.length, `no floor under ${x} ${z.toFixed(2)}`);
+    }
+  });
+
+  test(`${spec.name}, taken: its wheels are left out for ones that turn, its lamps lie on its face, and the screen leans back`, () => {
+    const still = driveParts(spec, {}, true), turning = driveParts(spec, {}, false);
+    assert.ok(still.pieces.length > turning.pieces.length + 40, 'four wheels fewer');
+    for (const { g } of turning.pieces) assert.ok(box(g).min.y > 0.05, 'nothing of a wheel left on the road');
+    assert.equal(still.dark.length, 0, 'a closed car has no cabin');
+    const paint = new THREE.Box3();
+    for (const g of still.paint) paint.union(box(g));
+    const [nose, tail] = [faceSpots(spec, 1), faceSpots(spec, -1)];
+    assert.ok(nose.z > paint.max.z && nose.z < paint.max.z + 0.03, `head lamp ${(nose.z - paint.max.z).toFixed(3)} m off the nose`);
+    assert.ok(tail.z < paint.min.z && tail.z > paint.min.z - 0.03, `tail lamp ${(paint.min.z - tail.z).toFixed(3)} m off the tail`);
+    const mid = (spec.cab.fb[1] + spec.cab.ft[1]) / 2;
+    assert.ok(screenAt(spec, mid, 1) < spec.cab.fb[0] && screenAt(spec, mid, 1) > spec.cab.ft[0]);
+  });
+}
+
+test('a two-tone body: the doors and the roof in the second colour, and lettering that lies on the doors', () => {
+  const cut = driveParts(CRUISER_BODY, { twoTone: true }, true);
+  assert.ok(cut.second.length === 3, `${cut.second.length} parts in the second colour`);
+  const both = new THREE.Group();
+  for (const g of [...cut.second, ...cut.paint]) both.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  both.updateMatrixWorld(true);
+  const patch = flankPatch(CRUISER_BODY, 1, -0.98, 0.98, 0.75, 1.0, 0.01, 16, 3).attributes.position;
+  for (let i = 0; i < patch.count; i++) {
+    const [x, y, z] = [patch.getX(i), patch.getY(i), patch.getZ(i)];
+    const hit = new THREE.Raycaster(new THREE.Vector3(3, y, z), new THREE.Vector3(-1, 0, 0)).intersectObject(both, true)[0];
+    assert.ok(hit && x > hit.point.x && x < hit.point.x + 0.035, `at ${y.toFixed(2)} ${z.toFixed(2)} the lettering is ${(x - (hit?.point.x ?? 0)).toFixed(3)} m off the paint`);
+  }
+});
