@@ -43,7 +43,7 @@ test('A2 nothing that stands in its yard or its lots is in a street', () => {
   for (const l of lots) for (const [x, z] of l.polys[0].o) assert.ok(!street(x, z, 0.5), `${l.id} reaches a street at ${x}, ${z}`);
 });
 
-const built = await solidsOf(['heroArea15', 'insideArea15'], '?district=strip&map=real', ['shopCatalogs.ts', 'world/builder.ts']);
+const built = await solidsOf(['heroAreaFifteen', 'insideArea15'], '?district=strip&map=real', ['shopCatalogs.ts', 'world/builder.ts']);
 const cat = built.game.viewer.cat;
 const hero = built.builders.get('hero-area15');
 const room = built.builders.get('inside-area15');

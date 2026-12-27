@@ -1,5 +1,5 @@
 // AREA15, west of Interstate 15 on Rancho Drive: where its front, its doors and the rooms behind them are, in world metres. The house stands five degrees
-// askew, its front to the south, over the car park. Read by the outside (heroArea15.district.ts), the inside (world/area15Interior.ts), the row in
+// askew, its front to the south, over the car park. Read by the outside (heroAreaFifteen.district.ts), the inside (world/area15Interior.ts), the row in
 // gameplay/insides.ts and the tests. No imports: the page's first load may read it.
 
 export type Pt = readonly [x: number, z: number];

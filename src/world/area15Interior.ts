@@ -101,7 +101,7 @@ export function buildArea15Shells(b: WorldBuilder): void {
   floorRect(k, concrete(), SPINE.x0, SPINE.x1, SPINE.z0, SPINE.z1, 0.028, 6);
   // Maybe Mart: its front wall is the Spine's
   walls(b, MART, mat(0xdff0ea, 0.8), ['south'], [{ side: 'north', at: FREEZER.x, half: FREEZER.half, h: FREEZER.h }]);
-  lid(b, MART, mat(0xe8efec, 0.9));
+  lid(b, MART, mat(0xe8efec, 0.9, 0, { emissive: 0xd8e6e4, emissiveIntensity: 0.34 })); // (white tiles: only the floor's light would reach them)
   floorRect(k, tiles(), MART.x0, MART.x1, MART.z0, MART.z1, 0.028, 4, 0xc4ccc8);
   // (seen from in here the Spine's wall is the grocery's)
   for (const [a, e, y] of [[MART.x0 + 0.4, TO_MART.x - TO_MART.half, 0], [TO_MART.x + TO_MART.half, MART.x1 - 0.4, 0], [TO_MART.x - TO_MART.half, TO_MART.x + TO_MART.half, TO_MART.h]]) k.box(vcMat(0.8), 0xdff0ea, (a + e) / 2, (y + MART.h) / 2, MART.z1 - 0.03, e - a, MART.h - y, 0.06);

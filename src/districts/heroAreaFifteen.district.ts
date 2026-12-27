@@ -1,4 +1,4 @@
-// AREA15 (`?district=heroArea15`), the warehouse of odd things west of Interstate 15: one long slate-dark box with a small lamp over every panel, its name at
+// AREA15 (`?district=heroAreaFifteen`), the warehouse of odd things west of Interstate 15: one long slate-dark box with a small lamp over every panel, its name at
 // one end and its place on the globe at the other, and in the middle a white portal with a bent strip of red light on it. Before it, across the drive, the
 // walled yard of art. (The pieces in the yard are this game's own: the real ones belong to the people who made them.) The doors open on the Spine
 // (insideArea15.district.ts).

@@ -1,7 +1,7 @@
 import type { AbcItem } from '../abcShop';
 import { CATALOGS } from '../shopCatalogs';
 
-/* The menus of AREA15 (heroArea15.district.ts, area15Interior.ts). The grocery is this game's own, and so is everything on its shelves. */
+/* The menus of AREA15 (heroAreaFifteen.district.ts, area15Interior.ts). The grocery is this game's own, and so is everything on its shelves. */
 
 const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
 const drink = (id: string, name: string, desc: string, price: number, buzz: number, extra: AbcItem['fx'] = {}, tag?: string) => item(id, 'Drinks', name, desc, price, { buzz, ...extra }, tag);
