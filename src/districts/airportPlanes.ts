@@ -6,7 +6,7 @@ import { airlinerGeometry, airlinerMaterial } from './airliner.ts';
 import { parkLiners } from './airportParked.ts';
 import type { Airliner, AirportData, Pt } from './airportPlan.ts';
 
-export const parkAirliners = (b: DistrictBuilder, list: readonly Airliner[], origin: Pt): void => parkLiners(b, origin, list.map((p) => ({ x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz), scale: 1, paint: p.paint })));
+export const parkAirliners = (b: DistrictBuilder, list: readonly Airliner[], origin: Pt): Generator<string, void, void> => parkLiners(b, origin, list.map((p) => ({ x: p.x, z: p.z, yaw: Math.atan2(p.dx, p.dz), scale: 1, paint: p.paint })));
 
 const LOOP_S = 100;
 /** One lands from the east on 26 and one leaves to the east from 08, over and over by the game's clock. */

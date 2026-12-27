@@ -226,7 +226,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     }
     yield 'planting';
   }
-  plantTrees(b, trees);
+  yield* plantTrees(b, trees);
   yield 'planting';
 
   const lamps = lotLampsIn(box, { x: ox, z: oz }, d.areas, (a) => d.ids.has(a.id)).flatMap((l) => {

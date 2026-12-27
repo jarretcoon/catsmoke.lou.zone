@@ -48,20 +48,22 @@ function stream(seed: number): () => number {
 }
 
 /** Plants the street trees: palms from the Strip's palm builder, shade trees as above; each is solid (trunk width). */
-export function plantStreetTrees(b: DistrictBuilder, trees: readonly PlantedTree[]): void {
+export function* plantStreetTrees(b: DistrictBuilder, trees: readonly PlantedTree[]): Generator<string, void, void> {
   if (!trees.length) return;
   const mg = new Merger();
   const trunk = b.res.material(new THREE.MeshStandardMaterial({ color: 0x5a4331, roughness: 1 }));
   const leaf = GREENS.map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 1 })));
   // the Boulevard's Washingtonia fans (s1FanPalm.ts): ring-scarred grey trunk, straw skirt, a crown of 34 green fronds
   const fans = fanPalmMats(b);
+  let up = 0;
   for (const t of trees) {
+    if (++up % 6 === 0) yield 'trees';
     if (t.palm && t.canary) canaryInto(mg, t);
     else if (t.palm) fanPalmInto(mg, fans, t.x, t.z, t.h + 2, t.seed, 0.2);
     else shadeInto(mg, trunk, leaf, t);
     b.collider(t.x - 0.3, t.x + 0.3, t.z - 0.3, t.z + 0.3, 0, t.h, true);
   }
-  adopt(b, mg.flush(b));
+  adopt(b, yield* mg.flushing(b));
 }
 
 function shadeInto(mg: Merger, trunk: THREE.Material, leaf: THREE.Material[], t: Tree): void {

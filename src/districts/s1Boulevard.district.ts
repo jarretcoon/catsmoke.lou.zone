@@ -265,14 +265,16 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
+    let up = 0;
     for (const p of palms) {
+      if (++up % 6 === 0) yield 'palms';
       if (p.seed % 10 < 6) fanPalmInto(mg, fans, p.x, p.z, p.h + 2, p.seed, 0.2);
       else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
     // strips of turf between the palms of a row, on the crushed rock
     layTurf(b, mg, medianLawns(palms), MEDIAN_TOP, (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach));
-    adopt(b, mg.flush(b));
+    adopt(b, yield* mg.flushing(b));
   }
   yield 'palms';
 
@@ -309,7 +311,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
   const trees = treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45));
-  plantTrees(b, trees);
+  yield* plantTrees(b, trees);
   yield 'trees';
 
   // the RTC bus stops (shelter, bench and bin where OpenStreetMap says so) and the golf flags on the greens

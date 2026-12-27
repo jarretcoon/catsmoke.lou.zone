@@ -249,7 +249,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   // OpenStreetMap has no tree nodes in Town Square: palms and shade trees along the shopping streets by rule (s2Frontage.ts), and the iron lanterns
   const trees = streetTrees(t, { x: cx, z: cz }, data.areas, data.roads, signFronts(allSigns));
   yield 'street trees placed';
-  plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })].filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.75)));
+  yield* plantStreetTrees(b, [...trees, ...monumentPalms(monuments, { x: cx, z: cz })].filter((p) => !road.blocks(p.x + cx, p.z + cz) && !road.paved(p.x + cx, p.z + cz, 0.75)));
   yield 'trees';
   // a post that would stand on the asphalt goes to the nearest sidewalk instead (left out, whole streets had none and were black at night)
   const offRoad = (x: number, z: number, r: number): boolean => !road.blocks(x + cx, z + cz, r) && !road.paved(x + cx, z + cz, r);
@@ -258,7 +258,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     return spot ? [{ ...p, x: spot[0], z: spot[1] }] : [];
   });
   yield 'lanterns placed';
-  plantLanterns(b, lanterns);
+  yield* plantLanterns(b, lanterns);
   yield 'lanterns built';
   // and what they light: the globe hangs 1.4 m out over the kerb
   plantLightPools(b, lanterns.map((l) => [l.x + Math.cos(l.yaw) * 1.2, 0, l.z + Math.sin(l.yaw) * 1.2] as const), { radius: 9.5, glow: 0.34, lift: 0.17, color: 0xffd9a8, stops: [[0, 255], [0.25, 190], [0.6, 80], [1, 0]] });

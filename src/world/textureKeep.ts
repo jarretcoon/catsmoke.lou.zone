@@ -138,6 +138,9 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
   return tex;
 }
 
+/** Whether a texture's picture is painted once and then only looked at (the owner opted it in). */
+export const paintedOnce = (t: THREE.Texture): boolean => bySource.has(t.source);
+
 /** The size of a texture's picture (and its `data`, if it is made of plain numbers) without asking for the picture itself: one that was let go stays let go. */
 export function pictureOf(t: THREE.Texture): { width?: number; height?: number; data?: unknown } | null {
   const g = bySource.get(t.source);
