@@ -2,7 +2,8 @@
 // an arc that starts and ends on the two straights, so the line has no kink and never swings past them. Geometry, paint, curbs and traffic
 // lanes all come from this one line. Pure functions, no state.
 import { CLIP_EPS, SIDEWALK_M } from './consts.ts';
-import { clipPolyline, dir, dist, type Piece } from './geom.ts';
+import { clipPolyline, dir, dist, type Cuts, type Piece } from './geom.ts';
+import type { Split } from './splits.ts';
 import type { ChunkWay, Rect, XZ } from './types.ts';
 
 /** The most the rounded line may leave a mapped node, metres. */
@@ -15,6 +16,8 @@ const GENTLEST_DEG = 3;
 /** A road that carries on into a wider one spreads to meet it over this far, by at most this much each side. */
 export const FLARE_M = 30;
 export const FLARE_MAX_M = 5.5;
+/** A drive does it over a car's length or two: what stands beside it (a hotel's columns, a hedge) was set out by the width it has. */
+export const DRIVE_FLARE_M = 9;
 const FLARE_STEP_M = 5;
 /** Points of the drawn line stand at least this far apart: any closer and an edge 10 m out from it folds back on itself. */
 const MIN_STEP_M = 0.5;
@@ -37,6 +40,11 @@ export interface Ends {
   half: number;
   beforeHalf?: number;
   afterHalf?: number;
+  /** Metres it takes to spread (FLARE_M when not given). */
+  over?: number;
+  /** The way the road runs just there, half way between the two (geom.ts Cuts). */
+  into?: XZ;
+  outOf?: XZ;
 }
 
 const turnDeg = (u: XZ, v: XZ): number => (Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) * 180) / Math.PI;
@@ -135,7 +143,7 @@ function flared(curve: Curve, ends: Ends): Curve {
   const s = [0];
   for (let i = 1; i < curve.pts.length; i++) s.push(s[i - 1] + dist(curve.pts[i - 1], curve.pts[i]));
   const len = s[s.length - 1];
-  const over = Math.min(FLARE_M, len * 0.6);
+  const over = Math.min(ends.over ?? FLARE_M, len * 0.6);
   const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const wideAt = (at: number): number => Math.max(start * ease(1 - at / over), end * ease(1 - (len - at) / over));
   const out: Curve = { pts: [], t: [], wide: [] };
@@ -156,8 +164,8 @@ function flared(curve: Curve, ends: Ends): Curve {
   return out;
 }
 
-/** For each road way's two ends, the point the road goes on to there, when another way carries it straight enough. Ways meeting at one node are paired off straightest first, so both sides of a join agree. */
-export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number): Map<number, Ends> {
+/** For each road way's two ends, the point the road goes on to there, when another way carries it straight enough. Ways meeting at one node are paired off straightest first (a street with a street before either with a drive), so both sides of a join agree. */
+export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number, splits: readonly Split[] = []): Map<number, Ends> {
   interface End {
     way: ChunkWay;
     last: boolean;
@@ -177,10 +185,30 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number): Ma
     }
   }
   const found = new Map<number, Ends>();
+  const endsOf = (w: ChunkWay): Ends => found.get(w.id) ?? found.set(w.id, { half: halfOf(w) }).get(w.id)!;
+  // where a street splits, its halves start beside its middle: both are cut square to it, and it spreads to their outer curbs
+  const split = new Set<string>();
+  if (splits.length) {
+    const byId = new Map(ways.map((w) => [w.id, w]));
+    for (const s of splits) {
+      const road = endsOf(byId.get(s.road)!);
+      if (s.roadLast) road.afterHalf = s.out;
+      else road.beforeHalf = s.out;
+      split.add(`${s.road}/${s.roadLast}`);
+      for (const h of s.halves) {
+        const half = endsOf(byId.get(h.way)!);
+        // (a half that comes in runs the other way)
+        if (h.last) half.outOf = [-s.along[0], -s.along[1]];
+        else half.into = s.along;
+        split.add(`${h.way}/${h.last}`);
+      }
+    }
+  }
   const link = (w: ChunkWay): boolean => w.cls.endsWith('_link');
-  for (const at of ends.values()) {
+  for (const all of ends.values()) {
+    const at = split.size ? all.filter((e) => !split.has(`${e.way.id}/${e.last}`)) : all;
     if (at.length < 2) continue;
-    const pairs: { a: End; b: End; off: number }[] = [];
+    const pairs: { a: End; b: End; off: number; unlike: number }[] = [];
     for (let i = 0; i < at.length; i++)
       for (let j = i + 1; j < at.length; j++) {
         const a = at[i];
@@ -188,17 +216,18 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number): Ma
         if (a.way === b.way || link(a.way) !== link(b.way)) continue;
         // to a hundredth of a degree, so the last bits of a coordinate never decide which pair is the straighter
         const off = Math.round((180 - turnDeg(a.out, b.out)) * 100) / 100;
-        if (off <= CARRIES_ON_DEG) pairs.push({ a, b, off });
+        if (off <= CARRIES_ON_DEG) pairs.push({ a, b, off, unlike: Number((a.way.cls === 'service') !== (b.way.cls === 'service')) });
       }
-    pairs.sort((p, q) => p.off - q.off || p.a.way.id - q.a.way.id || p.b.way.id - q.b.way.id);
+    pairs.sort((p, q) => p.unlike - q.unlike || p.off - q.off || p.a.way.id - q.a.way.id || p.b.way.id - q.b.way.id);
     const used = new Set<End>();
     for (const { a, b } of pairs) {
       if (used.has(a) || used.has(b)) continue;
       used.add(a).add(b);
       for (const [me, other] of [[a, b], [b, a]]) {
-        const e = found.get(me.way.id) ?? found.set(me.way.id, { half: halfOf(me.way) }).get(me.way.id)!;
-        if (me.last) [e.after, e.afterHalf] = [other.next, halfOf(other.way)];
-        else [e.before, e.beforeHalf] = [other.next, halfOf(other.way)];
+        const e = endsOf(me.way);
+        const on = dir(me.out, other.out); // from this road into the other
+        if (me.last) [e.after, e.afterHalf, e.outOf] = [other.next, halfOf(other.way), on];
+        else [e.before, e.beforeHalf, e.into] = [other.next, halfOf(other.way), [-on[0], -on[1]]];
       }
     }
   }
@@ -206,7 +235,7 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number): Ma
 }
 
 /** A piece of a rounded line: `clipPolyline`'s, with `t` and `first` counted in the way's own nodes, and the edges' spread at each point. */
-export interface CurvePiece extends Piece {
+export interface CurvePiece extends Piece, Cuts {
   wide: number[];
   /** The whole node index at or before the start of the mapped line's own piece: names count from it. */
   from: number;

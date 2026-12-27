@@ -28,7 +28,8 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
 import type { LifePaths as LifeWays } from '../world/districtLife.ts';
-import { laneMap, trafficSteps } from '../world/realTraffic.ts';
+import { laneMap } from '../world/laneMap.ts';
+import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
@@ -189,7 +190,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     onRoad = onRoadSurface(roads);
     yield 'colliders';
     // people on its sidewalks (world/districtLife.ts), cars in its lanes (world/realTraffic.ts)
-    const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
+    const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads, life), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
     yield 'life';
     const over = crossingWalks(generated, near, cut, cx, cz, (x, z) => R.y(x, z) + CURB_H);
     const past = yield* steerSteps([...life.walkways, ...over], standingIn(...cut), life.lanes);

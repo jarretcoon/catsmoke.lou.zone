@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { pathsOf } from '../../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
-import { signalPhases } from '../../../src/world/roadgen/signals.ts';
+import { laneMap } from '../../../src/world/laneMap.ts';
 import { tileGraph } from '../../../src/streaming/laneGraph.ts';
 import { buildDistrict } from '../../../src/world/roadGen.ts';
 import * as R from '../../../src/world/realScale.ts';
@@ -50,10 +50,8 @@ export function airportTiles() {
 }
 export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });
-  const ways = t.chunks.flatMap((c) => c.ways);
-  const nodes = t.chunks.flatMap((c) => c.nodes);
   const driven = [...paths.lanes, ...paths.gaps].filter((l) => !t.closed || !onClosed(l.id, t.closed));
-  return tileGraph({ id: t.id, lanes: t.past ? drivenPart(driven, PORTALS) : driven, ways, nodes, box: t.box, signals: signalPhases(ways, nodes), ...(t.past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) });
+  return tileGraph({ id: t.id, lanes: t.past ? drivenPart(driven, PORTALS) : driven, ...laneMap(t.chunks, paths), box: t.box, ...(t.past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) });
 }
 
 const solids = [

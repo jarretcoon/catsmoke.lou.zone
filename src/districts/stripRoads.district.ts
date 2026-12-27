@@ -18,7 +18,8 @@ import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, signMeshes } from '../world/bu
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
-import { laneMap, trafficSteps } from '../world/realTraffic.ts';
+import { laneMap } from '../world/laneMap.ts';
+import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { atResortFronts, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
@@ -259,7 +260,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const driven = [...life.lanes, ...life.gaps].filter((l) => !onClosed(l.id, closed));
-  const traffic = yield* trafficSteps({ id: tile.id, lanes: past ? past.driven(driven) : driven, ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1], ...(past ? { exit: past.exit } : {}) });
+  const traffic = yield* trafficSteps({ id: tile.id, lanes: past ? past.driven(driven) : driven, ...laneMap(near, life), box: [tile.x0, tile.z0, tile.x1, tile.z1], ...(past ? { exit: past.exit } : {}) });
   // and the people on the LINQ Promenade and on BLVD's roof
   const rounds = [...PROMENADE_ROUNDS.map((r) => ({ ...r, y: 0 })), ...ROOF_ROUNDS.map((points) => ({ points, width: 1.1, y: DECK, density: 17 }))]
     .map((r, i) => ({ ...r, id: `${tile.id}/round#${i}`, kind: 'plaza' as const, points: [...r.points], flow: 0 as const }))

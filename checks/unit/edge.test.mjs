@@ -14,7 +14,7 @@ import { solidsOf } from './lib/districts-headless.mjs';
 import { inRing } from '../../src/world/buildingGen.ts';
 import { pavedLines, streetLines } from '../../src/world/roadgen/build.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
-import { signalPhases } from '../../src/world/roadgen/signals.ts';
+import { laneMap } from '../../src/world/laneMap.ts';
 
 const FILE = JSON.parse(fs.readFileSync('data/street/edge.json', 'utf8'));
 const ROADS = JSON.parse(fs.readFileSync('data/street/edge-roads.json', 'utf8'));
@@ -185,10 +185,8 @@ test('nobody drives into a closure or a wall: the lanes traffic uses keep clear 
   const net = createLaneNet();
   const graph = (t, chunks, past, shut = CLOSED) => {
     const paths = pathsOf({ sets: [{ id: 'south', chunks }], cut: boxOf(t), ground: { y: () => 0 } });
-    const ways = chunks.flatMap((c) => c.ways);
-    const nodes = chunks.flatMap((c) => c.nodes);
     const lanes = [...paths.lanes, ...paths.gaps].filter((l) => !onClosed(l.id, shut));
-    net.add(tileGraph({ id: t.id, lanes: past ? drivenPart(lanes, PORTALS) : lanes, ways, nodes, box: boxOf(t), signals: signalPhases(ways, nodes), ...(past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) }));
+    net.add(tileGraph({ id: t.id, lanes: past ? drivenPart(lanes, PORTALS) : lanes, ...laneMap(chunks, paths), box: boxOf(t), ...(past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) }));
   };
   // the map's tiles that a closure or a square past the border touches
   const beside = (t) => EDGE_TILES.some((e) => e.x0 <= t.x1 && e.x1 >= t.x0 && e.z0 <= t.z1 && e.z1 >= t.z0) || CITY.stops.some((s) => s.x > t.x0 - 30 && s.x < t.x1 + 30 && s.z > t.z0 - 30 && s.z < t.z1 + 30);

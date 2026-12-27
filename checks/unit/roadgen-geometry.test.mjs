@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { C, SIGN_PLACEMENT_IDS, SIGN_ROWS, bendDeg, buildNet, cellRect, cellUV, lanesOf, miter, primOf, rowsOf, specsOf, straightRoad } from '../../src/world/roadGen.ts';
+import { splitsApart } from '../../src/world/roadgen/splits.ts';
 import { FLAT, ROOT, budgetOf, buildDistrict, crossings, fixtureChunks, fixtureDistrict, heightAt, sha, synth, vertices, way } from './lib/roadgen-lib.mjs';
 
 const FT = 0.3048;
@@ -250,13 +251,16 @@ test('C4 clearances and grades: 16.5 ft under every deck, ramps at most 6 percen
   }
   assert.ok(segments > 1000);
   // A ramp joins its road with a continuous centre line: at every node two ways share, x, z and height agree.
+  // (but for a street's two one-way halves, which start beside its middle: checks/unit/roadsplits.test.mjs)
+  const halves = new Set(splitsApart(fixtureChunks().flatMap((c) => c.ways)).splits.flatMap((s) => s.halves.map((h) => `${h.way}/${h.last}`)));
   const at = new Map();
   for (const w of fixtureChunks().flatMap((c) => c.ways)) {
     const e = fixture.entities.find((x) => x.id === `way/${w.id}`);
     // the drawn line has more points than the way has nodes where a bend is rounded: take the one at the node
     const nearest = (i) => e.centre.reduce((best, q) => (Math.hypot(q[0] - w.pts[i][0], q[2] - w.pts[i][1]) < Math.hypot(best[0] - w.pts[i][0], best[2] - w.pts[i][1]) ? q : best));
     const shared = (i) => Math.hypot(nearest(i)[0] - w.pts[i][0], nearest(i)[2] - w.pts[i][1]) < 1.01;
-    w.nodes.forEach((n, i) => shared(i) && (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: nearest(i), deck: e.deck }));
+    const half = (i) => (i === 0 && halves.has(`${w.id}/false`)) || (i === w.nodes.length - 1 && halves.has(`${w.id}/true`));
+    w.nodes.forEach((n, i) => shared(i) && !half(i) && (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: nearest(i), deck: e.deck }));
   }
   let joins = 0;
   for (const [n, list] of at) {
@@ -477,10 +481,11 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
 // Vertices per kilometre of centre line, by primitive: what the fixture costs today, plus 3 percent. A primitive that grows past
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
 // P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts).
+// P3, P9 and P12 raised 12-27: a road that climbs or bends into a wider one spreads to meet it, a row of points every 5 m (curve.ts).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2280, P13: 379, P14: 4630, P2: 3780, P20: 7827, P3: 4330, P4: 960, P5: 1470, P6: 893, P7: 3910, P9: 2700 };
+const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 3780, P20: 7827, P3: 6100, P4: 960, P5: 1470, P6: 893, P7: 3910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
-const CEILING_TOTAL_VERTS = 136000;
+const CEILING_TOTAL_VERTS = 141000;
 
 test('C10 budgets: vertices per kilometre of every primitive, and per pole, stay under their ceilings', () => {
   const d = fixtureDistrict();

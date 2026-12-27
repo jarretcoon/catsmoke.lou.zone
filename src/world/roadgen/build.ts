@@ -3,12 +3,13 @@
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
 import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
-import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
+import { DRIVE_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
+import { splitsApart } from './splits.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 import { pavedNear } from './paved.ts';
@@ -32,7 +33,10 @@ export function netOf(sets: BuildInput['sets']): Net {
   const had = only && nets.find((n) => n.chunks === only);
   if (had) return had.net;
   const { ways, feats } = gather(sets);
-  const net = buildNet(ways, feats);
+  const apart = splitsApart(ways);
+  const net = buildNet(apart.ways, feats);
+  net.splits = apart.splits;
+  net.mapped = ways;
   if (only) nets.unshift({ chunks: only, net });
   nets.length = Math.min(nets.length, 4);
   return net;
@@ -67,22 +71,38 @@ const cmpStr = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 const halfWidth = (net: Net) => (w: ChunkWay): number => (specsOf(w, primOf(w, net), net)[0]?.width ?? 0) / 2;
 
+const endsMade = new WeakMap<Net, Map<number, Ends>>();
+/** What each road goes on to at its two ends, and the line it is cut along there. */
+export function goesOnTo(net: Net): Map<number, Ends> {
+  let e = endsMade.get(net);
+  if (!e) endsMade.set(net, (e = carriedOn(net.ways, halfWidth(net), net.splits)));
+  return e;
+}
+
 /**
- * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail,
- * freeways, service drives (parking lots) and anything that climbs or dips stay as mapped: freeway curves are drawn finely already
- * and grades are worked from them; a parking aisle's corner is not worth its triangles.
+ * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail
+ * and freeways stay as mapped: freeway curves are drawn finely already.
  */
 export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
   const halfOf = halfWidth(net);
-  const carried = carriedOn(net.ways, halfOf);
-  return (w, rect) => {
-    if (w.k !== 'road' || /^(motorway|trunk|service)/.test(w.cls) || isUnderground(w) || heightsOf(net, w).some((h) => Math.abs(h) > 0.05)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
+  const carried = goesOnTo(net);
+  const drawn = (w: ChunkWay, rect: Rect | undefined): CurvePiece[] => {
+    if (w.k !== 'road' || /^(motorway|trunk)/.test(w.cls) || isUnderground(w)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
     const ends: Ends = carried.get(w.id) ?? { half: halfOf(w) };
     // a bend is rounded where this road has the node to itself, or shares it only with the one way that carries it on; a signal, stop or
     // crossing holds its node, because what stands there is placed from the map's own point
     const n = w.pts.length;
-    const held = (i: number): boolean => !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1);
-    return clipCurve(rounded(w.pts, ends, held), rect, w.pts);
+    // (one that climbs is not rounded, for its grade is worked from the mapped points, and a parking aisle's corner is not worth its triangles, but they spread like the others)
+    const mapped = w.cls === 'service' || heightsOf(net, w).some((h) => Math.abs(h) > 0.05);
+    const held = (i: number): boolean => mapped || !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1);
+    return clipCurve(rounded(w.pts, w.cls === 'service' ? { ...ends, over: DRIVE_FLARE_M } : ends, held), rect, w.pts);
+  };
+  return (w, rect) => {
+    const pieces = drawn(w, rect);
+    const ends = carried.get(w.id);
+    if (!ends) return pieces;
+    // the way's own two ends are cut along one line with what they meet there
+    return pieces.map((p) => ({ ...p, into: p.t[0] < 1e-6 ? ends.into : undefined, outOf: p.t[p.t.length - 1] > w.pts.length - 1 - 1e-6 ? ends.outOf : undefined }));
   };
 }
 
@@ -231,7 +251,7 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
   const hsAll = heightsOf(net, w);
   const hs = piece.t.map((t) => atT(hsAll, t));
   const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
-  const rows = rowsOf(piece.pts);
+  const rows = rowsOf(piece.pts, undefined, piece);
   for (const seg of rows) for (const r of seg) r.wide = atT(piece.wide, r.t);
   const deck = isDeck(w);
   const bands = (j: number): Band[] => {
@@ -427,7 +447,7 @@ const MAST_PLACES = Array.from({ length: MAST_BACK_M * 2 + 1 }, (_, i) => i / 2)
 
 function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
   void seed;
-  const lights = signalPhases(net.byId.values(), net.feats.values());
+  const lights = signalPhases(net.mapped ?? net.byId.values(), net.feats.values());
   const paved = pavedNear([...out.meshes.values()].map((m) => ({ material: m.material, positions: m.pos, indices: m.idx })));
   for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
     if (f.tags.highway !== 'traffic_signals' || !inCut(f.x, f.z)) continue;

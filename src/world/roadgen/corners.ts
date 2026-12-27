@@ -22,6 +22,8 @@ const LAP_M = 0.25;
 const SUNK_M = 0.016;
 
 interface Arm {
+  /** Its own end at the junction: beside the node where a street splits there (splits.ts). */
+  at: XZ;
   out: XZ;
   half: number;
   drive: boolean;
@@ -48,7 +50,7 @@ function armsOf(net: Net, node: number, ids: number[], halfOf: (w: ChunkWay) => 
         const right: Side = s.sidewalkR ? 'walk' : 'bare';
         // the arm runs with the way or against it, which swaps its two sides
         const [ccw, cw] = j > i ? [right, left] : [left, right];
-        arms.push({ out: dir(w.pts[i], w.pts[j]), half: halfOf(w), drive: w.cls === 'service', ccw, cw });
+        arms.push({ at: w.pts[i], out: dir(w.pts[i], w.pts[j]), half: halfOf(w), drive: w.cls === 'service', ccw, cw });
       }
     });
   }
@@ -79,8 +81,8 @@ function corner(out: Out, eid: string, p: XZ, a: Arm, b: Arm): void {
   // each arm's edge on the side that faces the other
   const na: XZ = [-a.out[1], a.out[0]];
   const nb: XZ = [b.out[1], -b.out[0]];
-  const ea: XZ = [p[0] + na[0] * a.half, p[1] + na[1] * a.half];
-  const eb: XZ = [p[0] + nb[0] * b.half, p[1] + nb[1] * b.half];
+  const ea: XZ = [a.at[0] + na[0] * a.half, a.at[1] + na[1] * a.half];
+  const eb: XZ = [b.at[0] + nb[0] * b.half, b.at[1] + nb[1] * b.half];
   const along = ((eb[0] - ea[0]) * b.out[1] - (eb[1] - ea[1]) * b.out[0]) / turn;
   const c: XZ = [ea[0] + a.out[0] * along, ea[1] + a.out[1] * along];
   if (dist(c, p) > FAR_M) return;
@@ -133,6 +135,26 @@ function corner(out: Out, eid: string, p: XZ, a: Arm, b: Arm): void {
   out.entity({ id: eid, kind: 'corner', prim: 'P11', role: 'decor', at: [c[0], y(c, 0), c[1]] });
 }
 
+/** On the outside of a bend the ends of two roads stand apart like a wedge. Two that carry each other on are cut along one line (curve.ts); where three or more meet,
+ *  the wedge is asphalt too: `b` is the next arm round from `a`, more than half a circle on. */
+const BENT = [(184 * Math.PI) / 180, (300 * Math.PI) / 180] as const;
+function wedge(out: Out, eid: string, a: Arm, b: Arm): void {
+  const from = Math.atan2(a.out[1], a.out[0]);
+  let sweep = Math.atan2(b.out[1], b.out[0]) - from;
+  if (sweep <= 0) sweep += 2 * Math.PI;
+  if (sweep < BENT[0] || sweep > BENT[1] || (a.drive && b.drive) || dist(a.at, b.at) > 0.5) return;
+  const r = Math.min(a.half, b.half);
+  // from square to the one to square to the other, a little way back under both
+  const [t0, t1] = [from + Math.PI / 2 - 0.06, from + sweep - Math.PI / 2 + 0.06];
+  const steps = Math.max(2, Math.ceil((t1 - t0) / 0.3));
+  const m = out.mesh(eid, 'corner');
+  const add = (x: number, z: number): number => m.v(a.at[0] + x, out.ground.y(a.at[0] + x, a.at[1] + z) - SUNK_M, a.at[1] + z, x, z);
+  const hub = add(0, 0);
+  const rim = Array.from({ length: steps + 1 }, (_, k) => add(Math.cos(t0 + ((t1 - t0) * k) / steps) * r, Math.sin(t0 + ((t1 - t0) * k) / steps) * r));
+  for (let k = 0; k < steps; k++) facing(m, [hub, rim[k], rim[k + 1]], 0, 1, 0);
+  out.entity({ id: eid, kind: 'corner', prim: 'P11', role: 'decor', at: [a.at[0], out.ground.y(a.at[0], a.at[1]), a.at[1]] });
+}
+
 export function buildCorners(out: Out, net: Net, halfOf: (w: ChunkWay) => number, inCut: (x: number, z: number) => boolean): void {
   for (const [node, ids] of [...net.nodeWays].sort((a, b) => a[0] - b[0])) {
     const first = net.byId.get(ids[0])!;
@@ -141,5 +163,6 @@ export function buildCorners(out: Out, net: Net, halfOf: (w: ChunkWay) => number
     const arms = armsOf(net, node, ids, halfOf);
     if (arms.length < 2) continue;
     for (let k = 0; k < arms.length; k++) corner(out, `node/${node}/corner#${k}`, p, arms[k], arms[(k + 1) % arms.length]);
+    if (arms.length > 2) for (let k = 0; k < arms.length; k++) wedge(out, `node/${node}/wedge#${k}`, arms[k], arms[(k + 1) % arms.length]);
   }
 }
