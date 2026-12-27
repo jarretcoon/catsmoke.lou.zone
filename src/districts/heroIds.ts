@@ -233,4 +233,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
   // Hilton Grand Vacations Club on the Boulevard; Sky Las Vegas (heroNorthTowersPlan)
   'relation/6138877', 'way/543641002', 'way/134068316',
+  // the Trump International and the roof over its drive (heroTrumpPlan)
+  'way/111380666', 'way/1582509674',
+  // the Rio: its casino, both towers, the roof over its drive (heroRioPlan)
+  'way/116876230', 'way/27998223', 'way/134938481', 'way/134938477', 'way/134938479', 'way/27998220', 'way/133755305',
+  // Allure on Sahara Avenue, and the low house with its lobby (heroAllurePlan)
+  'way/134935559', 'way/977762386',
 ]);
