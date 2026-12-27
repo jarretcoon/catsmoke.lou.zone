@@ -40,7 +40,7 @@ export function edgeChunks(tile: StripTile, maps: Chunk[], edge: EdgeRoads): Chu
   return [...kept, ...localChunks(tile, extraOf(edge))].map((c) => ({ ...c, ways: c.ways.map(atGrade) }));
 }
 /** The airport's tiles lay every bridge at grade (airportPlan.ts, flatRoads), so a bridge that begins there is at grade here too. */
-function atGrade(w: Way): Way {
+export function atGrade(w: Way): Way {
   if (!w.tags.bridge || !w.pts.some(([x, z]) => AIRPORT_TILES.some((t) => inTile(t, x, z)))) return w;
   const { bridge: _b, layer: _l, ...tags } = w.tags;
   return { ...w, tags };

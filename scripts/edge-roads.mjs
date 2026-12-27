@@ -282,7 +282,7 @@ const { EDGE_TILES, onEdgeTile } = await import('../src/districts/edgeTiles.ts')
 const inside = (t, [x, z]) => x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1;
 
 /** Where the map's own ways are taken whole, because they meet one another past the border. */
-const TAKEN = ['beltway-west', 'south-1', 'i15-south', 'interchange', 'south-2', 'south-4', 'beltway-east', 'south-5', 'downtown-southeast-3', 'maryland', 'downtown-east-1', 'us95-east', 'downtown-southeast-1', 'i15-north',
+const TAKEN = ['beltway-west', 'south-1', 'i15-south', 'interchange', 'south-3', 'south-4', 'beltway-east', 'south-5', 'downtown-southeast-3', 'maryland', 'downtown-east-1', 'us95-east', 'downtown-southeast-1', 'i15-north',
   ...EDGE_TILES.filter((t) => t.id.startsWith('edge-roads-east-')).map((t) => t.id.slice(11))].map((n) => `edge-roads-${n}`);
 /** The freeway's exits to streets nobody lays: Warm Springs Road's, and what leads to them. */
 const NOT_LAID = new Set();
@@ -315,7 +315,7 @@ export function assemble() {
     if (w.tags.closed) closed.add(w.id);
   }
   // the freeways' own ways past the border, whole
-  const open = ['beltway-west', 'i15-south', 'interchange', 'south-2', 'beltway-east', 'i15-north'].map((n) => EDGE_TILES.find((t) => t.id === `edge-roads-${n}`));
+  const open = ['beltway-west', 'i15-south', 'interchange', 'beltway-east', 'i15-north'].map((n) => EDGE_TILES.find((t) => t.id === `edge-roads-${n}`));
   const crosses = (w, t) => w.pts.some((p) => inside(t, p)) || w.pts.some((p, i) => { const q = w.pts[i + 1]; if (!q) return false; for (let k = 1; k < 8; k++) if (inside(t, [p[0] + ((q[0] - p[0]) * k) / 8, p[1] + ((q[1] - p[1]) * k) / 8])) return true; return false; });
   for (const w of WAYS) if (w.k === 'road' && (freeway(w.cls) || w.tags.name === 'George Crockett Road' || (w.cls === 'primary_link' && w.pts.some((p) => p[1] > 5700 && p[1] < 6100 && p[0] < 2400))) && open.some((t) => crosses(w, t))) ways.set(w.id, w);
   ways.delete(NO_EXIT);

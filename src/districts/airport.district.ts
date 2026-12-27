@@ -26,10 +26,11 @@ import { buildSignature } from './airportSignature.ts';
 import { plantLotLamps } from './s1LotLights.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { parkLotCars } from './stripLotCars.ts';
+import { inSouth } from './southPlan.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
-const AREAS = import.meta.glob('../../data/osm/areas/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02,+03}_n{-03,-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02,+03}_n{-03,-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** The flat airfield shows from a long way off; a fence and a ramp only matter close up. */
 const FIELD_NEAR = { loadM: 1600, keepM: 1900 } as const;
@@ -42,6 +43,9 @@ const SIGNS_NEAR = { loadM: 700, keepM: 900 } as const;
 const WEST_BOX: Box = { x0: 60, x1: 520, z0: 3100, z1: 4150 };
 const FENCE_SQUARE = 600;
 const COVER_SQUARE = 800;
+
+/** East of the Boulevard's own blocks, and on both sides of it south of the Beltway. */
+const inTown = (x: number, z: number): boolean => x >= 440 || inSouth(x, z);
 
 const read = <T>(files: Record<string, () => Promise<T>>): Promise<T[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
 const unique = <T extends { id: string | number }>(rows: T[]): T[] => [...new Map(rows.map((r) => [r.id, r])).values()];
@@ -124,7 +128,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const cover = areas.filter((a) => {
     if (!isCover(a)) return false;
     const [x, z] = centroid(a.polys[0].o);
-    return x >= 440 && !ownedByOthers(x, z);
+    return inTown(x, z) && !ownedByOthers(x, z);
   });
   for (const [key, list, box] of squares(cover, COVER_SQUARE, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-cover-${key}`, box, COVER_NEAR, 40000, function* (b, origin) {
@@ -182,7 +186,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   }
   const town = built.filter((a) => {
     const [x, z] = centroid(a.polys[0].o);
-    return !LANDMARKS[a.id] && x >= 440 && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
+    return !LANDMARKS[a.id] && inTown(x, z) && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
   });
   for (const [key, list, box] of squares(town, TOWN_SQUARE, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin, built, box, road));
