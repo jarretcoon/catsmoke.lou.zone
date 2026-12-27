@@ -11,8 +11,8 @@ export const DECKS = [4.6, 7.6, 10.6, 13.6] as const;
 export const TOP = 14.6;
 /** What is behind the shops and the parked cars on the ground: nobody gets in there. An aisle 12 m deep goes round it on three sides. */
 export const CORE: readonly P2[] = [[-53.25, 76.65], [34.92, 76.88], [34.67, 112.4], [22.8, 112.4], [22.8, 185], [-41, 185], [-41, 94.6], [-53.17, 94.6]];
-/** 4th Street's front, bay by bay from Fremont: the tavern, the red fence, the three lanes with their arms up. */
-export const LANES = [7, 8, 9] as const;
+/** The way in and out on 4th Street: the bay (counted from Fremont) over the driveway the map has at v 146 to 152. Its first pier stands a step aside, off the drive. */
+export const DRIVE = { bay: 8, pier: 145.2, island: 150.6 } as const;
 /** The big glass of beer at the corner of 4th Street. */
 export const PINT = { u: -48.6, v: 81.2, y0: 6.2, y1: 24.4, r0: 4.3, r1: 5.6 } as const;
 export const DOORS = {

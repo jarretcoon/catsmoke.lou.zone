@@ -3,6 +3,7 @@
 // fremontGaragePlan.ts.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import '../world/frontageCatalogs.ts';
 import './heroFremontGarageMenu.ts';
 import { BLOCK_FONT, HAND_FONT, SLAB_FONT, words } from './boneyardKit.ts';
 import { raised, snug } from './civicKit.ts';
@@ -34,6 +35,8 @@ function side(ring: readonly (readonly [number, number])[], i: number): [Frame, 
 }
 const [FREMONT, BOULEVARD, STAIR_S, STAIR_W, FOURTH] = [0, 1, 4, 5, 6];
 const bays = (len: number): number => Math.max(1, Math.round(len / 8.7));
+/** Where pier j of a front stands, from its left end. */
+const pier = (i: number, j: number, w: number): number => (i === FOURTH && j === S.DRIVE.bay ? S.DRIVE.pier - S.RING[0][1] : j * w);
 /** Whose bays the shops are, by front: how many from its left end and from its right. */
 const TAKEN: Readonly<Record<number, readonly [number, number]>> = { [FREMONT]: [3, 3], [BOULEVARD]: [0, 4], [FOURTH]: [2, 0] };
 
@@ -46,7 +49,7 @@ function* frame(b: DistrictBuilder): Generator<string> {
     const w = len / n;
     const [left, right] = TAKEN[i] ?? [0, 0];
     const stair = i === STAIR_S || i === STAIR_W;
-    for (let j = 0; j <= n; j++) box(k.plain, F, j * w - 0.4, j * w + 0.4, 0, S.TOP, -0.8, 0.32, WHITE);
+    for (let j = 0; j <= n; j++) box(k.plain, F, pier(i, j, w) - 0.4, pier(i, j, w) + 0.4, 0, S.TOP, -0.8, 0.32, WHITE);
     for (const [l, y] of S.DECKS.entries()) {
       box(k.plain, F, 0, len, y - 0.62, l === 3 ? S.TOP : y + 0.22, -0.45, 0.06, l === 3 ? WHITE : 0xd6d3cb);
       if (l === 3) continue;
@@ -98,29 +101,28 @@ function* ground(b: DistrictBuilder): Generator<string> {
   }
   yield 'garage aisle';
   const wire = k.art.cell(250, 110, A.fence);
-  const [words3, colors] = [['EXIT', 'EXIT', 'ENTER'], ['#ff6a4a', '#ff6a4a', '#7dff8a']];
   for (const i of [BOULEVARD, 2, 3, FOURTH]) {
     const [F, len] = side(S.RING, i);
     const n = bays(len);
     const w = len / n;
     const [left, right] = TAKEN[i] ?? [0, 0];
-    for (let j = 0; j <= n; j++) snug(b, F, Math.max(0, j * w - 0.4), Math.min(len, j * w + 0.4), -0.8, 0.32, 0, 4, 0.4, true);
+    for (let j = 0; j <= n; j++) snug(b, F, Math.max(0, pier(i, j, w) - 0.4), Math.min(len, pier(i, j, w) + 0.4), -0.8, 0.32, 0, 4, 0.4, true);
     for (let j = left; j < n - right; j++) {
-      const lane = i === FOURTH ? S.LANES.indexOf(j as 7) : -1;
-      if (lane < 0) {
-        hangCell(k.art, wire, F, (j + 0.5) * w, 0.05, w - 0.8, 3.7, -0.2);
-        snug(b, F, j * w + 0.4, (j + 1) * w - 0.4, -0.35, -0.05, 0, 3.9, 0.3, true);
+      const [u0, u1] = [pier(i, j, w), pier(i, j + 1, w)];
+      if (i !== FOURTH || j !== S.DRIVE.bay) {
+        hangCell(k.art, wire, F, (u0 + u1) / 2, 0.05, u1 - u0 - 0.8, 3.7, -0.2);
+        snug(b, F, u0 + 0.4, u1 - 0.4, -0.35, -0.05, 0, 3.9, 0.3, true);
         continue;
       }
-      // a lane: its board, a yellow curb with the ticket box, the arm up
-      const m = (j + 0.5) * w;
-      hangCell(k.art, k.art.cell(170, 34, A.lane(words3[lane], colors[lane])), F, m, 3.1, 4.4, 0.88, -0.1);
-      const u = j * w + 1.15;
+      // in on the one side, out on the other: a board over each, a yellow curb between them with the ticket box, both arms up
+      const u = S.DRIVE.island - S.RING[0][1];
+      hangCell(k.art, k.art.cell(170, 34, A.lane('EXIT', '#ff6a4a')), F, (u0 + u) / 2, 3.1, 4.2, 0.84, -0.1);
+      hangCell(k.art, k.art.cell(170, 34, A.lane('ENTER', '#7dff8a')), F, (u + u1) / 2, 3.1, 4.2, 0.84, -0.1);
       box(k.plain, F, u - 0.45, u + 0.45, 0, 0.18, -5.4, -1.2, 0xe8b820);
       box(k.plain, F, u - 0.22, u + 0.22, 0.18, 1.35, -3, -2.6, 0xd8dade);
       box(k.lamp, F, u - 0.15, u + 0.15, 1, 1.25, -2.6, -2.57, 0x7dff8a);
       box(k.plain, F, u - 0.18, u + 0.18, 0.18, 1.1, -4.4, -4.05, 0xe8b820);
-      for (let q = 0; q < 5; q++) k.plain.bar(F.p(u + 0.1 + q * 0.06, 1 + q * 0.55, -4.2), F.p(u + 0.16 + q * 0.06, 1.55 + q * 0.55, -4.2), 0.1, q % 2 ? 0xc8262c : 0xf4f2ee);
+      for (const s of [-1, 1]) for (let q = 0; q < 5; q++) k.plain.bar(F.p(u + s * (0.1 + q * 0.06), 1 + q * 0.55, -4.2), F.p(u + s * (0.16 + q * 0.06), 1.55 + q * 0.55, -4.2), 0.1, q % 2 ? 0xc8262c : 0xf4f2ee);
       snug(b, F, u - 0.45, u + 0.45, -5.4, -1.2, 0, 0.18, 0.4);
       snug(b, F, u - 0.24, u + 0.24, -4.4, -2.6, 0.18, 1.35, 0.3);
     }

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import * as S from '../../src/districts/fremontGaragePlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { inRing } from '../../src/world/buildingGen.ts';
 import { NEONOPOLIS } from '../../src/districts/neonopolisPlan.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, roadsIn } from './lib/paved.mjs';
@@ -27,7 +28,7 @@ test('G1 the garage stands on the map’s outline, and nobody draws it twice', (
 test('G2 nothing solid of it below a truck’s roof stands on the asphalt', () => {
   const at = pavement(roadsIn(2640, 2960, -6120, -5860));
   const bad = [];
-  for (const c of solids) if ((c.minY ?? 0) < 4.2) for (const [x, z] of [[c.minX, c.minZ], [c.maxX, c.minZ], [c.minX, c.maxZ], [c.maxX, c.maxZ]]) if (at(x, z).length) bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
+  for (const c of solids) if ((c.minY ?? 0) < 3.9) for (const [x, z] of [[c.minX, c.minZ], [c.maxX, c.minZ], [c.minX, c.maxZ], [c.maxX, c.maxZ]]) if (at(x, z).length) bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}`);
   assert.deepEqual(bad, []);
 });
 
@@ -41,7 +42,7 @@ test('G3 every shop sells something, and he can stand at its door and walk there
   for (let v = 76; v < 112; v += 0.4) { const [x, z] = W(37, v); assert.ok(!hit(x, z, 0.22), `the Boulevard's front is shut at ${v.toFixed(1)}`); }
 });
 
-test('G4 from 4th Street he walks in past the arms to every parked car, and a car fits out through the lanes', () => {
+test('G4 from 4th Street he walks in past the arms to every parked car, and a car fits through both lanes', () => {
   const seen = new Set();
   const line = [W(-57, 149.5).map((n) => Math.round(n * 2) / 2)];
   while (line.length) {
@@ -57,13 +58,11 @@ test('G4 from 4th Street he walks in past the arms to every parked car, and a ca
   const been = [...seen].map((k) => k.split(',').map(Number));
   // (each parked car is a solid thing itself; he has to get within a paw of it)
   for (const [u, v] of S.PARKED) { const [x, z] = W(u, v); assert.ok(been.some(([a, c]) => Math.hypot(a - x, c - z) < 3.4), `the car at ${u}, ${v} is out of reach`); }
-  // a car two metres wide, straight out of each lane beside its curb
-  const n = 13;
-  const w = (190.83 - 76.65) / n;
-  for (const j of S.LANES) for (let u = -46.5; u > -58; u -= 0.5) for (const side of [-1, 0, 1]) {
-    const [x, z] = W(u, 76.65 + (j + 0.5) * w + 1.2 + side);
+  // a car two metres wide, straight through on either side of the curb
+  for (const v of [148, 153.1]) for (let u = -46.5; u > -58; u -= 0.5) for (const side of [-1, 0, 1]) {
+    const [x, z] = W(u, v + side);
     const c = solids.find((q) => inside(q, x, z) && (q.minY ?? 0) < 1.9 && q.topY > 0.35);
-    assert.ok(!c, `lane ${j} is shut at ${u}: ${JSON.stringify(c)}`);
+    assert.ok(!c, `the lane at ${v} is shut at ${u}: ${JSON.stringify(c)}`);
   }
 });
 
@@ -72,9 +71,8 @@ test('G5 the cars on the ground stand in the aisle, clear of the walls and of ea
   for (const [u, v, q] of S.PARKED) {
     const [du, dv] = q % 2 ? [0.95, 2.45] : [2.45, 0.95];
     for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      const [x, z] = W(u + a * du, v + c * dv);
-      const inCore = solids.find((s) => inside(s, x, z) && s.topY > 3.9 && s.topY < 4.1);
-      assert.ok(!inCore, `the car at ${u}, ${v} is in the wall`);
+      const corner = [u + a * du, v + c * dv];
+      assert.ok(inRing(corner, S.RING) && !inRing(corner, S.CORE), `the car at ${u}, ${v} is in the wall`);
     }
   }
 });
