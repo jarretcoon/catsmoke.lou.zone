@@ -290,6 +290,23 @@
       "dead": 0,
       "vertices": 32154
     },
+    "hero-ellis-island": {
+      "shops": 1,
+      "games": 0,
+      "seats": 10,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 59861
+    },
     "hero-events-center": {
       "shops": 8,
       "games": 0,
@@ -1259,6 +1276,23 @@
       "dead": 0,
       "vertices": 27742
     },
+    "hero-silver-sevens": {
+      "shops": 0,
+      "games": 0,
+      "seats": 8,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 1,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 152968
+    },
     "hero-sky": {
       "shops": 1,
       "games": 0,
@@ -1666,6 +1700,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0
+    },
+    "hero-tuscany": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 153116
     },
     "hero-ultra-arena": {
       "shops": 1,
@@ -2142,6 +2193,23 @@
       "usable": 203,
       "dead": 0,
       "vertices": 137537
+    },
+    "inside-ellis-island": {
+      "shops": 12,
+      "games": 19,
+      "seats": 45,
+      "stools": 75,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 144,
+      "dead": 0,
+      "vertices": 207911
     },
     "inside-encore": {
       "shops": 7,
@@ -2874,6 +2942,23 @@
       "dead": 0,
       "vertices": 39357
     },
+    "inside-silver-sevens": {
+      "shops": 7,
+      "games": 24,
+      "seats": 21,
+      "stools": 88,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 174,
+      "dead": 0,
+      "vertices": 117582
+    },
     "inside-slots": {
       "shops": 1,
       "games": 13,
@@ -3009,6 +3094,23 @@
       "usable": 246,
       "dead": 0,
       "vertices": 260792
+    },
+    "inside-tuscany": {
+      "shops": 11,
+      "games": 32,
+      "seats": 79,
+      "stools": 145,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 282,
+      "dead": 0,
+      "vertices": 327818
     },
     "inside-vanderpump": {
       "shops": 6,

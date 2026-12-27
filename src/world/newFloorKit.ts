@@ -237,7 +237,7 @@ export class Fitout {
     for (const d of this.draws) d(k, ppl, this.sheet);
   }
 
-  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. */
+  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. It is put together one thing at a time (see WorldBuilder.prebuild). */
   finish(id: string, gate: GateBox): void {
     const { draws, sheet } = this;
     lazyParts(this.b, `interior:${id}-look`, gate, function* (group) {

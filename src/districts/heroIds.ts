@@ -290,4 +290,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'relation/18772105',
   // the Fremont Street garage across from it (fremontGaragePlan)
   'way/132225807',
+  // Ellis Island on Koval Lane: the casino, the hotel, the garage, the roofs over the drive and before the hotel's door (heroEllisIslandPlan)
+  'way/100519310', 'way/238675785', 'way/442766028', 'way/442766029', 'way/1230962135',
+  // The Tuscany on Flamingo Road: the casino with the hotel's lobby, the spa, the two canopies (heroTuscanyPlan)
+  'way/397861154', 'way/397861155', 'way/1460752143', 'way/1460752144',
+  // Silver Sevens on Paradise Road: the casino, the car park house, the motel round the pool (heroSilverSevensPlan)
+  'way/308291918', 'way/381396726', 'way/381396727',
 ]);

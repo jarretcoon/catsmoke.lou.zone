@@ -24,6 +24,9 @@ import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PA
 import { CANTEEN as RIO_CANTEEN, CASINO as RIO_CASINO, DOOR as RIO_DOOR, LOUNGE as RIO_LOUNGE, PASSAGE as RIO_PASSAGE } from '../realMap/rioFacts.ts';
 import { BOOK as WESTGATE_BOOK, CASINO as WESTGATE_CASINO, DOOR as WESTGATE_DOOR, LOBBY as WESTGATE_LOBBY, PASSAGE as WESTGATE_PASSAGE } from '../realMap/westgateFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
+import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT_YARD as ELLIS_YARD, PUB as ELLIS_PUB, WINDOW_HALL as ELLIS_WINDOWS } from '../realMap/ellisFacts.ts';
+import * as TUSC from '../realMap/tuscanyFacts.ts';
+import * as SEVENS from '../realMap/silverSevensFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -811,6 +814,52 @@ export const WESTGATE = row('inside-westgate', makeTurn({ from: [0, 0], to: [0, 
   ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -2.8, 3.8, 0.02, WESTGATE_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind them, and before them where the podium's great box stands out of its front
 ]);
 
+// Ellis Island on Koval Lane (ellisInterior.ts): the hall behind the doors, the beer hall, the hall behind the big window, the pub, the casino; then the two
+// shut leaves, and what is solid behind and before them.
+export const ELLIS_ISLAND = row('inside-ellis-island', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[ELLIS_ENTRY, ELLIS_YARD, ELLIS_WINDOWS, ELLIS_PUB].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  [ELLIS_CASINO.x0 - 0.7, ELLIS_CASINO.x1 + 0.7, ELLIS_CASINO.z0 - 0.7, ELLIS_CASINO.z1 + 0.7, -0.3, ELLIS_CASINO.h + 0.9],
+  [ELLIS_DOOR.x - 0.02, ELLIS_DOOR.x + 0.3, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02],
+  [ELLIS_DOOR.x - 1.5, ELLIS_DOOR.x + 1.6, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02, 'solids'],
+]);
+
+// The Tuscany on Flamingo Road (tuscanyInterior.ts): the hall behind the casino's doors, the steakhouse, the pub, the café, the lounge, the hotel's lobby and
+// the walk between; the casino; then each door's shut leaves, and what is solid behind and before them.
+export const TUSCANY = row('inside-tuscany', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[TUSC.ENTRY, TUSC.GARDENS, TUSC.PUB, TUSC.CAFE, TUSC.PIAZZA, TUSC.LOBBY].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  // (the walk's three pieces, wide enough to meet: what is left between two of them would stand across it)
+  ...[TUSC.WALK_A, TUSC.WALK_B, TUSC.WALK_C].map((r): OldRoom => [r.x0 - 0.42, r.x1 + 0.42, r.z0 - 0.42, r.z1 + 0.42, -0.3, r.h + 0.4]),
+  [TUSC.CASINO.x0 - 0.7, TUSC.CASINO.x1 + 0.7, TUSC.CASINO.z0 - 0.7, TUSC.CASINO.z1 + 0.7, -0.3, TUSC.CASINO.h + 0.9],
+  ...[TUSC.DOOR, TUSC.HOTEL_DOOR].flatMap((d): OldRoom[] => [
+    [d.x - d.half, d.x + d.half, d.z - 0.02, d.z + 0.3, 0.02, d.h - 0.02],
+    [d.x - d.half, d.x + d.half, d.z - 1.5, d.z + 1.6, 0.02, d.h - 0.02, 'solids'],
+  ]),
+]);
+
+/** The same boxes for a door that looks north: its right hand runs the other way, so their ends come out crossed. */
+const askewNorth = (...a: Parameters<typeof askew>): OldRoom[] => askew(...a).map(([a0, a1, c0, c1, ...rest]) => [Math.min(a0, a1), Math.max(a0, a1), Math.min(c0, c1), Math.max(c0, c1), ...rest] as OldRoom);
+/** And for one that looks more west or east: thin boxes along z, from `n0` metres out of the door to `n1` behind it, or to that x. */
+const slantWest = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, n0: number, n1: number | { to: number }, y0: number, y1: number, n: number, solids?: 'solids'): OldRoom[] => {
+  const [z0, step] = [d.z - d.half * Math.abs(d.out[0]), (2 * d.half * Math.abs(d.out[0])) / n];
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const x = d.x - ((z0 + step * (i + 0.5) - d.z) * d.out[1]) / d.out[0];
+    return [x - n0, typeof n1 === 'number' ? x + n1 : n1.to, z0 + step * i, z0 + step * (i + 1), y0, y1, ...(solids ? [solids] as const : [])] as OldRoom;
+  });
+};
+
+// Silver Sevens on Paradise Road (silverSevensInterior.ts): the casino, the café; then, for each of its two slanted doors, the way in behind it, its shut
+// leaves, and what is solid behind and before them.
+export const SILVER_SEVENS = row('inside-silver-sevens', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [SEVENS.CASINO.x0 - 0.7, SEVENS.CASINO.x1 + 0.7, SEVENS.CASINO.z0 - 0.7, SEVENS.CASINO.z1 + 0.7, -0.3, SEVENS.CASINO.h + 0.9],
+  [SEVENS.CAFE.x0 - 0.2, SEVENS.CAFE.x1 + 0.2, SEVENS.CAFE.z0 - 0.2, SEVENS.CAFE.z1 + 0.2, -0.3, SEVENS.CAFE.h + 0.4],
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, 0, -0.2, -0.3, SEVENS.PASSAGE.h + 0.1, 0.44, undefined, SEVENS.CASINO.z0),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -0.25, 0.06, 0.02, SEVENS.DOOR.h - 0.02, 0.34),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -4.4, 1.6, 0.02, SEVENS.DOOR.h - 0.02, 0.34, 'solids'),
+  ...slantWest(SEVENS.WEST_DOOR, -0.2, { to: SEVENS.CASINO.x0 }, -0.3, SEVENS.WEST_PASSAGE.h + 0.1, 10),
+  ...slantWest(SEVENS.WEST_DOOR, 0.06, 0.25, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13),
+  ...slantWest(SEVENS.WEST_DOOR, 1.6, { to: SEVENS.CASINO.x0 }, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13, 'solids'),
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -892,4 +941,7 @@ export const INSIDES: readonly InsideRow[] = [
   STADIUM,
   RIO,
   WESTGATE,
+  ELLIS_ISLAND,
+  TUSCANY,
+  SILVER_SEVENS,
 ];
