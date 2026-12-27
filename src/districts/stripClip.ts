@@ -11,37 +11,143 @@ export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m 
 
 /** Whether a district-local point is on one of the surfaces `take` accepts: the generator's own triangles, filed in squares so that a few thousand
  *  questions a tile cost a few milliseconds. */
-export function roadGrid(d: District, take: (material: string) => boolean): (x: number, z: number) => boolean {
-  const CELL = 6;
-  const cells = new Map<number, number[][]>();
-  const key = (i: number, j: number) => i * 4096 + j;
-  for (const p of d.parts) {
-    if (!take(p.material)) continue;
+export const roadGrid = (d: District, take: (material: string) => boolean): OnRoad => gridOf(d, take).at;
+type OnRoad = (x: number, z: number) => boolean;
+
+interface Grid {
+  at: OnRoad;
+  /** Their corners, [ax, az, bx, bz, cx, cz] each, and where each begins that comes into the squares of a box. */
+  t: Float64Array;
+  within(x0: number, z0: number, x1: number, z1: number): number[];
+}
+/** The carriageways of a street's parts are asked for by one step after another of its build. */
+const roadways = new WeakMap<District['parts'], Grid>();
+const CELL = 6;
+const cellKey = (i: number, j: number): number => i * 4096 + j;
+
+function gridOf(d: District, take: (material: string) => boolean): Grid {
+  const had = take === carriageway ? roadways.get(d.parts) : undefined;
+  if (had) return had;
+  const parts = d.parts.filter((p) => take(p.material));
+  const t = new Float64Array(parts.reduce((n, p) => n + Math.floor(p.indices.length / 3), 0) * 6);
+  const cells = new Map<number, number[]>();
+  let k = 0;
+  for (const p of parts) {
     const v = p.positions;
     const ix = p.indices;
-    for (let n = 0; n + 2 < ix.length; n += 3) {
-      const [a, b, c] = [ix[n] * 3, ix[n + 1] * 3, ix[n + 2] * 3];
-      const t = [v[a], v[a + 2], v[b], v[b + 2], v[c], v[c + 2]];
-      for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++)
-        for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
-          const list = cells.get(key(i, j));
-          if (list) list.push(t);
-          else cells.set(key(i, j), [t]);
+    for (let n = 0; n + 2 < ix.length; n += 3, k += 6) {
+      let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (let o = 0; o < 3; o++) {
+        const x = (t[k + o * 2] = v[ix[n + o] * 3]);
+        const z = (t[k + o * 2 + 1] = v[ix[n + o] * 3 + 2]);
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (z < z0) z0 = z;
+        if (z > z1) z1 = z;
+      }
+      const [i1, j0, j1] = [Math.floor(x1 / CELL), Math.floor(z0 / CELL), Math.floor(z1 / CELL)];
+      for (let i = Math.floor(x0 / CELL); i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const list = cells.get(cellKey(i, j));
+          if (list) list.push(k);
+          else cells.set(cellKey(i, j), [k]);
         }
     }
   }
-  return (x, z) => {
-    const list = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
-    if (!list) return false;
-    for (let n = 0; n < list.length; n++) {
-      const t = list[n]; // [ax, az, bx, bz, cx, cz] (read by number: this is asked hundreds of thousands of times)
-      const d1 = (x - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (z - t[3]);
-      const d2 = (x - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (z - t[5]);
-      const d3 = (x - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (z - t[1]);
-      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
-    }
-    return false;
+  const grid: Grid = {
+    t,
+    at(x, z) {
+      const list = cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
+      if (!list) return false;
+      for (let n = 0; n < list.length; n++) {
+        const a = list[n]; // (read by number: this is asked hundreds of thousands of times)
+        const d1 = (x - t[a + 2]) * (t[a + 1] - t[a + 3]) - (t[a] - t[a + 2]) * (z - t[a + 3]);
+        const d2 = (x - t[a + 4]) * (t[a + 3] - t[a + 5]) - (t[a + 2] - t[a + 4]) * (z - t[a + 5]);
+        const d3 = (x - t[a]) * (t[a + 5] - t[a + 1]) - (t[a + 4] - t[a]) * (z - t[a + 1]);
+        if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+      }
+      return false;
+    },
+    within(x0, z0, x1, z1) {
+      const out: number[] = [];
+      for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+        for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+          const list = cells.get(cellKey(i, j));
+          if (list) for (let n = 0; n < list.length; n++) out.push(list[n]);
+        }
+      return out;
+    },
   };
+  if (take === carriageway) roadways.set(d.parts, grid);
+  return grid;
+}
+
+/** The four edges of `Corners`, from and to. */
+const EDGE = [0, 4, 2, 6, 0, 2, 4, 6];
+/** The corners of a quad of a strip, [x, z] four times: its first section's two, then its second's. */
+type Corners = readonly [number, number, number, number, number, number, number, number];
+
+/** The widest circle `clipSteps` asks its `noneNear` about. */
+export const ROUND_M = 1.9;
+/** Whether `noneNear` holds for circles that cover all of the quad, with `INSIDE` to spare. */
+function allRound(q: Corners, noneNear: (x: number, z: number, r: number) => boolean): boolean {
+  const long = Math.max(Math.hypot(q[4] - q[0], q[5] - q[1]), Math.hypot(q[6] - q[2], q[7] - q[3]));
+  const wide = Math.max(Math.hypot(q[2] - q[0], q[3] - q[1]), Math.hypot(q[6] - q[4], q[7] - q[5]));
+  const [n, m] = [Math.max(1, Math.ceil(long / 1.8)), Math.max(1, Math.ceil(wide / 1.8))];
+  const r = long / n / 2 + wide / m / 2 + INSIDE * 2; // (from a cell's middle to any of it: half its length one way and half its width the other, however it slants)
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < m; j++) {
+      const [f, g] = [(i + 0.5) / n, (j + 0.5) / m];
+      const at = (o: number): number => (q[o] * (1 - g) + q[2 + o] * g) * (1 - f) + (q[4 + o] * (1 - g) + q[6 + o] * g) * f;
+      if (!noneNear(at(0), at(1), r)) return false;
+    }
+  return true;
+}
+
+/**
+ * Whether it is certain that no point inside `q` is on the triangles `grids` hold, asked for as `inside` does (all four points `INSIDE` off it to the corners
+ * of the compass) or, with `plain`, for the point itself. Nearly all of a street's walks and curbs lie along their own road and cross no other, and this
+ * settles one of them at once instead of slice by slice. Only ever "certain" or "ask": a triangle counts as clear when one side of the quad has it wholly
+ * beyond. For the four points: far enough beyond that none of them reaches it, or beyond the one same side as all the others, when the point of the four
+ * furthest from that side is clear of them all.
+ */
+function clearOf(grids: readonly Grid[], q: Corners, plain: boolean): boolean {
+  const near = grids.map((g) => g.within(Math.min(q[0], q[2], q[4], q[6]) - INSIDE, Math.min(q[1], q[3], q[5], q[7]) - INSIDE, Math.max(q[0], q[2], q[4], q[6]) + INSIDE, Math.max(q[1], q[3], q[5], q[7]) + INSIDE));
+  if (near.every((n) => !n.length)) return true;
+  // straight away from each of its edges, to either side: [nx, nz, how far the quad goes that way]. (The upright face of a curb has two edges and no width.)
+  const sides: number[] = [];
+  let thin = false;
+  for (let e = 0; e < 4; e++) {
+    const [a, b] = [EDGE[e * 2], EDGE[e * 2 + 1]];
+    const [dx, dz] = [q[b] - q[a], q[b + 1] - q[a + 1]];
+    const len = Math.hypot(dx, dz);
+    if (len < 0.05) {
+      thin = true;
+      continue;
+    }
+    for (const s of [1 / len, -1 / len]) {
+      const [nx, nz] = [dz * s, -dx * s];
+      sides.push(nx, nz, Math.max(q[0] * nx + q[1] * nz, q[2] * nx + q[3] * nz, q[4] * nx + q[5] * nz, q[6] * nx + q[7] * nz));
+    }
+  }
+  const clear = !plain ? INSIDE * 1.5 : thin ? 1e-3 : 0;
+  let same = 255; // (the sides that have every triangle so far beyond them)
+  for (let g = 0; g < grids.length; g++) for (const k of near[g]) {
+    const { t } = grids[g];
+    let beyond = 0;
+    let far = false;
+    for (let s = 0; s * 3 < sides.length && !far; s++) {
+      const [nx, nz, most] = [sides[s * 3], sides[s * 3 + 1], sides[s * 3 + 2]];
+      const gap = Math.min(t[k] * nx + t[k + 1] * nz, t[k + 2] * nx + t[k + 3] * nz, t[k + 4] * nx + t[k + 5] * nz) - most;
+      if (gap >= clear) far = true;
+      else if (gap > -INSIDE * 0.8) beyond |= 1 << s;
+    }
+    if (far) continue;
+    if (plain) return false;
+    same &= beyond;
+    if (!same) return false;
+  }
+  return true;
 }
 
 /** The walks of a district moved back onto its drawn sidewalks where the road is wider than their own way (resortFronts.ts), a few a step.
@@ -77,20 +183,23 @@ const QUAD = [0, 2, 1, 1, 2, 3];
  *  along and across. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. `nextDoor`: asphalt that other districts draw
  *  (district-local points): at a border the median of the one lay over the lanes of the other. */
 export const clipAcross = (d: District, nextDoor?: OnRoad): District => allAtOnce(clipSteps(d, nextDoor));
-type OnRoad = (x: number, z: number) => boolean;
 
-/** The same, a part of the street a step. */
-export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, District, void> {
+/** The same, a part of the street a step. `noneNear`: whether it is certain that `nextDoor` says no all round
+ *  a point, as far as `r` (at most `ROUND_M`). */
+export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number, z: number, r: number) => boolean): Generator<string, District, void> {
   const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
     on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
-  const own = roadGrid(d, carriageway);
+  const cars = gridOf(d, carriageway);
+  const own = cars.at;
   yield 'road clip';
   const car: OnRoad = nextDoor ? (x, z) => own(x, z) || nextDoor(x, z) : own;
-  const median = roadGrid(d, (m) => m === 'median');
+  const medianGrid = gridOf(d, (m) => m === 'median');
+  const median = medianGrid.at;
   const onCar = inside(car);
   const onCarOrMedian = inside((x, z) => car(x, z) || median(x, z)); // a walk stops at a median too
   // each side of a divided road lays its half of the median, a little past the middle: where the two run close that would lie on the other side's curb
-  const curb = roadGrid(d, (m) => m === 'curb');
+  const curbGrid = gridOf(d, (m) => m === 'curb');
+  const curb = curbGrid.at;
   const onCarOrCurb = (x: number, z: number) => onCar(x, z) || curb(x, z);
   yield 'road clip';
   let quads = 0;
@@ -121,6 +230,17 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
       }
       const at = (v: number, f: number, o: number, size: number, from: Float32Array) => from[(low + v) * size + o] * (1 - f) + from[(low + v + 2) * size + o] * f;
       const len = Math.hypot(at(0, 1, 0, 3, p.positions) - at(0, 0, 0, 3, p.positions), at(0, 1, 2, 3, p.positions) - at(0, 0, 2, 3, p.positions));
+      const quad = [0, 1, 2, 3].flatMap((v) => [p.positions[(low + v) * 3], p.positions[(low + v) * 3 + 2]]) as unknown as Corners;
+      if (clearOf(p.material === 'sidewalk' ? [cars, medianGrid] : [cars], quad, false) && (p.material !== 'median' || clearOf([curbGrid], quad, true)) && (!nextDoor || (!!noneNear && allRound(quad, noneNear)))) {
+        // nothing crosses it: the quad as it is
+        const base = pos.length / 3;
+        for (let v = 0; v < 4; v++) {
+          for (let o = 0; o < 3; o++) pos.push(p.positions[(low + v) * 3 + o]);
+          for (let o = 0; o < 2; o++) uv.push(p.uvs[(low + v) * 2 + o]);
+        }
+        for (const i of tris) index.push(base + i - low);
+        continue;
+      }
       const slices = Math.max(1, Math.ceil(len / CUT));
       // and across: a wide median can reach over a whole other road while its own middle stays off it
       const width = Math.max(...[0, 1].map((f) => Math.hypot(at(1, f, 0, 3, p.positions) - at(0, f, 0, 3, p.positions), at(1, f, 2, 3, p.positions) - at(0, f, 2, 3, p.positions))));
@@ -222,10 +342,22 @@ const SCRAP_CELL = 0.8;
 /** Without the scraps of `material` (and their curbs) no longer than `long` that lie in the middle of a junction, where the cars turn, with asphalt round
  *  at least `round` of them. One that a post stands on is an island and stays. */
 function* withoutScraps(d: District, parts: District['parts'][number][], car: OnRoad, material: 'median' | 'sidewalk', long: number, round: number): Generator<string, District['parts'][number][], void> {
-  const ROW = 4e4;
-  const key = (x: number, z: number): number => Math.floor(x / SCRAP_CELL + 1e4) * ROW + Math.floor(z / SCRAP_CELL + 1e4);
-  /** The squares with some of it in them, and which piece each belongs to. */
-  const cells = new Map<number, number>();
+  // the squares its corners lie in, and three more all round (what is asked for goes two out)
+  let [i0, i1, j0, j1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const p of parts) if (p.material === material) for (let n = 0; n < p.positions.length; n += 3) {
+    const [x, z] = [p.positions[n] / SCRAP_CELL, p.positions[n + 2] / SCRAP_CELL];
+    if (x < i0) i0 = x;
+    if (x > i1) i1 = x;
+    if (z < j0) j0 = z;
+    if (z > j1) j1 = z;
+  }
+  if (i1 < i0) return parts;
+  [i0, i1, j0, j1] = [Math.floor(i0) - 3, Math.floor(i1) + 3, Math.floor(j0) - 3, Math.floor(j1) + 3];
+  const ROW = j1 - j0 + 1;
+  const key = (x: number, z: number): number => (Math.floor(x / SCRAP_CELL) - i0) * ROW + Math.floor(z / SCRAP_CELL) - j0;
+  const outside = (x: number, z: number): boolean => x < i0 * SCRAP_CELL || x > i1 * SCRAP_CELL || z < j0 * SCRAP_CELL || z > j1 * SCRAP_CELL;
+  /** The squares with some of it in them (-1), and once it is known which piece each belongs to (1 and up). */
+  const cells = new Int32Array((i1 - i0 + 1) * ROW);
   let worked = 0; // (a break every few milliseconds of it)
   for (const p of parts) {
     if (p.material !== material) continue;
@@ -239,7 +371,7 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
         const wide = Math.ceil(across * (1 - s));
         for (let j = 0; j <= wide; j++) {
           const r = wide ? (j / wide) * (1 - s) : 0;
-          cells.set(key(v[a] + (v[b] - v[a]) * s + (v[c] - v[a]) * r, v[a + 2] + (v[b + 2] - v[a + 2]) * s + (v[c + 2] - v[a + 2]) * r), 0);
+          cells[key(v[a] + (v[b] - v[a]) * s + (v[c] - v[a]) * r, v[a + 2] + (v[b + 2] - v[a + 2]) * s + (v[c + 2] - v[a + 2]) * r)] = -1;
         }
       }
       if ((worked += along * across) > 4e4) {
@@ -250,11 +382,11 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
   }
   const scraps = new Set<number>();
   let name = 0;
-  for (const [first, had] of cells) {
-    if (had) continue;
+  for (let first = 0; first < cells.length; first++) {
+    if (cells[first] !== -1) continue;
     name++;
     const all = [first];
-    cells.set(first, name);
+    cells[first] = name;
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (let n = 0; n < all.length; n++) {
       if (++worked % 12000 === 0) yield 'road scraps';
@@ -263,8 +395,8 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
       [x0, x1, z0, z1] = [Math.min(x0, i), Math.max(x1, i), Math.min(z0, j), Math.max(z1, j)];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const k = (i + a) * ROW + j + b;
-        if (cells.get(k) !== 0) continue;
-        cells.set(k, name);
+        if (cells[k] !== -1) continue;
+        cells[k] = name;
         all.push(k);
       }
     }
@@ -277,9 +409,9 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
       const j = k - i * ROW;
       for (let a = -2; a <= 2; a += 2) for (let b = -2; b <= 2; b += 2) {
         const q = (i + a) * ROW + j + b;
-        if (cells.has(q) || rim.has(q)) continue;
+        if (cells[q] || rim.has(q)) continue;
         rim.add(q);
-        if (car((i + a + 0.5 - 1e4) * SCRAP_CELL, (j + b + 0.5 - 1e4) * SCRAP_CELL)) asphalt++;
+        if (car((i + i0 + a + 0.5) * SCRAP_CELL, (j + j0 + b + 0.5) * SCRAP_CELL)) asphalt++;
       }
     }
     if (asphalt >= rim.size * round) scraps.add(name);
@@ -287,13 +419,13 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
   for (const e of d.entities) {
     if (e.kind !== 'pole' && e.kind !== 'signal') continue;
     const at = e.at as [number, number, number];
-    const c = cells.get(key(at[0] - d.origin.x, at[2] - d.origin.z));
-    if (c) scraps.delete(c);
+    if (outside(at[0] - d.origin.x, at[2] - d.origin.z)) continue;
+    scraps.delete(cells[key(at[0] - d.origin.x, at[2] - d.origin.z)]);
   }
   if (!scraps.size) return parts;
   yield 'road scraps';
   const gone = new Set<number>();
-  for (const [k, c] of cells) if (scraps.has(c)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gone.add(k + a * ROW + b);
+  for (let k = 0; k < cells.length; k++) if (cells[k] > 0 && scraps.has(cells[k])) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gone.add(k + a * ROW + b);
   return parts.flatMap((p) => {
     if (p.material !== material && p.material !== 'curb') return [p];
     const v = p.positions;
@@ -301,7 +433,8 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
     const paved: number[] = []; // asphalt where it lay: there is only the bare ground under it
     for (let n = 0; n + 2 < p.indices.length; n += 3) {
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
-      if (!gone.has(key((v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
+      const [x, z] = [(v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3];
+      if (outside(x, z) || !gone.has(key(x, z))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
       else if (p.material === material) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
     }
     if (kept.length === p.indices.length) return [p];

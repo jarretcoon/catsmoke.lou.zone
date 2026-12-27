@@ -77,9 +77,19 @@ function partOf(tile: StripTile, sets: Chunk[]): Chunk[] {
   const x1 = tile.x1 + REACH;
   const z0 = tile.z0 - REACH;
   const z1 = tile.z1 + REACH;
-  const reaches = (pts: ReadonlyArray<readonly [number, number]>) => {
-    const [a, b, c, d] = boxOf(pts);
-    return b >= x0 && a <= x1 && d >= z0 && c <= z1;
-  };
-  return sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !below(w) && !isCartPath(w) && reaches(w.pts)), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) }));
+  return sets.map((c) => {
+    const box = boxesOf(c);
+    return { ...c, ways: c.ways.filter((_, i) => box[i * 4 + 1] >= x0 && box[i * 4] <= x1 && box[i * 4 + 3] >= z0 && box[i * 4 + 2] <= z1), nodes: c.nodes.filter((n) => n.x >= x0 && n.x <= x1 && n.z >= z0 && n.z <= z1) };
+  });
+}
+
+/** From where to where each way of a chunk goes, [x0, x1, z0, z1]; nowhere for one no tile has (under the ground, or a cart path). Every tile asks. */
+const wayBoxes = new WeakMap<Chunk, Float64Array>();
+function boxesOf(c: Chunk): Float64Array {
+  let box = wayBoxes.get(c);
+  if (!box) {
+    wayBoxes.set(c, (box = new Float64Array(c.ways.length * 4)));
+    for (let i = 0; i < c.ways.length; i++) box.set(below(c.ways[i]) || isCartPath(c.ways[i]) ? [Infinity, -Infinity, Infinity, -Infinity] : boxOf(c.ways[i].pts), i * 4);
+  }
+  return box;
 }

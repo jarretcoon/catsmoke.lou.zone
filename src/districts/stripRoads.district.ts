@@ -181,13 +181,14 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
   // the roads next door that come up to the border, from the shared map of the pavement (a hand inside its straight edges, so nothing is cut that need not be)
-  const nextDoor = (x: number, z: number): boolean => (x + cx < tile.x0 + BORDER_M || x + cx > tile.x1 - BORDER_M || z + cz < tile.z0 + BORDER_M || z + cz > tile.z1 - BORDER_M) && shared.paved(x + cx, z + cz, -0.25);
+  const atBorder = (x: number, z: number, r: number): boolean => x + cx < tile.x0 + BORDER_M + r || x + cx > tile.x1 - BORDER_M - r || z + cz < tile.z0 + BORDER_M + r || z + cz > tile.z1 - BORDER_M - r;
+  const nextDoor = (x: number, z: number): boolean => atBorder(x, z, 0) && shared.paved(x + cx, z + cz, -0.25);
   // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
   const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
   yield 'junction paint';
   const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
   yield 'side crossings';
-  const cut = yield* clipSteps(roads, nextDoor);
+  const cut = yield* clipSteps(roads, nextDoor, (x, z, r) => !atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r));
   yield 'road clip';
   const streets = streetLines([{ id: 'south', chunks: near }], [tile.x0 - BORDER_M, tile.z0 - BORDER_M, tile.x1 + BORDER_M, tile.z1 + BORDER_M]);
   yield 'streets';

@@ -28,23 +28,43 @@ interface Marked {
   way: Chunk['ways'][number];
 }
 
+/** The roads of some chunks with the box each lies in: asked for the ones at a point, a tile's worth of roads is mostly somewhere else. */
+function boxed(ways: readonly Chunk['ways'][number][]): (x: number, z: number, reach: number) => Chunk['ways'][number][] {
+  const box = new Float64Array(ways.length * 4);
+  ways.forEach((w, i) => {
+    let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, z] of w.pts) {
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (z < z0) z0 = z;
+      if (z > z1) z1 = z;
+    }
+    box.set([x0, z0, x1, z1], i * 4);
+  });
+  return (x, z, reach) => {
+    const out: Chunk['ways'][number][] = [];
+    for (let i = 0, b = 0; i < ways.length; i++, b += 4) if (x >= box[b] - reach && x <= box[b + 2] + reach && z >= box[b + 1] - reach && z <= box[b + 3] + reach) out.push(ways[i]);
+    return out;
+  };
+}
+
 const isSignal = (n: Chunk['nodes'][number]): boolean => n.tags?.highway === 'traffic_signals' || n.tags?.crossing === 'traffic_signals';
 
 /** The crossings the map marks (signalled, marked, zebra or uncontrolled ones) inside the tile `box`, [x0, z0, x1, z1]. */
 function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Marked[] {
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
-  const ways = chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road');
+  const at = boxed(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road'));
   const marked = /traffic_signals|marked$|zebra|uncontrolled/;
   const out: Marked[] = [];
   for (const n of chunks.flatMap((c) => c.nodes)) {
     if (n.tags?.highway !== 'crossing' || !marked.test(n.tags.crossing ?? '') || /unmarked/.test(n.tags.crossing ?? '')) continue;
     if (n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
     // the road through the node, and which way it runs there (traffic goes with the points on a one-way)
-    let way: (typeof ways)[number] | undefined;
+    let way: Chunk['ways'][number] | undefined;
     let ux = 0;
     let uz = 0;
-    for (const w of ways) {
+    for (const w of at(n.x, n.z, 0.5)) {
       const i = w.pts.findIndex(([x, z]) => Math.abs(x - n.x) < 0.3 && Math.abs(z - n.z) < 0.3);
       if (i < 0) continue;
       const a = w.pts[Math.max(0, i - 1)];
@@ -108,16 +128,21 @@ function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
   const ways = [...new Map(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road').map((w) => [w.id, w])).values()];
-  const at = (x: number, z: number): string => `${Math.round(x * 5)},${Math.round(z * 5)}`;
+  const about = boxed(ways);
+  const at = (x: number, z: number): number => Math.round(x * 5) * 4194304 + Math.round(z * 5); // (one number to a point: the map is far smaller than what would make two points share one)
   // how many ways out there are from each point: more than two is a junction
-  const arms = new Map<string, number>();
-  for (const w of ways) w.pts.forEach(([x, z], i) => arms.set(at(x, z), (arms.get(at(x, z)) ?? 0) + (i > 0 ? 1 : 0) + (i < w.pts.length - 1 ? 1 : 0)));
+  const arms = new Map<number, number>();
+  for (const w of ways)
+    for (let i = 0; i < w.pts.length; i++) {
+      const k = at(w.pts[i][0], w.pts[i][1]);
+      arms.set(k, (arms.get(k) ?? 0) + (i > 0 ? 1 : 0) + (i < w.pts.length - 1 ? 1 : 0));
+    }
   const out: Stripe[] = [];
   const seen = new Set<number>();
   for (const n of chunks.flatMap((c) => c.nodes)) {
     if (n.tags?.highway !== 'traffic_signals' || seen.has(n.id) || n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
     seen.add(n.id);
-    const on = ways.filter((w) => w.pts.some(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3));
+    const on = about(n.x, n.z, 0.5).filter((w) => w.pts.some(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3));
     if (!on.length || (arms.get(at(n.x, n.z)) ?? 0) !== 2) continue; // (a light in the middle of its junction hangs over all of it)
     const way = on[0];
     const i = way.pts.findIndex(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3);
@@ -147,7 +172,7 @@ function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[
     const [lx, lz] = [x - ux * back, z - uz * back];
     // the lanes of this road alone: not past the middle between it and the next one along it, nor over another crossing's bars
     const next: [number, number, number, number][] = [];
-    for (const w of ways) {
+    for (const w of about(n.x, n.z, 33)) {
       if (on.includes(w)) continue;
       for (let j = 1; j < w.pts.length; j++) {
         const [ax, az] = w.pts[j - 1];

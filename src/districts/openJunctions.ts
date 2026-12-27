@@ -28,10 +28,12 @@ const LOOK_M = 1.6;
 const QUAD = [0, 2, 1, 1, 2, 3];
 
 export function* openJunctions(d: District, streets: readonly CrossLine[], bars: ReadonlyArray<{ x: number; z: number; len?: number }>, ox: number, oz: number): Generator<string, District, void> {
-  const near = new Map<number, CrossLine[]>();
+  /** The streets, and which of them come into each square. */
+  const lines: CrossLine[] = [];
+  const near = new Map<number, number[]>();
   for (const s of streets) {
     const [ax, az, bx, bz, half] = [s[0] - ox, s[1] - oz, s[2] - ox, s[3] - oz, s[4]];
-    const local: CrossLine = [ax, az, bx, bz, half, s[5], s[6]];
+    const local = lines.push([ax, az, bx, bz, half, s[5], s[6]]) - 1;
     for (let i = Math.floor((Math.min(ax, bx) - half) / CELL); i <= Math.floor((Math.max(ax, bx) + half) / CELL); i++)
       for (let j = Math.floor((Math.min(az, bz) - half) / CELL); j <= Math.floor((Math.max(az, bz) + half) / CELL); j++) {
         const k = i * 65536 + j;
@@ -50,24 +52,73 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
       else if (list[list.length - 1][0] !== b.x || list[list.length - 1][1] !== b.z) list.push([b.x, b.z]);
     }
   }
-  const crossed = (x: number, y: number, z: number, ux: number, uz: number, way: number): boolean =>
-    !!near.get(key(x, z))?.some(([ax, az, bx, bz, half, id, h]) => {
-      if (id === way || Math.abs(h - y) > LEVEL_M) return false;
-      const [dx, dz] = [bx - ax, bz - az];
+  // One stretch of road asks thousands of times, and nearly always of open road: what could cross it at all is picked out once for it, and most have nothing.
+  let cross: CrossLine[] = [];
+  /** From where to where along the stretch's middle, in metres from its start, each of them can cover it (a little more, never less). */
+  let spans: number[] = [];
+  let anyBars = false;
+  const lastAsked = new Int32Array(lines.length);
+  let turn = 0;
+  /** From here on `crossed` and `underBar` are asked no further than `GAP_M` from the box. */
+  const pick = (ax: number, az: number, bx: number, bz: number, ux: number, uz: number, way: number, sx: number, sz: number): void => {
+    const [x0, z0, x1, z1] = [ax - GAP_M - LOOK_M, az - GAP_M - LOOK_M, bx + GAP_M + LOOK_M, bz + GAP_M + LOOK_M];
+    cross = [];
+    spans = [];
+    anyBars = false;
+    turn++;
+    for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+      for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+        const k = i * 65536 + j;
+        anyBars ||= striped.has(k);
+        const list = near.get(k);
+        if (!list) continue;
+        for (const n of list) {
+          if (lastAsked[n] === turn) continue;
+          lastAsked[n] = turn;
+          const l = lines[n];
+          const [dx, dz] = [l[2] - l[0], l[3] - l[1]];
+          if (l[5] === way || Math.abs(ux * dz - uz * dx) < CROSSES * (Math.hypot(dx, dz) || 1)) continue;
+          if (Math.min(l[0], l[2]) - l[4] <= x1 && Math.max(l[0], l[2]) + l[4] >= x0 && Math.min(l[1], l[3]) - l[4] <= z1 && Math.max(l[1], l[3]) + l[4] >= z0) {
+            let [lo, hi] = [-Infinity, Infinity];
+            for (const [s, u, from, to] of [[sx, ux, Math.min(l[0], l[2]) - l[4] - 0.1, Math.max(l[0], l[2]) + l[4] + 0.1], [sz, uz, Math.min(l[1], l[3]) - l[4] - 0.1, Math.max(l[1], l[3]) + l[4] + 0.1]]) {
+              if (Math.abs(u) < 1e-6) {
+                if (s < from || s > to) lo = Infinity;
+                continue;
+              }
+              const [p, q] = [(from - s) / u, (to - s) / u];
+              lo = Math.max(lo, Math.min(p, q));
+              hi = Math.min(hi, Math.max(p, q));
+            }
+            cross.push(l);
+            spans.push(lo, hi);
+          }
+        }
+      }
+  };
+  /** Whether a street that crosses covers the point. `along`: how far along the stretch's middle it lies, if it is on it. */
+  const crossed = (x: number, y: number, z: number, along?: number): boolean => {
+    for (let n = 0; n < cross.length; n++) {
+      if (along !== undefined && (along < spans[n * 2] || along > spans[n * 2 + 1])) continue;
+      const l = cross[n];
+      if (Math.abs(l[6] - y) > LEVEL_M) continue;
+      const dx = l[2] - l[0];
+      const dz = l[3] - l[1];
       const len = Math.hypot(dx, dz) || 1;
-      if (Math.abs(ux * dz - uz * dx) < CROSSES * len) return false;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (len * len)));
-      return Math.hypot(x - ax - dx * t, z - az - dz * t) < half;
-    });
-  const underBar = (x: number, z: number): boolean => !!striped.get(key(x, z))?.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < BAR_M);
+      const t = Math.max(0, Math.min(1, ((x - l[0]) * dx + (z - l[1]) * dz) / (len * len)));
+      if (Math.hypot(x - l[0] - dx * t, z - l[1] - dz * t) < l[4]) return true;
+    }
+    return false;
+  };
+  const underBar = (x: number, z: number): boolean => anyBars && !!striped.get(key(x, z))?.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < BAR_M);
   /** Whether the road's middle is open here, or lies between two places where it is: over a street, or under a bar. */
-  const free = (x: number, y: number, z: number, ux: number, uz: number, way: number): boolean => underBar(x, z) || crossed(x, y, z, ux, uz, way);
-  const between = (x: number, y: number, z: number, ux: number, uz: number, way: number): boolean => {
+  const free = (x: number, y: number, z: number, along: number): boolean => underBar(x, z) || crossed(x, y, z, along);
+  const between = (x: number, y: number, z: number, ux: number, uz: number, along: number): boolean => {
+    if (!anyBars && !cross.length) return false;
     let seen = 0;
     let bar = 0;
     for (const s of [1, -1]) {
       let k = LOOK_M;
-      while (k <= GAP_M - seen && !free(x + ux * s * k, y, z + uz * s * k, ux, uz, way)) k += LOOK_M;
+      while (k <= GAP_M - seen && !free(x + ux * s * k, y, z + uz * s * k, along + s * k)) k += LOOK_M;
       if (k > GAP_M - seen) return false;
       if (underBar(x + ux * s * k, z + uz * s * k)) bar++;
       seen += k;
@@ -117,15 +168,17 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
       const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
       const [ux, uz] = [(b[0] - a[0]) / (len || 1), (b[2] - a[2]) / (len || 1)];
       const n = Math.max(1, Math.round(len / SLICE));
+      const [px, pz] = [0, 2].map((o) => [0, 1, 2, 3].map((v) => p.positions[(low + v) * 3 + o]));
+      pick(Math.min(...px), Math.min(...pz), Math.max(...px), Math.max(...pz), ux, uz, way, a[0], a[2]);
       const open = (k: number): boolean => {
         const f = (k + 0.5) / n;
         const [x, y, z] = middle(f, 0.5);
         if (underBar(x, z)) return true;
         const side = (g: number): boolean => {
           const at = middle(f, g);
-          return crossed(at[0], at[1], at[2], ux, uz, way);
+          return crossed(at[0], at[1], at[2]);
         };
-        return (crossed(x, y, z, ux, uz, way) && EDGES.every(side)) || between(x, y, z, ux, uz, way);
+        return (crossed(x, y, z, f * len) && EDGES.every(side)) || between(x, y, z, ux, uz, f * len);
       };
       const first = is.length;
       for (let k = 0; k < n; k++) is.push(open(k));

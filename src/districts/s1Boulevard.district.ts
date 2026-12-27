@@ -154,8 +154,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'road network';
   const plan = planOf(index, data.roads);
   yield 'road plan';
-  const border = (x: number, z: number): boolean => Math.abs(x) > w / 2 - 26 || Math.abs(z) > d / 2 - 26;
-  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25));
+  const border = (x: number, z: number, r = 0): boolean => Math.abs(x) > w / 2 - 26 - r || Math.abs(z) > d / 2 - 26 - r;
+  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25), (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r));
   yield 'road clip';
   const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
   yield 'streets';
