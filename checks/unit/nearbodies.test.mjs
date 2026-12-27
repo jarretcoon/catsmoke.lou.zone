@@ -5,7 +5,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { ABOVE_POOLS } from '../../src/world/drawOrder.ts';
 import { lampStretch, poseMatrix, stretchZ } from '../../src/world/lifeMath.ts';
-import { BODY_M, PER_BODY, SHOWN_FROM, bodyMaterial, createNearBodies, givesWay, hasBody, oneBody, pickBodies, tagFar } from '../../src/world/nearBodies.ts';
+import { BODY_M, PER_BODY, SHADE_M, SHADES, SHOWN_FROM, bodyMaterial, createNearBodies, givesWay, hasBody, oneBody, pickBodies, shadesUnder, tagFar } from '../../src/world/nearBodies.ts';
 import { carShape } from '../../src/world/carShape.ts';
 import { createNearCars } from '../../src/world/nearCarDetail.ts';
 
@@ -43,6 +43,20 @@ test('a car that left is let go: a list that still names it would keep its whole
   assert.equal(picked.lists.flat().filter(Boolean).length, 0);
 });
 
+test('every car near enough has a shade the size of its body under it, lying flat', () => {
+  const at = new Float32Array(SHADES * 16);
+  const cars = [car(5, 0, { halfLen: 2.6, y: 1.5, yaw: Math.PI / 2 }), car(SHADE_M + 5, 0, { halfLen: 2.6 }), car(6, 0, { halfLen: 2.6, taken: true }), car(7, 0, { halfLen: 2.6, hidden: true }), car(8, 0, { halfLen: 2.6, src: { live: false } })];
+  assert.equal(shadesUnder(cars, eye, at), 1);
+  const [side, up, end, pos] = [0, 4, 8, 12].map((k) => new THREE.Vector3(at[k], at[k + 1], at[k + 2]));
+  assert.ok(pos.x === 5 && pos.y > 1.5 && pos.y < 1.6, 'on the deck the car is on');
+  assert.ok(side.length() > 1.9 && side.length() < 3.2 && end.length() > 4.4 && end.length() < 6);
+  assert.ok(Math.abs(end.x) > 4 && Math.abs(end.z) < 1e-5, 'turned with the car');
+  assert.deepEqual(up.toArray(), [0, 1, 0]);
+  assert.ok(side.clone().cross(up).dot(end) !== 0 && new THREE.Vector3().crossVectors(end, side).y > 0, 'its face is up');
+  const crowd = Array.from({ length: SHADES + 50 }, () => car(3, 0, { halfLen: 2.6 }));
+  assert.equal(shadesUnder(crowd, eye, at), SHADES);
+});
+
 test('the far geometry is marked with its kind and the far material learns to stand aside', () => {
   const g = tagFar(new THREE.BoxGeometry(), 1);
   assert.equal(g.attributes.carLook.count, g.attributes.position.count);
@@ -70,10 +84,10 @@ test('a car still growing out of its lane keeps its far model: it has no close b
 test('the close bodies are drawn only where a car is, in its colour', () => {
   const scene = new THREE.Scene();
   const near = createNearBodies(scene);
-  assert.equal(scene.children.length, 4, 'one draw for each of four kinds');
-  near.update(eye, [car(5, 1, { color: 0x00ff00 })]);
+  assert.equal(scene.children.length, 5, 'one draw for each of four kinds, and one for the shade under them all');
+  near.update(eye, [car(5, 1, { color: 0x00ff00, halfLen: 2.6 })]);
   const drawn = scene.children.filter((m) => m.count > 0);
-  assert.deepEqual(drawn.map((m) => m.name), ['near-car-body-1']);
+  assert.deepEqual(drawn.map((m) => m.name), ['near-car-body-1', 'car-shade']);
   const c = new THREE.Color();
   scene.getObjectByName('near-car-body-1').getColorAt(0, c);
   assert.equal(c.getHex(), 0x00ff00);
@@ -121,5 +135,7 @@ test('a cargo van has a whole close body too, and never a taxi sign', () => {
 test('the close bodies are drawn over the lamp glow, so their wheels are not washed out', () => {
   const scene = new THREE.Scene();
   createNearBodies(scene);
-  for (const m of scene.children) assert.ok(m.renderOrder >= ABOVE_POOLS, `${m.name} at ${m.renderOrder}`);
+  const shade = scene.getObjectByName('car-shade');
+  assert.ok(shade.material.transparent && !shade.material.depthWrite, 'the shade is drawn after every solid thing, the glow too');
+  for (const m of scene.children) if (m !== shade) assert.ok(m.renderOrder >= ABOVE_POOLS, `${m.name} at ${m.renderOrder}`);
 });

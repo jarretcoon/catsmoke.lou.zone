@@ -65,7 +65,15 @@ export const lin = (hex: number): [number, number, number] => [lin1(((hex >> 16)
 
 export type FacadeKind = 'shop' | 'glass' | 'stucco' | 'med' | 'panel' | 'garage' | 'board';
 /** The facade pictures repeat every [width, height] metres (u = metres along the wall, v = metres up; never world position). */
-export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [12, 8], glass: [12, 6.8], stucco: [12, 6.8], med: [12, 6.8], panel: [12, 8], garage: [12, 6.8], board: [2.4, 3.4] };
+export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [24, 8], glass: [24, 6.8], stucco: [24, 6.8], med: [12, 6.8], panel: [24, 8], garage: [24, 6.8], board: [2.4, 3.4] };
+/** Kinds whose picture is made of bays this wide (wallPictures.ts): a wall gets whole ones. `plain`: a stretch of the picture without a window, for a wall too short for one. */
+interface Bays {
+  bay: number;
+  plain: [number, number];
+}
+const FACADE_BAYS: Partial<Record<FacadeKind, Bays>> = { shop: { bay: 4, plain: [0.02, 0.34] }, glass: { bay: 1.5, plain: [0.1, 0.9] }, stucco: { bay: 4, plain: [0.06, 0.4] }, panel: { bay: 6, plain: [0.1, 0.85] }, garage: { bay: 6, plain: [0.02, 0.2] } };
+/** Storeys in a picture that shows more than one: the wall's height is cut into whole ones. */
+const STOREY_M = 3.4;
 
 export interface Look {
   name: string;
@@ -267,6 +275,8 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
 // ---------------------------------------------------------------- geometry
 
 const PARAPET_M = 0.8;
+/** The top of the cornice over a row of shops, in their picture. */
+const SHOP_TOP_M = 5.8;
 const MIN_EDGE_M = 0.05;
 
 /** The outline without its doubled corners, as the walls are built from it. */
@@ -317,7 +327,7 @@ export function addFlat(p: Part, o: Ring, holes: Ring[], y: number, col: [number
 }
 
 /** Walls round one ring from y0 to y1, facing out of the solid (outer rings run positive, holes negative: the same normal formula holds). */
-export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [number, number, number], tile: [number, number], uOff: number): void {
+export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [number, number, number], tile: [number, number], uOff: number, bays?: Bays, foot = 0, only?: (mx: number, mz: number) => boolean): void {
   let run = 0;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
@@ -326,12 +336,21 @@ export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [numb
     const dz = b[1] - a[1];
     const len = Math.hypot(dx, dz);
     if (len < MIN_EDGE_M) continue;
+    if (only && !only((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
+      run += len;
+      continue;
+    }
     const nx = dz / len;
     const nz = -dx / len;
-    const u0 = (uOff + run) / tile[0];
-    const u1 = (uOff + run + len) / tile[0];
-    const v0 = y0 / tile[1];
-    const v1 = y1 / tile[1];
+    let u0 = (uOff + run) / tile[0];
+    let u1 = (uOff + run + len) / tile[0];
+    if (bays) {
+      const n = Math.round(len / bays.bay);
+      const from = Math.round((uOff + run) / bays.bay) * bays.bay;
+      [u0, u1] = n && len > bays.bay * 0.7 ? [from / tile[0], (from + n * bays.bay) / tile[0]] : [bays.plain[0] / tile[0], bays.plain[1] / tile[0]];
+    }
+    const v0 = (y0 - foot) / tile[1];
+    const v1 = (y1 - foot) / tile[1];
     const base = p.pos.length / 3;
     p.pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]);
     for (let k = 0; k < 4; k++) {
@@ -419,8 +438,8 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const o = base ? inset(full, 0.12) : full;
     const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     const H = look.height;
-    const tile = FACADE_TILE[look.facade];
-    const uOff = Math.floor(rnd() * 8) * 1.5; // a different window pattern per building
+    const bays = FACADE_BAYS[look.facade];
+    const uOff = Math.floor(rnd() * 8) * (bays?.bay ?? 1.5); // a different window pattern per building
     if (look.canopy) {
       const slab = 0.7;
       const w = part(parts, 'roof');
@@ -459,8 +478,20 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const w = part(parts, look.plain && !annex ? 'paint' : `wall/${look.boarded ? 'boarded' : look.facade}`);
     const top = gableHere ? H : H + PARAPET_M; // a gable has no parapet
     const wallCol = annex ? lin(0xd6c8ae) : col;
-    addWalls(w, o, base, top, wallCol, tile, uOff);
-    for (const h of holes) addWalls(w, h, base, top, wallCol, tile, uOff);
+    const storeys = Math.max(1, Math.round((H - base) / STOREY_M));
+    const fit = (kind: FacadeKind, tall: number): [number, number] => {
+      const [tw, th] = FACADE_TILE[kind];
+      return !FACADE_BAYS[kind] || kind === 'shop' || kind === 'panel' || H - base < 2.6 ? [tw, th] : [tw, (th * tall) / (Math.max(1, Math.round(tall / STOREY_M)) * STOREY_M)];
+    };
+    // shops are on the ground: over them a tall building has rooms, not the same shop windows again
+    const over = look.facade === 'shop' && storeys >= 3 ? SHOP_TOP_M : 0;
+    for (const r of [o, ...holes]) {
+      // a motel's rooms have their doors on the walk outside, which it has on every side but the street's (buildingTrim.ts)
+      const doors = look.name === 'motel' && !look.boarded && !base;
+      addWalls(w, r, base, over || top, wallCol, fit(look.facade, H - base), uOff, bays, base, doors ? busy : undefined);
+      if (doors) addWalls(part(parts, 'wall/motel'), r, base, top, wallCol, fit(look.facade, H - base), uOff, bays, base, (x, z) => !busy(x, z));
+      if (over) addWalls(part(parts, 'wall/stucco'), r, over, top, wallCol, fit('stucco', H - over), uOff, FACADE_BAYS.stucco, over);
+    }
     if (base) postPoints.push(...hang(parts, o, holes, base, polyArea({ o, h: holes }), noPost));
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
     if (look.name === 'house') addHouse(parts, o, H, look, trims);

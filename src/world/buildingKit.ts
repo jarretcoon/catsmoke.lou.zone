@@ -1,8 +1,8 @@
 // The paint of the rebuild's buildings and ground: facade pictures and the three.js materials and meshes for the Parts that buildingGen.ts makes.
 //
 // The facade pictures are the same for every district (a window grid does not depend on where it is), so they are made once, on first use, and shared:
-// five facades plus a boarded-up one, 512 x 256 colour and 256 x 128 night-light pictures, 3.6 MB of canvas resident for the life of the page (counted by
-// hand: they are not in any district's canvas budget because no district owns them). Every picture is painted from a hash of its own pixels, never from
+// six walls of 24 metres (wallPictures.ts, 2048 x 512 and half that for the lights at night) and two older ones, their canvases let go once the graphics card
+// has them (they are not in any district's canvas budget because no district owns them). Every picture is painted from a hash of its own pixels, never from
 // Math.random, so it is the same picture on every machine. Pictures are in metres (FACADE_TILE): u along the wall, v up, so a window is the same size on a
 // 6 m shed and a 60 m wall. A wall's colour is its vertex colour times the picture, which is why the stucco is painted near white and the glass dark.
 import * as THREE from 'three';
@@ -12,11 +12,13 @@ import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
+import { WALL_H, WALL_W, paintWall } from './wallPictures.ts';
+import { releaseAfterUpload } from './textureKeep.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
 import type { Sign } from './namedPlaces.ts';
 
-export type PictureKind = FacadeKind | 'boarded';
-export const PICTURE_TILE: Record<PictureKind, [number, number]> = { ...FACADE_TILE, boarded: FACADE_TILE.stucco };
+export type PictureKind = FacadeKind | 'boarded' | 'motel';
+export const PICTURE_TILE: Record<PictureKind, [number, number]> = { ...FACADE_TILE, boarded: FACADE_TILE.stucco, motel: FACADE_TILE.stucco };
 
 const hashPx = (x: number, y: number, s: number): number => {
   let h = (Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b) ^ Math.imul(s + 1, 0xc2b2ae35)) >>> 0;
@@ -60,10 +62,6 @@ const MAP_H = 256;
 const GLOW_W = 256;
 const GLOW_H = 128;
 
-/** Lit window colours: warm for rooms and shops, cooler for offices. */
-const WARM = '#ffd9a0';
-const COOL = '#dfeaff';
-
 /**
  * The Town Square facade (S2): two floors of windows 4 m apart, each in a light surround with a sill and a shadow under it, a 2 x 2 mullion cross, a lighter pane at the top where the
  * sky shows, an arched head on every other upper window, and a string course between the floors. Near white like the stucco (the wall colour is the vertex colour), the surround
@@ -101,40 +99,6 @@ function paintMed(g: Ctx, m: Pen, l: Pen, tw: number, th: number, seed: number, 
   }
 }
 
-const mixHex = (a: string, b: string, f: number): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - f) + parseInt(b.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('')}`;
-const GOODS = ['#a8452f', '#4d7f96', '#c08f3a', '#6b8a4a', '#8a5a86', '#c9b48a'];
-
-/** What a window shows with the light on: brightest at the ceiling, darker to the floor, with shelves, a counter or somebody standing there. */
-function litRoom(l: Pen, x: number, y: number, w: number, h: number, seed: number, look: 'shop' | 'office' | 'home'): void {
-  const [top, foot] = look === 'office' ? ['#9fb0b8', '#39444c'] : look === 'home' ? ['#b98a4e', '#5e4021'] : ['#c39a5e', '#4f3a22'];
-  for (let i = 0; i < 8; i++) l.rect(x, y + (h * i) / 8, w, h / 8 + 0.01, mixHex(foot, top, (i + 0.5) / 8));
-  if (look === 'home') {
-    // curtains to the sides, and a lamp
-    for (const [u, v] of [[0, 0.24], [0.78, 0.22]]) l.rect(x + w * u, y, w * v, h, '#6b4a2a');
-    if (hashPx(seed, 3, 11) < 0.6) l.rect(x + w * 0.4, y + h * 0.28, w * 0.16, h * 0.2, '#fff0c6');
-    return;
-  }
-  l.rect(x, y + h * 0.95, w, h * 0.05, '#fff3d8');
-  for (let i = 0; i < 3; i++) l.rect(x + w * (0.08 + i * 0.33), y + h * 0.88, w * 0.2, h * 0.035, '#fffbe8');
-  if (look === 'office') {
-    for (let i = 0; i < 3; i++) if (hashPx(seed, i, 5) < 0.7) l.rect(x + w * (0.08 + i * 0.32), y, w * 0.22, h * (0.3 + hashPx(seed, i, 6) * 0.15), '#2a3238');
-    return;
-  }
-  // three shelves of goods against the back wall, a dark counter in front, sometimes a person behind it
-  for (let row = 0; row < 3; row++) {
-    const sy = y + h * (0.36 + row * 0.16);
-    l.rect(x + w * 0.05, sy, w * 0.9, h * 0.02, '#3a2a19');
-    for (let i = 0; i < 9; i++) if (hashPx(seed + i, row, 8) < 0.82) l.rect(x + w * (0.07 + i * 0.097), sy + h * 0.02, w * 0.07, h * (0.05 + hashPx(i, seed + row, 9) * 0.06), GOODS[Math.floor(hashPx(seed + i * 3, row, 10) * GOODS.length)]);
-  }
-  l.rect(x, y, w, h * 0.24, '#33251a');
-  l.rect(x, y + h * 0.24, w, h * 0.025, '#8d6a42');
-  if (hashPx(seed, 4, 12) < 0.55) {
-    const px = x + w * (0.2 + hashPx(seed, 5, 13) * 0.5);
-    l.rect(px, y + h * 0.1, w * 0.11, h * 0.42, '#1f1712');
-    l.rect(px + w * 0.02, y + h * 0.53, w * 0.07, h * 0.1, '#1f1712');
-  }
-}
-
 function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCanvasElement } {
   const tile = PICTURE_TILE[kind];
   const map = document.createElement('canvas');
@@ -152,72 +116,15 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
   const seed = kind.length * 977 + kind.charCodeAt(0);
   const lit = (i: number, density: number): boolean => hashPx(i, 7, seed) < density;
   const [tw, th] = tile;
-  if (kind === 'shop') {
-    grain(g, MAP_W, MAP_H, [238, 236, 232], 14, seed);
-    // storefront: dark glazing in 3.2 m bays between 0.8 m pilasters, a 0.35 m kick plate, a 1.4 m sign band, a cornice line
-    for (let i = 0; i < 3; i++) {
-      const x = i * 4 + 0.8;
-      m.rect(x, 0.35, 3.2, 2.9, '#36434c');
-      m.rect(x + 0.1, 0.45, 3.0, 2.7, '#44535d');
-      m.rect(x + 1.55, 0.35, 0.1, 2.9, '#252c31');
-      m.rect(x, 3.2, 3.2, 0.1, '#7e8184');
-      m.rect(x - 0.1, 0.0, 3.4, 0.35, '#9a948a');
-      // by day: the ceiling lights and the first shelves through the glass, and a poster
-      m.rect(x + 0.1, 2.75, 3.0, 0.12, '#5f707b');
-      for (let k = 0; k < 7; k++) m.rect(x + 0.2 + k * 0.42, 1.0, 0.3, 0.35 + hashPx(i, k, seed) * 0.4, mixHex(GOODS[(i * 3 + k) % GOODS.length], '#44535d', 0.62));
-      m.rect(x + 0.1, 0.45, 3.0, 0.55, '#38454d');
-      m.rect(x + 1.55, 0.35, 0.1, 2.9, '#252c31');
-      if (hashPx(i, 3, seed) < 0.7) m.rect(x + 0.25, 1.7, 0.7, 0.95, ['#c8b89a', '#a84a3a', '#3f6d8a'][i]);
-      if (lit(i, 0.8)) {
-        litRoom(l, x + 0.1, 0.5, 3.0, 2.6, i + 3, 'shop');
-        l.rect(x + 1.55, 0.35, 0.1, 2.9, '#000000');
-      }
-    }
-    m.rect(0, 3.9, tw, 1.5, '#dcd8cf');
-    m.rect(0, 3.9, tw, 0.08, '#8d8a83');
-    m.rect(0, 5.4, tw, 0.08, '#8d8a83');
-    m.rect(0, 5.6, tw, 0.18, '#cfcbc2');
-  } else if (kind === 'glass') {
-    grain(g, MAP_W, MAP_H, [232, 232, 230], 10, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      m.rect(0, y + 0.9, tw, 2.0, '#34444f');
-      m.rect(0, y + 1.0, tw, 0.5, '#4d6270');
-      m.rect(0, y + 0.85, tw, 0.08, '#7d8588');
-      for (let i = 0; i < 4; i++) {
-        m.rect(i * 3 - 0.05, y + 0.9, 0.12, 2.0, '#22292e');
-        if (lit(i + f * 4, 0.45)) litRoom(l, i * 3 + 0.1, y + 1.0, 2.8, 1.8, i * 2 + f * 9 + 1, 'office');
-      }
-    }
-  } else if (kind === 'stucco' || kind === 'boarded') {
-    grain(g, MAP_W, MAP_H, [240, 238, 232], 16, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      for (let i = 0; i < 3; i++) {
-        const x = i * 4 + 1.2;
-        if (kind === 'boarded') {
-          m.rect(x - 0.1, y + 0.9, 1.9, 1.9, '#f0f0f0');
-          m.rect(x, y + 1.0, 1.7, 1.7, '#9c7d52');
-          for (let p = 0; p < 4; p++) m.rect(x, y + 1.0 + p * 0.43, 1.7, 0.04, '#6e5636');
-          m.rect(x + 0.8, y + 1.0, 0.04, 1.7, '#6e5636');
-        } else {
-          m.rect(x - 0.12, y + 0.88, 1.94, 1.94, '#f2f2f2');
-          m.rect(x, y + 1.0, 1.7, 1.7, '#3b4650');
-          m.rect(x, y + 1.0, 1.7, 0.18, '#27303a');
-          m.rect(x + 0.82, y + 1.0, 0.06, 1.7, '#d9d9d9');
-          if (lit(i + f * 3, 0.25)) {
-            litRoom(l, x, y + 1.0, 1.7, 1.7, i + f * 3, 'home');
-            l.rect(x + 0.82, y + 1.0, 0.06, 1.7, '#000000');
-          }
-        }
-      }
-      // the walkway edge and its rail between the floors (a motel's second storey is reached from outside)
-      m.rect(0, 3.28, tw, 0.2, '#b9b3a8');
-      m.rect(0, 3.48, tw, 0.04, '#5d5a55');
-    }
+  if (kind !== 'med' && kind !== 'board') {
+    map.width = WALL_W;
+    map.height = WALL_H;
+    glow.width = WALL_W / 2;
+    glow.height = WALL_H / 2;
+    paintWall(kind, g, e, tile[1]);
   } else if (kind === 'med') {
     paintMed(g, m, l, tw, th, seed, lit);
-  } else if (kind === 'board') {
+  } else {
     // vertical board and batten (the Little Church of the West): 30 cm boards, a narrow batten over every second joint, near white so the wall colour carries
     grain(g, MAP_W, MAP_H, [238, 232, 226], 14, seed);
     for (let x = 0; x < tw; x += 0.3) m.rect(x, 0, 0.012, th, '#8d8379');
@@ -227,27 +134,6 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
       m.rect(x + 0.023, 0, 0.012, th, '#9a9086');
     }
     m.rect(0, 0, tw, 0.3, '#d6cdc2');
-  } else if (kind === 'panel') {
-    grain(g, MAP_W, MAP_H, [236, 234, 228], 12, seed);
-    for (let x = 0; x < tw; x += 6) m.rect(x, 0, 0.06, th, '#a9a69d');
-    for (const y of [2.0, 4.2, 6.4]) m.rect(0, y, tw, 0.05, '#b4b1a7');
-    m.rect(4.5, 0, 3.0, 3.6, '#7e8186'); // roll-up door
-    for (let y = 0.3; y < 3.6; y += 0.3) m.rect(4.5, y, 3.0, 0.03, '#5f6166');
-    m.rect(9.5, 0, 1.0, 2.1, '#5a4a3b'); // man door
-    m.rect(0.8, 5.6, 2.4, 0.9, '#52606a'); // office clerestory strip
-    m.rect(10.2, 3.7, 0.3, 0.2, '#e8e8e8'); // wall pack
-    l.rect(10.2, 3.7, 0.3, 0.2, '#fff4d6');
-    l.rect(5.7, 3.9, 0.3, 0.2, '#fff4d6');
-  } else {
-    grain(g, MAP_W, MAP_H, [214, 212, 205], 12, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      m.rect(0, y, tw, 1.1, '#c9c6bd');
-      m.rect(0, y + 1.1, tw, 2.1, '#26262a');
-      m.rect(0, y + 3.2, tw, 0.2, '#b4b1a7');
-      for (let c = 0; c < 2; c++) m.rect(c * 6 - 0.3, y + 1.1, 0.6, 2.1, '#bcb8ae');
-      for (let c = 0; c < 4; c++) if (lit(c + f * 4, 0.7)) l.rect(c * 3 + 0.2, y + 3.0, 2.6, 0.12, '#fff1cf');
-    }
   }
   return { map, glow };
 }
@@ -285,15 +171,18 @@ function sharedPictures(res: ResourceScope): Shared {
     const t = res.shared(new THREE.CanvasTexture(c));
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     return t;
   };
   const facade = new Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>();
   const add = (k: PictureKind): void => {
     const p = paintFacade(k);
-    facade.set(k, { map: tex(p.map, true), glow: tex(p.glow, true) });
+    const [map, glow] = [tex(p.map, true), tex(p.glow, true)];
+    releaseAfterUpload(map, (c) => c.getContext('2d')!.drawImage(paintFacade(k).map, 0, 0), `wall ${k}`);
+    releaseAfterUpload(glow, (c) => c.getContext('2d')!.drawImage(paintFacade(k).glow, 0, 0), `wall ${k} lit`);
+    facade.set(k, { map, glow });
   };
-  for (const k of ['shop', 'glass', 'stucco', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) add(k);
+  for (const k of ['shop', 'glass', 'stucco', 'motel', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) add(k);
   const lazy = (k: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined => {
     if (k === 'med' && !facade.has(k)) add(k);
     return facade.get(k);
