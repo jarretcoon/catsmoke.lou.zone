@@ -57,7 +57,7 @@ export function standsNear(box: Box, origin: { x: number; z: number }): Keepout[
 }
 
 /** So many cars are asked about in one step. */
-const ASKED = 60;
+const ASKED = 20;
 /** The cars of the lots that begin in `box`, around `origin`. `open` says whether a point (local) may have a car over it: no road, aisle or stair there. */
 export function* lotCarSteps(
   box: Box,
