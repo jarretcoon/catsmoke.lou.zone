@@ -31,17 +31,17 @@ interface RoadKey {
   /** `plain`: no lines at all, the inside of a junction (openJunctions.ts). */
   kind: 'one' | 'two' | 'two-turn' | 'plain';
   lanes: number;
+  concrete?: boolean;
 }
 
-/** `road/P9/one/3` to its parts. */
+/** `road/P9/one/3` to its parts; `road/P1/one/4/concrete` is a road of concrete slabs. */
 export function parseRoadKey(name: string): RoadKey | null {
-  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)$/.exec(name);
-  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
+  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)(\/concrete)?$/.exec(name);
+  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])), ...(m[4] ? { concrete: true } : {}) } : null;
 }
 
-/** The freeways and their ramps, on the ground and in the air: Interstate 15 past the Strip is concrete. */
+/** The freeways and their ramps, on the ground and in the air. */
 const FREEWAY = new Set(['P1', 'P2', 'P4', 'P5', 'P6', 'P7', 'P8']);
-export const isConcrete = (k: RoadKey): boolean => FREEWAY.has(k.prim) && k.kind === 'one';
 
 /** The paint of one road section: which lines, where. Pure, so a test can read it without a canvas. */
 export function linesOf(k: RoadKey): Line[] {
@@ -338,7 +338,7 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
   for (const name of [...byMaterial.keys()].sort()) {
     const k = parseRoadKey(name);
     if (!k) continue;
-    const layer = layerFor(k.lanes, linesOf(k), isConcrete(k));
+    const layer = layerFor(k.lanes, linesOf(k), k.concrete);
     for (const p of byMaterial.get(name) as MeshPart[]) {
       roads.push(p);
       for (let i = 0; i < p.positions.length; i += 3) looks.push(layer, k.lanes, 0, 0);

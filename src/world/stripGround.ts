@@ -410,6 +410,14 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
 }
 
+/** Open desert under everything a tile lays (the land beside the freeways): pieces as an outline and its holes, world metres. */
+export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring, ...Ring[]])[], origin: [number, number], y: number): Generator<string, THREE.Mesh | null, void> {
+  yield* paintGroundPictures([GRAVEL_STONES]);
+  const flat: Parts = new Map();
+  for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(0xb09a78), () => [0, 0]);
+  return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
+}
+
 /** The same in one go. */
 export function stripGround(...args: Parameters<typeof stripGroundSteps>): GroundCover {
   const steps = stripGroundSteps(...args);

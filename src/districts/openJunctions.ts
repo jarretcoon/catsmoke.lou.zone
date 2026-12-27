@@ -79,7 +79,7 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
   const parts: Part[] = [];
   let asked = 0;
   for (const p of d.parts) {
-    const m = /^road\/(P\d+)\/(?:one|two|two-turn)\/(\d+)$/.exec(p.material);
+    const m = /^road\/(P\d+)\/(?:one|two|two-turn)\/(\d+(?:\/concrete)?)$/.exec(p.material);
     if (!m) {
       parts.push(p);
       continue;
