@@ -371,11 +371,12 @@ function hip(f: HouseFaces, x0: number, x1: number, z0: number, z1: number, eave
 }
 /** The boards along a roof's edge, and its underside. */
 function eaves(f: HouseFaces, a: number, b: number, c: number, d: number, y: number, lift: number, full: boolean, sides = '-z+z-x+x'): void {
+  if (!full) return; // (from two hundred yards nobody sees under them)
   f.face([[a, y - 0.2, c], [b, y - 0.2, c], [b, y - 0.2, d], [a, y - 0.2, d]], [[0, 0], [1, 0], [1, 1], [0, 1]], P.shade, lift);
-  if (full) f.walls(a, b, c, d, y - 0.2, y + 0.02, [lift, lift], P.trim, sides);
+  f.walls(a, b, c, d, y - 0.2, y + 0.02, [lift, lift], P.trim, sides);
 }
 
-function palm(f: HouseFaces, x: number, z: number, h: number, full: boolean): void {
+function palm(f: HouseFaces, x: number, z: number, h: number, full: boolean, lean = false): void {
   const n = full ? 6 : 3;
   for (let i = 0; i < n; i++) {
     const [p, q] = [(i / n) * 6.2832, ((i + 1) / n) * 6.2832];
@@ -383,27 +384,27 @@ function palm(f: HouseFaces, x: number, z: number, h: number, full: boolean): vo
     const out = (a: number): V3 => [Math.cos(a), 0, Math.sin(a)];
     f.face([at(q, 0, 0.24), at(p, 0, 0.24), at(p, h, 0.15), at(q, h, 0.15)], [[0, 0], [1, 0], [1, h], [0, h]], P.bark, 0, undefined, [out(q), out(p), out(p), out(q)]);
   }
-  const fronds = full ? 17 : 8;
+  const fronds = full ? 17 : lean ? 5 : 8;
   for (let i = 0; i < fronds; i++) {
     const a = i * 2.39996;
     const rise = 0.75 - (i / fronds) * 1.5; // the inner ones stand, the outer ones hang
     const [c, s] = [Math.cos(a), Math.sin(a)];
     const at = (out: number, y: number, side: number): V3 => [x + c * out - s * side, h + y, z + s * out + c * side];
     const up: V3 = [c * 0.35, 0.94, s * 0.35];
-    const w = full ? 0.42 : 0.6;
+    const w = full ? 0.42 : lean ? 0.85 : 0.6;
     f.face([at(0.05, 0, 0), at(1.25, rise * 1.0 + 0.2, w), at(2.0, rise * 0.9 - 0.75, 0), at(1.25, rise * 1.0 + 0.2, -w)], [[0, 0], [0.6, 1], [1, 0], [0.6, -1]], P.frond, 0, up);
   }
 }
 /** A mesquite, an ash or an olive: a trunk and a few rounded heads of leaves. */
-function tree(f: HouseFaces, x: number, z: number, h: number, r: number, full: boolean): void {
+function tree(f: HouseFaces, x: number, z: number, h: number, r: number, full: boolean, lean = false): void {
   const at = (a: number, y: number, q: number): V3 => [x + Math.cos(a) * q, y, z + Math.sin(a) * q];
-  for (let i = 0; i < 3; i++) {
+  if (!lean) for (let i = 0; i < 3; i++) {
     const [p, q] = [(i / 3) * 6.2832, ((i + 1) / 3) * 6.2832];
     f.face([at(q, 0, 0.16), at(p, 0, 0.16), at(p, h - r * 0.5, 0.1), at(q, h - r * 0.5, 0.1)], [[0, 0], [1, 0], [1, h], [0, h]], P.bark);
   }
   const heads = full ? [[0, 0, 0, 1], [0.52, -0.22, 0.2, 0.72], [-0.42, -0.16, 0.38, 0.76], [-0.1, -0.24, -0.5, 0.7]] : [[0, 0, 0, 1.12]];
-  const [sides, rings] = full ? [9, 5] : [6, 3];
   heads.forEach(([dx, dy, dz, size], k) => {
+    const [sides, rings] = full ? [k ? 7 : 9, 4] : [lean ? 4 : 6, 2];
     const [cx, cy, cz, q] = [x + dx * r, h - r * 0.35 + dy * r, z + dz * r, r * size];
     const point = (i: number, j: number): V3 => {
       const [a, t] = [((i % sides) / sides) * 6.2832 + k, (j / rings) * Math.PI];
@@ -424,25 +425,28 @@ function tree(f: HouseFaces, x: number, z: number, h: number, r: number, full: b
 
 /** How far behind the middle of a house its lot ends (m): the wall along the big street stands 40 ft from there (scripts/edge-of-town.mjs, ROWS). */
 const BACK = 11.7;
-/** The house that all the houses are: its front is north (-z), its back yard south. `full`: as it is seen from the street, not from across the valley. */
-export function houseShape(full: boolean): THREE.BufferGeometry {
+/** The house that all the houses are: its front is north (-z), its back yard south. `full`: as it is seen from the street, not from across the valley.
+ * `lean`: from half a mile and more, where a chimney or a yard wall is less than a dot. */
+export function houseShape(full: boolean, lean = false): THREE.BufferGeometry {
   const f = new HouseFaces();
   const [x0, x1, z0, z1] = [-6.1, 6.1, -2.7, 6.3];
   // the lot, with the drive to the garage: a hand over the desert floor
   f.face([[-8.2, 0, BACK], [8.2, 0, BACK], [8.2, 0, -11.7], [-8.2, 0, -11.7]], [[-8.2, BACK], [8.2, BACK], [8.2, -11.7], [-8.2, -11.7]], P.lot, 0, [0, 1, 0]);
   f.walls(x0, x1, z0, z1, 0, EAVE, [0, 1], P.stucco);
   hip(f, x0, x1, z0, z1, EAVE, 1, full);
+  if (!lean) {
   // the wall between this yard and the next, and the one across the side of the house
   for (const [a, b] of [[[8.28, BACK], [8.28, -2.2]], [[8.28, -2.2], [6.1, -2.2]], [[-6.1, -2.2], [-8.28, -2.2]]] as [V2, V2][]) {
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
     f.face([[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], 1.8, b[1]], [a[0], 1.8, a[1]]], [[0, 0], [len, 0], [len, 1.8], [0, 1.8]], P.block);
     f.face([[b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], 1.8, a[1]], [b[0], 1.8, b[1]]], [[len, 0], [0, 0], [0, 1.8], [len, 1.8]], P.block);
   }
+  }
   for (const side of [-1, 1]) {
     f.group = side < 0 ? H.left : H.right;
     const [a, b] = side < 0 ? [-6.1, 0.1] : [-0.1, 6.1];
     const front = -6.7;
-    f.walls(a, b, front, z0, 0, EAVE, [0, 0], P.stucco, side < 0 ? '-z-x+x' : '-z-x+x');
+    f.walls(a, b, front, z0, 0, EAVE, [0, 0], P.stucco, '-z-x+x');
     // its roof: a ridge that runs back into the house's own, hipped at the front
     const [l, r, y] = [a - OVER, b + OVER, EAVE - 0.08];
     const half = (r - l) / 2;
@@ -455,6 +459,17 @@ export function houseShape(full: boolean): THREE.BufferGeometry {
     if (full) f.face([[b - 0.55, 0.02, front - 0.03], [a + 0.55, 0.02, front - 0.03], [a + 0.55, 2.2, front - 0.03], [b - 0.55, 2.2, front - 0.03]], [[0, 0], [5, 0], [5, 2.2], [0, 2.2]], P.garage);
     f.face([[a + 0.4, 0.02, front], [b - 0.4, 0.02, front], [b - 0.4, 0.02, -11.7], [a + 0.4, 0.02, -11.7]], [[0, 0], [5.4, 0], [5.4, 5], [0, 5]], P.drive, 0, [0, 1, 0]);
   }
+  if (!lean) furnish(f, full, z1);
+  f.group = H.tree;
+  tree(f, 5.4, -8.6, 4.9, 2.3, full, lean);
+  f.group = H.backTree;
+  tree(f, -5.4, 9.2, 5.6, 2.5, full, lean);
+  f.group = H.palm;
+  palm(f, LONE_PALM.x, LONE_PALM.z, LONE_PALM.h, full, lean);
+  return f.geometry();
+}
+/** What a lot has besides its house and trees. */
+function furnish(f: HouseFaces, full: boolean, z1: number): void {
   f.group = H.chimney;
   if (full) { f.box(5.2, 0, 7.0, 1.5, 5.2, 0.75, P.stucco, 0); f.box(5.2, 5.2, 7.0, 1.7, 0.16, 0.95, P.trim); } else f.box(5.2, 0, 7.0, 1.5, 5.3, 0.75, P.stucco, 0);
   f.group = H.unit; // the cooler on the roof, as on the old houses
@@ -466,12 +481,12 @@ export function houseShape(full: boolean): THREE.BufferGeometry {
   }
   f.group = H.pool;
   f.face([[-4.4, 0.03, 11.4], [2.4, 0.03, 11.4], [2.4, 0.03, 8.4], [-4.4, 0.03, 8.4]], [[-3.4, -1.5], [3.4, -1.5], [3.4, 1.5], [-3.4, 1.5]], P.pool, 0, [0, 1, 0]);
-  f.group = H.tree;
-  tree(f, 5.4, -8.6, 4.9, 2.3, full);
-  f.group = H.backTree;
-  tree(f, -5.4, 9.2, 5.6, 2.5, full);
+}
+/** Only the palm of it, for the palms along the walls. */
+export function palmShape(): THREE.BufferGeometry {
+  const f = new HouseFaces();
   f.group = H.palm;
-  palm(f, LONE_PALM.x, LONE_PALM.z, LONE_PALM.h, full);
+  palm(f, LONE_PALM.x, LONE_PALM.z, LONE_PALM.h, false);
   return f.geometry();
 }
 /** A palm by itself, in the house's shape: `H.palm` alone, moved by this to stand on its own spot. */

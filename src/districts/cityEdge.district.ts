@@ -4,13 +4,14 @@
 // under a last bridge. The roads themselves are cityEdgeRoads.district.ts, where everything stands comes from scripts/edge-of-town.mjs (edgeCityPlan.ts).
 //
 // Nobody can get to the houses, so they are cheap: a district for every square mile, two draw calls each (all that is built of flat faces in one mesh, all
-// the houses in another), and one district that follows the camera with the full shapes: the nearest houses, the pilasters, plants, palms and barricades.
+// the houses in another; a third for the palms of the squares close by), and one district that follows the camera with the full shapes: the nearest houses, the pilasters, plants, palms and barricades.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { viewer } from '../world/builder.ts';
 import { GRAVEL_M, FENCE, NONE, SOLID_TOP, SOUND, WALL_H, WALL_HALF, edgeCity, lefts, roll, stopSolid } from './edgeCityPlan.ts';
 import type { EdgeCity, EdgeFile, P2, Square } from './edgeCityPlan.ts';
-import { Faces, K, WALL_PAINT, houseMaterial, houseShape, pickOf, putHouse, putPalm, rgb, stoneMaterial } from './edgeKit.ts';
+import { Faces, K, WALL_PAINT, houseMaterial, houseShape, palmShape, pickOf, putHouse, putPalm, rgb, stoneMaterial } from './edgeKit.ts';
 import { registerNear, uNear } from './edgeNear.ts';
 import { LID_HALF } from './edgePlan.ts';
 import { edgeSigns } from './edgeSigns.ts';
@@ -22,6 +23,8 @@ const NEAR = { loadM: 4000, keepM: 4600 } as const;
 /** The lots lie on the desert floor, the houses' streets on the lots. */
 const [PAD_Y, GRAVEL_Y, STREET_Y] = [-0.05, -0.012, 0.03];
 const LAMP_M = 46;
+/** Squares whose nearest corner is further than this draw their houses without chimneys, coolers and yard walls (and back again a little nearer). */
+const LEAN = { from: 800, to: 740 } as const;
 
 type V3 = [number, number, number];
 const UP = [0, 1, 0] as const;
@@ -206,25 +209,57 @@ function* build(b: DistrictBuilder, s: Square): Generator<string, void, void> {
   yield 'walls laid';
   const n = s.houses.length + s.palms.length;
   if (!n) return;
-  const g = b.res.geometry(houseShape(false));
+  const [g, lean] = [b.res.geometry(houseShape(false)), b.res.geometry(houseShape(false, true))];
   const [look, stucco] = [new Float32Array(n * 4), new Float32Array(n * 3)];
-  const mesh = new THREE.InstancedMesh(g, b.nightGlow(b.res.material(houseMaterial(false, uNear)), 0, 1), n);
+  const paint = b.nightGlow(b.res.material(houseMaterial(false, uNear)), 0, 1);
+  const mesh = new THREE.InstancedMesh(g, paint, n);
   const at = mesh.instanceMatrix.array as Float32Array;
   for (let i = 0; i < s.houses.length; i++) {
     putHouse(s.houses[i], i, s.x, s.z, at, look, stucco);
     if (i % 600 === 599) yield 'houses';
   }
   s.palms.forEach((p, i) => putPalm(p, s.houses.length + i, s.x, s.z, at, look));
-  g.setAttribute('aHouse', new THREE.InstancedBufferAttribute(look, 4));
-  g.setAttribute('aStucco', new THREE.InstancedBufferAttribute(stucco, 3));
+  const [looks, stuccos] = [new THREE.InstancedBufferAttribute(look, 4), new THREE.InstancedBufferAttribute(stucco, 3)];
+  for (const q of [g, lean]) {
+    q.setAttribute('aHouse', looks);
+    q.setAttribute('aStucco', stuccos);
+    q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 26);
+  }
   // (its own bounds: three would leave out the second storeys, and a palm is moved off the middle of its shape)
   const [minX, maxX, minZ, maxZ] = boundsOf(s);
-  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 26);
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((minX + maxX) / 2 - s.x, 6, (minZ + maxZ) / 2 - s.z), Math.hypot(maxX - minX, maxZ - minZ) / 2 + 24);
   mesh.name = 'edge/houses';
   mesh.receiveShadow = true;
   b.add(mesh);
   yield 'houses';
+  // the palms along the walls are the houses' own shape with only its palm shown. Close by, where the shape has all its parts, they are drawn by themselves
+  let palms: THREE.InstancedMesh | null = null;
+  if (s.palms.length) {
+    const h = s.houses.length;
+    const own = b.res.geometry(palmShape());
+    own.setAttribute('aHouse', new THREE.InstancedBufferAttribute(look.slice(h * 4), 4));
+    own.setAttribute('aStucco', new THREE.InstancedBufferAttribute(stucco.slice(h * 3), 3));
+    own.boundingSphere = g.boundingSphere;
+    palms = new THREE.InstancedMesh(own, paint, s.palms.length);
+    palms.instanceMatrix.array.set(at.subarray(h * 16));
+    palms.boundingSphere = mesh.boundingSphere;
+    palms.name = 'edge/palms';
+    b.add(palms);
+  }
+  let close: boolean | null = null;
+  const choose = (): void => {
+    const off = Math.hypot(Math.max(minX - viewer.cam.x, 0, viewer.cam.x - maxX), Math.max(minZ - viewer.cam.z, 0, viewer.cam.z - maxZ));
+    const now = off < (close === false ? LEAN.to : LEAN.from);
+    if (now === close) return;
+    close = now;
+    mesh.geometry = now ? g : lean;
+    mesh.count = now ? s.houses.length : n;
+    mesh.visible = mesh.count > 0;
+    if (palms) palms.visible = now;
+  };
+  choose();
+  b.every(choose);
+  yield 'palms';
 }
 
 const boundsMade = new Map<Square, number[]>();
