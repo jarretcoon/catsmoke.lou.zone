@@ -299,8 +299,7 @@ function brickPicture(res: ResourceScope): THREE.Texture {
   return t;
 }
 
-export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: ResourceScope): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [];
+export function* frontageMeshes(parts: Parts, mats: FrontageMaterials, res: ResourceScope): Generator<THREE.Mesh, void, void> {
   for (const key of [...parts.keys()].sort()) {
     const p = parts.get(key)!;
     const m = mats.forKey(key);
@@ -315,9 +314,8 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
     mesh.name = key;
     if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]);
     if (key.endsWith('/pool') || key.endsWith('/lake')) mesh.onBeforeRender = driftWater;
-    out.push(mesh);
+    yield mesh;
   }
-  return out;
 }
 
 /** The district's floor is pushed this many depth units away so the ground cover (2 cm above it) wins at any distance. */

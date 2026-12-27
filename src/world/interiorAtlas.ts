@@ -797,23 +797,37 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
 }
 
 /** Paint the whole atlas onto a blank ATLAS x ATLAS canvas: the same pixels every time. */
-function paintAtlas(c: HTMLCanvasElement): void {
+function* painting(c: HTMLCanvasElement): Generator<string, void, void> {
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, ATLAS, ATLAS);
-  for (let k = 0; k < THEME_COUNT; k++) drawTheme(ctx, k);
+  for (let k = 0; k < THEME_COUNT; k++) {
+    drawTheme(ctx, k);
+    yield 'slot pictures';
+  }
   drawFelts(ctx);
+  yield 'felts';
   drawSigns(ctx);
+  yield 'signs';
 }
+const paintAtlas = (c: HTMLCanvasElement): void => {
+  for (const _ of painting(c));
+};
 
 let atlasTex: THREE.CanvasTexture | null = null;
 /** The shared interior atlas (built once, on first use). */
 export function interiorAtlas(): THREE.CanvasTexture {
-  if (atlasTex) return atlasTex;
+  if (!atlasTex) for (const _ of interiorAtlasParts());
+  return atlasTex!;
+}
+/** The same for a build that stops for breath: done before the first thing that wants it, nothing waits for the whole sheet. */
+export function* interiorAtlasParts(): Generator<string, void, void> {
+  if (atlasTex) return;
   const c = document.createElement('canvas');
   c.width = ATLAS;
   c.height = ATLAS;
-  paintAtlas(c);
+  yield* painting(c);
+  if (atlasTex) return; // (somebody could not wait)
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -821,7 +835,6 @@ export function interiorAtlas(): THREE.CanvasTexture {
   // painted once; the canvas is given back after the GPU has it and drawn again if it is ever needed (textureKeep.ts)
   releaseAfterUpload(t, paintAtlas, 'interiorAtlas');
   atlasTex = t;
-  return t;
 }
 
 // ---------------------------------------------------------------- tiling surface textures

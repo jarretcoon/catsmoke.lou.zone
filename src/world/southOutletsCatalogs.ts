@@ -5,14 +5,14 @@ import { CATALOGS } from '../shopCatalogs';
  * The shops of the Las Vegas South Premium Outlets (districts/heroSouthOutlets.district.ts): what F opens at each front. Same dialog and economy as every
  * other shop; outlet prices, which are lower, and the effects are cat logic.
  */
-const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id: `out-${id}`, cat, name, desc, price, fx, tag });
-const keep = (id: string, cat: string, name: string, desc: string, price: number, degen?: [number, string], tag?: string) => item(id, cat, name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) }, tag);
-const run = (id: string, cat: string, name: string, desc: string, price: number, speed: number, secs: number, icon: string, tag?: string) => item(id, cat, name, `${desc} Sprint +${Math.round((speed - 1) * 100)}% for ${secs} s.`, price, { speed, secs, icon }, tag);
-const food = (id: string, name: string, desc: string, price: number, tip: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, `${desc} Tips ×${tip} for ${secs / 60} min.`, price, { tip, speed: 1, secs, icon }, tag);
-const wear = (id: string, name: string, desc: string, price: number, key: string) => item(id, 'Accessories', name, `Wearable • +1 Swag. ${desc}`, price, { wear: key });
+export const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id: `out-${id}`, cat, name, desc, price, fx, tag });
+export const keep = (id: string, cat: string, name: string, desc: string, price: number, degen?: [number, string], tag?: string) => item(id, cat, name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) }, tag);
+export const run = (id: string, cat: string, name: string, desc: string, price: number, speed: number, secs: number, icon: string, tag?: string) => item(id, cat, name, `${desc} Sprint +${Math.round((speed - 1) * 100)}% for ${secs} s.`, price, { speed, secs, icon }, tag);
+export const food = (id: string, name: string, desc: string, price: number, tip: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, `${desc} Tips ×${tip} for ${secs / 60} min.`, price, { tip, speed: 1, secs, icon }, tag);
+export const wear = (id: string, name: string, desc: string, price: number, key: string) => item(id, 'Accessories', name, `Wearable • +1 Swag. ${desc}`, price, { wear: key });
 const shop = (title: string, what: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub: `Las Vegas South Premium Outlets • ${what}`, greeting, bye, items });
 
-const OUTLET: Record<string, ShopCatalog> = {
+export const OUTLET: Record<string, ShopCatalog> = {
   'outlet-nike': shop('Nike Clearance Store', 'last season, still fast', 'Extra twenty off the back wall today.', 'Run safe', [
     run('nike-run', 'Shoes', 'Last Season’s Runners', 'Two pairs, because four paws.', 58, 1.2, 180, '👟', 'CLEARANCE'),
     keep('nike-sock', 'Apparel', 'Crew Socks, 6-Pack', 'He needs four. Two spares.', 12, [2, 'Sock Drawer']),

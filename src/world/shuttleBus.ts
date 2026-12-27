@@ -2,7 +2,7 @@
 // windows and the rental companies' names along the edge of the roof. Built once and shared; its own frame: +z ahead, -x the curb side with the doors.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { roundedBox } from './roundedBox.ts';
 import { canvasTex } from './southKit';
 
 export const BUS_LEN = 9.6;
@@ -289,7 +289,7 @@ function pieces(): Pieces {
   const shiny: THREE.BufferGeometry[] = [];
   const lights: THREE.BufferGeometry[] = [];
   const box = (to: THREE.BufferGeometry[], w: number, h: number, d: number, x: number, y: number, z: number, hex: number, round = 0, tilt = 0): void => {
-    const g: THREE.BufferGeometry = round ? new RoundedBoxGeometry(w, h, d, 2, round) : new THREE.BoxGeometry(w, h, d);
+    const g: THREE.BufferGeometry = round ? roundedBox(w, h, d, 2, round) : new THREE.BoxGeometry(w, h, d);
     if (tilt) g.rotateX(tilt);
     g.translate(x, y, z);
     to.push(plain(g, hex));

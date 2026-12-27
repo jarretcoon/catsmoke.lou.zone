@@ -21,6 +21,8 @@ interface Livery {
   readonly line?: number;
   /** The fin, front edge at the left, 1 by 1. */
   readonly tail: Draw;
+  /** The same for the right side of the fin, where something is written on it (one airline has that). */
+  readonly tailRight?: Draw;
 }
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const fill = (g: CanvasRenderingContext2D, c: string, pts: ReadonlyArray<readonly [number, number]>): void => {
@@ -41,6 +43,15 @@ const bands = (g: CanvasRenderingContext2D, from: number, list: ReadonlyArray<re
   }
 };
 
+const spirit = (way: 1 | -1): Draw => (g) => {
+  flat(g, '#f5dc12');
+  g.save();
+  g.translate(0.62, 0.62);
+  g.scale(way * 0.0021, 0.0021);
+  g.fillStyle = '#111111';
+  fitText(g, 'spirit', 0, 0, 150, 320, "'Arial Black', Arial, sans-serif", 'italic 900');
+  g.restore();
+};
 export const LIVERIES: readonly Livery[] = [
   { name: 'Southwest', font: "800 100px 'Trebuchet MS', Arial, sans-serif", ink: '#ffffff', body: 0x2c4aa6, belly: 0xc9202e, engine: 0x2c4aa6, tip: 0xc9202e, sweep: [0xffb71b, 0xe2561e], tail: (g) => (flat(g, '#2c4aa6'), bands(g, 0.42, [['#ffb71b', 0.12], ['#e2561e', 0.1], ['#c9202e', 0.6]], 0.3)) },
   { name: 'DELTA', font: "700 100px 'Arial Narrow', Arial, sans-serif", ink: '#0b1f45', body: 0xf3f4f5, belly: 0x0b1f45, engine: 0xf3f4f5, tip: 0x0b1f45, tail: (g) => (flat(g, '#0b1f45'), fill(g, '#c01933', [[0.62, 0.1], [0.9, 0.72], [0.62, 0.5], [0.34, 0.72]]), fill(g, '#8a1226', [[0.62, 0.56], [0.92, 0.8], [0.32, 0.8]])) },
@@ -60,15 +71,7 @@ export const LIVERIES: readonly Livery[] = [
       g.stroke();
     }
   } },
-  { name: 'spirit', font: "italic 900 100px 'Arial Black', Arial, sans-serif", ink: '#111111', body: 0xf5dc12, belly: 0xf5dc12, engine: 0xf5dc12, tip: 0xf5dc12, tail: (g) => {
-    flat(g, '#f5dc12');
-    g.save();
-    g.translate(0.62, 0.62);
-    g.scale(0.0021, 0.0021);
-    g.fillStyle = '#111111';
-    fitText(g, 'spirit', 0, 0, 150, 320, "'Arial Black', Arial, sans-serif", 'italic 900');
-    g.restore();
-  } },
+  { name: 'spirit', font: "italic 900 100px 'Arial Black', Arial, sans-serif", ink: '#111111', body: 0xf5dc12, belly: 0xf5dc12, engine: 0xf5dc12, tip: 0xf5dc12, tail: spirit(1), tailRight: spirit(-1) },
   { name: 'allegiant', font: "700 100px 'Trebuchet MS', Arial, sans-serif", ink: '#123a6e', body: 0xf5f5f3, belly: 0xf5f5f3, engine: 0x123a6e, tip: 0xf28a1e, line: 0xf28a1e, tail: (g) => {
     flat(g, '#123a6e');
     for (const [r, c] of [[0.36, '#f28a1e'], [0.27, '#ffb52e'], [0.17, '#ffe08a']] as const) {
@@ -121,15 +124,18 @@ function atlas(): THREE.CanvasTexture {
       g.textAlign = 'left';
       g.textBaseline = 'middle';
       g.fillText(l.name, 24, (i + 0.52) * PIC.row, PIC.long * 0.62);
-      const [x, y] = tailAt(i);
-      g.save();
-      g.beginPath();
-      g.rect(x, y, PIC.tail, PIC.tail);
-      g.clip();
-      g.translate(x, y);
-      g.scale(PIC.tail, PIC.tail);
-      l.tail(g, 1, 1);
-      g.restore();
+      for (const [slot, draw] of [[i, l.tail], [LIVERIES.length, l.tailRight]] as const) {
+        if (!draw) continue;
+        const [x, y] = tailAt(slot);
+        g.save();
+        g.beginPath();
+        g.rect(x, y, PIC.tail, PIC.tail);
+        g.clip();
+        g.translate(x, y);
+        g.scale(PIC.tail, PIC.tail);
+        draw(g, 1, 1);
+        g.restore();
+      }
     });
   }));
 }
@@ -201,10 +207,11 @@ export function airlinerGeometry(paint: number): THREE.BufferGeometry {
   const names = ([1, -1] as const).map((side) => h.patch(-15.9, -2.2, 31, 60, 6, 4, 0, { off: 0.01, side, uv: side > 0 ? [0, v0, PIC.long / PIC.w, v1] : [0, v0, PIC.long / PIC.w, v1] }));
   const FIN: ReadonlyArray<readonly [number, number]> = [[-25.4, 5.2], [-28.4, 6.1], [-29.6, 6.7], [-34.5, 12.5], [-37.1, 12.5], [-36.0, 5.0], [-34.5, 4.9]];
   const fin = new THREE.ExtrudeGeometry(new THREE.Shape(FIN.map(([z, y]) => new THREE.Vector2(z, y))), { depth: 0.22, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.06, bevelSegments: 1 }).rotateY(-Math.PI / 2).translate(0.11, 0, 0);
-  const [tx, ty] = tailAt(paint);
+  const [left, right] = [tailAt(paint), tailAt(l.tailRight ? LIVERIES.length : paint)];
   const [fp, fu] = [fin.getAttribute('position'), fin.getAttribute('uv') as THREE.BufferAttribute];
   for (let i = 0; i < fp.count; i++) {
     const [a, b] = [Math.min(1, Math.max(0, (-27.4 - fp.getZ(i)) / 9.8)), Math.min(1, Math.max(0, (fp.getY(i) - 4.9) / 7.7))];
+    const [tx, ty] = fp.getX(i) < 0 ? right : left;
     fu.setXY(i, (tx + 2 + a * (PIC.tail - 4)) / PIC.w, 1 - (ty + 2 + (1 - b) * (PIC.tail - 4)) / PIC.h);
   }
   const drawn = [...names, fin.index ? fin.toNonIndexed() : fin].map((g) => {

@@ -1,18 +1,25 @@
 // The drawing behind the radar and the phone's Map in `?map=real`: public/realmap.json (scripts/real-map-draw.mjs) painted in the world frame.
 // Erasable TypeScript only (Node imports this file as it is).
+import { StreetNames } from './streetNames.ts';
 
 export interface RealMapData {
   /** The ground the whole-Strip view shows: [minX, minZ, maxX, maxZ], world metres. */
   box: number[];
   /** How far the drawing goes, the same way: to the edge of the city. */
   reach: number[];
-  /** [width in metres, x0, z0, x1, z1, ...] */
-  roads: [number, number[]][];
+  /** [width in metres, [x0, z0, x1, z1, ...], which of `streets` it is] */
+  roads: [number, number[], number?][];
   /** Closed rings, [x0, z0, x1, z1, ...] */
   water: number[][];
   green: number[][];
   lots: number[][];
   buildings: number[][];
+  /** The airfield's taxiways and runways, like the roads. */
+  taxi: [number, number[]][];
+  runways: [number, number[]][];
+  /** The fence round it, a ring. */
+  airfield: number[];
+  streets: string[];
 }
 
 export interface MapName {
@@ -40,6 +47,8 @@ export interface MapBase {
   readonly labels: ReadonlyArray<MapName>;
   /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
   readonly streets: ReadonlyArray<MapName>;
+  /** What the ground at (x, z) is called where no place there has a name: its street. */
+  nameAt(x: number, z: number): string;
   /** Paint the ground, roads and buildings that touch `view` (all of them without one). The context's transform is already world metres; `k` is canvas pixels per metre. */
   paint(g: CanvasRenderingContext2D, k: number, view?: MapView): void;
 }
@@ -143,7 +152,7 @@ export function spread(want: readonly number[], gap: number): number[] {
 }
 
 /** Draw order and colour of the filled layers. */
-const FILLS: [Exclude<keyof RealMapData, 'box' | 'reach' | 'roads'>, string][] = [
+const FILLS: ['lots' | 'green' | 'water' | 'buildings', string][] = [
   ['lots', '#413a2f'],
   ['green', '#34492b'],
   ['water', '#2d5f7d'],
@@ -192,6 +201,23 @@ export class Squares {
   }
 }
 
+const TAXI_M = 18;
+/** The runways: nearly black, with the dashes down their middle. */
+function runways(g: CanvasRenderingContext2D, k: number, all: RealMapData['runways']): void {
+  g.save();
+  g.lineCap = 'butt';
+  for (const [width, [ax, az, bx, bz]] of all) for (const [color, wide, dash] of [['#17140f', Math.max(width, 2 / k), []], ['#d8cfba', Math.max(1.6, 1 / k), [36, 24]]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = wide;
+    g.setLineDash([...dash]);
+    g.beginPath();
+    g.moveTo(ax, az);
+    g.lineTo(bx, bz);
+    g.stroke();
+  }
+  g.restore();
+}
+
 export function mapBase(data: RealMapData): MapBase {
   const fills = FILLS.map(([layer, color]) => {
     const squares = new Squares();
@@ -199,6 +225,9 @@ export function mapBase(data: RealMapData): MapBase {
     return { squares, color };
   });
   const roads = new Map<number, Squares>();
+  let names: StreetNames | null = null;
+  const taxi = new Squares();
+  for (const [, pts] of data.taxi) taxi.add(pts, false);
   const [minX, minZ, maxX, maxZ] = data.box;
   const [x0, z0, x1, z1] = data.reach;
   for (const [width, pts] of data.roads) {
@@ -211,6 +240,7 @@ export function mapBase(data: RealMapData): MapBase {
     frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
+    nameAt: (x, z) => (names ??= new StreetNames(data)).at(x, z),
     paint(g, k, view) {
       g.fillStyle = GROUND;
       g.fillRect(x0, z0, x1 - x0, z1 - z0);
@@ -220,6 +250,10 @@ export function mapBase(data: RealMapData): MapBase {
       }
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      g.strokeStyle = '#5b5343';
+      g.lineWidth = Math.max(TAXI_M, 1 / k);
+      for (const path of taxi.seen(view, TAXI_M)) g.stroke(path);
+      runways(g, k, data.runways);
       for (const [width, squares] of roads) {
         g.strokeStyle = width >= MAIN_M ? '#b9ad94' : '#6a6255'; // the Boulevard and the other big roads stand out of the side streets
         g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out

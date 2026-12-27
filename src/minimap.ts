@@ -20,6 +20,7 @@ export interface MapMarker {
 }
 
 import { boulevardX, roomPlans, spread, type MapBase, type MapName } from './realMap/mapDrawing.ts';
+import { RadarZoom } from './radarSpan';
 
 const RADAR_PX = 200;
 /** How much ground the big map round Lou shows from top to bottom: about a mile. */
@@ -333,7 +334,11 @@ export class Minimap {
     ctx.restore();
   }
 
-  draw(catX: number, catZ: number, heading: number, markers: MapMarker[]): void {
+  private readonly zoom = new RadarZoom();
+
+  /** `height`: how far up he flies, 0 for everybody on the ground. */
+  draw(catX: number, catZ: number, heading: number, markers: MapMarker[], height = 0): void {
+    const near = this.zoom.see(catX, catZ, height, performance.now() / 1000);
     if (this.base && (this.mode === 'near' || this.mode === 'full') && this.canvas.offsetWidth) return this.drawBig(this.base, catX, catZ, heading, markers);
     // (hidden by CSS on phone screens, where the map lives in Lou's phone: nothing to draw)
     if (this.mode === 'off' || !this.staticLayer || !this.canvas.offsetWidth) return;
@@ -344,7 +349,7 @@ export class Minimap {
     const ppm = 2;
 
     // World meters visible across the canvas.
-    const span = this.mode === 'local' ? 110 : Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 1.02;
+    const span = this.mode === 'local' ? near : Math.max(b.maxX - b.minX, b.maxZ - b.minZ) * 1.02;
     const scale = W / span; // canvas px per meter
     const cx = this.mode === 'local' ? catX : (b.minX + b.maxX) / 2;
     const cz = this.mode === 'local' ? catZ : (b.minZ + b.maxZ) / 2;

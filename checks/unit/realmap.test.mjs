@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
 import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
-import { Squares, boulevardX, spread } from '../../src/realMap/mapDrawing.ts';
+import { Squares, boulevardX, mapBase, spread } from '../../src/realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
@@ -138,6 +138,32 @@ test('the map drawing covers every starting place and is drawn from built ground
   // all over the city, not only along the Boulevard: the west side, the streets behind the Strat, the blocks east of downtown and by the airport
   for (const [x, z] of [[-1900, -700], [985, -4400], [3600, -6300], [4300, 5200]]) assert.ok(map.buildings.some((r) => Math.hypot(r[0] - x, r[1] - z) < 450), `no building drawn near ${x},${z}`);
   for (const d of DOORS) assert.ok(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ, `${d.name} is off the map`);
+});
+
+test('the airfield on the map has its four runways, each over an apron or a taxiway that leads to it, and they are painted', () => {
+  const map = JSON.parse(readFileSync('public/realmap.json', 'utf8'));
+  assert.equal(map.runways.length, 4);
+  assert.ok(map.taxi.length > 300);
+  const near = ([x, z], [ax, az, bx, bz]) => {
+    const [dx, dz] = [bx - ax, bz - az];
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - ax - dx * t, z - az - dz * t);
+  };
+  for (const [w, line] of map.runways) {
+    assert.ok(w > 40 && Math.hypot(line[2] - line[0], line[3] - line[1]) > 2500);
+    const ends = map.taxi.filter(([, p]) => near([p[0], p[1]], line) < 60 || near([p.at(-2), p.at(-1)], line) < 60);
+    assert.ok(ends.length > 6, `${ends.length} taxiways to the runway at ${line}`);
+  }
+  globalThis.Path2D ??= class {
+    moveTo() {}
+    lineTo() {}
+    closePath() {}
+  };
+  const strokes = [];
+  const g = new Proxy({ lineWidth: 0, strokeStyle: '' }, { get: (t, k) => (k === 'stroke' ? () => strokes.push([t.strokeStyle, t.lineWidth]) : k in t ? t[k] : () => {}), set: (t, k, v) => ((t[k] = v), true) });
+  mapBase(map).paint(g, 0.1, { minX: 200, maxX: 300, minZ: 3500, maxZ: 3600 });
+  assert.equal(strokes.filter(([c, w]) => c === '#17140f' && w === 46).length, 4, 'the runways');
+  assert.ok(strokes.some(([c, w]) => c === '#d8cfba' && w === 10), 'and their dashes, never thinner than a hairline');
 });
 
 test('the names beside the Boulevard never overlap and keep their order', () => {

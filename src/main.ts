@@ -1193,6 +1193,21 @@ function triggerPounce(): void {
   sfx.playMeow();
 }
 
+/** What a place that keeps its own score (the stadium's touchdown) has for him: the money, the points, the crowd's noise, the words. */
+function payWins(): void {
+  for (const w of viewer.wins.splice(0)) {
+    if (w.degen) degen.add(...w.degen);
+    if (w.cheer) soundscape.crowd.react(w.cheer);
+    if (w.cash) {
+      S.cash += w.cash;
+      sfx.playJackpot();
+      updateHUD();
+      save();
+    }
+    showToast(w.text);
+  }
+}
+
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
 function scoreStreetKnocks(): void {
   for (const k of viewer.knocks.splice(0)) {
@@ -2959,7 +2974,7 @@ function describeNow(): string {
   const act = crowd.nearestPerformer(p, 12);
   const doing = driving.active ? `driving a car at ${Math.round(Math.abs(driving.speed) * 2.237)} mph` : riding ? (riding.stateText ?? `on ${riding.label}`).toLowerCase() : restaurants.cat.state === 'eating' ? 'eating' : '';
   return describeSurroundings({
-    place: `${world.getZoneName(p.x, p.z)}, ${world.getDaylightLabel()}`,
+    place: `${placeName(world.getZoneName(p.x, p.z))}, ${world.getDaylightLabel()}`,
     doing,
     inReach,
     tourists,
@@ -3009,6 +3024,7 @@ function updatePrompt(): void {
       const { shop, game } = pickInteract();
       if (shop || game) text = `${text} · ${interactPrompt(shop, game)}`;
     }
+    if (riding.byF) promptUse = 'up';
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) {
@@ -3039,7 +3055,10 @@ function updatePrompt(): void {
         const seat = nearestRideable(true);
         const stop = nearestDeuceStop();
         if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
-        else if (seat && !stop && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        else if (seat && !stop && !carInReach()) {
+          if (!text && seat.byF) promptUse = 'sit';
+          text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        }
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -3073,6 +3092,12 @@ let toDoor: Door | null = null;
 let doorLight: DoorLight | null = null;
 if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = new m.DoorLight(scene)));
 
+/** The place's name, or where the real-size map has none the street's; from the air he is over it. */
+function placeName(zone: string): string {
+  const { x, y, z } = catHolder.position;
+  const name = /^Las Vegas Boulevard( South)?$/.test(zone) && realBase ? realBase.nameAt(x, z) : zone; // (the south end's own box is much wider than the street)
+  return riding?.fly && y > 25 ? `Over ${name.replace(/^Off /, '')}` : name;
+}
 function trackZone(): void {
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
@@ -3085,7 +3110,7 @@ function trackZone(): void {
   }
   if (onRealMap) toDoor = chooseDoor(catHolder.position.x, catHolder.position.z, z, toDoor);
   const door = toDoor ? doorHint(catHolder.position.x, catHolder.position.z, toDoor) : '';
-  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
+  zoneEl.textContent = `${placeName(z)} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
 // ---------------------------------------------------------------- loop
@@ -3224,6 +3249,7 @@ function step(now: number, render = true): void {
   // everybody has heard these now; what was knocked over just now is heard in the next frame
   if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
+  payWins();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
   // The world keeps going (a hailed ride still drives up); chasers stop at arm's length and wait (npcs.ts).
@@ -3480,7 +3506,7 @@ function step(now: number, render = true): void {
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
     if (toDoor) markers.push(doorPin(toDoor));
-    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
+    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers, riding?.fly ? catHolder.position.y : 0);
   }
   saveTimer += dt;
   if (saveTimer > 10) {
@@ -3724,7 +3750,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     trafficBrakes,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
-      for (const f of world.prebuild) f();
+      for (const f of world.prebuild) for (const parts = f(); parts && !parts.next().done; );
       // everything Lou can steal with [G]: the traffic and the far (instanced or parked) cars
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);

@@ -64,7 +64,7 @@ export interface VegasWorldContext {
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
   /** Check-only: builds the interiors that wait for the cat (see WorldBuilder.prebuild). */
-  prebuild: Array<() => void>;
+  prebuild: WorldBuilder['prebuild'];
   rideables: Rideable[];
   /** Everywhere Lou can sit (also in `rideables`). */
   seats: SeatSpot[];

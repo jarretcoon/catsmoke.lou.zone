@@ -116,8 +116,9 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
   }
   // The rooms that wait for the cat to come near: he is near, or this district would not be loading.
   for (let i = 0; i < old.prebuild.length; i++) {
-    withMovedFrame(frame, () => old.prebuild[i]());
+    const parts = withMovedFrame(frame, () => old.prebuild[i]());
     yield `${name}: room ${i + 1}`;
+    for (let p = parts && withMovedFrame(frame, () => parts.next()); parts && !p!.done; p = withMovedFrame(frame, () => parts.next())) yield `${name}: room ${i + 1}, ${p!.value}`;
   }
 
   const addSeat = (s: Parameters<WorldBuilder['seat']>[0]): void => old.seat(s);

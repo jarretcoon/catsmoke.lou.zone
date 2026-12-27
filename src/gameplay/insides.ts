@@ -18,7 +18,10 @@ import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
+import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
+import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -33,6 +36,7 @@ export interface InsideRow extends Inside {
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+  'inside-area15': 0.12, 'inside-stadium': 0.9,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
@@ -739,6 +743,42 @@ export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0]
   [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 1.6, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h, 'solids'],
 ]);
 
+/**
+ * Boxes along a door that stands askew, a stair of thin ones from `s0` to `s1` metres along it (to the right of whoever comes in): from `n0` metres out of
+ * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south than east or west.
+ */
+const askew = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
+  const n = Math.round((s1 - s0) / step);
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
+    const mid = d.z - (d.out[0] * (a + e)) / 2;
+    return [d.x + d.out[1] * a, d.x + d.out[1] * e, to ?? mid + n0 / d.out[1], mid + n1 / d.out[1], y0, y1, solids];
+  });
+};
+
+/** Virgin Hotels Las Vegas: the lobby, the casino and The Kitchen, new, in world metres; the doors stand askew in their recess (virginFacts.ts). */
+export const VIRGIN = row('inside-virgin', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [VIRGIN_LOBBY.x0 - 0.2, VIRGIN_LOBBY.x1 + 0.2, VIRGIN_LOBBY.z0 - 0.2, VIRGIN_LOBBY.z1 + 0.2, -0.3, VIRGIN_LOBBY.h + 0.4],
+  [VIRGIN_CASINO.x0 - 0.7, VIRGIN_CASINO.x1 + 0.7, VIRGIN_CASINO.z0 - 0.7, VIRGIN_CASINO.z1 + 0.7, -0.3, VIRGIN_CASINO.h + 0.9],
+  [VIRGIN_KITCHEN.x0 - 0.2, VIRGIN_KITCHEN.x1 + 0.2, VIRGIN_KITCHEN.z0 - 0.2, VIRGIN_KITCHEN.z1 + 0.2, -0.3, VIRGIN_KITCHEN.h + 0.4],
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, 0, -0.2, -0.3, VIRGIN_PASSAGE.h + 0.1, 0.46, undefined, VIRGIN_PASSAGE.z0), // the passage
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, -0.25, 0.06, 0.02, VIRGIN_DOOR.h - 0.02, 0.33), // the two shut leaves
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, -2.8, 1.6, 0.02, VIRGIN_DOOR.h - 0.02, 0.33, 'solids'), // and what is solid behind and before them
+]);
+
+/** AREA15: the Spine, the grocery and what is behind its fourth freezer, in world metres; the doors stand askew in the white portal (area15Facts.ts). */
+export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [A15_SPINE.x0, A15_SPINE.x1, A15_SPINE.z0, A15_SPINE.z1, -0.3, A15_SPINE.h + 0.4],
+  [A15_MART.x0, A15_MART.x1, A15_MART.z0, A15_MART.z1, -0.3, A15_MART.h + 0.4],
+  [A15_COLD.x0, A15_COLD.x1, A15_COLD.z0, A15_COLD.z1, -0.3, A15_COLD.h + 0.4],
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, 0, -0.2, -0.3, A15_PASSAGE.h + 0.1, 0.4, undefined, A15_PASSAGE.z0), // the passage
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -0.25, 0.06, 0.02, A15_DOOR.h - 0.02, 0.34), // the two shut leaves
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -5, 1.6, 0.02, A15_DOOR.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+]);
+
+/** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
+export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -815,4 +855,7 @@ export const INSIDES: readonly InsideRow[] = [
   GRAND_BAZAAR,
   VIA_BELLAGIO,
   METRO_STATION,
+  VIRGIN,
+  AREA_FIFTEEN,
+  STADIUM,
 ];

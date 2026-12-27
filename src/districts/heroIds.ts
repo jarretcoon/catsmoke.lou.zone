@@ -269,4 +269,17 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27858551',
   // the Las Vegas South Premium Outlets: the long mall and the three houses before it (southOutletsPlan)
   'way/38358961', 'way/1340539511', 'way/1340539512', 'way/1340539513',
+  // the Las Vegas North Premium Outlets: its eighteen houses, the coffee kiosk and the sail (northOutletsPlan)
+  'way/180250461', 'way/180250473', 'way/180250499', 'way/180250503', 'way/555272425', 'way/180250457', 'way/180250501',
+  'way/180250459', 'way/143104890', 'way/180250456', 'way/180250504', 'way/180250471', 'way/586125650', 'way/586125854',
+  'way/586125648', 'way/586125649', 'way/586125855', 'way/586125856', 'way/1426547774', 'relation/19585595',
+  // Virgin Hotels Las Vegas: the casino's house, its curved tower, the two glass slabs, the gold canopy, the roof beside the drive, the terrace house and
+  // the gate house in the gardens (heroVirginPlan)
+  'way/133757429', 'way/133757428', 'way/133758151', 'way/1582229506', 'way/133757524', 'way/1421206066', 'way/133758066', 'way/1509415874',
+  // AREA15 (heroArea15Plan)
+  'way/893881007',
+  // Grand Prix Plaza (heroGrandPrixPlan)
+  'way/1198427833',
+  // Allegiant Stadium: the shell with its roof and the letters on it, the roofs over its north gates, its VIP and south entries, the ticket house and its porch (heroStadium)
+  'way/691478555', 'way/1249542290', 'relation/17146031', 'relation/17149239', 'relation/17177156', 'relation/17177157', 'way/1246172350', 'way/1245945508', 'way/1245945509',
 ]);

@@ -16,6 +16,7 @@ export interface Solid {
   minY: number;
   topY: number;
 }
+export type WayOut = 'W' | 'A' | 'D' | 'S';
 export interface Craft {
   readonly kind: AircraftKind;
   readonly scale: number;
@@ -41,6 +42,8 @@ export interface Craft {
   ground: boolean;
   /** 0 whole, 1 done for. */
   hurt: number;
+  /** A plane on the ground that something held up: the key that gets it out, until its nose looks down an open way (null: nothing to say). */
+  way: WayOut | null;
   /** Solids it stood in when he took it (the jet bridge at its door): they count once it is clear of them. */
   readonly pass: Set<Solid>;
 }
@@ -73,11 +76,14 @@ export const PLANE_FLY: Readonly<Record<'jet' | 'liner', PlaneFly>> = {
   liner: { rotate: 58, stall: 49, top: 128, thrust: 5.5, brake: 8, bank: 0.76, body: [[0, 3.2, 17.8, 1.3], [0, 3.5, 13.6, 1.85], [0, 3.5, 8.6, 1.85], [0, 3.5, 3.6, 1.85], [0, 3.5, -1.4, 1.85], [0, 3.5, -6.4, 1.85], [0, 4, -12.4, 1.5], [0, 4.6, -17.4, 0.9], [0, 10.5, -19.4, 0.7], [7, 2.9, 1.1, 0.6], [-7, 2.9, 1.1, 0.6], [12, 3.3, -1.9, 0.5], [-12, 3.3, -1.9, 0.5], [17.4, 3.9, -4.4, 0.5], [-17.4, 3.9, -4.4, 0.5]] },
 };
 const TAXI_BACK = 4;
+/** On its wheels: below `hands` m/s a plane does not run into what stands before it (it brakes `stop` m/s² so that `gap` m are left) and swings round on the spot
+ *  at `pivot` of its full turn. Faster than that it is his own doing. */
+const ROLL = { hands: 22, stop: 6, gap: 3.5, pivot: 0.6, see: 70, out: 40, further: 7 } as const;
 /** Harder than this and it is over at once, m/s. */
 const WRECK = { heli: 34, plane: 20, sink: 9.5 } as const;
 
 export function newCraft(kind: AircraftKind, x: number, y: number, z: number, yaw: number, scale = 1): Craft {
-  return { kind, scale, x, y, z, yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, speed: 0, power: 0, spin: 0, climb: 0, ground: true, hurt: 0, pass: new Set() };
+  return { kind, scale, x, y, z, yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, speed: 0, power: 0, spin: 0, climb: 0, ground: true, hurt: 0, way: null, pass: new Set() };
 }
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
@@ -119,6 +125,50 @@ function ballsOf(c: Craft): Array<[number, number, number, number]> {
 function ballIn(s: Solid, [x, y, z, r]: readonly [number, number, number, number]): boolean {
   const [dx, dy, dz] = [x - clamp(x, s.minX, s.maxX), y - clamp(y, s.minY, s.topY), z - clamp(z, s.minZ, s.maxZ)];
   return dx * dx + dy * dy + dz * dz < r * r;
+}
+/** How far a plane on the ground can roll before it touches something, `way` 1 ahead and -1 back, up to ROLL.see. */
+function room(c: Craft, solids: readonly Solid[], way: 1 | -1): number {
+  const [dx, dz] = [Math.sin(c.yaw) * way, Math.cos(c.yaw) * way];
+  const balls = ballsOf(c);
+  let free: number = ROLL.see;
+  for (const s of solids) {
+    if (c.pass.has(s) || s.topY <= c.y + 0.7 || !near(c, s, ROLL.see)) continue;
+    for (const [x, y, z, r] of balls) {
+      if (s.minY > y + r || s.topY < y - r) continue;
+      // where the ball's way enters and leaves the box grown by its radius
+      let [from, to] = [0, free];
+      for (const [p, d, lo, hi] of [[x, dx, s.minX - r, s.maxX + r], [z, dz, s.minZ - r, s.maxZ + r]]) {
+        if (Math.abs(d) < 1e-6) {
+          if (p <= lo || p >= hi) to = -1;
+          continue;
+        }
+        const [a, b] = [(lo - p) / d, (hi - p) / d];
+        from = Math.max(from, Math.min(a, b));
+        to = Math.min(to, Math.max(a, b));
+      }
+      if (from < to) free = from;
+    }
+  }
+  return free;
+}
+/** Which key gets a plane out of there: on, if `out` m are free ahead; the shorter turn on the spot that ends so and swings through nothing (the one it is told
+ *  already, if that still does); or else back. Judged from `further` m ahead of where it stands. */
+function wayOut(c: Craft, solids: readonly Solid[], further = 0): WayOut {
+  const { yaw, x, z } = c;
+  c.x += Math.sin(yaw) * further;
+  c.z += Math.cos(yaw) * further;
+  const at = { A: true, D: true };
+  let key: WayOut = room(c, solids, 1) > ROLL.out ? 'W' : 'S';
+  const sides = c.way === 'A' || c.way === 'D' ? [[c.way], ['A', 'D']] as const : [['A', 'D']] as const;
+  for (const some of sides) for (let a = 0.2; a < 2.6 && key === 'S'; a += 0.2) for (const side of some) {
+    if (!at[side] || key !== 'S') continue;
+    c.yaw = yaw + (side === 'A' ? a : -a);
+    const balls = ballsOf(c);
+    if (solids.some((s) => !c.pass.has(s) && s.topY > c.y + 0.7 && near(c, s, 45) && balls.some((b) => ballIn(s, b)))) at[side] = false;
+    else if (room(c, solids, 1) > ROLL.out) key = side;
+  }
+  [c.x, c.z, c.yaw] = [x, z, yaw];
+  return key;
 }
 const heliIn = (c: Craft, s: Solid): boolean => s.topY > c.y + 0.7 && s.minY < c.y + HELI_FLY.tall && sideOut(s, c.x, c.z, HELI_FLY.reach) !== null;
 
@@ -220,8 +270,24 @@ function plane(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor
     }
     if (c.speed < 0 && k.ahead > 0) acc += 4;
     c.speed += acc * dt;
+    if (flown && Math.abs(c.speed) < ROLL.hands && (k.ahead || Math.abs(c.speed) > 0.1)) {
+      const way = c.speed < 0 ? -1 : 1;
+      const free = room(c, solids, way) - (way > 0 ? ROLL.gap : 1);
+      // (told to turn, and turning, it comes round where it is)
+      const most = Math.min(Math.sqrt(2 * ROLL.stop * Math.max(0, free)), way > 0 && k.turn && (c.way === 'A' || c.way === 'D') ? 2 : Infinity);
+      if (Math.abs(c.speed) > most) c.speed = way * Math.max(most, Math.abs(c.speed) - P.thrust * 2.5 * dt);
+      if (k.ahead < 0) {
+        // back until it can turn here and would still have the room for it a little further on
+        if (c.speed < 0.4) c.way = wayOut(c, solids, ROLL.further) === 'S' ? 'S' : wayOut(c, solids);
+      } else if (c.way || (way > 0 && free < 1.5 && c.speed < 3)) {
+        const key = wayOut(c, solids);
+        c.way = key === 'W' ? null : key;
+      }
+    } else if (Math.abs(c.speed) >= ROLL.hands) c.way = null;
     const v = c.speed;
-    c.spin += (k.turn * clamp(v / 9, -0.5, 1) * 0.6 * (1 - 0.72 * clamp((v - 14) / 40, 0, 1)) - c.spin) * ease(5, dt);
+    // (its engines and brakes turn it on the spot, but not while it is pushed back)
+    const bite = v < -0.2 ? Math.max(v / 9, -0.5) : Math.max(ROLL.pivot, Math.min(1, v / 9));
+    c.spin += (k.turn * bite * 0.6 * (1 - 0.72 * clamp((v - 14) / 40, 0, 1)) - c.spin) * ease(5, dt);
     c.climb = 0;
     c.roll += (0 - c.roll) * ease(5, dt);
     c.pitch += ((k.lift > 0 && v > P.rotate * 0.85 ? -0.17 : 0) - c.pitch) * ease(2.5, dt);
@@ -286,7 +352,8 @@ function plane(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor
         c.x += hit.nx * Math.min(hit.deep, 2);
         c.z += hit.nz * Math.min(hit.deep, 2);
       }
-      c.hurt = v > WRECK.plane ? 1 : c.hurt + v / 45;
+      // (a wing that scrapes along at walking pace costs nothing)
+      c.hurt = v > WRECK.plane ? 1 : c.hurt + Math.max(0, v - 2) / 45;
       c.speed *= -0.15;
       c.vx = c.vz = 0;
       break;

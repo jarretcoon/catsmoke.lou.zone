@@ -200,21 +200,25 @@ function nearSeg(x: number, z: number, a: Pt, b: Pt): number {
  * the line (the building is the wall there).
  */
 export function fenceRuns(boundary: readonly Pt[], ways: readonly Way[], walls: readonly (readonly Pt[])[]): Seg[] {
-  const roads: { a: Pt; b: Pt; half: number }[] = [];
+  const line = pieces([...boundary, boundary[0]], 4);
+  // the roads by the square, of the squares the line passes only: thousands of pieces against thousands otherwise
+  type Road = { a: Pt; b: Pt; half: number };
+  const at = (v: number): number => Math.floor(v / 60);
+  const roads = new Map<string, Road[]>(line.map((s) => [`${at(midOf(s)[0])} ${at(midOf(s)[1])}`, []]));
   for (const w of ways) {
     const half = halfRoad(w);
     if (half === null) continue;
-    for (let i = 1; i < w.pts.length; i++) roads.push({ a: w.pts[i - 1] as Pt, b: w.pts[i] as Pt, half });
+    const reach = half + 3;
+    for (let i = 1; i < w.pts.length; i++) {
+      const [a, b] = [w.pts[i - 1] as Pt, w.pts[i] as Pt];
+      for (let cx = at(Math.min(a[0], b[0]) - reach); cx <= at(Math.max(a[0], b[0]) + reach); cx++) for (let cz = at(Math.min(a[1], b[1]) - reach); cz <= at(Math.max(a[1], b[1]) + reach); cz++) roads.get(`${cx} ${cz}`)?.push({ a, b, half });
+    }
   }
-  // (only the road pieces that come anywhere near the line: thousands against thousands otherwise)
-  const line = [...boundary, boundary[0]];
-  const by = line.slice(1).map((c, i) => [Math.min(line[i][0], c[0]) - 20, Math.max(line[i][0], c[0]) + 20, Math.min(line[i][1], c[1]) - 20, Math.max(line[i][1], c[1]) + 20]);
-  const close = roads.filter((r) => by.some(([x0, x1, z0, z1]) => Math.max(r.a[0], r.b[0]) >= x0 && Math.min(r.a[0], r.b[0]) <= x1 && Math.max(r.a[1], r.b[1]) >= z0 && Math.min(r.a[1], r.b[1]) <= z1));
   const edges = walls.flatMap((r) => r.map((p, i) => ({ a: p, b: r[(i + 1) % r.length] })));
   return pieces([...boundary, boundary[0]], 4).filter((s) => {
     const [x, z] = midOf(s);
     const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
-    if (close.some((r) => nearSeg(x, z, r.a, r.b) < r.half + len / 2 + 0.5)) return false;
+    if (roads.get(`${at(x)} ${at(z)}`)!.some((r) => nearSeg(x, z, r.a, r.b) < r.half + len / 2 + 0.5)) return false;
     return !edges.some((e) => nearSeg(x, z, e.a, e.b) < 1.2) && !walls.some((r) => inRing(x, z, r));
   });
 }
@@ -298,22 +302,33 @@ export function helisOn(pads: readonly Pt[], box: Box, share: number): Parked[] 
   return pads.filter(([x, z]) => inBox(box, x, z) && chance(x, z, 7) < share).map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 + (chance(x, z, 8) - 0.5) * 0.5, scale: 1, paint: 0 }));
 }
 
+/** The rows of the ramp come in pairs, tail to tail, so that every nose looks into a wide lane. */
+const ROWS = { first: 20, tails: 30, lane: 62 } as const;
+/** The masts of the ramp's floodlights, between two tails. */
+export const RAMP_MASTS: readonly Pt[] = [[139, 3803], [275, 3527], [105, 3711]];
 /** Business jets in rows on the ramp: on the apron, clear of every building by a wing's length, and not every spot taken. */
 export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly (readonly Pt[])[]): Parked[] {
   const out: Parked[] = [];
+  // (of all the buildings round the airport only those by the ramp, and of the aprons only the ones it lies on: every spot asks each of them)
+  const by = (ring: readonly Pt[]): boolean => {
+    const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+    return Math.max(...xs) > RAMP_BOX.x0 - 40 && Math.min(...xs) < RAMP_BOX.x1 + 40 && Math.max(...zs) > RAMP_BOX.z0 - 40 && Math.min(...zs) < RAMP_BOX.z1 + 40;
+  };
+  apron = apron.filter(by);
+  buildings = buildings.filter(by);
   const clear = (x: number, z: number, r: number): boolean => {
     if (!apron.some((a) => inRing(x, z, a))) return false;
     for (let k = 0; k < 8; k++) if (!apron.some((a) => inRing(x + Math.cos((k / 8) * 6.2832) * r, z + Math.sin((k / 8) * 6.2832) * r, a))) return false;
     return !buildings.some((ring) => inRing(x, z, ring) || ring.some((p, i) => nearSeg(x, z, p, ring[(i + 1) % ring.length]) < r + 4));
   };
-  for (let row = 0, z = RAMP_BOX.z0 + 20; z < RAMP_BOX.z1; z += 46, row++) {
+  for (let row = 0, z = RAMP_BOX.z0 + ROWS.first; z < RAMP_BOX.z1; z += row % 2 ? ROWS.lane : ROWS.tails, row++) {
     for (let x = RAMP_BOX.x0 + 18; x < RAMP_BOX.x1; x += 34) {
       const u = chance(x, z);
       const scale = 0.85 + chance(x, z, 1) * 0.35;
       const px = x + (chance(x, z, 2) - 0.5) * 5;
       const pz = z + (chance(x, z, 3) - 0.5) * 4;
       if (u < 0.28 || !clear(px, pz, 14 * scale)) continue;
-      out.push({ x: px, z: pz, yaw: (row % 2 ? Math.PI : 0) + (chance(x, z, 4) - 0.5) * 0.3, scale, paint: Math.floor(chance(x, z, 5) * 4) });
+      out.push({ x: px, z: pz, yaw: (row % 2 ? 0 : Math.PI) + (chance(x, z, 4) - 0.5) * 0.3, scale, paint: Math.floor(chance(x, z, 5) * 4) });
     }
   }
   return out;

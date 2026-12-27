@@ -9,7 +9,7 @@ import { signMeshes } from '../world/buildingKit.ts';
 import type { Sign } from '../world/namedPlaces.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
-import { HANGAR_IDS, MAVERICK_ID, SIGNATURE_ID, chance, inRing, rampJets } from './airportPlan.ts';
+import { HANGAR_IDS, MAVERICK_ID, RAMP_MASTS, SIGNATURE_ID, chance, inRing, rampJets } from './airportPlan.ts';
 import type { AirportData, Pt } from './airportPlan.ts';
 import { buildMaverick } from './airportMaverick.ts';
 import { parkHelicopters, parkJets } from './airportParked.ts';
@@ -311,7 +311,7 @@ export function* buildSignature(b: DistrictBuilder, data: AirportData, areas: re
   const steel = k.mat(0x8a9096, 0.5, 0.5);
   const head = b.res.material(new THREE.MeshStandardMaterial({ color: 0xffe0b0, emissive: 0xffc070, emissiveIntensity: 0.2 }));
   b.nightGlow(head, 0.2, 3);
-  for (const [x, z] of [[150, 3812], [300, 3560], [96, 3712]]) {
+  for (const [x, z] of RAMP_MASTS) {
     mast.box(steel, x - origin[0], 9, z - origin[1], 0.35, 18, 0.35);
     mast.box(head, x - origin[0], 18.2, z - origin[1], 2.2, 0.5, 0.7);
     b.collider(x - origin[0] - 0.25, x - origin[0] + 0.25, z - origin[1] - 0.25, z - origin[1] + 0.25, 0, 18, true);
