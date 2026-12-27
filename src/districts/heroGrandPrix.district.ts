@@ -515,7 +515,7 @@ function* lights(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   tint(b, white, WHITE);
   tint(b, black, BLACK);
-  tint(b, screen, 'blueStrip');
+  tint(b, screen, 'water');
   tint(b, steel, 0x9ba1a5);
   tint(b, tube, 0xc3c8ca);
   tint(b, heads, 0x2a2d30);
