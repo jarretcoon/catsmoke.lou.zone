@@ -1998,6 +1998,9 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'taxi') return 'taxi';
   if (kind === 'limo') return 'limo';
   if (kind === 'sport') return 'sports car';
+  if (kind === 'cobra') return 'Cobra';
+  if (kind === 'gt40') return 'GT40';
+  if (kind === 'gt500') return 'GT500';
   if (kind === 'suv') return 'SUV';
   if (kind === 'van') return 'van';
   if (kind === 'bus') return 'bus';

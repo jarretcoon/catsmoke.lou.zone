@@ -13,4 +13,4 @@ CATALOGS['sands-air-desk'] ??= {
     { id: 'sands-blanket', cat: 'From the big jet', name: 'Cashmere Blanket', desc: 'It already has cat hair on it. Collectible.', price: 85, fx: { collect: true } },
     { id: 'sands-model', cat: 'From the big jet', name: 'Desk Model of the Jumbo', desc: 'One to two hundred. He sits on it. Collectible.', price: 60, fx: { collect: true } },
   ],
-};
+} satisfies ShopCatalog;

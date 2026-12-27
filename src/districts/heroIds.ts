@@ -316,6 +316,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/297836711', 'way/1459549405', 'way/1377339098',
   // the Las Vegas Sands' hangar on Haven Street (sandsAirPlan)
   'way/531156752',
+  // the Shelby museum on Ensworth Street (shelbyPlan)
+  'way/172591730',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
