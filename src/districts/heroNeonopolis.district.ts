@@ -10,6 +10,7 @@ import { FLOOR_Y, Frame, Kit, box, hangCell, paced, plate, sheetOf, solid, solid
 import { Faces } from './heroFaces.ts';
 import type { P2, P3 } from './heroFaces.ts';
 import * as A from './heroNeonopolisArt.ts';
+import { curved, outward as around } from './curvedKit.ts';
 import { dennys as lozenge } from './heroRoyaleArt.ts';
 import { clearing, lanes } from './laneClear.ts';
 import * as S from './neonopolisPlan.ts';
@@ -43,11 +44,7 @@ function side(ring: readonly S.P2[], i: number): [Frame, number] {
   const [du, dv] = [c[0] - a[0], c[1] - a[1]];
   return [M.at(a[0], a[1], Math.atan2(-dv, du)), Math.hypot(du, dv)];
 }
-/** A front that looks out from a middle toward `deg` (0 east, 90 south), `r` metres from it. */
-function outward(u: number, v: number, r: number, deg: number): Frame {
-  const t = (deg * Math.PI) / 180;
-  return M.at(u + Math.cos(t) * r, v + Math.sin(t) * r, Math.PI / 2 - t);
-}
+const outward = (u: number, v: number, r: number, deg: number): Frame => around(M, u, v, r, deg);
 /** A tube of neon through points of a front. */
 function tube(k: Kit, F: Frame, line: readonly P3[], c: number, w = 0.09): void {
   for (let i = 1; i < line.length; i++) k.lamp.bar(F.p(...line[i - 1]), F.p(...line[i]), w, c);
@@ -377,23 +374,6 @@ function ball(f: Faces, x: number, y: number, z: number, r: number, c: (lat: num
   };
   for (let i = 0; i < n; i++) for (let j = 0; j < 2 * n; j++) f.quad(p(i, j + 1), p(i, j), p(i + 1, j), p(i + 1, j + 1), c(i), 0, 0, 0, 0);
 }
-const WIDE: Readonly<Record<string, number>> = { ' ': 0.6, i: 0.5, l: 0.5, r: 0.8, t: 0.7, H: 1.25, A: 1.25, G: 1.25, I: 0.55 };
-/** Letters round a curved band, read from outside. */
-function* curved(k: Kit, text: string, font: string, r: number, y: number, h: number, spread: number, face: number, edge: number): Generator<string> {
-  const { u, v } = S.HEART;
-  const w = [...text].map((ch) => WIDE[ch] ?? 1);
-  const all = w.reduce((s, n) => s + n, 0);
-  let t = 0;
-  for (const [i, ch] of [...text].entries()) {
-    const deg = 90 + spread - ((t + w[i] / 2) / all) * spread * 2;
-    t += w[i];
-    if (ch !== ' ') {
-      const room = (((w[i] / all) * spread * 2 * Math.PI) / 180) * r * 0.8;
-      raised(k, outward(u, v, r, deg), words(ch, font, room, h), 0, y, 0.02, 0.12, face, edge);
-    }
-    if (i % 5 === 4) yield 'grill letters';
-  }
-}
 function* heart(b: DistrictBuilder): Generator<string> {
   const k = Kit.of(b, 'block');
   const { u, v, r } = S.HEART;
@@ -445,8 +425,8 @@ function* heart(b: DistrictBuilder): Generator<string> {
   bend(k.lamp, r + 0.46, 3.84, 3.98, 72, NEON.blue);
   bend(k.plain, r + 0.2, 10.9, 12.6, 78, 0x26141a);
   bend(k.lamp, r + 0.26, 12.62, 12.74, 78, NEON.red);
-  yield* curved(k, 'OVER 350 LBS EATS FREE', BLOCK_FONT, r + 0.4, 4.85, 1.0, 69, 0xff3a2a, 0x8a1418);
-  yield* curved(k, 'Heart Attack Grill', SLAB_FONT, r + 0.2, 11.75, 1.2, 75, 0xff4a30, 0x8a1418);
+  yield* curved(k, M, { u, v, r: r + 0.4, mid: 90, spread: 69 }, 'OVER 350 LBS EATS FREE', BLOCK_FONT, 4.85, 1, 0xff3a2a, 0x8a1418);
+  yield* curved(k, M, { u, v, r: r + 0.2, mid: 90, spread: 75 }, 'Heart Attack Grill', SLAB_FONT, 11.75, 1.2, 0xff4a30, 0x8a1418);
   // the torch between them, of gold hoops, with the moon on top and stars all round
   const hoops = [[5.9, 0.62], [6.8, 0.7], [7.7, 0.88], [8.6, 1.25], [9.5, 1.85], [10.3, 2.6], [10.85, 3.1]] as const;
   const on = (y: number, rr: number, a: number): P3 => M.p(u + Math.cos(a) * rr, y, v + 0.4 + Math.sin(a) * rr);

@@ -288,4 +288,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/116660354', 'way/1037220077',
   // Neonopolis (neonopolisPlan)
   'relation/18772105',
+  // the Fremont Street garage across from it (fremontGaragePlan)
+  'way/132225807',
 ]);
