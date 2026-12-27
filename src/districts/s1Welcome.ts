@@ -1,5 +1,5 @@
 // The sign park around the Welcome to Fabulous Las Vegas sign at its real place in the Boulevard's median: the red decomposed-granite bed the sign stands in,
-// the artificial-turf mound in front of it, the boulders at the corners and the two tall date palms that flank it (references\S1\welcome-to-fabulous-las-vegas-sign,
+// the artificial-turf mound in front of it, the boulders at the corners and the two stout date palms that flank it (references\S1\welcome-to-fabulous-las-vegas-sign,
 // photos 01 and 08), the wavy strip of turf up the median north of it, and the signalled crossing south of the lot (both as on the aerial photo
 // and the map's crossing nodes). The sign itself, its island, solar trees, plaque and gate pillars are src/world/welcomeSign.ts, shifted here (districts/shifted.ts).
 //
@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
-import { palmPieces } from '../world/props.ts';
+import { mat, palmPieces } from '../world/props.ts';
 import type { Rect } from './s1Median.ts';
 
 /** Metres either side of the sign and north and south of it that median palms keep out of: the park, the walk and the lot are the sign file's own. */
@@ -131,19 +131,39 @@ export function* buildSignPark(b: DistrictBuilder, sx: number, sz: number, y: nu
     b.collider(sx + dx - r * 1.2, sx + dx + r * 1.2, sz + dz - r, sz + dz + r, y, y + r * 1.1);
   }
 
-  // The two tall date palms that flank the sign, one either side of the walk, level with it and a little in front (photo 01); solid trunks
+  // The two date palms that flank the sign, one either side of the walk, their crowns level with its star (photographs of the south face); solid trunks
+  // Floods at their feet light them gold after dark: a warm glow of their own on copies of the palms' materials.
+  const lit = new Map<THREE.Material, THREE.Material>();
+  const gold = (m: THREE.Material, i: number): THREE.Material => {
+    const had = lit.get(m);
+    if (had) return had;
+    const c = b.res.material((m as THREE.MeshStandardMaterial).clone());
+    c.onBeforeCompile = m.onBeforeCompile;
+    c.customProgramCacheKey = m.customProgramCacheKey;
+    c.emissive.setHex([0x8a5a26, 0x5c4a16, 0xa05a14][i]);
+    b.nightGlow(c, 0, 0.16);
+    lit.set(m, c);
+    return c;
+  };
+  const lamp = b.res.shared(mat(0x2a2a30, 0.5, 0.6));
   for (const [dx, dz, h, seed] of [
-    [-4.9, 0.8, 12.5, 41],
-    [5.0, 0.4, 13.4, 43],
+    [-4.35, 0.5, 10.5, 42],
+    [4.45, 0.3, 11, 45],
   ] as const) {
-    // thick-trunked: a Canary Island date palm's trunk is nearly a metre across, with a crown as wide as it is tall
-    for (const p of palmPieces(h, false, seed, 'date')) {
-      const g = p.geo.clone().applyMatrix4(p.matrix);
-      g.scale(1.7, 1, 1.7);
-      g.translate(sx + dx, y, sz + dz);
-      mg.add(g, p.mat, p.cast);
-    }
-    b.collider(sx + dx - 0.45, sx + dx + 0.45, sz + dz - 0.45, sz + dz + 0.45, y, y + h, true);
+    // thick-trunked: a Canary Island date palm's trunk is nearly a metre across, under a crown as wide as it is tall and twice as full as a street palm's
+    palmPieces(h, false, seed, 'date').forEach((p, i) => {
+      for (const more of i === 1 ? [0, 1] : [0]) {
+        const g = p.geo.clone();
+        if (more) g.rotateY(0.36).scale(0.9, 1.25, 0.9);
+        g.applyMatrix4(p.matrix);
+        if (i === 0) g.scale(1.7, 1, 1.7);
+        else g.translate(0, -h, 0).scale(1.2, 1.25, 1.2).translate(0, h - 0.1, 0);
+        g.translate(sx + dx, y, sz + dz);
+        mg.add(g, gold(p.mat, i), p.cast);
+      }
+    });
+    b.collider(sx + dx - 0.42, sx + dx + 0.42, sz + dz - 0.42, sz + dz + 0.42, y, y + h, true);
+    for (const s of [-1, 1]) mg.box(lamp, sx + dx + s * 0.85, y + 0.12, sz + dz + 0.7, 0.24, 0.24, 0.2);
   }
   // the turf winding up the middle of the median, north of the sign
   mg.add(wave(sx, sz, y + 0.03), turfMat, false);

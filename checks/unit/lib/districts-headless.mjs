@@ -32,6 +32,11 @@ function fakePage(search) {
   globalThis.location = { search };
   globalThis.document = { documentElement: element(), body: element(), head: element(), createElement: (tag) => (tag === 'canvas' ? fakeCanvas() : element()), createElementNS: () => fakeCanvas(), getElementById: () => null, querySelector: () => null, addEventListener() {} };
   globalThis.window = globalThis;
+  globalThis.Path2D ??= class {
+    constructor() {
+      return new Proxy(this, { get: () => () => {} });
+    }
+  };
   globalThis.addEventListener ??= () => {};
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 }

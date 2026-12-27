@@ -18,6 +18,7 @@ import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -731,6 +732,13 @@ export const TERMINAL_THREE = row('inside-t3', makeTurn({ from: [0, 0], to: T3_A
 /** The Shops at Crystals: two levels round a bent hall, with a door on the Boulevard and one on CityCenter Place. New, in metres from its own middle (crystalsHallFacts.ts). */
 export const CRYSTALS = row('inside-crystals', makeTurn({ from: [0, 0], to: CRYSTALS_AT }), CRYSTALS_ROOMS);
 
+/** The Metro station south of Mandalay Bay: the lobby, booking and the cells. New, in metres from its own middle (metroStationFacts.ts). */
+export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0], to: STATION_AT }), [
+  [METRO_HALL.x0 - 0.3, METRO_HALL.x1 + 0.2, METRO_HALL.z0 - 0.3, METRO_HALL.z1 + 0.3, -0.3, METRO_HALL.h + 0.1],
+  [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 0.4, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h],
+  [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 1.6, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h, 'solids'],
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -806,4 +814,5 @@ export const INSIDES: readonly InsideRow[] = [
   HORSESHOE,
   GRAND_BAZAAR,
   VIA_BELLAGIO,
+  METRO_STATION,
 ];

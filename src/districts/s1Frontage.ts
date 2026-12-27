@@ -96,6 +96,11 @@ export const S1_EXCLUDE: Exclusion[] = [
     why: 'The roofs of the Chevron at Russell Road and the Arco further south are built with their pumps (gasStations.district.ts).',
     test: (a) => a.id === 'way/626439201' || a.id === 'way/1417944975',
   },
+  {
+    name: 'metro-station',
+    why: 'The police station south of Mandalay Bay is built by hand (heroMetroStation.district.ts).',
+    test: (a) => a.id === 'way/364846560',
+  },
 ];
 
 export interface FrontageTile {

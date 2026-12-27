@@ -556,6 +556,65 @@ function neckAndHead(b: Body): void {
   } else if (b.lod === 1) b.add(ell(0.014, 0.03, 0.02, 5, 4), BONE.head, SLOT.skin, WHITE, 0, HEAD_C[1] - 0.02, HEAD_C[2] + HEAD_R[2] * 0.68, -0.32);
 }
 
+/** A head of curls as one surface: a dome with a curl at each of `n` places spread over it, drawn in to the skin where the face and neck begin. */
+function curls([w, h, n]: [number, number, number]): THREE.BufferGeometry {
+  return prim(`curls${w}|${n}`, () => {
+    const g = new THREE.SphereGeometry(1, w, h);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const at = Array.from({ length: n }, (_, i) => {
+      const y = 1 - (2 * (i + 0.5)) / n;
+      const r = Math.sqrt(1 - y * y);
+      const a = i * 2.39996 + 0.35 * Math.sin(i * 5.1);
+      return new THREE.Vector3(r * Math.sin(a), y, r * Math.cos(a));
+    });
+    const reach = 2.15 / Math.sqrt(n);
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      let d = 9;
+      let k = 0;
+      at.forEach((c, j) => { const e = c.distanceTo(v); if (e < d) [d, k] = [e, j]; });
+      const curl = Math.sqrt(Math.max(0, 1 - (d / reach) ** 2)) * (0.8 + 0.3 * Math.sin(k * 2.7));
+      // where the hair ends: high over the brow, down in front of the ears, low on the nape
+      const line = 0.52 - 1.05 * sstep(0.55, -0.3, v.z) + 0.05 * Math.sin(k * 3.9);
+      const on = sstep(line - 0.1, line + 0.12, v.y);
+      const s = (0.86 + 0.2 * curl) * on + 0.6 * (1 - on);
+      p.setXYZ(i, v.x * HEAD_R[0] * 1.36 * s, 0.012 + v.y * HEAD_R[1] * 1.2 * s, -0.01 + v.z * HEAD_R[2] * 1.26 * s);
+    }
+    g.computeVertexNormals();
+    g.translate(HEAD_C[0], HEAD_C[1], HEAD_C[2]);
+    return g;
+  });
+}
+/** A fringe of flat locks swept to one side, each its own length: [across at the root, across at the tip, how far down, in front of the brow]. */
+function fringe(close: boolean): THREE.BufferGeometry {
+  return prim(`fringe${close}`, () => {
+    const n = close ? 11 : 6;
+    const locks: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = (i / (n - 1)) * 2 - 1;
+      const x0 = t * 0.052 - 0.006;
+      const x1 = x0 + 0.014 + 0.004 * Math.sin(i * 2.9);
+      const end = 0.05 + 0.007 * Math.sin(i * 1.7 + 0.6) + 0.009 * t * t - 0.004 * (i % 2);
+      const root = Math.min(0.1, HEAD_R[1] * Math.sqrt(Math.max(0.05, 0.84 - (x0 / HEAD_R[0]) ** 2)));
+      const rows: Array<Array<[number, number, number]>> = [];
+      const wide = (close ? 0.0105 : 0.017) * (1 + 0.15 * Math.sin(i * 4.3));
+      for (let r = 0; r <= 5; r++) {
+        const u = r / 5;
+        const y = root + (end - root) * u;
+        const cx = x0 + (x1 - x0) * u * u;
+        const half = wide * (u < 0.7 ? 1 : 1 - 0.8 * ((u - 0.7) / 0.3));
+        rows.push([-1, 0, 1].map((k): [number, number, number] => {
+          const x = cx + k * half;
+          const skull = headPoint(Math.max(-0.95, Math.min(0.95, x / HEAD_R[0])), y / HEAD_R[1], Math.sqrt(Math.max(0, 1 - (x / HEAD_R[0]) ** 2 - (y / HEAD_R[1]) ** 2)))[2];
+          return [HEAD_C[0] + x, HEAD_C[1] + y, HEAD_C[2] + skull + 0.0065 * Math.sin(Math.PI * Math.min(1, 0.35 + u * 0.55)) + (k ? 0 : 0.0032) + 0.0018 * (i % 2)];
+        }));
+      }
+      locks.push(sheet(rows, [2, 1, [0, 0, 1]]));
+    }
+    return mergeGeometries(locks)!;
+  });
+}
 const capOf = (style: HairStyle) => (style === 'buzz' ? [1.035, 0.5] : [1.085, 0.56]);
 /** The cap of hair most styles share. */
 function hairBase(b: Body, style: HairStyle): void {
@@ -565,10 +624,14 @@ function hairBase(b: Body, style: HairStyle): void {
     return;
   }
   if (style === 'curly') {
+    if (b.tier !== 'npc') {
+      b.add(curls(b.tier === 'close' ? [52, 36, 84] : [28, 18, 44]), BONE.head, SLOT.hair, WHITE, 0, 0, 0);
+      return;
+    }
     // a core and a ring of curls round it (a smooth ball looked like a helmet)
     const k = b.lod === 2 ? 1 : 0.94;
     b.add(prim(`ico${b.lod}`, () => new THREE.IcosahedronGeometry(1, Q(b, b.opt ? 1 : 2, 1, 0))), BONE.head, SLOT.hair, WHITE, 0, HEAD_C[1] + 0.035, HEAD_C[2] - 0.026, 0, 0, 0, HEAD_R[0] * 1.32 * k, HEAD_R[1] * 0.98 * k, HEAD_R[2] * 1.28 * (b.lod === 2 ? 1 : 0.88));
-    const n = b.tier === 'close' ? 36 : b.tier === 'near' ? 16 : Q(b, 24, 7, 0);
+    const n = Q(b, 24, 7, 0);
     for (let i = 0; i < n; i++) {
       const ny = 0.96 - 1.3 * ((i + 0.5) / n);
       const rh = Math.sqrt(1 - ny * ny);
@@ -576,7 +639,7 @@ function hairBase(b: Body, style: HairStyle): void {
       const px = rh * Math.sin(az);
       const pz = rh * Math.cos(az);
       if (pz > 0.1 && ny < 0.74) continue; // the face stays clear
-      const r = (b.tier === 'close' ? 0.0235 : b.tier === 'near' ? 0.032 : b.lod === 0 ? 0.027 : 0.038) + 0.008 * Math.abs(Math.sin(i * 2.7));
+      const r = (b.lod === 0 ? 0.027 : 0.038) + 0.008 * Math.abs(Math.sin(i * 2.7));
       b.add(ell(r, r * 0.95, r, Q(b, 6, 5, 4), Q(b, 4, 4, 3)), BONE.head, SLOT.hair, WHITE, px * HEAD_R[0] * 1.27, HEAD_C[1] + 0.035 + ny * HEAD_R[1] * 1.05, HEAD_C[2] - 0.022 + pz * HEAD_R[2] * 1.3);
     }
     return;
@@ -595,7 +658,8 @@ function hairStyle(b: Body, style: HairStyle): void {
     if (near) for (const s of [-1, 1]) b.add(lockG(0.014, 0.075, 6), BONE.head, H, WHITE, s * 0.087, cy + 0.03, cz - 0.01, 0, 0, s * 0.04, 1, 1, 0.5); // sideburns
   } else if (style === 'short' && near) {
     // a fringe of five short locks and a tapered nape
-    for (let i = 0; i < 5; i++) {
+    if (b.tier !== 'npc') b.add(fringe(b.tier === 'close'), BONE.head, H, WHITE, 0, 0, 0);
+    else for (let i = 0; i < 5; i++) {
       const t = (i - 2) / 2;
       b.add(lockG(0.017, 0.046 - 0.006 * Math.abs(t), b.opt ? 5 : 6), BONE.head, H, WHITE, t * 0.052, cy + 0.088 - 0.006 * t * t, cz + 0.083 - 0.01 * t * t, -0.5 - 0.1 * t, 0, -t * 0.22, 1, 1, 0.55);
     }
@@ -1021,6 +1085,51 @@ function jewellery(b: Body): void {
   b.opt = was;
 }
 
+/** How far the chest (`front`) or the back stands out at (x, y), over a man's torso and a woman's alike, with a shirt `loose` by so much. */
+function torsoZ(x: number, y: number, front: boolean, loose = 0): number {
+  let out = 0;
+  for (const [t, female] of [[TORSO_M, false], [TORSO_F, true]] as const) {
+    const i = Math.max(1, t.findIndex(([, at]) => at >= y));
+    const [[r0, y0], [r1, y1]] = [t[i - 1], t[i]];
+    const s = 1 + loose * sstep(1.34, 1.1, y) * (0.3 + 0.7 * sstep(0.9, 1.05, y));
+    const r = (r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)) * s;
+    const z = 0.64 * Math.sqrt(Math.max(r * r - x * x, 0));
+    const ax = Math.abs(x) / s;
+    const bump = female ? 0.024 * Math.exp(-(((ax - 0.053) / 0.055) ** 2) - ((y - 1.25) / 0.058) ** 2) : 0.007 * Math.exp(-(((ax - 0.07) / 0.075) ** 2) - ((y - 1.3) / 0.06) ** 2);
+    out = Math.max(out, z + (front ? bump * sstep(0, 0.05, z) : 0));
+  }
+  return out;
+}
+/** A strap: flat webbing `w` wide along a curve of [place, the way its face looks]. */
+function webbing(key: string, path: () => Array<[at: [number, number, number], out: [number, number, number]]>, w: number, seg: number): THREE.BufferGeometry {
+  return prim(`web${key}|${w}|${seg}`, () => {
+    const pts = path();
+    const line = new THREE.CatmullRomCurve3(pts.map(([p]) => new THREE.Vector3(...p)), false, 'centripetal');
+    const face = new THREE.CatmullRomCurve3(pts.map(([, n]) => new THREE.Vector3(...n).normalize()), false, 'centripetal');
+    const pos: number[] = [];
+    const idx: number[] = [];
+    for (let i = 0; i <= seg; i++) {
+      const t = i / seg;
+      const at = line.getPoint(t);
+      const n = face.getPoint(t).normalize();
+      const side = new THREE.Vector3().crossVectors(line.getTangent(t), n).normalize().multiplyScalar(w / 2);
+      // the face and its two edges, turned down to the cloth
+      for (const [k, up] of [[-1, -0.006], [-1, 0.004], [1, 0.004], [1, -0.006]]) pos.push(at.x + side.x * k + n.x * up, at.y + side.y * k + n.y * up, at.z + side.z * k + n.z * up);
+      if (i) for (let k = 0; k < 3; k++) { const a = (i - 1) * 4 + k; idx.push(a, a + 1, a + 4, a + 1, a + 5, a + 4); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  });
+}
+/** Where a strap lies on the front or the back of the body at (x, y), and which way it faces there. */
+function onBody(x: number, y: number, front: boolean, loose: number): [[number, number, number], [number, number, number]] {
+  const z = torsoZ(x, y, front, loose) + 0.004;
+  return [[x, y, front ? z : -z], [x * 0.45, y > 1.4 ? 0.06 : 0, (front ? 1 : -1) * Math.max(z, 0.03)]];
+}
+
 /** One point of a shirt collar: a thin triangle, tip down, its inner edge at the middle of the neck. */
 function collarPoint(side: number): THREE.BufferGeometry {
   return prim(`collar${side}`, () => {
@@ -1037,7 +1146,7 @@ function collarPoint(side: number): THREE.BufferGeometry {
 }
 
 /** Everything else a passer-by might carry or wear (crowd options and NPC choices). */
-function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number; dress?: number }, accSlot: number, accCol: number): void {
+function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' | 'skirt' | 'female'> & { belly?: number; dress?: number; fit?: Fit }, accSlot: number, accCol: number): void {
   const near = b.lod === 0;
   if (r.collar && b.lod < 2) b.add(torus(0.062, 0.016, Math.PI * 2, Q(b, 4, 3, 3), Q(b, 14, 7, 6)), BONE.spine, SLOT.top, 0xe8e8e8, 0, 1.465, 0.012, Math.PI / 2 - 0.25, 0, 0, 1, 1.05, 1);
   // the two points of a shirt collar, lying flat on the chest either side of the open neck (a thin triangle each)
@@ -1063,7 +1172,10 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
     if (near) b.add(prim('skirtIn', () => new THREE.CylinderGeometry(0.15, 0.215, 0.33, 16, 1, true).scale(-1, 1, 1)), BONE.hips, dress ? SLOT.top : SLOT.bottom, 0x9a9a9a, 0, yc, 0, 0, 0, 0, 1, (hh - 0.008) / 0.33, 0.86);
   }
   if (r.bag === 'shoulder') {
-    b.add(box(0.026, 0.5, 0.01), BONE.spine, accSlot, 0x7a7a7a, 0.0, 1.21, r.female ? 0.116 : 0.114, 0, 0, 0.62);
+    // the strap: from the bag at the right hip up across the chest, over the left shoulder, and down across the back to it again
+    const ls = Math.max(r.fit?.shirt ?? 0, 0);
+    const across = [0, 0.2, 0.4, 0.6, 0.8, 0.95].map((t): [number, number] => [-0.158 + 0.248 * t, 1.0 + 0.44 * t]);
+    b.add(webbing(`bag${ls.toFixed(2)}`, () => [...across.map(([x, y]) => onBody(x, y, true, ls)), [[0.093, 1.466, 0], [0.1, 1, 0]], ...across.slice().reverse().map(([x, y]) => onBody(x, y, false, ls))], 0.026, Q(b, 26, 14, 8)), BONE.spine, accSlot, 0x7a7a7a, 0, 0, 0);
     b.add(ell(0.08, 0.068, 0.032, Q(b, 12, 8, 5), Q(b, 8, 5, 3)), BONE.hips, accSlot, accCol, -0.185, 0.97, 0.03, 0, 0.12, 0.05);
   } else if (r.bag === 'backpack') {
     if (b.lod === 2) b.add(box(0.27, 0.36, 0.13), BONE.spine, accSlot, accCol, 0, 1.22, -0.165);
@@ -1088,17 +1200,23 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
         b.fixed(box(0.03, 0.022, 0.01), BONE.spine, 0xb6b9c0, 0, 1.3, cz - 0.073); // the lid's clip
         b.fixed(box(0.014, 0.05, 0.007), BONE.spine, 0x2c2c31, 0, 1.322, cz - 0.07); // the lid's strap
       }
-      const fz = r.female ? 0.098 : 0.102;
       const web = 0x2c2c31; // black webbing, whatever the colour of the pack
+      const lb = Math.max(r.fit?.shirt ?? 0, 0);
       for (const sd of [-1, 1]) {
-        // the strap: up from the top of the sack, over the shoulder (which it follows), down the front of the chest
-        b.fixed(box(0.032, 0.01, 0.12), BONE.spine, web, sd * 0.1, 1.384, -0.075, -0.4);
-        b.fixed(box(0.032, 0.01, 0.1), BONE.spine, web, sd * 0.1, 1.406, 0.018, 0.02, 0, sd * -0.12);
-        b.fixed(box(0.03, 0.27, 0.014), BONE.spine, web, sd * 0.097, 1.262, fz + 0.001, 0.06);
+        // the strap: up from the top of the sack, over the shoulder, down the chest, and back under the arm to the foot of the sack
+        const front: Array<[number, number]> = [[0.094, 1.43], [0.098, 1.38], [0.1, 1.31], [0.104, 1.24], [0.114, 1.17], [0.132, 1.11]];
+        const strap = (): Array<[[number, number, number], [number, number, number]]> => [
+          [[sd * 0.078, 1.345, -0.13], [0, 0.8, 0.6]], [[sd * 0.084, 1.4, -0.1], [0, 0.8, -0.6]], onBody(sd * 0.09, 1.436, false, lb), [[sd * 0.092, 1.468, 0], [0, 1, 0]],
+          ...front.map(([x, y]) => onBody(sd * x, y, true, lb)),
+          [[sd * (0.163 * (1 + lb) + 0.004), 1.075, 0.02], [sd, 0, 0.3]], [[sd * (0.15 * (1 + lb) + 0.004), 1.062, -0.06], [sd, 0, -0.4]], [[sd * 0.115, 1.06, -0.125], [sd, 0, -0.4]],
+        ];
+        b.fixed(webbing(`pack${sd}|${lb.toFixed(2)}`, strap, near ? 0.036 : 0.034, Q(b, 26, 14, 8)), BONE.spine, web, 0, 0, 0);
+        // the buckle the strap is pulled tight with
+        if (near) { const [[x, y, z]] = onBody(sd * 0.116, 1.165, true, lb); b.fixed(box(0.042, 0.016, 0.01), BONE.spine, 0x4a4b52, x, y, z + 0.004, 0, sd * 0.4, 0); }
       }
       if (near) {
-        b.fixed(box(0.19, 0.01, 0.01), BONE.spine, web, 0, 1.3, fz + 0.004);
-        b.fixed(box(0.026, 0.02, 0.01), BONE.spine, 0xb6b9c0, 0, 1.3, fz + 0.01);
+        b.fixed(webbing(`sternum${lb.toFixed(2)}`, () => [-0.098, -0.05, 0, 0.05, 0.098].map((x) => { const [[, y, z], n] = onBody(x, 1.3, true, lb); return [[x, y, z + (Math.abs(x) > 0.09 ? 0.004 : 0.001)], n]; }), 0.012, 8), BONE.spine, web, 0, 0, 0);
+        b.fixed(box(0.026, 0.02, 0.008), BONE.spine, 0xb6b9c0, 0, 1.3, torsoZ(0, 1.3, true, lb) + 0.009);
       }
     }
   } else if (r.bag === 'fanny' && b.lod < 2) {
@@ -2619,7 +2737,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
         p.x = cx + (p.x - cx) * s;
         p.z = -0.01 * t + (p.z + 0.01 * t) * s;
       }
-    } else if (bi == 1 && ps > 1.5 && ps < 2.5 && aPart.w > 1.5) {
+    } else if (bi == 1 && ((ps > 1.5 && ps < 2.5 && aPart.w > 1.5) || pm == ${bit(OPT.bag)} || (pm == ${bit(OPT.backpack)} && p.z > -0.1))) {
       float s = 1.0 + td.y * smoothstep(1.34, 1.1, p.y) * mix(0.3, 1.0, smoothstep(0.9, 1.05, p.y));
       if (pplTailor2().x > 0.5 || pplOn(${OPT.skirt}.0) || pplOn(${OPT.dress}.0)) s *= mix(1.0, 0.82, smoothstep(1.08, 0.9, p.y));
       p.x *= s;

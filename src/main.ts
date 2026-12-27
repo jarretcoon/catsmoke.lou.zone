@@ -89,6 +89,9 @@ import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
+import type { SkipTarget } from './realMap/rideSkip.ts';
+import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
+import { LANDING, PAVEMENT, SQUEEZED, STATION_AT, STATION_ID, inWorld } from './realMap/metroStationFacts.ts';
 import { means } from './reach.ts';
 import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
@@ -546,6 +549,8 @@ function save(): void {
     S.position = [catHolder.position.x, Math.max(0.2, catHolder.position.y), catHolder.position.z];
     S.yaw = catYaw;
   }
+  // a game saved in the cell goes on before the station's door
+  if (jail.shut) [S.position, S.yaw] = [[CELL_OUT[0], 0.2, CELL_OUT[1]], PAVEMENT.yaw];
   S.timePreset = world.getTimePreset();
   S.mission = missions.snapshot();
   localSaveBackend.save(S);
@@ -982,12 +987,15 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
+  if (onRealMap && rideSkip.busy) return; // (in the dark between two places: they catch him when he is there)
+  if (jail.phase === 'held') return wanted.clearAll(); // (nobody is arrested in a cell)
   const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
-  const bail = Math.min(S.cash, Math.floor(Math.max(25, Math.floor(S.cash * 0.3)) * lawyer));
+  const bail = bailFor(S.cash, lawyer < 1);
   const lost = Math.min(S.cigStash, Math.ceil(8 * lawyer));
-  S.cash -= bail;
   S.cigStash -= lost;
   wanted.clearAll();
+  if (onRealMap) return takeToStation(kind, bail, lost);
+  S.cash -= bail;
   if (riding) exitRide();
   if (driving.active) exitCar();
   endRagdoll();
@@ -1053,6 +1061,77 @@ function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
   startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
   return false;
 }
+
+// Caught on the real-size map (src/realMap/arrest.ts): it goes dark as when a ride is skipped, and he comes to in the cell of the Metro station.
+const CELL = { name: 'the Metro station', ...((([x, z]) => ({ x, z }))(inWorld(LANDING.x, LANDING.z))), room: STATION_ID };
+const CELL_OUT = inWorld(PAVEMENT.x, PAVEMENT.z);
+let arrestText = '';
+function takeToStation(kind: 'ac' | 'cop', bail: number, lost: number): void {
+  S.stats.busted += 1;
+  const smokes = lost ? ` They kept ${lost} of his smokes.` : '';
+  arrestText = kind === 'cop' ? `BUSTED by Metro.${smokes}` : `Caught in the catch-pole! Animal Control handed Lou to Metro.${smokes}`;
+  jail.take(bail);
+  sfx.playBusted();
+  rideSkip.start(CELL);
+  updateHUD();
+  save();
+}
+const arrestSkip: Parameters<typeof rideSkip.update>[1] = {
+  still: () => true,
+  leave: (to) => {
+    if (riding) exitRide('');
+    if (driving.active) exitCar();
+    endRagdoll();
+    putLou(to.x, to.z);
+    landedAt(to.x, to.z);
+  },
+  ready: (to) => world.streaming.loader.state(STATION_ID) === 'failed' || skipReady(to),
+  land: (to) => {
+    if (world.streaming.loader.state(STATION_ID) === 'loaded') {
+      putLou(to.x, to.z);
+      catYaw = LANDING.yaw;
+      camYaw = LANDING.yaw + Math.PI;
+      return jail.lock();
+    }
+    // the station did not come: let out before its door with the bail paid, so nobody is left in the dark
+    S.cash -= Math.min(S.cash, jail.bail);
+    jail.end();
+    putLou(CELL_OUT[0], CELL_OUT[1]);
+    catYaw = PAVEMENT.yaw;
+    showToast(`${arrestText} Bail was $${jail.bail}, and he is out.`, 5200);
+    updateHUD();
+    save();
+  },
+};
+/** [F] in the cell: the bail, if he has it. */
+function payBail(): void {
+  const paid = jail.pay(S.cash);
+  if (paid === null) return showToast('Officer: “No money, no bail. Sit down, cat.”', 3200);
+  S.cash -= paid;
+  sfx.playCash();
+  showToast(`Paid $${paid} bail. The door slides open. Officer: “Stay out of trouble. You will not, but say it.”`, 4600);
+  updateHUD();
+  save();
+}
+function stepArrest(dt: number): void {
+  if (!onRealMap) return;
+  Object.assign(jail.record, { busts: S.stats.busted, stars: wanted.stars });
+  const how = jail.update(dt, catHolder.position, riding ? NOWHERE : moveDir);
+  // (a moment after the light is back: the line that names a new place comes first, and would take this one away)
+  if (arrestText && jail.phase === 'held' && jail.left < SERVE_S - 1.3) {
+    showToast(`${arrestText} The bars are four inches apart. Lou is not.`, 6500);
+    arrestText = '';
+  }
+  if (how === 'served') showToast('Time served. The door slides open and nobody says goodbye.', 4200);
+  if (how === 'squeezed') {
+    catHolder.position.x = STATION_AT[0] + SQUEEZED.x;
+    crime(Math.max(0, SQUEEZE_STARS + 0.05 - wanted.heat));
+    sfx.playBusted();
+    showToast('He pours himself out between the bars. Officer: “HEY! The cat is out! THE CAT IS OUT!”', 5200);
+  }
+  if (how) save();
+}
+const NOWHERE = { x: 0, z: 0 };
 
 function startRagdoll(launch?: THREE.Vector3): void {
   if (riding) return;
@@ -1722,7 +1801,7 @@ function carToTake(): ReturnType<typeof driving.nearestCar> {
   return means(gLou, gRide, gCar) ? car : null;
 }
 const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
-  `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+  `Press [G] — steal this ${car.label ?? carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
 
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
@@ -1824,8 +1903,11 @@ function putLou(x: number, z: number): void {
   camTarget.set(x, 0.95, z);
   camSwing = camSwingWant = camLeadX = camLeadZ = 0;
 }
+/** The road he is let out at (or the room he is put in) is there, and what stands nearest it. */
+const skipReady = (to: SkipTarget): boolean =>
+  (to.room ? world.streaming.loader.state(to.room) === 'loaded' : !!trafficCalls.hire?.curb(to.x, to.z)) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id) ?? ''));
 function stepSkip(dt: number): void {
-  rideSkip.update(dt, {
+  rideSkip.update(dt, jail.phase === 'taken' ? arrestSkip : {
     still: () => !!skipped && riding === skipped,
     leave: (to) => {
       const kind = riding!.kind;
@@ -1838,7 +1920,7 @@ function stepSkip(dt: number): void {
       landedAt(to.x, to.z);
     },
     // the road he is let out at, and what stands nearest it
-    ready: (to) => (to.room ? world.streaming.loader.state(to.room) === 'loaded' : !!trafficCalls.hire?.curb(to.x, to.z)) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    ready: skipReady,
     land: (to) => {
       if (to.room && world.streaming.loader.state(to.room) === 'loaded') return putLou(to.x, to.z);
       const c = trafficCalls.hire?.curb(to.x, to.z);
@@ -2073,6 +2155,7 @@ function vipProgress(): string {
 }
 
 function triggerInteract(): void {
+  if (jail.phase === 'held') return payBail();
   if (riding?.kind === 'deuce') return takeDeuceWheel();
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
@@ -2916,7 +2999,8 @@ function updatePrompt(): void {
   let text = '';
   promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
-  if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
+  else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
@@ -3259,6 +3343,7 @@ function step(now: number, render = true): void {
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
   stepSkip(dt);
+  stepArrest(dt);
   // (headWant is set while he is on his feet, by resolveCatPhysics: a jump, a flop, a seat or a ride leaves it at nothing)
   const easeBack = Math.min(1, dt * 14);
   headBack.x += (headWant.x - headBack.x) * easeBack;

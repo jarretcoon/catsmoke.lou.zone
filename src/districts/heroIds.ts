@@ -262,4 +262,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'relation/19562016', 'way/1561244774',
   // the Lloyd D. George Courthouse, which the map calls the Foley building (courthousePlan)
   'way/130585560', 'way/206147648',
+  // the Metro station south of Mandalay Bay (metroStationPlan)
+  'way/364846560',
 ]);
