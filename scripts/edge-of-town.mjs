@@ -289,6 +289,9 @@ for (const e of roads.ends) {
     const p = [e.last[0] - e.dir[0] * BACK.small, e.last[1] - e.dir[1] * BACK.small];
     if (stops.some((s) => s[0] === 1 && dist([s[1], s[2]], p) < 6)) continue;
     stops.push([1, N1(p[0]), N1(p[1]), angle(e.dir), N1((e.half || 5) + 1.8), N1((e.half || 5) + 1.8)]);
+  } else if (e.kind === 'dead') {
+    const p = [e.last[0] - e.dir[0] * 1.2, e.last[1] - e.dir[1] * 1.2];
+    if (!stops.some((s) => dist([s[1], s[2]], p) < 14)) stops.push([1, N1(p[0]), N1(p[1]), angle(e.dir), N1(e.half), N1(e.half)]);
   } else if (e.kind === 'drive') {
     const p = [e.last[0] + e.dir[0] * 0.9, e.last[1] + e.dir[1] * 0.9];
     if (stops.some((s) => s[0] === 2 && dist([s[1], s[2]], p) < 4)) continue;

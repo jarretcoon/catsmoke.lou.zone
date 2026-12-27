@@ -187,6 +187,25 @@ export function dataEnds() {
   return out;
 }
 
+/** Small streets that stop in the sand within 500 ft of the border because the data does: their last point, the way they point, half their width. Not the courts. */
+export function deadEnds() {
+  const out = [];
+  const drives = new Set(WAYS.filter((w) => w.k === 'road' && w.cls.startsWith('service')).flatMap((w) => w.nodes));
+  for (const w of WAYS) {
+    if (w.k !== 'road' || !/^(unclassified|residential)$/.test(w.cls) || w.tags.tunnel || w.tags.bridge || /Court|Circle|Place|Plaza/.test(w.tags.name ?? '')) continue;
+    for (const i of [0, w.nodes.length - 1]) {
+      const [p, q] = [w.pts[i], w.pts[i ? i - 1 : 1]];
+      const tile = ROAD_TILES.find((t) => p[0] >= t.x0 && p[0] <= t.x1 && p[1] >= t.z0 && p[1] <= t.z1);
+      if (!tile || atNode.get(w.nodes[i]).length > 1 || through.has(w.nodes[i]) || drives.has(w.nodes[i])) continue;
+      if (!Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).some((a) => !onRoadTile(p[0] + 160 * Math.cos(a), p[1] + 160 * Math.sin(a)))) continue;
+      const l = dist(p, q);
+      const half = Math.max(0, ...roadsOf(tile).streets.filter((s) => s[5] === w.id).map((s) => s[4]));
+      if (half) out.push({ kind: 'dead', at: p, last: p, u: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], dir: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], half, cls: w.cls, id: w.id, name: w.tags.name ?? '' });
+    }
+  }
+  return out;
+}
+
 /** The road goes on: along the map's ways past the border for `length`, and straight on where there are none. */
 export function walkOut(end, length) {
   const way = byId.get(end.id);
@@ -389,7 +408,7 @@ export function assemble() {
     else if (more !== w) ways.set(w.id, more);
   }
   const own = [...ways.values()].filter((w) => byId.get(w.id) !== w);
-  return { ways: own, whole: [...ways.keys()].filter((id) => byId.get(id) === ways.get(id)), inner: [...inner], closed: [...closed], ends };
+  return { ways: own, whole: [...ways.keys()].filter((id) => byId.get(id) === ways.get(id)), inner: [...inner], closed: [...closed], ends: [...ends, ...deadEnds()] };
 }
 /** The way with a point every 60 ft or so in its stretches that lie wholly past the border (a stretch that crosses it is as the map has it), or null. */
 function closer(w) {

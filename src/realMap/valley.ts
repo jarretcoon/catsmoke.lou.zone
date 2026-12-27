@@ -31,7 +31,8 @@ float vaLamps(vec2 p, vec2 cell, float r, vec2 w, float keep) {
 
 const CITY = /* glsl */ `
 {
-  float vaUp = smoothstep(45.0, 150.0, cameraPosition.y);
+  // (from a resort's middle floors only what is far off: near the edge of the city there are real houses, and a floor painted with roofs would show for what it is)
+  float vaUp = max(smoothstep(45.0, 150.0, cameraPosition.y), smoothstep(12.0, 40.0, cameraPosition.y) * smoothstep(350.0, 800.0, length(vGdWorld.xz - cameraPosition.xz)));
   if (vaUp > 0.0) {
     vec2 g = vGdWorld.xz - uValleyAt;
     vec2 w = fwidth(g) + 0.02;

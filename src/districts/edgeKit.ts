@@ -10,7 +10,7 @@ type V2 = readonly [number, number];
 
 /** What a surface of the walls and closures is; the shader below draws each. */
 export const K = {
-  plain: 0, blocks: 1, sound: 2, screen: 3, houseStreet: 4, gravel: 5, road: 6, concrete: 7, ribs: 8, lamp: 9, stripes: 10, shiny: 11, sign: 12, dirt: 13, blink: 14,
+  plain: 0, blocks: 1, sound: 2, screen: 3, houseStreet: 4, gravel: 5, road: 6, concrete: 7, ribs: 8, lamp: 9, stripes: 10, shiny: 11, sign: 12, dirt: 13, blink: 14, ground: 15,
 } as const;
 
 /** Four-cornered faces with a colour, a picture's coordinates (metres, mostly) and a kind each. */
@@ -219,6 +219,9 @@ if (egKind == ${K.blocks}) {
   egC *= mix(1.0, 0.62 + 0.76 * egHash(floor(egP * 36.0)), fine);
   egC *= mix(1.0, 0.8 + 0.4 * egNoise(egP * 7.0), 1.0 - smoothstep(0.06, 0.25, max(egW.x, egW.y)));
   egGlow = egC * vec3(1.0, 0.86, 0.68) * 0.17;
+} else if (egKind == ${K.ground}) {
+  // bare desert, as the valley's floor is: no lamp reaches it
+  egC *= 0.86 + 0.28 * egNoise(egP * 0.17);
 } else if (egKind == ${K.road}) {
   // the street over the freeway: x along, y across (eight lanes and a double yellow line, a walk at either rail)
   float a = abs(egP.y);

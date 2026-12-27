@@ -86,7 +86,7 @@ function* behind(f: Faces, s: Square): Generator<string> {
     });
   }
   const sand = rgb(0xb09c7c);
-  for (const [x0, z0, x1, z1] of s.pads) f.face([[x0 - s.x, PAD_Y, z1 - s.z], [x1 - s.x, PAD_Y, z1 - s.z], [x1 - s.x, PAD_Y, z0 - s.z], [x0 - s.x, PAD_Y, z0 - s.z]], [[x0 - s.x, z1 - s.z], [x1 - s.x, z1 - s.z], [x1 - s.x, z0 - s.z], [x0 - s.x, z0 - s.z]], sand, K.gravel, UP);
+  for (const [x0, z0, x1, z1] of s.pads) f.face([[x0 - s.x, PAD_Y, z1 - s.z], [x1 - s.x, PAD_Y, z1 - s.z], [x1 - s.x, PAD_Y, z0 - s.z], [x0 - s.x, PAD_Y, z0 - s.z]], [[x0 - s.x, z1 - s.z], [x1 - s.x, z1 - s.z], [x1 - s.x, z0 - s.z], [x0 - s.x, z0 - s.z]], sand, K.ground, UP);
   yield 'yards';
 }
 
