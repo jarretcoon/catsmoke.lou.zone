@@ -164,7 +164,7 @@ function shopFront(b: DistrictBuilder, q: Mall, F: Frame, u0: number, u1: number
   const [long, high] = [Math.min(w - 2.4, s.name.length * 0.82 + 0.6), Math.min(1.35, s.top - 5.7)];
   const ink = s.ink ?? 0xffffff;
   const lit = ink === 0xffffff; // (a shade off white, or the glow eats the letters after dark)
-  raised(k, F, words(s.name, LETTERS, long, high), mid - long / 2, 5.25, 0.02, 0.14, lit ? 0xc9c4ba : ink, shade(ink, 0.5), lit ? k.lamp : k.plain);
+  raised(k, F, words(s.name, LETTERS, long, high), mid, 5.35 + high / 2, 0.02, 0.14, lit ? 0xc9c4ba : ink, shade(ink, 0.5), lit ? k.lamp : k.plain);
   const [x, z] = F.g(mid, 1.1);
   b.shopSpots.push({ kind: 'store', position: b.toWorld(x, 0, z), radius: 2.4, label: s.name, hint: s.hint, catalog: s.catalog });
 }
@@ -184,7 +184,7 @@ function entry(b: DistrictBuilder, q: Mall, F: Frame, u0: number, u1: number, na
     k.metal.post(x, z, 0.12, 0, 4, STEEL, 10);
     b.collider(x - 0.12, x + 0.12, z - 0.12, z + 0.12, 0, 4, true);
   }
-  raised(k, F, words(name, LETTERS, name.length * 0.7, 1.2), mid - name.length * 0.35, 6.6, 0.02, 0.14, 0x54265f, 0x2c1432, k.plain);
+  raised(k, F, words(name, LETTERS, name.length * 0.7, 1.2), mid, 7.3, 0.02, 0.14, 0x54265f, 0x2c1432, k.plain);
   const food = name === 'FOOD COURT';
   const [x, z] = F.g(mid, 1.4);
   b.shopSpots.push({ kind: 'store', position: b.toWorld(x, 0, z), radius: 2.8, label: food ? 'South Food Court' : 'Mall directory', hint: food ? 'pretzels, pizza, cinnamon rolls' : '130 shops and one map', catalog: food ? 'outlet-food' : 'outlet-directory' });

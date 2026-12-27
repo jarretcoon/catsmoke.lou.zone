@@ -318,6 +318,20 @@ Object.assign(CATALOGS, {
       item('tm-finger', 'Souvenirs', 'Foam Finger', 'He has four paws and needs three more. Collectible.', 14, { collect: true }),
     ],
   },
+  'ultra-arena': {
+    title: 'Michelob Ultra Arena',
+    sub: 'Mandalay Bay • 3950 S Las Vegas Blvd • the box office',
+    greeting: 'We have one seat left. It is behind a pole, he says he likes poles.',
+    bye: 'No flash. No meowing during the anthem.',
+    items: [
+      food('ua-tenders', 'Section 104 Tenders', 'Four strips and a sauce he will not share. Tips ×1.3 for 3 min.', 15, 1.3, 1, 180, '🍗', 'HALFTIME FAVORITE'),
+      food('ua-pretzel', 'Pretzel the Size of Lou', 'He slept in the hole. Sprint +20% for 90 s.', 12, 1, 1.2, 90, '🥨'),
+      drink('ua-beer', 'Tall Can', 'It is named on the roof. 🍹 for 90 s.', 17, 90),
+      item('ua-ticket', 'Souvenirs', 'Title Fight Ticket', 'It ended in eleven seconds. Collectible.', 120, { collect: true }),
+      item('ua-towel', 'Souvenirs', 'Rally Towel', 'For waving. He used it for napping. Collectible.', 10, { collect: true }),
+      item('ua-net', 'Souvenirs', 'Piece of the Net', 'Cut down by somebody taller. Collectible.', 60, { collect: true }),
+    ],
+  },
   'canyon-tours': {
     title: 'Grand Canyon Helicopter Tours',
     sub: 'The LINQ Promenade • tour desk',
