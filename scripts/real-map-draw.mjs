@@ -8,8 +8,8 @@ import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 // what the game lays where (a building or a road drawn that is not laid would be a map of something that is not there)
 import { WAYS, onGround, onRoadTile } from './edge-map.mjs';
 
-/** What the whole-Strip view shows, metres in the frame of src/realScale.ts: downtown in the north down past Town Square. The drawing itself, and the maps that follow Lou, go as far as the game does. */
-const BOX = { minX: -1700, maxX: 3840, minZ: -7000, maxZ: 6200 };
+/** What the whole-Strip view shows, metres in the frame of src/realScale.ts: downtown in the north down to the outlets past the Beltway. The drawing itself, and the maps that follow Lou, go as far as the game does. */
+const BOX = { minX: -1700, maxX: 3840, minZ: -7000, maxZ: 7200 };
 
 /** Added after the first drawing: read last, so that what was drawn before keeps its place (a pool deck is named after its water's place). */
 const LATER = ['downtown'];

@@ -265,4 +265,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/130585560', 'way/206147648',
   // the Metro station south of Mandalay Bay (metroStationPlan)
   'way/364846560',
+  // the Las Vegas South Premium Outlets: the long mall and the three houses before it (southOutletsPlan)
+  'way/38358961', 'way/1340539511', 'way/1340539512', 'way/1340539513',
 ]);

@@ -1,5 +1,5 @@
 // Works out the car parks the map has not drawn: the bare asphalt between the side streets and the ordinary buildings on them, which in the real city is a row or
-// two of stalls behind a planted strip. Writes data/street/forecourts.json, and forecourts-downtown.json for what downtown's districts lay: [middle x, middle z, which way the rows run (degrees), length, depth, side of the building].
+// two of stalls behind a planted strip. Writes data/street/forecourts.json, forecourts-downtown.json for what downtown's districts lay and forecourts-south.json for the Boulevard past the Beltway: [middle x, middle z, which way the rows run (degrees), length, depth, side of the building].
 // A lot is a rectangle along one wall, as deep as whole rows and aisles go (forecourts.ts lays them), clear of roads and their walks, buildings, mapped ground of any
 // other kind, landmarks and the places the game sets Lou down.   node scripts/forecourts.mjs [--list]
 import fs from 'node:fs';
@@ -16,9 +16,10 @@ import { byHand } from '../src/districts/landmarkSolids.ts';
 import { DEPTHS, MIN_LENGTH_M } from '../src/districts/forecourts.ts';
 import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
 import { REAL_PLACES } from '../src/realMap/places.ts';
+import { SOUTH_BOX, inSouth } from '../src/districts/southPlan.ts';
 import { oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 
-const [X0, X1, Z0, Z1] = [-1750, DOWNTOWN_BOX.x1, DOWNTOWN_BOX.z0, 5700];
+const [X0, X1, Z0, Z1] = [-1750, DOWNTOWN_BOX.x1, DOWNTOWN_BOX.z0, SOUTH_BOX.z1];
 /** Grid squares to the metre: one. */
 const W = X1 - X0;
 const H = Z1 - Z0;
@@ -74,6 +75,7 @@ const d = DOWNTOWN_BOX;
 const boxes = [
   ...stripTiles(5700).filter((t) => t.z0 !== -4200).map((t) => [t.x0, t.x1, t.z0, t.z1]), ...Object.values(EAST_BLOCKS).map((b) => [b.x0, b.x1, b.z0, b.z1]),
   [-1700, STRIP_EDGE_X, STRIP_EDGE_Z, -3400], [STRIP_EDGE_X, d.x1, d.z0, d.z1], [d.x0, STRIP_EDGE_X, d.z0, STRIP_EDGE_Z],
+  [SOUTH_BOX.x0, SOUTH_BOX.x1, SOUTH_BOX.z0, SOUTH_BOX.z1],
 ];
 /** South of here the Boulevard's own frontage is laid by hand (addedLots.ts, the landmarks); past it the street is one like any other. */
 const BY_HAND_Z = -3450;
@@ -108,7 +110,7 @@ function fit(p, q, turn, off) {
   if (!best) return false;
   const mid = off + best.depth / 2;
   const [x, z] = [p[0] + ux * best.s + nx * mid, p[1] + uz * best.s + nz * mid];
-  if ((z > BY_HAND_Z && nearestBoulevard(x, z).d < 75) || !laid(x, z)) return false;
+  if ((z > BY_HAND_Z && z < SOUTH_BOX.z0 && nearestBoulevard(x, z).d < 75) || !laid(x, z)) return false;
   // [.., degrees, ..]: the rows run along the line; it is on the side the normal (-sin, cos) of that heading points to
   const deg = (Math.atan2(uz * turn, ux * turn) * 180) / Math.PI;
   const { long } = best;
@@ -172,8 +174,8 @@ for (let z = S0 + 6; z < S1; z += 12) for (let x = TOWN_X + 6; x < d.x1; x += 12
   for (const [vx, vz] of [[ux, uz], [-uz, ux]]) for (const turn of [1, -1]) fit([x - vx * 45, z - vz * 45], [x + vx * 45, z + vz * 45], turn, 0);
 }
 if (process.argv.includes('--list')) for (const l of out) console.log(l.join(' '));
-else for (const [file, theirs] of [['forecourts', false], ['forecourts-downtown', true]]) {
-  fs.writeFileSync(`data/street/${file}.json`, `[\n${out.filter((l) => downtownOwns(l[0], l[1], true) === theirs).map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
+else for (const file of ['forecourts', 'forecourts-downtown', 'forecourts-south']) {
+  fs.writeFileSync(`data/street/${file}.json`, `[\n${out.filter((l) => (inSouth(l[0], l[1]) ? 'forecourts-south' : downtownOwns(l[0], l[1], true) ? 'forecourts-downtown' : 'forecourts') === file).map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
 }
 const m2 = out.reduce((s, l) => s + l[3] * l[4], 0);
 console.log(`${out.length} lots (${byStreets - byWalls} along the streets, ${out.length - byStreets} in the middle of the blocks), ${(m2 / 4046.86).toFixed(0)} acres, by depth ${DEPTHS.map((d) => `${d}: ${out.filter((l) => l[4] === d).length}`).join(', ')}`);
