@@ -17,9 +17,12 @@ import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { desertLeaves } from './desertLeaves.ts';
+import FORECOURTS from '../../data/street/forecourts-downtown.json';
 import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
+import { forecourtArea } from './forecourts.ts';
+import type { Forecourt } from './forecourts.ts';
 import { garageTops } from './garageTops.ts';
 import { layCourts } from './courts.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -66,7 +69,8 @@ function data(): Promise<Data> {
     const theirTrees = new Set(strat.flatMap((c) => (c.trees ?? []).map(([x, z]) => `${x},${z}`)));
     const byId = new Map<string, Area>();
     const planted = new Set<string>();
-    const areas = chunks.map((c) => ({
+    // (with the car parks the map leaves blank: scripts/forecourts.mjs)
+    const areas = [...chunks, { areas: (FORECOURTS as unknown as Forecourt[]).map(forecourtArea), trees: [] }].map((c) => ({
       ...c,
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => {
