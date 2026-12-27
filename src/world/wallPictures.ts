@@ -30,7 +30,10 @@ export class Pen {
   readonly sy: number;
   readonly x0: number;
   readonly foot: number;
-  constructor(g: Paint2D, sx: number, sy: number, x0: number, foot: number) {
+  /** This picture goes on its wall right to left (addWalls in buildingGen.ts runs along the outline, and from the street that is leftward): its words are painted back to front. */
+  readonly mirrored: boolean;
+  constructor(g: Paint2D, sx: number, sy: number, x0: number, foot: number, mirrored = false) {
+    this.mirrored = mirrored;
     this.g = g;
     this.sx = sx;
     this.sy = sy;
@@ -65,7 +68,15 @@ export class Pen {
     this.g.textAlign = 'center';
     this.g.textBaseline = 'middle';
     this.g.font = font.replace('{}', String(Math.round(tall * this.sy)));
-    this.g.fillText(s, this.x0 + x * this.sx, this.foot - y * this.sy, wide * this.sx);
+    if (!this.mirrored) {
+      this.g.fillText(s, this.x0 + x * this.sx, this.foot - y * this.sy, wide * this.sx);
+      return;
+    }
+    this.g.save();
+    this.g.translate(this.x0 + x * this.sx, this.foot - y * this.sy);
+    this.g.scale(-1, 1);
+    this.g.fillText(s, 0, 0, wide * this.sx);
+    this.g.restore();
   }
   /** Draws only inside a rectangle. */
   inside(x: number, y: number, w: number, h: number, draw: () => void): void {
@@ -418,7 +429,7 @@ function garage(d: Pen, l: Pen): void {
 export function paintWall(kind: WallKind, map: Paint2D, glow: Paint2D, tall: number): void {
   glow.fillStyle = '#000';
   glow.fillRect(0, 0, glow.canvas.width, glow.canvas.height);
-  const [d, l] = [map, glow].map(({ canvas: c }, i) => new Pen(i ? glow : map, c.width / WALL_M, c.height / tall, 0, c.height));
+  const [d, l] = [map, glow].map(({ canvas: c }, i) => new Pen(i ? glow : map, c.width / WALL_M, c.height / tall, 0, c.height, true));
   if (kind === 'shop') shop(d, l);
   else if (kind === 'glass') glass(d, l);
   else if (kind === 'panel') panel(d, l);
