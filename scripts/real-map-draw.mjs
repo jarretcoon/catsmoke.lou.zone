@@ -69,9 +69,12 @@ const strip = ({ a, b, width }) => {
   const [px, pz] = [((a[1] - b[1]) / len) * (width / 2), ((b[0] - a[0]) / len) * (width / 2)];
   return [[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]];
 };
+// (over them the taxiways' and the runways' own lines, so that whoever taxis or lands there sees where he is)
+const taxi = airport.taxiways.map((t) => [t.w, flat(thin(t.pts, 2))]);
+const runways = airport.runways.map((r) => [r.width, flat([r.a, r.b])]);
 const airfield = [...airport.runways.map(strip), ...airport.aprons.map((a) => a.ring ?? a)].map(flat);
 
-const drawn = { roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: [...airfield, ...rings(['parking'], 2500)], buildings: rings(['building'], 400) };
+const drawn = { roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: [...airfield, ...rings(['parking'], 2500)], buildings: rings(['building'], 400), taxi, runways };
 /** How far the drawing goes: [minX, minZ, maxX, maxZ], to the next hundred metres. */
 const reach = [Infinity, Infinity, -Infinity, -Infinity];
 for (const pts of [...roads.map(([, p]) => p), ...drawn.buildings]) pts.forEach((v, i) => {

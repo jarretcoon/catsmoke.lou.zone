@@ -13,6 +13,9 @@ export interface RealMapData {
   green: number[][];
   lots: number[][];
   buildings: number[][];
+  /** The airfield's taxiways and runways, like the roads. */
+  taxi: [number, number[]][];
+  runways: [number, number[]][];
 }
 
 export interface MapName {
@@ -143,7 +146,7 @@ export function spread(want: readonly number[], gap: number): number[] {
 }
 
 /** Draw order and colour of the filled layers. */
-const FILLS: [Exclude<keyof RealMapData, 'box' | 'reach' | 'roads'>, string][] = [
+const FILLS: ['lots' | 'green' | 'water' | 'buildings', string][] = [
   ['lots', '#413a2f'],
   ['green', '#34492b'],
   ['water', '#2d5f7d'],
@@ -192,6 +195,23 @@ export class Squares {
   }
 }
 
+const TAXI_M = 18;
+/** The runways: nearly black, with the dashes down their middle. */
+function runways(g: CanvasRenderingContext2D, k: number, all: RealMapData['runways']): void {
+  g.save();
+  g.lineCap = 'butt';
+  for (const [width, [ax, az, bx, bz]] of all) for (const [color, wide, dash] of [['#17140f', Math.max(width, 2 / k), []], ['#d8cfba', Math.max(1.6, 1 / k), [36, 24]]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = wide;
+    g.setLineDash([...dash]);
+    g.beginPath();
+    g.moveTo(ax, az);
+    g.lineTo(bx, bz);
+    g.stroke();
+  }
+  g.restore();
+}
+
 export function mapBase(data: RealMapData): MapBase {
   const fills = FILLS.map(([layer, color]) => {
     const squares = new Squares();
@@ -199,6 +219,8 @@ export function mapBase(data: RealMapData): MapBase {
     return { squares, color };
   });
   const roads = new Map<number, Squares>();
+  const taxi = new Squares();
+  for (const [, pts] of data.taxi) taxi.add(pts, false);
   const [minX, minZ, maxX, maxZ] = data.box;
   const [x0, z0, x1, z1] = data.reach;
   for (const [width, pts] of data.roads) {
@@ -220,6 +242,10 @@ export function mapBase(data: RealMapData): MapBase {
       }
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      g.strokeStyle = '#5b5343';
+      g.lineWidth = Math.max(TAXI_M, 1 / k);
+      for (const path of taxi.seen(view, TAXI_M)) g.stroke(path);
+      runways(g, k, data.runways);
       for (const [width, squares] of roads) {
         g.strokeStyle = width >= MAIN_M ? '#b9ad94' : '#6a6255'; // the Boulevard and the other big roads stand out of the side streets
         g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out

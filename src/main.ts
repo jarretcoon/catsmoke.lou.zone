@@ -3480,7 +3480,7 @@ function step(now: number, render = true): void {
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
     if (toDoor) markers.push(doorPin(toDoor));
-    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
+    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers, riding?.fly ? catHolder.position.y : 0);
   }
   saveTimer += dt;
   if (saveTimer > 10) {
