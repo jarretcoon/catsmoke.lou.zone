@@ -157,12 +157,21 @@ function* tan(b: DistrictBuilder, glow: Glow): Generator<string> {
     const [s0, s1] = [i, i + 1].map((k) => A.s - A.half * Math.cos((k / parts) * Math.PI));
     const [h0, h1] = [h(s0), h(s1)];
     const e = (s: number, y: number, d: number): V => FRONT.at(s, y, d);
-    glass.quad(e(s0, 0, A.out - 1), e(s1, 0, A.out - 1), e(s1, h1, A.out - 1), e(s0, h0, A.out - 1), WALL[0] + (s0 / 9) % 0.01, WALL[1], 0, Math.max(0.1, (h0 + h1) / 2 / A.tall));
     const lip = (y: number): number => y + 0.7 + 0.5 * (y / A.tall);
     bow.quad(e(s0, h0, A.out), e(s1, h1, A.out), e(s1, lip(h1), A.out), e(s0, lip(h0), A.out));
     bow.quad(e(s0, lip(h0), A.out), e(s1, lip(h1), A.out), e(s1, lip(h1), 1.2), e(s0, lip(h0), 1.2));
     bow.quad(e(s1, h1, A.out), e(s0, h0, A.out), e(s0, h0, A.out - 1.1), e(s1, h1, A.out - 1.1));
     if (i % 2) { const p = e(s0, Math.max(0.6, h0 - 0.3), A.out + 0.1); glow.point(X(p[0]), p[1], Z(p[2]), new THREE.Color(0xffe2a8)); }
+  }
+  // the glass in upright strips one pane wide, its bars level all the way; its top ends out of sight behind the bow
+  const panes = 40;
+  for (let i = 0; i < panes; i++) {
+    const [s0, s1] = [i, i + 1].map((k) => A.s - A.half + (k / panes) * A.half * 2);
+    const [y0, y1] = [h(s0) + 0.6, h(s1) + 0.6];
+    const [u0, u1] = [i % 4, (i % 4) + 1].map((k) => WALL[0] + ((WALL[1] - WALL[0]) * k) / 4);
+    const [bl, br, tr, tl] = [FRONT.at(s0, 0, A.out - 1), FRONT.at(s1, 0, A.out - 1), FRONT.at(s1, y1, A.out - 1), FRONT.at(s0, y0, A.out - 1)];
+    glass.tri(bl, br, tr, [u0, 0], [u1, 0], [u1, y1 / A.tall]);
+    glass.tri(bl, tr, tl, [u0, 0], [u1, y1 / A.tall], [u0, y0 / A.tall]);
   }
   tint(b, bow, 'white');
   tint(b, gold, 'gold');
