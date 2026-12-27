@@ -402,6 +402,6 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const [clear2, tidy] = await Promise.all([lanes(), clearing(registry)]);
   return raiseDistrict(tidy, {
     id: 'hero-turnberry', zone: 'Turnberry Place', origin: O, site: T.SITE, seenFrom: 900, paving: null, estimate: { vertices: 310000, geometryMB: 15, canvasMB: 24 },
-    pieces: [...T.TOWERS.map(tower), club, (b) => grounds(b, (x, z, r) => clear2.blocks(x, z, r))],
+    pieces: [...T.TOWERS.map(tower), club, (b) => grounds(b, (x, z, r) => clear2.blocks(x, z, r) || clear2.paved(x, z, 1))],
   });
 }
