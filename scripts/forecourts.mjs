@@ -12,7 +12,7 @@ import { EAST_BLOCKS } from '../src/districts/airportPlan.ts';
 import { DOWNTOWN_DIRT } from '../src/districts/downtownDirt.ts';
 import { BY_HAND_LATER, DOWNTOWN_BOX, STRIP_EDGE_X, STRIP_EDGE_Z, downtownOwns } from '../src/districts/downtownPlan.ts';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
-import { LANDMARK_SOLIDS } from '../src/districts/landmarkSolids.ts';
+import { byHand } from '../src/districts/landmarkSolids.ts';
 import { DEPTHS, MIN_LENGTH_M } from '../src/districts/forecourts.ts';
 import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
 import { REAL_PLACES } from '../src/realMap/places.ts';
@@ -61,7 +61,7 @@ const box = [X0 - 50, Z0 - 50, X1 + 50, Z1 + 50];
 for (const [ax, az, bx, bz, half] of pavedLines(sets, box)) line(ax, az, bx, bz, half + 0.7);
 for (const [ax, az, bx, bz, half] of streetLines(sets, box)) line(ax, az, bx, bz, half + 4.4); // the walk, and the planted strip behind it
 for (const c of chunks) for (const w of c.ways) if (w.k !== 'road') for (let i = 0; i + 1 < w.pts.length; i++) line(...w.pts[i], ...w.pts[i + 1], w.k === 'rail' ? 5 : 1.6);
-for (let i = 0; i < LANDMARK_SOLIDS.length; i += 2) line(LANDMARK_SOLIDS[i], LANDMARK_SOLIDS[i + 1], LANDMARK_SOLIDS[i], LANDMARK_SOLIDS[i + 1], 5);
+for (const s of byHand()) line(s.x, s.z, s.x, s.z, 5);
 for (const p of REAL_PLACES) for (const [x, z] of [p.lou, p.car]) line(x, z, x, z, 14);
 for (const s of DEUCE_STOPS_REAL) line(s.x, s.z, s.x, s.z, 9);
 

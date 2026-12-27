@@ -136,6 +136,27 @@ test('L5b no stump of a wall is left across a lane: what was cut open is cut to 
   assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
 });
 
+test('L5c no resort lays its paving over a main street: what looks like a plaza is not driven on', { timeout: 300_000 }, async () => {
+  const main = new Set([...read('south'), ...read('strip'), ...read('strat')].flatMap((c) => c.ways).filter((w) => w.k === 'road' && /^(primary|secondary)$/.test(w.cls)).map((w) => String(w.id)));
+  const lanes = allLanes().filter((l) => main.has(/way\/(\d+)/.exec(l.id)?.[1]));
+  assert.ok(lanes.length > 500, `${lanes.length} lanes`);
+  const found = drawnInLanes(await districtsBuilt(), lanes, 1, { low: 0.015 });
+  // (the generic lots lie under the road; the southern districts draw the road itself)
+  for (const id of found.keys()) if (!id.startsWith('hero')) found.delete(id);
+  assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
+});
+
+test('L5d nobody on the sidewalks walks through what is built there (data/street/walk-solids.json: run scripts/osm-landmark-solids.mjs again)', { timeout: 300_000 }, async () => {
+  const got = await districtsBuilt();
+  const walks = [...got.builders].filter(([id]) => /^(strip-roads|s1-|s2-)/.test(id)).flatMap(([, b]) => b.mount.userData.walkways ?? []).filter((w) => w.kind !== 'bridge');
+  assert.ok(walks.length > 3000, `${walks.length} walks`);
+  const found = drawnInLanes(got, walks.map((w) => ({ id: w.id, y: w.y, points: w.points })), 0.2, { low: 0.5 });
+  for (const id of found.keys()) if (roads(id)) found.delete(id);
+  const places = [...found].map(([id, at]) => `${id}: ${at.size} places, e.g. ${[...at].slice(0, 3).join('; ')}`);
+  // (a corner cut by a hand's breadth here and there; 12-27: 1)
+  assert.ok([...found.values()].reduce((s, at) => s + at.size, 0) <= 3, places.join('\n'));
+});
+
 test('L6 the way from the sidewalk to every door is open: no plant, planter or post before it', { timeout: 300_000 }, async () => {
   const got = await districtsBuilt();
   const doors = doorsOf(got, JSON.parse(fs.readFileSync('checks/walk-insides.json', 'utf8')).walks);

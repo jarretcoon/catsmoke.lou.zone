@@ -126,6 +126,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   const id = b.def.id;
   const seed = b.def.seed ?? 0;
   const walkways = checkWalkways(id, paths.traffic ? clearEnds(paths.walkways ?? [], paths.traffic) : paths.walkways) as MetaWalkway[];
+  b.mount.userData.walkways = walkways; // for scripts/osm-landmark-solids.mjs and its test
   const fx = b.frame.x;
   const fy = b.frame.y;
   const fz = b.frame.z;

@@ -1,124 +1,93 @@
-// bun run build:check && node scripts/osm-landmark-solids.mjs
-// Where the hand-built landmarks stand in the Strip's walking paths. Each hero district is built in the check build and every surface
-// at body height inside a path is noted on a 0.8 m grid; the result is src/districts/landmarkSolids.ts, which stripRoads hands to
-// steerClear so that walkers go round. Run it again when a landmark's ground floor or the walking paths change.
+// node --max-old-space-size=14000 scripts/osm-landmark-solids.mjs
+// Where what is built stands in the walking paths of the real-size map. Every district is built the way the game builds it (checks/unit/lib/
+// districts-headless.mjs), and whatever is drawn at body height where the road districts have people walking is noted on a 0.8 m grid:
+// data/street/walk-solids.json (src/districts/landmarkSolids.ts), which they hand to steerSteps so that walkers go round. Run it again when a place's
+// ground floor or the walking paths change (about eight minutes), and scripts/forecourts.mjs and scripts/street-spots.mjs after it;
+// checks/unit/walk-solids.test.mjs says when somebody walks through something. (Until 12-27 it asked a browser, about 30 of the landmarks.)
 import fs from 'node:fs';
-import path from 'node:path';
-import { pathsOf } from '../src/world/roadgen/paths.ts';
-import * as R from '../src/world/realScale.ts';
-import { atResortFronts } from '../src/world/resortFronts.ts';
-import { oneOwner } from '../src/districts/stripTiles.ts';
-import { openRebuildLab } from './rebuild-lab.mjs';
+import { solidsOf } from '../checks/unit/lib/districts-headless.mjs';
+import { drawnInLanes } from '../checks/unit/lib/drawn-in-lanes.mjs';
 
 const CELL = 0.8;
-const read = (dir, re) => fs.readdirSync(dir).filter((n) => re.test(n)).sort().map((n) => JSON.parse(fs.readFileSync(path.join(dir, n), 'utf8')));
-const south = read('data/osm/chunks/south', /^e[-+](00|01)_n\+(00|01|02)\.json$/);
-const north = read('data/osm/chunks/strip', /^e.*\.json$/);
-const chunks = oneOwner(oneOwner(south, north), read('data/osm/chunks/strat', /^e.*\.json$/));
-const walks = atResortFronts(pathsOf({ sets: [{ id: 'south', chunks }], ground: { y: R.y } }))
-  .filter((w) => w.kind !== 'bridge')
-  .map((w) => ({ p: w.points, h: Math.max(0, w.width - 0.8) / 2 + 0.35 }));
+const FILE = 'data/street/walk-solids.json';
+/** The districts that lay the streets and send people along them. */
+const ROADS = ['s1Boulevard', 's2TownSquare', 'stripRoads', 'airportRoads', 'downtownRoads', 'cityEdgeRoads'];
+/** The districts somebody laid out, not a rule: what is placed by rule (scripts/forecourts.mjs) keeps clear of these. */
+const BY_HAND = /^(hero|planting|street-bridge|downtown-3-fremont|s2)/;
 
-const flags = fs.readdirSync('checks/rebuild-lab').filter((n) => /^hero\w+\.json$/.test(n)).map((n) => n.slice(0, -5)).sort();
-const cells = new Set();
-/** One landmark's cells. A browser tab now and then dies loading a district: that one is tried again. */
-async function cellsOf(flag, tries = 3) {
-  let lab;
-  try {
-    lab = await openRebuildLab({ flag, gpu: true, extra: 'life=off' });
-    const view = JSON.parse(fs.readFileSync(`checks/rebuild-lab/${flag}.json`, 'utf8')).views[0];
-    await lab.view(view);
-    const out = await lab.page.evaluate(
-      ({ walks, CELL }) => {
-        const grid = new Map();
-        for (const w of walks)
-          for (let i = 0; i + 3 < w.p.length; i += 2) {
-            const [ax, az, bx, bz] = w.p.slice(i, i + 4);
-            for (let cx = Math.floor((Math.min(ax, bx) - w.h) / 16); cx <= Math.floor((Math.max(ax, bx) + w.h) / 16); cx++)
-              for (let cz = Math.floor((Math.min(az, bz) - w.h) / 16); cz <= Math.floor((Math.max(az, bz) + w.h) / 16); cz++) {
-                const k = cx + ',' + cz;
-                if (!grid.has(k)) grid.set(k, []);
-                grid.get(k).push([ax, az, bx, bz, w.h]);
-              }
-          }
-        const walked = (x, z) =>
-          (grid.get(Math.floor(x / 16) + ',' + Math.floor(z / 16)) ?? []).some(([ax, az, bx, bz, h]) => {
-            const dx = bx - ax;
-            const dz = bz - az;
-            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-            return Math.hypot(x - ax - t * dx, z - az - t * dz) < h;
-          });
-        const g = window.__game;
-        const out = new Set();
-        g.scene.updateMatrixWorld(true);
-        g.scene.traverse((o) => {
-          if (!o.isMesh || !o.geometry?.attributes.position) return;
-          let district = false;
-          for (let p = o; p; p = p.parent) if ((p.name || '').startsWith('district:')) district = true;
-          if (!district) return;
-          const pos = o.geometry.attributes.position;
-          const idx = o.geometry.index;
-          const n = idx ? idx.count : pos.count;
-          const m = o.matrixWorld.clone();
-          const im = o.matrixWorld.clone();
-          const a = o.position.clone();
-          const b = o.position.clone();
-          const c = o.position.clone();
-          for (let j = 0; j < (o.isInstancedMesh ? o.count : 1); j++) {
-            if (o.isInstancedMesh) {
-              o.getMatrixAt(j, im);
-              m.multiplyMatrices(o.matrixWorld, im);
-            }
-            for (let i = 0; i + 2 < n; i += 3) {
-              for (const [k, v] of [[0, a], [1, b], [2, c]]) v.fromBufferAttribute(pos, idx ? idx.getX(i + k) : i + k).applyMatrix4(m);
-              if (Math.max(a.y, b.y, c.y) < 0.4 || Math.min(a.y, b.y, c.y) > 1.7) continue;
-              // nothing to sample unless its bounding box reaches a path
-              let near = false;
-              for (let cx = Math.floor(Math.min(a.x, b.x, c.x) / 16); !near && cx <= Math.floor(Math.max(a.x, b.x, c.x) / 16); cx++)
-                for (let cz = Math.floor(Math.min(a.z, b.z, c.z) / 16); !near && cz <= Math.floor(Math.max(a.z, b.z, c.z) / 16); cz++) near = grid.has(cx + ',' + cz);
-              if (!near) continue;
-              const steps = Math.min(300, Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / (CELL / 2))));
-              for (let s = 0; s <= steps; s++)
-                for (let t = 0; t <= steps - s; t++) {
-                  const u = s / steps;
-                  const v = t / steps;
-                  const w = 1 - u - v;
-                  const y = a.y * w + b.y * u + c.y * v;
-                  if (y < 0.4 || y > 1.7) continue;
-                  const x = a.x * w + b.x * u + c.x * v;
-                  const z = a.z * w + b.z * u + c.z * v;
-                  if (walked(x, z)) out.add(Math.round(x / CELL) + ',' + Math.round(z / CELL));
-                }
-            }
-          }
-        });
-        return [...out];
-      },
-      { walks, CELL },
-    );
-    return out;
-  } catch (e) {
-    if (tries > 1 && /crashed/.test(String(e))) return cellsOf(flag, tries - 1);
-    throw e;
-  } finally {
-    await lab?.close().catch(() => {});
+/** Everything that is built on the ground: all but the insides, the road tiles (their posts are gone round in the game: buildRoads) and the street's
+ * furniture, which is stood out of the walkers' way after this list (scripts/street-spots.mjs). */
+export const builtDistricts = () =>
+  solidsOf(fs.readdirSync('src/districts').filter((f) => /\.district\.ts$/.test(f) && !/^(inside|stripRoads|airportRoads|downtownRoads|cityEdge|streetLife)/.test(f)).sort().map((f) => f.replace('.district.ts', '')));
+
+/** Every path the game has people walk along the streets, as the crowd gets it (world/districtLife.ts), the footbridges aside. */
+export async function streetWalks() {
+  const roads = await solidsOf(ROADS);
+  return [...roads.builders.values()].flatMap((b) => b.mount.userData.walkways ?? []).filter((w) => w.kind !== 'bridge');
+}
+
+/** The cells of the grid something stands in, inside the walks. */
+function cellsIn(built, walks, hand) {
+  const cells = new Set();
+  const each = (part, id) => {
+    const mark = (x, z) => {
+      const c = `${Math.round(x / CELL)},${Math.round(z / CELL)}`;
+      cells.add(c);
+      if (BY_HAND.test(id)) hand.add(c);
+    };
+    // (a wall is an upright polygon: from above it is a line, so its edges are walked)
+    for (let i = 0; i < part.length; i++) {
+      const a = part[i];
+      const b = part[(i + 1) % part.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / (CELL / 2)));
+      for (let k = 0; k < n; k++) mark(a[0] + ((b[0] - a[0]) * k) / n, a[2] + ((b[2] - a[2]) * k) / n);
+    }
+  };
+  drawnInLanes(built, walks.map((w) => ({ id: w.id, y: w.y, points: w.points, half: Math.max(0, w.width - 0.8) / 2 + 0.35 })), 1, { low: 0.45, each });
+  return cells;
+}
+
+/** A row of the grid: how far from the row before, then its cells, each as the step from the one before. */
+function pack(list) {
+  const rows = new Map();
+  for (const [x, z] of list.map((c) => c.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0])) rows.set(z, [...(rows.get(z) ?? []), x]);
+  let z0 = 0;
+  return [...rows].map(([z, xs]) => {
+    let x0 = 0;
+    const steps = [z - z0, ...xs.map((x) => { const d = x - x0; x0 = x; return d; })];
+    z0 = z;
+    return steps.map((v) => v.toString(36)).join(' ');
+  });
+}
+function unpack(rows) {
+  let z = 0;
+  return rows.flatMap((row) => {
+    const [dz, ...xs] = row.split(' ').map((v) => Number.parseInt(v, 36));
+    z += dz;
+    let x = 0;
+    return xs.map((d) => `${(x += d)},${z}`);
+  });
+}
+function write(cells, hand) {
+  const all = [...cells];
+  const text = `${JSON.stringify({ _source: 'scripts/osm-landmark-solids.mjs: do not edit by hand', cell: CELL, hand: pack(all.filter((c) => hand.has(c))), rows: pack(all.filter((c) => !hand.has(c))) }).replaceAll('","', '",\n"')}\n`;
+  fs.writeFileSync(FILE, text);
+  return text.length;
+}
+
+if (process.argv[1]?.replaceAll('\\', '/').endsWith('scripts/osm-landmark-solids.mjs')) {
+  // (`--more` keeps what is there and adds to it: quicker, after a small change)
+  const kept = process.argv.includes('--more') ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : { hand: [], rows: [] };
+  const hand = new Set(unpack(kept.hand));
+  const cells = new Set([...hand, ...unpack(kept.rows)]);
+  write(cells, hand);
+  const built = await builtDistricts();
+  // whoever goes round one thing must not walk into the next: what stands in the walks as they are moved is added, until nothing does
+  for (let round = 1; round <= 12; round++) {
+    const more = [...cellsIn(built, await streetWalks(), hand)].filter((c) => !cells.has(c));
+    for (const c of more) cells.add(c);
+    console.log(`round ${round}: ${more.length} more, ${cells.size} cells, ${(write(cells, hand) / 1024).toFixed(0)} KB`);
+    if (!more.length) break;
   }
+  process.exit(0); // (the districts leave timers behind)
 }
-for (const flag of flags) {
-  const found = await cellsOf(flag);
-  console.log(flag, found.length);
-  for (const k of found) cells.add(k);
-}
-
-const at = [...cells].map((k) => k.split(',').map((v) => +(v * CELL).toFixed(1))).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-const rows = [];
-for (let i = 0; i < at.length; i += 8) rows.push('  ' + at.slice(i, i + 8).map(([x, z]) => `${x}, ${z},`).join(' '));
-fs.writeFileSync(
-  'src/districts/landmarkSolids.ts',
-  `// Written by scripts/osm-landmark-solids.mjs: do not edit by hand. x, z pairs (world metres) where a hand-built landmark stands in a walking path.
-export const LANDMARK_SOLIDS: readonly number[] = [
-${rows.join('\n')}
-];
-`,
-);
-console.log('cells', at.length);

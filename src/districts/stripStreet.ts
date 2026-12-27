@@ -215,7 +215,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   const at: number[] = [];
   spots.forEach((s, i) => {
     const t = spots[i + 1];
-    if (!t || t.run !== s.run || t.k !== s.k + 1) return;
+    if (!t || t.run !== s.run || t.k !== s.k + 1 || !s.w || !t.w) return;
     const corner = (q: CurbSpot, d: number) => [q.x + q.nx * d, q.y + 0.02, q.z + q.nz * d];
     const [a, b0, c, e] = [corner(s, -OUT), corner(s, s.w - OUT), corner(t, t.w - OUT), corner(t, -OUT)];
     // wound so that the face looks up

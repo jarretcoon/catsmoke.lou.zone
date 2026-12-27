@@ -3,6 +3,7 @@
 export type Spot = readonly [x: number, z: number];
 
 /** The ground itself, 37 acres of worn asphalt: the map's outline. */
+/** (on the map's own outline but for the corner on Sahara Avenue, which stops at the sidewalk) */
 export const GROUNDS: readonly Spot[] = [
   [1186.06, -2884.93], [1153.96, -2824.57], [1148.05, -2827.75], [913.54, -2953.87], [911.8, -2996.07], [809.32, -3001.72], [796.16, -3000.15], [786.38, -2995.95],
   [775.16, -2989.58], [765.99, -2980.32], [753.08, -2959.89], [742.79, -2929.71], [612.68, -3001.18], [609.81, -3005.06], [608.84, -3009.64], [609.56, -3014.2],
@@ -56,8 +57,10 @@ export const FENCES: readonly (readonly Spot[])[] = [
   [[1063, -3180.6], [985, -3184]],
 ];
 export const GATE: { readonly at: Spot; readonly along: Spot; readonly wide: number } = { at: [1249.3, -3009.1], along: [0.467, -0.884], wide: 11.6 };
+/** The asphalt laid on it: the plot, but for the corner that lies in Sahara Avenue's lane. */
+export const ASPHALT: readonly Spot[] = GROUNDS.map(([x, z]): Spot => (z > -3171 || x < 1300 ? [x, z] : [x, x < 1320 ? -3171.1 : -3171.6]));
 /** The paved corner outside the fence, with its boards. */
-export const CORNER: readonly Spot[] = [[1289, -3171], [1312, -3173.6], [1327, -3172], [1333, -3164], [1334, -3156], [1315.5, -3126]];
+export const CORNER: readonly Spot[] = [[1289, -3171], [1312, -3171.1], [1327, -3171.6], [1333, -3164], [1334, -3156], [1315.5, -3126]];
 
 export interface Board {
   readonly x: number;

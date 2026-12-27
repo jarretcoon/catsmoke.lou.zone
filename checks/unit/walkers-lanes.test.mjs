@@ -10,7 +10,7 @@ import { atResortFronts, offLanes, plantSolids, steerClear } from '../../src/wor
 import { crossingWalks, crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { PLANTING } from '../../src/districts/plantingPlan.ts';
-import { LANDMARK_SOLIDS } from '../../src/districts/landmarkSolids.ts';
+import { standing } from '../../src/districts/landmarkSolids.ts';
 
 const SOUTH_EDGE = 2300; // where the generated road tiles hand over to the south districts (s1Boulevard's S1_Z[0])
 
@@ -19,7 +19,7 @@ const south = read('south', /^e(-01|\+00)_n(-0[12]|\+0[012])\.json$/);
 const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n\+0[012]\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
 const solids = [
   ...PLANTING.flatMap(([, plan]) => plantSolids(plan)),
-  ...Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 })),
+  ...standing(),
 ];
 
 /** Places where somebody on `walks` would stand in one of `lanes` and off every crossing, and the metres of walk looked at. */
@@ -180,6 +180,6 @@ test('the lights have their stop lines where everybody walks over on a footbridg
 });
 
 test('the road districts put their walkers through this rule', () => {
-  for (const [file, call] of [['stripRoads', /const steered = yield\* steerSteps\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(\[\.\.\.beside, \.\.\.over\], life\.lanes, crossings\)/], ['s2TownSquare', /offLanes\(paths\.walkways, paths\.lanes\)/]])
+  for (const [file, call] of [['stripRoads', /const steered = yield\* steerSteps\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(\[\.\.\.past, \.\.\.over\], life\.lanes, crossings\)/], ['s2TownSquare', /offLanes\(past, life\.lanes, painted\)/]])
     assert.match(fs.readFileSync(`src/districts/${file}.district.ts`, 'utf8'), call);
 });

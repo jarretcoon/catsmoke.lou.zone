@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crosswalks, junctionPaint } from '../src/districts/stripCrossings.ts';
-import { LANDMARK_SOLIDS } from '../src/districts/landmarkSolids.ts';
+import { standing } from '../src/districts/landmarkSolids.ts';
 import { PLANTING } from '../src/districts/plantingPlan.ts';
 import { localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 import * as R from '../src/world/realScale.ts';
@@ -52,7 +52,7 @@ const ACTS = [
 const read = (area, pick) => fs.readdirSync(path.join(ROOT, 'data/osm/chunks', area)).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/chunks', area, f), 'utf8')));
 const solids = [
   ...PLANTING.flatMap(([, plan]) => plantSolids(plan)),
-  ...Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 })),
+  ...standing(),
 ];
 
 /** The Boulevard's sidewalks as the districts' walkers have them, and every lane. */

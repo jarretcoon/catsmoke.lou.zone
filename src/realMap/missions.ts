@@ -96,7 +96,7 @@ const REAL: Record<string, Real> = {
     intro: '*slap slap* “Animal Control’s been asking about a fat brown tabby. Show ’em you can vanish. Get some heat, then hide in a big vape cloud (hold [E]) till they give up.”',
   },
   'grand-theft-uber': {
-    at: [5, 545.5],
+    at: [0.2, 562.8],
     intro: '“My ride bailed and my show at the High Roller starts in three minutes. Borrow us a car, kitty. Don’t ask whose.”',
     outro: '“You drove HOW? …I’ve never been prouder.”',
     steps: [null, { text: 'Drive up to the High Roller before time runs out (LINQ Lane, off Flamingo Road)', target: at(PLACES.highRoller), within: 22, timeLimit: 180 }],
