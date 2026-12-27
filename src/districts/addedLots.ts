@@ -6,6 +6,7 @@ import type { AreaChunk } from './s1Frontage.ts';
 import FORECOURTS from '../../data/street/forecourts.json' with { type: 'json' };
 import { forecourtArea } from './forecourts.ts';
 import type { Forecourt } from './forecourts.ts';
+import { plantedChunk } from './planted.ts';
 
 type Ring = [number, number][];
 const area = (k: string, cls: string, name: string, o: Ring): Area => ({ id: `added/${name}`, k, cls, tags: {}, polys: [{ o, h: [] }] });
@@ -55,5 +56,6 @@ export const ADDED_TREES: readonly [number, number, number, number][] = [
 
 /** The map's cells with these among them. */
 export function withAddedLots(chunks: readonly AreaChunk[]): AreaChunk[] {
-  return [...chunks, { areas: [...ADDED_LOTS, ...ADDED_LAWNS, ...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea)], trees: ADDED_TREES.map((t) => [...t]) }];
+  const planted = plantedChunk();
+  return [...chunks, { areas: [...ADDED_LOTS, ...ADDED_LAWNS, ...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...planted.areas], trees: [...ADDED_TREES.map((t): [number, number, number, number] => [...t]), ...(planted.trees ?? [])] }];
 }
