@@ -320,6 +320,8 @@ export interface Landmark {
   /** Written on its longest front; `face` is a point that front looks towards. */
   sign?: string;
   face?: Pt;
+  /** The middle of an end wall that is one big window. */
+  window?: Pt;
 }
 export const LANDMARKS: Readonly<Record<string, Landmark>> = {
   'way/543168097': { style: 't1', height: 19, sign: 'TERMINAL 1', face: [2075, 3330] },
@@ -327,7 +329,7 @@ export const LANDMARKS: Readonly<Record<string, Landmark>> = {
   'way/543168103': { style: 'concourse', height: 12, sign: 'B GATES', face: [1873, 3800] },
   'way/18545080': { style: 'concourse', height: 13, sign: 'C GATES', face: [2600, 3450] },
   'way/143887543': { style: 'concourse', height: 16, sign: 'D GATES', face: [3150, 3400] },
-  'way/143878600': { style: 't3', height: 22, sign: 'TERMINAL 3', face: [3200, 3000] },
+  'way/143878600': { style: 't3', height: 22, sign: 'TERMINAL 3', face: [3200, 3000], window: [2984.5, 3158.5] },
   'way/142900604': { style: 'garage', height: 24, sign: 'TERMINAL 3 PARKING', face: [3204, 3150] },
   'way/111339177': { style: 'garage', height: 19, sign: 'TERMINAL 1 PARKING', face: [2100, 3300] },
   'way/111394030': { style: 'garage', height: 20 },

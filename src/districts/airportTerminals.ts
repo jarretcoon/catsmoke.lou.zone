@@ -1,6 +1,7 @@
 // The terminals on the true-size map (airport.district.ts): Terminal 1 and its A, B, C and D gates, Terminal 3, the parking garages, the control
 // tower and the sheds inside the fence, on OpenStreetMap's outlines. The fronts are from photographs: Terminal 3's tan stone, tall glass and upturned
-// roof over the curb, the tower's tan shaft under a round glass cab, the garages' open decks lit amber. One door is real: Terminal 1's baggage claim (insideAirport.district.ts).
+// roof over the curb, the tower's tan shaft under a round glass cab, the garages' open decks lit amber. The real doors: Terminal 1's baggage claim (insideAirport.district.ts)
+// and three in Terminal 3's curb front, at its west end (insideAirportT3.district.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { adopt } from './s1Welcome.ts';
@@ -202,6 +203,24 @@ export function buildBlock(k: Kit, f: Facades, ring: readonly Pt[], style: Facad
       box(k, post, px, y / 2, pz, 0.7, y, 1.1, yaw);
       k.b.collider(px - 0.6 - k.o[0], px + 0.6 - k.o[0], pz - 0.6 - k.o[1], pz + 0.6 - k.o[1], 0, y, true);
     }
+  }
+  if (mark?.window) {
+    // the end of Terminal 3 over the arrivals curb: glass from the ground to the roof in a white frame, dark by day, the hall's light in it at night
+    const [wx, wz] = mark.window;
+    const e = edges(ring).sort((p, q) => Math.hypot((p.a[0] + p.c[0]) / 2 - wx, (p.a[1] + p.c[1]) / 2 - wz) - Math.hypot((q.a[0] + q.c[0]) / 2 - wx, (q.a[1] + q.c[1]) / 2 - wz))[0];
+    const at = (s: number): Pt => [e.a[0] + (e.c[0] - e.a[0]) * s, e.a[1] + (e.c[1] - e.a[1]) * s];
+    const pane = k.mat(0x2a3a45, 0.12, 0.5);
+    pane.emissive.set(0xffdca8);
+    k.b.nightGlow(pane, 0, 0.42);
+    const white = k.mat(0xe8e4da, 0.6);
+    panel(k, pane, e.a, e.c, 0.4, h - 2, e.n, 4, 0.06);
+    const [foot, top] = [0.4, h - 2];
+    for (const [y0, y1] of [[0, 1], [top - 0.6, top + 0.7]] as const) panel(k, white, e.a, e.c, y0, y1, e.n, 4, 0.16);
+    for (const s of [0, 1]) panel(k, white, at(Math.max(0, s - 0.045)), at(Math.min(1, s + 0.045)), 0, top + 0.7, e.n, 4, 0.16);
+    const line = (s: number, w: number, off: number): void => panel(k, white, at(s - w / 2 / e.len), at(s + w / 2 / e.len), foot, top, e.n, 4, off);
+    for (let i = 1; i < 6; i++) line(i / 6, 0.34, 0.13);
+    for (let i = 0; i < 6; i++) for (const u of [1 / 3, 2 / 3]) line((i + u) / 6, 0.07, 0.1);
+    for (let y = 2.4; y < top - 1; y += 1.5) panel(k, white, e.a, e.c, y, y + 0.12, e.n, 4, 0.11);
   }
   if (mark?.sign && mark.face) {
     const w = Math.min(46, mark.sign.length * 1.9);
