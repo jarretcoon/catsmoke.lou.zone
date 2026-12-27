@@ -29,6 +29,13 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/257307262', // In-N-Out, 4705 University Road (insideFood)
   'way/432534216', // the In-N-Out Company Store (innoutCompany)
   'way/432534217', // the roof over its patio (innoutCompany)
+  'way/616651647', // Las Vegas City Hall (heroCityHall)
+  'way/130585555', 'way/130585557', 'way/130585543', 'way/1204568211', // the World Market Center's three buildings and the Expo (heroMarket)
+  'relation/19293385', 'way/1410029920', 'way/1410029921', 'way/1410022596', // the Clark County Government Center and the roofed walks round its lawn (heroCounty)
+  'way/135294818', // the Smith Center for the Performing Arts (heroSmith)
+  'way/182464619', // its Boman Pavilion
+  'way/182464620', // the Discovery Children's Museum
+  'way/484153262', // the Cleveland Clinic Lou Ruvo Center for Brain Health (heroRuvo)
   'way/38618751', // the airport's Rent-A-Car Center (rentalCenter)
   'way/133773231', // its garage (rentalCenter)
   'way/133773219', // the lobby's roof (rentalCenter)

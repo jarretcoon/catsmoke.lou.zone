@@ -373,6 +373,8 @@ const TINTS = {
   pinkStrip: [0xe08cff, 0xe08cff, 1.5],
   water: [0x37b7c9, 0x3fd2e6, 0.6],
   gold: [0xcdb98f, 0xb08a4a, 0.35],
+  /** The ribbon round the children's museum's window. */
+  ribbon: [0xd8262c, 0xff3a30, 0.7],
 } as const;
 export type Tint = keyof typeof TINTS;
 

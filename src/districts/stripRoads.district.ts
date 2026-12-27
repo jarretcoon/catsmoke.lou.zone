@@ -55,6 +55,7 @@ import { underRail } from '../realMap/railLines.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
+import { onOwnGround } from './ownGround.ts';
 import { streetLines } from '../world/roadgen/build.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 import { netOf } from '../world/roadgen/build.ts';
@@ -221,7 +222,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   }
 
   // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM));
+  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -236,7 +237,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'palms';
 
   const signs = blades(roads, near, cx, cz);
-  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H));
+  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
   const posted = lamps(roads, cx, cz);
   yield 'street plan';
   yield* plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);
