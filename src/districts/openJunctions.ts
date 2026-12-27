@@ -14,12 +14,14 @@ const CROSSES = 0.5;
 /** A road is cut to this length, metres; a street covers it when it covers its middle and both of these places across. */
 const SLICE = 0.8;
 const EDGES = [0.06, 0.94];
+/** So many slices of line between two open stretches are a scrap. */
+const SCRAP = 5;
 /** A bridge this far over a road, or under it, does not cross it. */
 const LEVEL_M = 1;
 /** From the middle of a crosswalk's bar to where the lines stop: half the bar, and the gap to the stop line. */
 const BAR_M = 2.5;
-/** Lines no longer than this between two places without any (the street that crosses and the crosswalk beyond it) are left out as well, looked for this far apart. */
-const GAP_M = 24;
+/** Lines are left out as well between a street that crosses and the crosswalk beyond it, this far apart at most; between two streets or two crosswalks, half as far. Looked for in steps. */
+const GAP_M = 30;
 const LOOK_M = 1.6;
 
 /** The two triangles of one step of a swept road, from its first vertex. */
@@ -62,13 +64,15 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
   const free = (x: number, y: number, z: number, ux: number, uz: number, way: number): boolean => underBar(x, z) || crossed(x, y, z, ux, uz, way);
   const between = (x: number, y: number, z: number, ux: number, uz: number, way: number): boolean => {
     let seen = 0;
+    let bar = 0;
     for (const s of [1, -1]) {
       let k = LOOK_M;
       while (k <= GAP_M - seen && !free(x + ux * s * k, y, z + uz * s * k, ux, uz, way)) k += LOOK_M;
       if (k > GAP_M - seen) return false;
+      if (underBar(x + ux * s * k, z + uz * s * k)) bar++;
       seen += k;
     }
-    return true;
+    return bar === 1 || seen <= GAP_M / 2;
   };
   yield 'junctions';
 
@@ -83,6 +87,9 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
     const way = Number.parseInt(p.id.split('/')[1], 10);
     const lined: { pos: number[]; uv: number[]; index: number[] } = { pos: [], uv: [], index: [] };
     const plain: typeof lined = { pos: [], uv: [], index: [] };
+    /** Every slice of the road in turn, open or not, and what draws a stretch of one step once they are all known. */
+    const is: boolean[] = [];
+    const steps: Array<(open: readonly boolean[]) => void> = [];
     for (let q = 0; q < p.indices.length; q += 6) {
       if (++asked % 120 === 0) yield 'junctions';
       const tris = Array.from(p.indices.subarray(q, q + 6));
@@ -120,18 +127,27 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
         };
         return (crossed(x, y, z, ux, uz, way) && EDGES.every(side)) || between(x, y, z, ux, uz, way);
       };
-      const is = Array.from({ length: n }, (_, k) => open(k));
-      // a scrap of line left alone between two open stretches goes too
-      for (let k = 1; k < n - 1; k++) if (!is[k] && is[k - 1] && (is[k + 1] || is[k + 2] || is[k + 3])) is[k] = true;
-      let from = 0;
-      let was = is[0];
-      for (let k = 1; k <= n; k++) {
-        const now = k < n ? is[k] : !was;
-        if (now === was) continue;
-        put(was ? plain : lined, from / n, k / n);
-        [from, was] = [k, now];
-      }
+      const first = is.length;
+      for (let k = 0; k < n; k++) is.push(open(k));
+      steps.push((all) => {
+        let from = 0;
+        let was = all[first];
+        for (let k = 1; k <= n; k++) {
+          const now = k < n ? all[first + k] : !was;
+          if (now === was) continue;
+          put(was ? plain : lined, from / n, k / n);
+          [from, was] = [k, now];
+        }
+      });
     }
+    // a scrap of line left alone between two open stretches, or between one and the end of the piece (a tile's border), goes too
+    for (let k = 0; k < is.length; ) {
+      let end = k;
+      while (end < is.length && !is[end]) end++;
+      if ((k > 0 || end < is.length) && end - k <= SCRAP) is.fill(true, k, end);
+      k = end + 1;
+    }
+    for (const step of steps) step(is);
     if (!plain.index.length) {
       parts.push(p);
       continue;
