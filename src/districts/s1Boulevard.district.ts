@@ -18,7 +18,8 @@ import { buildDistrict } from '../world/roadGen.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
-import { laneMap, trafficSteps } from '../world/realTraffic.ts';
+import { laneMap } from '../world/laneMap.ts';
+import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { movePosts, nearestSpot } from './verge.ts';
@@ -326,7 +327,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield* parkLotCars(b, tile, { x: cx, z: cz }, data.areas, lotLamps, [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...standsNear(tile, { x: cx, z: cz })], (a, x, z) => !S1_EXCLUDE.some((e) => e.test(a, x, z)), free);
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
-  const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
+  const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads, life), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
   const beside = yield* onSidewalkSteps(life.walkways, generated, cx0, cz0);
   // and over the crossings at the lights, clear of the posts; nobody is in a traffic lane except on that paint (a stop line, which has a length of its own, is not a crossing)
   const posts = roads.entities.flatMap((e) => {

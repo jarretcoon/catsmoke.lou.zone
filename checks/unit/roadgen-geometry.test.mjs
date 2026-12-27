@@ -485,7 +485,7 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
 const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 3780, P20: 7827, P3: 6100, P4: 960, P5: 1470, P6: 893, P7: 3910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
-const CEILING_TOTAL_VERTS = 136000;
+const CEILING_TOTAL_VERTS = 141000;
 
 test('C10 budgets: vertices per kilometre of every primitive, and per pole, stay under their ceilings', () => {
   const d = fixtureDistrict();

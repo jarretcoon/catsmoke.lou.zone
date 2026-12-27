@@ -67,10 +67,21 @@ export function splitsApart(ways: ChunkWay[]): { ways: ChunkWay[]; splits: Split
     if (side(a) - side(b) < 1) continue;
     const [whole, one, other] = [asphaltOf(road.w), asphaltOf(a.w), asphaltOf(b.w)];
     const out = Math.max(whole, one + other) / 2; // where the outer curbs run
-    for (const [e, by] of [[a, out - one / 2], [b, other / 2 - out]] as const) {
+    for (const [e, far, hand] of [[a, out - one / 2, 1], [b, out - other / 2, -1]] as const) {
       const from = moved.get(e.w.id) ?? e.w;
       const pts = from.pts.map((p): XZ => [p[0], p[1]]);
-      pts[e.last ? pts.length - 1 : 0] = [e.here[0] + right[0] * by, e.here[1] + right[1] * by];
+      const nth = (k: number): number => (e.last ? pts.length - 1 - k : k);
+      const aside = (p: XZ): number => ((p[0] - e.here[0]) * right[0] + (p[1] - e.here[1]) * right[1]) * hand;
+      const on = (p: XZ): number => (p[0] - e.here[0]) * u[0] + (p[1] - e.here[1]) * u[1];
+      // the slant ends where the half is as far out as it starts now, or as far out as it gets; its points before that go out with the start
+      let end = 1;
+      for (let k = 1; k < pts.length && aside(pts[nth(end)]) < far && (k === 1 || on(pts[nth(k)]) < SLANT_M); k++) if (aside(pts[nth(k)]) > aside(pts[nth(end)])) end = k;
+      const [long, wide] = [Math.max(1, on(pts[nth(end)])), aside(pts[nth(end)])];
+      for (let k = 0; k < end; k++) {
+        const p = pts[nth(k)];
+        const more = far + ((wide - far) * Math.min(1, Math.max(0, on(p) / long))) - aside(p);
+        if (more > 0) pts[nth(k)] = [p[0] + right[0] * more * hand, p[1] + right[1] * more * hand];
+      }
       moved.set(e.w.id, { ...from, pts });
     }
     splits.push({ road: road.w.id, roadLast: road.last, along: u, out, halves: [{ way: a.w.id, last: a.last }, { way: b.w.id, last: b.last }] });

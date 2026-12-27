@@ -16,8 +16,8 @@
 // and the lane: stable, never creation order (plan section 0.2 rule 3).
 
 import { CURB_H, SIDEWALK_M } from './consts.ts';
-import { atT, normalsOf } from './geom.ts';
-import { drawnLines, netOf } from './build.ts';
+import { atT, normalsOf, type Cuts } from './geom.ts';
+import { drawnLines, goesOnTo, netOf } from './build.ts';
 import { heightsOf, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
 import type { SegSpec } from './section.ts';
@@ -80,6 +80,8 @@ export interface LifePaths {
   lanes: LifeLane[];
   /** The stretches of lane between those that are no path of their own (a ramp, or under MIN_PATH_M long): traffic drives over them (streaming/laneGraph.ts). */
   gaps: LifeLane[];
+  /** For the roads whose own two ends are not simply square to them on their node: the way they run where they are cut (geom.ts Cuts), and for half of a street that splits the line it is drawn on (splits.ts). */
+  ends: Map<number, Cuts & { line?: XZ[] }>;
 }
 
 /** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. */
@@ -195,5 +197,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
   lanes.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   gaps.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   walkways.sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
-  return { walkways, lanes, gaps };
+  const ends: LifePaths['ends'] = new Map([...goesOnTo(net)].flatMap(([id, e]) => (e.into || e.outOf ? [[id, { into: e.into, outOf: e.outOf }] as const] : [])));
+  for (const s of net.splits ?? []) for (const h of s.halves) ends.set(h.way, { ...ends.get(h.way), line: net.byId.get(h.way)!.pts });
+  return { walkways, lanes, gaps, ends };
 }

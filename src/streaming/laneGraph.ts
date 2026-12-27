@@ -26,6 +26,11 @@ export interface GraphWay {
   k: string;
   nodes: ReadonlyArray<number>;
   pts: ReadonlyArray<readonly [number, number]>;
+  /** Where its line is drawn, when an end of it lies beside the node and not on it (half of a street that splits: world/roadgen/splits.ts). */
+  drawn?: ReadonlyArray<readonly [number, number]>;
+  /** The way it runs where its first and its last end are cut, when that is not simply square to it (half way to the road that carries it on). */
+  into?: readonly [number, number];
+  outOf?: readonly [number, number];
   tags: Record<string, string | undefined>;
 }
 export interface GraphNode {
@@ -392,12 +397,14 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
   for (const { way, i } of uses) {
     const lanes = byWay.get(way.id);
     if (!lanes) continue;
+    const line = way.drawn ?? way.pts;
+    const [ox, oz] = line[i];
     const arm = (j: number): Arm | null => {
-      const q = way.pts[j];
+      const q = line[j];
       if (!q) return null;
-      const l = Math.hypot(q[0] - x, q[1] - z);
+      const l = Math.hypot(q[0] - ox, q[1] - oz);
       if (l < 1e-6) return null;
-      const a: Arm = { way, dx: (q[0] - x) / l, dz: (q[1] - z) / l, ins: [], outs: [], trim: 0, step: j > i ? 1 : -1 };
+      const a: Arm = { way, dx: (q[0] - ox) / l, dz: (q[1] - oz) / l, ins: [], outs: [], trim: 0, step: j > i ? 1 : -1 };
       arms.push(a);
       return a;
     };
@@ -407,7 +414,7 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
       let v = -1;
       let best = 1e9;
       for (let j = 0; j < l.cum.length; j++) {
-        const d = Math.hypot(l.pts[2 * j] - x, l.pts[2 * j + 1] - z);
+        const d = Math.hypot(l.pts[2 * j] - ox, l.pts[2 * j + 1] - oz);
         if (d < best) {
           best = d;
           v = j;
@@ -420,7 +427,8 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
       const vx = l.pts[2 * v] - x;
       const vz = l.pts[2 * v + 1] - z;
       const bent = before && after ? 1 + (before.dx * after.dx + before.dz * after.dz) : 0;
-      if (Math.abs(vx * ref.dx + vz * ref.dz) > 0.6 + best * (0.12 + bent * 1.2)) continue;
+      const [rx, rz] = (!before ? way.into : !after ? way.outOf : undefined) ?? [ref.dx, ref.dz];
+      if (Math.abs((l.pts[2 * v] - ox) * rx + (l.pts[2 * v + 1] - oz) * rz) > 0.6 + best * (0.12 + bent * 1.2)) continue;
       const side = (dx: number, dz: number): Arm | null => (!before || !after ? ref.dx * dx + ref.dz * dz > 0 ? ref : null : before.dx * dx + before.dz * dz > after.dx * dx + after.dz * dz ? before : after);
       const s = l.cum[v];
       if (v > 0) {
@@ -1059,8 +1067,21 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     segs.splice(segs.indexOf(s), 1);
   }
   yield* standSteps(segs, () => merge(segs, new Set(edgeEnds), links, input.id, stands));
-  // a light's stop line moves back with the place to wait
-  for (const s of segs) for (const l of s.lights) if (s.hold > 0.5 && l.s > s.len - s.hold) l.s = s.len - s.hold;
+  // a light's stop line moves back with the place to wait; behind the lane's own start it is the lanes that lead there which wait for it
+  for (const s of segs) {
+    for (const l of s.lights) if (s.hold > 0.5 && l.s > s.len - s.hold) l.s = s.len - s.hold;
+    const behind = s.lights.filter((l) => l.s < -0.5);
+    if (!behind.length) continue;
+    s.lights = s.lights.filter((l) => l.s >= -0.5);
+    const l = behind[behind.length - 1];
+    for (const p of s.prev) {
+      const a = p.link ? p.prev[0] : p;
+      if (p.link && p.phase < 0) p.phase = l.phase;
+      // (one that also leads to a lane with a light of its own, an arrow say, goes by that)
+      const another = a?.next.some((n) => (n.link ? n.next[0] : n) !== s && (n.link ? n.next[0] : n)?.lights.length);
+      if (a && !a.link && !another && !a.lights.some((o) => a.len - a.hold - o.s < 12)) a.lights.push({ s: a.len - (a.hold > 0.5 ? a.hold : 0), phase: l.phase, stage: l.stage });
+    }
+  }
   const within = segs.filter((s) => s.inner || isInside(s));
   yield* clashSteps([...links, ...within]);
   for (const s of segs) {

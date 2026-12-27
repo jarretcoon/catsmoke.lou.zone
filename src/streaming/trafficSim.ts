@@ -13,7 +13,7 @@
 //
 // Rules of src/streaming/*: plain data, no three.js, no Math.random, no clock, sibling imports only, erasable TypeScript. Nothing is allocated in the loop.
 
-import { abreast, curbsNear, routeTo, timeTo, toGo } from './laneRoute.ts';
+import { abreast, curbsNear, goesOver, routeTo, timeTo, toGo } from './laneRoute.ts';
 import type { Curb, Goal } from './laneRoute.ts';
 import { along } from './laneGraph.ts';
 import type { LaneNet, Light, Seg, Spot } from './laneGraph.ts';
@@ -209,6 +209,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const brakeT = new Float64Array(CAP); // braking: how long the lights stay on at least
   const claimT = new Float64Array(CAP); // when it took the next turn, or when it may again
   const lamp: (Light | null)[] = new Array(CAP).fill(null); // the last light it came to
+  const wants: (Seg | null)[] = new Array(CAP).fill(null); // where it would go if there were room
   const greenT = new Float64Array(CAP); // since when its light lets it go
   const claims = new Uint8Array(CAP); // it has the next turn: the ways it needs are marked with its number
   const BUS0 = CAP - (opt.buses ?? 0);
@@ -595,6 +596,32 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     }
     return n > 0;
   };
+  /**
+   * Does way `o` leave the lane this car has just left? Whoever has leave to drive it and is not on it yet stands behind this car and can do nothing before
+   * it is gone: waiting for him was for ever (an airport shuttle behind a car on Tropicana, 12-27).
+   */
+  const sameStart = (c: number, o: Seg): boolean => {
+    const cur = seg0(c);
+    return cur.link && o.link && cur !== o && cur.prev[0] === o.prev[0];
+  };
+  /** Has somebody on way `o` itself still to leave the part of it that lies across ours? */
+  const onIt = (o: Seg, past: number): boolean => {
+    for (let q = o.rear; q >= 0; q = ahead[q]) if (S[q] - halfOf(q) - 0.5 <= past) return true;
+    return false;
+  };
+
+  /**
+   * Has somebody asked for way `o` whom this car has to let go? One with no room behind the junction holds his place there against those who want it as well;
+   * whoever only crosses goes on (one car for the full Sands Avenue kept the Boulevard standing at its green).
+   */
+  const asked = (c: number, o: Seg): boolean => {
+    const q = o.claim;
+    if (q < 0 || q === c) return false;
+    const w = wants[q];
+    if (!w) return true;
+    for (let i = head[c]; i < end[c] && i <= head[c] + 6; i++) if (at(c, i) === w) return true;
+    return false;
+  };
 
   /** The way through a junction that starts at ring position `i`: is it free, and is there room behind it? 0 yes, 1 a car is in the way, 2 no room. */
   /** Will the light let a car go `after` seconds from now? */
@@ -634,7 +661,14 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (!(flags[k] & HELD))
         for (let n = 0; n < g.conflicts.length; n++) {
           const o = g.conflicts[n];
-          if (inTheWay(o, g.past[n]) || (o.claim >= 0 && o.claim !== c)) {
+          if (sameStart(c, o)) {
+            if (onIt(o, g.past[n])) {
+              clash = true;
+              break;
+            }
+            continue;
+          }
+          if (inTheWay(o, g.past[n]) || asked(c, o)) {
             clash = true;
             break;
           }
@@ -908,6 +942,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
         const ask = g.yields ? 7 + w * 0.9 : 9 + w * 5;
         if (stop < ask && !(red && litAt < i) && halt > stop) {
           blocked = free(c, i);
+          wants[c] = chainRoom ? null : at(c, chainEnd);
           // nobody asks past a car that still has to ask itself: he would sit on the way through without using it
           if (blocked === 0 && gap.who >= 0 && gap.to < stop && !cleared(gap.who)) blocked = 3;
           if (blocked === 0 && chainEnd >= end[c] - 1 && end[c] - tail[c] >= RING - 2 && at(c, chainEnd).link) blocked = 2;
@@ -1588,15 +1623,20 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const far = Math.hypot(spot.x - camX, spot.z - camZ);
     return far >= 45 && (far >= m || !opt.seen(spot.x, spot.z));
   };
+  /** How long the first car at the end of that stretch has stood there. */
+  const waitsAt = (g: Seg): number => {
+    const q = g.front;
+    return q >= 0 && q < CAP && g.len - S[q] - half[q] < 8 && stuck[q] > 6 ? stuck[q] : 0;
+  };
   /** The same from the lane beside the one the curb is on, when there is road enough left to get across. */
   const timeOver = (way: Goal, g: Seg, s: number): number => {
-    const secs = timeTo(way, g, s, greenAt, carsOn);
+    const secs = timeTo(way, g, s, greenAt, carsOn, waitsAt);
     if (secs < Infinity || g.link || !g.lane) return secs;
     const { seg, s: stand } = way.curbs[0];
     if (g.lane.right !== seg.lane && g.lane.left !== seg.lane) return secs;
     along(g.pts, g.cum, s, spot);
     const at0 = abreast(seg, spot.x, spot.z);
-    return at0 < 0 || stand - at0 < CROSS_M ? secs : timeTo(way, seg, at0, greenAt, carsOn) + 3;
+    return at0 < 0 || stand - at0 < CROSS_M ? secs : timeTo(way, seg, at0, greenAt, carsOn, waitsAt) + 3;
   };
   /** Which car can be at one of these curbs first. */
   const soonest = (x: number, z: number, curbs: readonly Curb[]): Pick | null => {
@@ -1645,13 +1685,17 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     if (mine < SOONEST + SOONER) return;
     const p = soonest(x, z, curbs);
     if (!p || p.secs > (mine < Infinity ? mine : toGo(goals[c]!, g, s) / 3) - SOONER) return;
+    // one that comes along behind it in the same line is not there sooner, whatever the lights promise: his car went back up the road, over and over
+    if (goesOver(p.goal, p.seg, g) && !(p.seg === g && p.s > s)) return;
     const pace = v[c];
+    const stood = stuck[c];
     leave(c, 0);
     for (let n = 0; n < HIRE0; n++)
       if (state[n] === 0 && s > 4 && s < g.len - 4) {
         enter(n, g, s);
         v[n] = pace;
-        born[n] = sim.now - 10; // it was there all along
+        stuck[n] = stood; // it was there all along
+        born[n] = sim.now - 10;
         break;
       }
     putOn(c, p);

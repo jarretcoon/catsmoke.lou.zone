@@ -30,6 +30,8 @@ export interface Net {
   atGrade: Set<number>;
   /** Where a two-way road becomes a pair of one-way ones (splits.ts). */
   splits?: Split[];
+  /** The ways as the map has them, before the halves of a split street were moved: the lights go by these. */
+  mapped?: ChunkWay[];
 }
 
 export const layerOf = (w: ChunkWay): number => {

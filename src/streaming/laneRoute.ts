@@ -3,6 +3,10 @@ import type { LaneNet, Light, Seg } from './laneGraph.ts';
 
 /** What a lane change counts for, metres: worth it to save a detour, not to save a car length. */
 const CHANGE_M = 30;
+/** What it takes to get over one lane, metres. A way that needs more lane changes on a stretch than it has room for counts as this much longer: a bus that
+ * comes round a corner into the right-hand lane never makes the left turn at the next one, and went round the block at the MGM for ever trying to. */
+const CHANGE_RUN_M = 30;
+const RUSHED_M = 3000;
 /** Off the roads that are loaded the way goes on as the crow flies, a good deal longer, so that a way that is known wins. */
 const BEYOND = 1.3;
 const BEYOND_M = 200;
@@ -26,13 +30,16 @@ export interface Goal {
   hz?: number;
 }
 
-/** Works out how far it is from the start of every loaded segment to the best of `curbs` (or, without any, toward x, z); no further out than `most` metres. */
-export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most = Infinity, beyond = true): Goal {
+/** Works out how far it is from the start of every loaded segment to the best of `curbs` (or, without any, toward x, z); no further out than `most` metres. `change`: what a lane change counts for. */
+export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most = Infinity, beyond = true, change = CHANGE_M): Goal {
   const from = new Map<Seg, number>();
+  /** Lane changes on this stretch that the way from here still needs. */
+  const over = new Map<Seg, number>();
   const heap: Array<[number, Seg]> = [];
-  const push = (d: number, g: Seg): void => {
+  const push = (d: number, g: Seg, changes = 0): void => {
     if (d > most || !((from.get(g) ?? Infinity) > d)) return;
     from.set(g, d);
+    over.set(g, changes);
     let i = heap.length;
     heap.push([d, g]);
     while (i > 0) {
@@ -78,7 +85,8 @@ export function routeTo(net: LaneNet, x: number, z: number, curbs: Curb[], most 
         const k = (h.pts.length >> 2) * 2; // a point about half way
         const at = abreast(g, h.pts[k], h.pts[k + 1]);
         if (at < 0 || (stand && at > stand.s - 15)) continue;
-        push(Math.max(d - at + h.cum[k >> 1] + CHANGE_M, d + 1), h);
+        const n = over.get(g)! + 1;
+        push(Math.max(d - at + h.cum[k >> 1] + change, d + 1) + (n * CHANGE_RUN_M > h.len ? RUSHED_M : 0), h, n);
       }
     }
   }
@@ -114,6 +122,19 @@ export function toGo(goal: Goal, g: Seg, s: number): number {
   return Math.max(0, (goal.from.get(g) ?? Infinity) - s);
 }
 
+/** Does the way from `from` go over the stretch `by`? */
+export function goesOver(goal: Goal, from: Seg, by: Seg): boolean {
+  let g: Seg | null = from;
+  for (let i = 0; g && i < 80; i++) {
+    if (g === by) return true;
+    let best: Seg | null = null;
+    for (const n of g.next) if ((goal.from.get(n) ?? Infinity) < (best ? goal.from.get(best)! : Infinity)) best = n;
+    if (!best || goal.from.get(best)! >= (goal.from.get(g) ?? Infinity)) return false;
+    g = best;
+  }
+  return false;
+}
+
 /** Metres a second a car makes in traffic between two lights, and the seconds it loses pulling away from one or up to the curb. */
 const FLOW = 8.5;
 const PULL_S = 4;
@@ -124,9 +145,10 @@ const SLOW_S = 2.5;
 
 /**
  * Seconds until a car `s` metres into `g` stands there, without changing lanes: the road, the lights as they will be when it gets to them, and the cars
- * in its way (`ahead(seg, from, to, still)`: how many, or how many of them stand). Infinity: it does not get there like that.
+ * in its way (`ahead(seg, from, to, still)`: how many, or how many of them stand; `waits(seg)`: how long the first at its end has been waiting to cross).
+ * Infinity: it does not get there like that.
  */
-export function timeTo(goal: Goal, g: Seg, s: number, green: (l: Light, after: number) => boolean, ahead: (g: Seg, from: number, to: number, still: boolean) => number): number {
+export function timeTo(goal: Goal, g: Seg, s: number, green: (l: Light, after: number) => boolean, ahead: (g: Seg, from: number, to: number, still: boolean) => number, waits: (g: Seg) => number = () => 0): number {
   let at = s;
   let t = PULL_S;
   for (let i = 0; i < 60; i++) {
@@ -144,6 +166,8 @@ export function timeTo(goal: Goal, g: Seg, s: number, green: (l: Light, after: n
     }
     t += (end - at) / FLOW + ahead(g, at, end, true) * SLOW_S;
     if (curb) return t;
+    // whoever has waited there for half a minute may well wait another
+    if (!g.lights.length) t += Math.min(90, waits(g));
     let best: Seg | null = null;
     for (const n of g.next) if ((goal.from.get(n) ?? Infinity) < (best ? goal.from.get(best)! : Infinity)) best = n;
     if (!best || Math.abs(goal.from.get(best)! + g.len - goal.from.get(g)!) > 0.01) return Infinity;

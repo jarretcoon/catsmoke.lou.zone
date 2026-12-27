@@ -32,6 +32,10 @@ test('each half of a street that splits starts where its lanes are, its outer cu
   // eight lanes out of seven: the halves lie side by side, neither over the other
   const more = splitsApart(street(7, 5, 3)).ways;
   assert.ok(more[1].pts[0][0] - 2.5 * LANE > more[2].pts[2][0] + 1.5 * LANE - 0.05, 'one half lies over the other');
+  // a slant of several points goes out all along, with no way back toward the middle (MGM Road, 12-27)
+  const curved = street(1, 1, 1).map((w) => (w.id === 2 ? { ...w, nodes: [11, 20, 21, 12, 13], pts: [[0, 0], [1, -3], [3, -8], [9, -20], [9, -80]] } : w));
+  const xs = splitsApart(curved.map((w) => (w.id === 1 ? { ...w, tags: { ...w.tags, lanes: '4' } } : w))).ways[1].pts.map((p) => p[0]);
+  assert.ok(xs[0] > 4 && xs.every((x, i) => !i || x >= xs[i - 1] - 0.01), `it goes ${xs.map((x) => x.toFixed(1))}`);
 });
 
 test('a street that only meets a divided one keeps its place, and the order of the map makes no difference', () => {
