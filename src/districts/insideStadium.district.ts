@@ -17,5 +17,5 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
   };
   const turns = Array.from({ length: TURNS }, (_, i) => () => turn(i === TURNS - 1));
   const start = (b: DistrictBuilder): void => void (work = buildStadium(b));
-  return insideDistrict(registry, STADIUM, turns, { vertices: 400000, geometryMB: 14, canvasMB: 24 }, { loadM: 60, keepM: 110, maxSpeed: 15 * 0.44704 }, start);
+  return insideDistrict(registry, STADIUM, turns, { vertices: 200000, geometryMB: 10, canvasMB: 22 }, { loadM: 60, keepM: 110, maxSpeed: 15 * 0.44704 }, start);
 }

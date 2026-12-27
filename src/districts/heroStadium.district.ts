@@ -585,7 +585,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: { x0: ORIGIN.x - 190, x1: ORIGIN.x + 190, z0: ORIGIN.z - 200, z1: ORIGIN.z + 330 },
     seenFrom: 0,
     paving: null,
-    estimate: { vertices: 90000, geometryMB: 6, canvasMB: 14 },
+    estimate: { vertices: 140000, geometryMB: 7, canvasMB: 22 },
     pieces: [wall, shines, roof, lanai, round],
   });
 }

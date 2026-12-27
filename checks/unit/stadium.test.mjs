@@ -345,7 +345,7 @@ test('what is drawn is what he stands on: under every spot he gets to there is a
   assert.ok(looked > 250, `${looked} looked at`);
   assert.deepEqual(wrong.slice(0, 12), []);
 });
-test('round the camera the seats and the people are real ones, none sits where Lou does, and from the grass none are needed', async () => {
+test('round the camera the seats and the people are real ones, nobody sits right beside Lou, and from the grass none are needed', async () => {
   const out = await built;
   const { viewer } = out.game;
   const { THREE } = out;
@@ -356,6 +356,18 @@ test('round the camera the seats and the people are real ones, none sits where L
     if (o.name === 'stadium seats') chairs.push(o);
     if (/^stadium people/.test(o.name)) folk.push(o);
   });
+  // (their skins look outwards: seen from behind a head is hair, not the inside of a face)
+  for (const o of folk) {
+    const p = o.geometry.attributes.position;
+    const ix = o.geometry.index;
+    const [a, c, d] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    let head = 0;
+    for (let i = 0; i < ix.count; i += 3) {
+      [a, c, d].forEach((q, k) => q.fromBufferAttribute(p, ix.getX(i + k)).setY(q.y - 1.2));
+      if (Math.max(a.y, c.y, d.y) > -0.1) head += a.dot(c.cross(d)) / 6;
+    }
+    assert.ok(head > 0.001, `${o.name} is inside out`);
+  }
   let t = 9000;
   const m = new THREE.Matrix4();
   const v = new THREE.Vector3();
@@ -376,7 +388,7 @@ test('round the camera the seats and the people are real ones, none sits where L
   const seat = b.rideables.find((r) => r.id === 'stadium-seat');
   seat.onBoard();
   put(s.x, s.y, s.z);
-  assert.ok(nearest(folk) > 0.5, `with somebody on his lap (${nearest(folk).toFixed(2)} m)`);
+  assert.ok(nearest(folk) > 1.5, `somebody between him and the camera (${nearest(folk).toFixed(2)} m)`);
   seat.onExit();
   put(0, 0.05, 0);
   assert.equal(chairs[0].count, 0);

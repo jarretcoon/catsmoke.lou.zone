@@ -224,12 +224,12 @@ interface Look {
 const LOOKS: readonly Look[] = [
   { shirt: '#26282d', skin: '#c2977a', hair: '#2a1d14', legs: '#2b3448' },
   { shirt: '#a9b0ba', skin: '#80573d', hair: '#15110f', legs: '#1c1e23' },
-  { shirt: '#111215', skin: '#6b4029', hair: '#0f0d0c', legs: '#33363d', cap: '#b4bac3' },
+  { shirt: '#111215', skin: '#654331', hair: '#0f0d0c', legs: '#33363d', cap: '#b4bac3' },
   { shirt: '#dcdfe3', skin: '#cda68c', hair: '#8a5a2c', legs: '#2f3b52' },
-  { shirt: '#34373d', skin: '#b08263', hair: '#3b2616', legs: '#4a4d54', cap: '#16171a' },
+  { shirt: '#34373d', skin: '#a8836a', hair: '#3b2616', legs: '#4a4d54', cap: '#16171a' },
   { shirt: '#7e858f', skin: '#c79d82', hair: '#a7a29a', legs: '#24262c' },
-  { shirt: '#8a1f28', skin: '#a56b45', hair: '#1c1512', legs: '#23283a' },
-  { shirt: '#3a5688', skin: '#bf9274', hair: '#5a3a1e', legs: '#6b6456' },
+  { shirt: '#6a2c31', skin: '#94694f', hair: '#1c1512', legs: '#23283a' },
+  { shirt: '#46546a', skin: '#b8937b', hair: '#5a3a1e', legs: '#6b6456' },
 ];
 const [CELL_W, CELL_H] = [32, 80];
 /** One picture for all of them: 4 rows of 32 places, and the same people below with their arms up. Empty places show the seat. */
@@ -308,13 +308,19 @@ function person(q: Look, up: boolean): THREE.BufferGeometry {
       h.quad(v0, v1, v2, v3);
     }
   };
-  const ball = (o: V3, rx: number, ry: number, rz: number, c: string, from = 0, to = Math.PI, n = 8, m = 5): void => {
-    const at = (i: number, j: number): number => {
+  const ball = (o: V3, rx: number, ry: number, rz: number, c: string, from = 0, to = Math.PI, n = 8, m = 5, only?: (y: number, z: number) => boolean): void => {
+    const way = (i: number, j: number): V3 => {
       const [e, a] = [(i / n) * TAU, from + ((to - from) * j) / m];
-      const [x, y, z] = [Math.sin(a) * Math.cos(e), Math.cos(a), Math.sin(a) * Math.sin(e)];
+      return [Math.sin(a) * Math.cos(e), Math.cos(a), Math.sin(a) * Math.sin(e)];
+    };
+    const at = (i: number, j: number): number => {
+      const [x, y, z] = way(i, j);
       return h.at([o[0] + x * rx, o[1] + y * ry, o[2] + z * rz], [x, y, z], 0, 0, col(c, 0.74 + 0.22 * y + 0.14 * z));
     };
-    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) h.quad(at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j));
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+      const [, y, z] = way(i + 0.5, j + 0.5);
+      if (!only || only(y, z)) h.quad(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+    }
   };
   const y = 0.46;
   for (const s of [-1, 1]) {
@@ -331,13 +337,18 @@ function person(q: Look, up: boolean): THREE.BufferGeometry {
       ball([s * 0.13, y + 0.17, 0.29], 0.042, 0.035, 0.05, q.skin, 0, Math.PI, 6, 3);
     }
   }
+  for (const s of [-1, 1]) ball([s * 0.185, y + 0.485, -0.05], 0.07, 0.068, 0.072, q.shirt, 0, Math.PI, 7, 4); // the shoulders, over the open ends of the arms
   bar([0, y, -0.06], [0, y + 0.34, -0.06], 0.155, 0.175, q.shirt, 8);
   bar([0, y + 0.34, -0.06], [0, y + 0.55, -0.05], 0.175, 0.07, q.shirt, 8);
   bar([0, y + 0.53, -0.05], [0, y + 0.64, -0.03], 0.05, 0.05, q.skin);
   ball([0, y + 0.74, -0.02], 0.088, 0.118, 0.1, q.skin);
-  ball([0, y + 0.77, -0.035], 0.1, 0.112, 0.112, q.cap ?? q.hair, 0, q.cap ? 1.45 : 1.75);
-  if (q.cap) ball([0, y + 0.79, 0.08], 0.075, 0.012, 0.08, q.cap, 0, Math.PI, 6, 2);
-  for (const s of [-1, 1]) ball([s * 0.034, y + 0.75, 0.072], 0.011, 0.014, 0.01, '#141414', 0, Math.PI, 4, 2);
+  // hair over the top and down the back of the head: whoever looks at the field shows that to the row behind
+  ball([0, y + 0.745, -0.026], 0.099, 0.124, 0.109, q.hair, 0, Math.PI, 12, 8, (up1, z) => up1 > 0.6 || (z < 0.2 && up1 > -0.62));
+  if (q.cap) ball([0, y + 0.775, -0.024], 0.106, 0.108, 0.116, q.cap, 0, 1.4, 10, 4);
+  if (q.cap) ball([0, y + 0.79, 0.08], 0.078, 0.012, 0.085, q.cap, 0, Math.PI, 8, 2);
+  for (const s of [-1, 1]) ball([s * 0.034, y + 0.75, 0.072], 0.012, 0.013, 0.01, '#141414', 0, Math.PI, 6, 3);
+  ball([0, y + 0.722, 0.078], 0.013, 0.02, 0.016, q.skin, 0, Math.PI, 5, 3);
+  ball([0, y + 0.682, 0.066], 0.026, up ? 0.016 : 0.005, 0.01, '#5a2a26', 0, Math.PI, 6, 2);
   return h.geometry();
 }
 /** A folding seat, facing +z. */
