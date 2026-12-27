@@ -96,7 +96,12 @@ export const AREAS = [...new Map(['south', 'strip', 'strat', 'downtown'].flatMap
   .filter((a) => (a.k === 'building' || groundLook(a)) && onGround(...centroid(a.polys[0].o)));
 
 /** Each tile's roads as straight pieces [ax, az, bx, bz, half width], its streets as [.., way id, height]. */
+const roadsAt = new Map();
 export function roadsOf(tile) {
+  if (!roadsAt.has(tile)) roadsAt.set(tile, readRoads(tile));
+  return roadsAt.get(tile);
+}
+function readRoads(tile) {
   const sets = [{ id: 'south', chunks: localChunks(tile, tile.sets) }];
   const box = [tile.x0, tile.z0, tile.x1, tile.z1];
   return { paved: pavedLines(sets, box), streets: streetLines(sets, box), rails: tile.sets.flatMap((c) => c.ways).filter((w) => w.k === 'rail') };

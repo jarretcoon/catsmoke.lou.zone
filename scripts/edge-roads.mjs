@@ -118,6 +118,7 @@ function handLaid() {
 
   // Maryland Parkway under it: the map leaves out the bit below the viaduct
   out.push(lay('secondary', 3, { surface: 'asphalt', maxspeed: '35 mph', sidewalk: 'right', name: 'North Maryland Parkway' }, own(3844, -6268), own(3843, -6155)));
+  out.push(lay('secondary', 3, { surface: 'asphalt', maxspeed: '35 mph', sidewalk: 'right', name: 'North Maryland Parkway' }, own(3859, -6092), own(3858, -6230)));
 
   // I-15 north of downtown: the ramps the data cuts off come together
   const m1 = free(2243, -7118);
@@ -190,6 +191,10 @@ export function dataEnds() {
 /** Small streets that stop in the sand within 500 ft of the border because the data does: their last point, the way they point, half their width. Not the courts. */
 export function deadEnds() {
   const out = [];
+  const off = (p, [ax, az, bx, bz]) => {
+    const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+    return Math.hypot(p[0] - ax - (bx - ax) * t, p[1] - az - (bz - az) * t);
+  };
   const drives = new Set(WAYS.filter((w) => w.k === 'road' && w.cls.startsWith('service')).flatMap((w) => w.nodes));
   for (const w of WAYS) {
     if (w.k !== 'road' || !/^(unclassified|residential)$/.test(w.cls) || w.tags.tunnel || w.tags.bridge || /Court|Circle|Place|Plaza/.test(w.tags.name ?? '')) continue;
@@ -200,7 +205,8 @@ export function deadEnds() {
       if (!Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6).some((a) => !onRoadTile(p[0] + 160 * Math.cos(a), p[1] + 160 * Math.sin(a)))) continue;
       const l = dist(p, q);
       const half = Math.max(0, ...roadsOf(tile).streets.filter((s) => s[5] === w.id).map((s) => s[4]));
-      if (half) out.push({ kind: 'dead', at: p, last: p, u: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], dir: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], half, cls: w.cls, id: w.id, name: w.tags.name ?? '' });
+      // (a stub a few yards long is only the corner of the street it hangs on)
+      if (half && !roadsOf(tile).streets.some((s) => s[5] !== w.id && off(p, s) < s[4] + 7)) out.push({ kind: 'dead', at: p, last: p, u: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], dir: [(p[0] - q[0]) / l, (p[1] - q[1]) / l], half, cls: w.cls, id: w.id, name: w.tags.name ?? '' });
     }
   }
   return out;
@@ -288,6 +294,8 @@ const DONE = [[750, -4200], [2325, -7000], [2145, -7000], [2123, -7000]];
 const HAND_STOPS = [{ name: 'D Street', last: [2312, -7109], dir: [-0.24, -0.97], half: 7.3 }, { name: 'South Martin Luther King Junior Boulevard', last: [975, -4610], dir: [0.41, -0.91], half: 7.3 }];
 /** The exit to Warm Springs Road off the airport connector: it would come out under the foot of the Beltway's last bridge, so it is not laid. */
 const NO_EXIT = 549264016;
+/** Eastern Avenue's side into town begins behind the barricades at the avenue's south end. */
+const EASTERN_IN = 638814160;
 /** Big streets that are closed before they get anywhere: another road is in the way, or the map has only a corner of them. */
 const SHORT = [
   { near: [2100, -7000], m: 6 }, // F Street, under the freeway
@@ -332,6 +340,7 @@ export function assemble() {
   for (const h of HAND_STOPS) ends.push({ ...h, at: h.last, u: h.dir, cls: 'secondary', id: 0, h: 0, kind: 'big' });
   const all = [...borderEnds(), ...dataEnds()].filter((e) => !DONE.some((p) => dist(p, e.at) < 6));
   const lengthOf = (e) => SHORT.find((s) => dist(s.near, e.at) < 14)?.m ?? (kindOf(e.cls) === 'big' ? (/Eastern/.test(e.name) && e.at[0] > 4840 ? 2150 : isOpen(e) ? 700 : BIG_M) : SMALL_M);
+  closed.add(EASTERN_IN);
   // the big ones first: a small street may come out on one
   for (const e of all.filter((o) => kindOf(o.cls) === 'big')) {
     const length = lengthOf(e);
@@ -373,6 +382,8 @@ export function assemble() {
   for (const e of all.filter((o) => ['small', 'drive'].includes(kindOf(o.cls)))) {
     // a street or a drive that comes out on a road we lay ends there, by its own points if the map has them
     const by = ownWay(e);
+    // where the border runs along a big road's own asphalt, what crosses it is on that road already: nothing of it is seen beyond
+    if (onRoad(e, lines)) { ends.push({ ...e, kind: 'joins', last: e.at, dir: e.u }); continue; }
     const reach = by && runsTo(by, e, nodesOf(ways), 90);
     if (reach) {
       if (!ways.has(by.id)) ways.set(by.id, { ...by, ...reach.part });
@@ -391,7 +402,12 @@ export function assemble() {
       ends.push({ ...e, kind: 'joins', last: hit.at, dir: e.u });
       continue;
     }
-    if (kind === 'drive') { ends.push({ ...e, kind, last: e.at, dir: e.u }); continue; }
+    if (kind === 'drive') {
+      ends.push({ ...e, kind, last: e.at, dir: e.u });
+      // no square of roads lies past it, so nothing tells the traffic that a drive out of town leads nowhere
+      if (by && flows(by, e) && !onEdgeTile(e.at[0] + e.u[0] * 25, e.at[1] + e.u[1] * 25)) closed.add(by.id);
+      continue;
+    }
     const way = byId.get(e.id);
     const last = [e.at[0] + e.u[0] * SMALL_M, e.at[1] + e.u[1] * SMALL_M];
     const w = { id: wayId++, k: 'road', cls: way.cls, tags: { ...copyTags(way.tags), oneway: way.tags.oneway === 'yes' ? 'yes' : 'no' }, nodes: [nodeId++, nodeId++], pts: [r2(e.at), r2(last)] };
@@ -499,6 +515,18 @@ function runsTo(w, e, on, far) {
     if (on.has(w.nodes[i])) return { at: last, part: step > 0 ? { pts: w.pts.slice(0, i + 1), nodes: w.nodes.slice(0, i + 1) } : { pts: w.pts.slice(i), nodes: w.nodes.slice(i) } };
   }
   return null;
+}
+
+/** Whether this end of a small street or a drive lies on the asphalt of one of these big roads, or of one the map draws there. */
+function onRoad(e, lines) {
+  const p = [e.at[0] + e.u[0] * 0.3, e.at[1] + e.u[1] * 0.3];
+  const off = (a, b) => {
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (dist(a, b) ** 2 || 1)));
+    return dist(p, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  };
+  if (lines.some((w) => big(w.cls) && w.pts.slice(1).some((b, i) => off(w.pts[i], b) < Math.max(3.6, (Number(w.tags.lanes ?? 2) * 3.66) / 2)))) return true;
+  return ROAD_TILES.some((t) => e.at[0] >= t.x0 && e.at[0] <= t.x1 && e.at[1] >= t.z0 && e.at[1] <= t.z1
+    && roadsOf(t).streets.some((s) => s[5] !== e.id && big(byId.get(s[5])?.cls ?? '') && s[6] < 1 && off([s[0], s[1]], [s[2], s[3]]) < s[4] - 0.3));
 }
 
 /** Whether traffic on the way leaves the map at this end. */

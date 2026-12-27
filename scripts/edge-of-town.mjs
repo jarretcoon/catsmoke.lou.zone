@@ -5,10 +5,12 @@
 // corners rounded off, is where the city would go on: the block wall runs along its rim, and the houses stand in rows behind it, back to back and front to
 // front like the real tracts, each row as far from the wall all the way along.
 import fs from 'node:fs';
-import { netOf, streetLines } from '../src/world/roadgen/build.ts';
+import { netOf, pavedLines, streetLines } from '../src/world/roadgen/build.ts';
 import { heightsOf } from '../src/world/roadgen/network.ts';
 import { LID_HALF, RAIL_AT, edgeChunks, innerWays } from '../src/districts/edgePlan.ts';
-import { AREA, CELL, CHUNKS, Grid, ROAD_TILES, WAYS, drawMap, onGround, onRoadTile } from './edge-map.mjs';
+import { planting, stopsOf, wallPieces } from '../src/districts/edgeCityPlan.ts';
+import { inRing } from '../src/world/buildingGen.ts';
+import { AREA, AREAS, CELL, CHUNKS, Grid, ROAD_TILES, WAYS, drawMap, onGround, onRoadTile } from './edge-map.mjs';
 import { localChunks } from '../src/districts/stripTiles.ts';
 import { EDGE_TILES, PAST_M, PORTALS, assemble, dist, onEdgeTile } from './edge-roads.mjs';
 
@@ -35,13 +37,18 @@ const freewayWay = (w) => /^(motorway|trunk)/.test(w?.cls ?? '');
 const wayOf = new Map([...WAYS, ...roads.ways].map((w) => [w.id, w]));
 
 const { grid, lines } = drawMap({ room: ROOM - OFF, yard: 1 });
+// a car that turns from one drive of this lot into the other leaves their asphalt by a yard
+grid.line(3658, 326, 3682, 347, 4, MAP);
 /** Every street piece there is, the map's and those past it: [ax, az, bx, bz, half, way id, height]. */
 export const streets = lines.flatMap((l) => l.streets);
 export const paved = lines.flatMap((l) => l.paved);
 for (const [ax, az, bx, bz, half, id] of streets) if (freewayWay(wayOf.get(id))) grid.line(ax, az, bx, bz, half + FREEWAY_ROOM - OFF, FREEWAY);
 export const outer = [];
 for (const t of EDGE_TILES) {
-  for (const s of streetLines([{ id: 'edge', chunks: edgeChunks(t, CHUNKS, roadFile) }], [t.x0, t.z0, t.x1, t.z1])) {
+  const sets = [{ id: 'edge', chunks: edgeChunks(t, CHUNKS, roadFile) }];
+  // (the drives among them first: a street's own walk goes over a drive's mouth)
+  for (const [ax, az, bx, bz, half] of pavedLines(sets, [t.x0, t.z0, t.x1, t.z1])) { paved.push([ax, az, bx, bz, half]); grid.line(ax, az, bx, bz, half + 1, STREET); }
+  for (const s of streetLines(sets, [t.x0, t.z0, t.x1, t.z1])) {
     outer.push(s);
     const free = freewayWay(wayOf.get(s[5]));
     grid.line(s[0], s[1], s[2], s[3], s[4] + (free ? FREEWAY_ROOM : ROOM) - OFF, free ? FREEWAY : STREET);
@@ -298,6 +305,19 @@ for (const e of roads.ends) {
     stops.push([2, N1(p[0]), N1(p[1]), angle(e.dir), N1(e.half + 0.5), N1(e.half + 0.5)]);
   }
 }
+// from house corner to house corner where there is less room than that, and none where a street or a drive goes into a building
+{
+  const all = AREAS.filter((a) => a.k === 'building').flatMap((a) => a.polys.map((r) => r.o));
+  for (const s of stops) {
+    const rings = all.filter((o) => o.some((p) => Math.abs(p[0] - s[1]) < 60) && o.some((p) => Math.abs(p[1] - s[2]) < 60) || inRing([s[1], s[2]], o));
+    const a = (s[3] * Math.PI) / 180;
+    const inside = (to) => { const q = [s[1] + Math.cos(a) * to, s[2] + Math.sin(a) * to]; return rings.some((o) => inRing(q, o)); };
+    if (inside(0)) { s[4] = 0; continue; }
+    while (inside(-s[4] - 0.1)) s[4] = N1(s[4] - 0.2);
+    while (inside(s[5] + 0.1)) s[5] = N1(s[5] - 0.2);
+  }
+  for (let i = stops.length - 1; i >= 0; i--) if (!stops[i][4]) stops.splice(i, 1);
+}
 for (const q of PORTALS) stops.push([3, N1(q.at[0] + q.out[0] * RAIL_AT), N1(q.at[1] + q.out[1] * RAIL_AT), angle(q.out), q.half, q.half]);
 
 // ---------------------------------------------------------------- what each stretch of wall is
@@ -406,6 +426,14 @@ for (const at of HOUSE_STREETS) for (const l of contours(at)) for (const run of 
 for (const { pts } of lanes) for (let i = 0; i + 1 < pts.length; i++) taken.line(...pts[i], ...pts[i + 1], 6.2, 2);
 /** [x, z, the way it faces in degrees (0 = north, 90 = east)] */
 export const houses = [];
+const lots = new Map();
+/** Whether a house stands within 41 ft of here; if not, one does from now on. */
+function built(p) {
+  const [i, j] = [Math.floor(p[0] / 13), Math.floor(p[1] / 13)];
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (lots.get(a * 65536 + b)?.some((h) => dist(h, p) < 12.6)) return true;
+  lots.set(i * 65536 + j, [...(lots.get(i * 65536 + j) ?? []), p]);
+  return false;
+}
 for (const { at, faces } of ROWS) for (const l of contours(at)) for (const run of within(l, housed)) {
   let left = PITCH / 2;
   for (let i = 0; i + 1 < run.length; i++) {
@@ -421,6 +449,7 @@ for (const { at, faces } of ROWS) for (const l of contours(at)) for (const run o
       if (!freeAt(...p, u, HALF_LOT)) { s += 2; continue; }
       mark(...p, u, HALF_LOT);
       const face = [u[1] * faces, -u[0] * faces]; // (further out is on the left)
+      if (built(p)) { s += PITCH; continue; } // (two rows that meet in a corner)
       houses.push([N1(p[0]), N1(p[1]), Math.round((Math.atan2(face[0], -face[1]) * 180) / Math.PI + 360) % 360]);
       s += PITCH;
     }
@@ -539,8 +568,29 @@ export const file = {
   walls: walls.map((w) => [w.kind, ...w.pts.flat()]),
   lanes: lanes.map((l) => l.pts.flat()),
   yards: yards.map((l) => l.flat()),
-  houses: packed, pads: pads.flat(), stops, trains, portals,
+  houses: packed, pads: pads.flat(), stops, trains, portals, bare: [],
 };
+/** What would grow too near a street or a building, where a wall runs close round a corner. */
+{
+  const asphalt = [...paved, ...outer.filter((s) => s[6] < 4)];
+  const walls10 = AREAS.filter((a) => a.k === 'building').flatMap((a) => a.polys.map((p) => p.o));
+  const near = (p, [ax, az, bx, bz, half], room) => {
+    if (Math.abs(p.x - (ax + bx) / 2) > Math.abs(bx - ax) / 2 + half + room || Math.abs(p.z - (az + bz) / 2) > Math.abs(bz - az) / 2 + half + room) return false;
+    const t = Math.max(0, Math.min(1, ((p.x - ax) * (bx - ax) + (p.z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+    return Math.hypot(p.x - ax - (bx - ax) * t, p.z - az - (bz - az) * t) < half + room;
+  };
+  // (by squares of 40 m: there are twenty thousand plants)
+  const cells = new Map();
+  const at = (i, j) => { const k = i * 65536 + j; let c = cells.get(k); if (!c) cells.set(k, (c = { roads: [], walls: [] })); return c; };
+  const fill = (what, o, x0, z0, x1, z1) => { for (let i = Math.floor((x0 - 1) / 40); i <= Math.floor((x1 + 1) / 40); i++) for (let j = Math.floor((z0 - 1) / 40); j <= Math.floor((z1 + 1) / 40); j++) at(i, j)[what].push(o); };
+  for (const s of asphalt) fill('roads', s, Math.min(s[0], s[2]) - s[4], Math.min(s[1], s[3]) - s[4], Math.max(s[0], s[2]) + s[4], Math.max(s[1], s[3]) + s[4]);
+  for (const o of walls10) fill('walls', o, Math.min(...o.map((p) => p[0])), Math.min(...o.map((p) => p[1])), Math.max(...o.map((p) => p[0])), Math.max(...o.map((p) => p[1])));
+  const { plants, palms } = planting(wallPieces(file), stopsOf(file));
+  for (const [list, room] of [[plants, 0.4], [palms, 0.5]]) for (const p of list) {
+    const c = at(Math.floor(p.x / 40), Math.floor(p.z / 40));
+    if (c.roads.some((s) => near(p, s, room)) || c.walls.some((o) => inRing([p.x, p.z], o))) file.bare.push([N1(p.x), N1(p.z)]);
+  }
+}
 export { field, solid, open, cellAt, housed, G, W, H, X0, Z0 };
 
 if (process.argv[1]?.endsWith('edge-of-town.mjs')) {

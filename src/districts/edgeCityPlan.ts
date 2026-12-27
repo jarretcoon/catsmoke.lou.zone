@@ -20,6 +20,8 @@ export interface EdgeFile {
   trains: number[][];
   /** The freeways' last bridges: [x, z, the way out of town in degrees, half the room under it, and how far right of the middle its rows of piers stand]. */
   portals: number[][];
+  /** x and z of what would grow on a street or against a building, where a wall runs close round a corner: nothing grows there. */
+  bare: number[][];
 }
 
 /** The kinds of wall. */
@@ -204,7 +206,7 @@ function nearStop(stops: readonly Stop[]): (x: number, z: number, room: number) 
 }
 
 /** What grows in the gravel before the walls: a bush, an agave or a tuft every 20 ft or so, a palm every 80 to 100. */
-export function planting(pieces: readonly WallPiece[], stops: readonly Stop[]): { plants: Plant[]; palms: Palm[]; piers: Pier[] } {
+export function planting(pieces: readonly WallPiece[], stops: readonly Stop[], bare: readonly number[][] = []): { plants: Plant[]; palms: Palm[]; piers: Pier[] } {
   const plants: Plant[] = [];
   const palms: Palm[] = [];
   const piers: Pier[] = [];
@@ -226,7 +228,7 @@ export function planting(pieces: readonly WallPiece[], stops: readonly Stop[]): 
       const seed = Math.floor(roll(n, 3) * 1e6);
       const big = p.kind === TRACT && roll(n, 4) < 0.21;
       const [x, z] = at(s, big ? PLANT_AT + 0.1 : PLANT_AT - 0.25 + roll(n, 5) * 0.5);
-      if (closed(x, z, 1.2)) continue;
+      if (closed(x, z, 1.2) || bare.some((q) => Math.abs(q[0] - x) < 0.6 && Math.abs(q[1] - z) < 0.6)) continue;
       if (big) palms.push({ x, z, h: 8 + roll(n, 6) * 6.5, seed });
       else if (p.kind === TRACT || roll(n, 7) < 0.45) plants.push({ x, z, r: 0.42 + roll(n, 8) * 0.42, seed });
     }
@@ -316,7 +318,7 @@ export function edgeCity(file: EdgeFile): EdgeCity {
   for (const p of file.portals) at(p[0], p[1]).portals.push(p);
   const stops = stopsOf(file);
   for (const s of stops) at(s.x, s.z).stops.push(s);
-  const grown = planting(pieces, stops);
+  const grown = planting(pieces, stops, file.bare);
   for (const p of grown.palms) at(p.x, p.z).palms.push(p);
   return { squares: [...squares.values()].sort((a, b) => (a.id < b.id ? -1 : 1)), ...grown, stops, houses };
 }
