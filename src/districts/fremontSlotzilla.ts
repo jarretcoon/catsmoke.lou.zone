@@ -111,7 +111,11 @@ function* machine(k: Kit, T: Frame): Generator<string> {
   for (const s of [-1, 1]) for (let y = 15.7; y < TOWER.top; y += 0.55) k.lamp.box(...T.p(s * (IN + W) * 0.5, y, out(y) + 0.17), 0.15, 0.15, 0.15, T.yaw, 0xfff0c0);
   yield 'slotzilla sides';
   const band = (y0: number, y1: number, c: number, f = k.metal): void => sheetOf(f, T, [-IN, y0, out(y0)], [IN, y0, out(y0)], [IN, y1, out(y1)], [-IN, y1, out(y1)], c);
-  const glass = (cell: Cell, y0: number, y1: number, u = IN): void => k.art.quad(cell, T.p(-u, y1, out(y1) + 0.03), T.p(u, y1, out(y1) + 0.03), T.p(u, y0, out(y0) + 0.03), T.p(-u, y0, out(y0) + 0.03));
+  const glass = (cell: Cell, y0: number, y1: number, u = IN): void => {
+    k.art.quad(cell, T.p(-u, y1, out(y1) + 0.03), T.p(u, y1, out(y1) + 0.03), T.p(u, y0, out(y0) + 0.03), T.p(-u, y0, out(y0) + 0.03));
+    // (and its steel back, for whoever stands on the launch floor behind it: the picture would read the wrong way round there)
+    sheetOf(k.metal, T, [u, y0, out(y0) - 0.02], [-u, y0, out(y0) - 0.02], [-u, y1, out(y1) - 0.02], [u, y1, out(y1) - 0.02], 0x8d959e);
+  };
   // the tray it pays into, silver and round, the red behind the coins
   for (const [y0, y1, c] of [[15.4, 16, 0x8d959e], [16, 17, 0xa9b0b8], [17, 18.1, 0xced3d9], [18.1, 19, 0xe6e9ec], [19, 19.6, 0xd8dce0]] as const) band(y0, y1, c);
   const hide = k.art.cell(300, 106, A.scales);

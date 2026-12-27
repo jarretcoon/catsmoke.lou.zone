@@ -43,21 +43,29 @@ const TAKEN: Readonly<Record<number, readonly [number, number]>> = { [FREMONT]: 
 function* frame(b: DistrictBuilder): Generator<string> {
   const k = Kit.of(b, 'block');
   const pictures = [0, 1, 2, 3].map((n) => k.art.cell(236, 78, A.cars(n + 1)));
+  // (the corner of the upper floors is left out where the big glass stands)
+  const [NOTCH, SILL] = [4.65, 7.82];
+  const open = (i: number, l: number, len: number): [number, number] => [i === FOURTH && l > 1 ? NOTCH : 0, i === FREMONT && l > 1 ? len - NOTCH : len];
+  const [first] = S.RING;
+  const above = [[first[0], first[1] + NOTCH], [first[0] + NOTCH, first[1]], ...S.RING.slice(1)] as const;
   for (let i = 0; i < S.RING.length; i++) {
     const [F, len] = side(S.RING, i);
     const n = bays(len);
     const w = len / n;
     const [left, right] = TAKEN[i] ?? [0, 0];
     const stair = i === STAIR_S || i === STAIR_W;
-    for (let j = 0; j <= n; j++) box(k.plain, F, pier(i, j, w) - 0.4, pier(i, j, w) + 0.4, 0, S.TOP, -0.8, 0.32, WHITE);
+    const corner = (j: number): boolean => (i === FOURTH && j === 0) || (i === FREMONT && j === n);
+    for (let j = 0; j <= n; j++) box(k.plain, F, pier(i, j, w) - 0.4, pier(i, j, w) + 0.4, 0, corner(j) ? SILL : S.TOP, -0.8, 0.32, WHITE);
     for (const [l, y] of S.DECKS.entries()) {
-      box(k.plain, F, 0, len, y - 0.62, l === 3 ? S.TOP : y + 0.22, -0.45, 0.06, l === 3 ? WHITE : 0xd6d3cb);
+      const [u0, u1] = open(i, l, len);
+      box(k.plain, F, u0, u1, y - 0.62, l === 3 ? S.TOP : y + 0.22, -0.45, 0.06, l === 3 ? WHITE : 0xd6d3cb);
       if (l === 3) continue;
       // the red rail, where there is no shop's wall before this floor
       const [a, z] = l ? [0, n] : [left, n - right];
       if (z <= a) continue;
-      for (const h of [0.55, 0.85, 1.2]) k.metal.bar(F.p(a * w, y + h, -0.1), F.p(z * w, y + h, -0.1), h > 1 ? 0.1 : 0.05, RED);
-      for (let j = a * 4; j <= z * 4; j++) k.metal.bar(F.p((j * w) / 4, y + 0.2, -0.1), F.p((j * w) / 4, y + 1.2, -0.1), 0.07, RED);
+      const [r0, r1] = open(i, l + 1, len);
+      for (const h of [0.55, 0.85, 1.2]) k.metal.bar(F.p(Math.max(r0, a * w), y + h, -0.1), F.p(Math.min(r1, z * w), y + h, -0.1), h > 1 ? 0.1 : 0.05, RED);
+      for (let j = a * 4; j <= z * 4; j++) if ((j * w) / 4 >= r0 && (j * w) / 4 <= r1 + 0.01) k.metal.bar(F.p((j * w) / 4, y + 0.2, -0.1), F.p((j * w) / 4, y + 1.2, -0.1), 0.07, RED);
     }
     if (stair) continue;
     // a shop's wall goes on up to the second floor's sill
@@ -67,8 +75,9 @@ function* frame(b: DistrictBuilder): Generator<string> {
   // the floors, and what is parked on them, seven metres in
   const inner = [[-46.2, 83.7], [27.9, 83.8], [27.1, 190.5], [-40, 190.1], [-46, 183.8]] as const;
   for (const [l, y] of S.DECKS.entries()) {
-    k.plain.flat(at(S.RING), y - 0.6, false, 0x7d7b75);
-    k.plain.flat(at(S.RING), y, true, l === 3 ? 0xb4b0a6 : 0x6f6d68);
+    const deck = at(l > 1 ? above : S.RING);
+    k.plain.flat(deck, y - 0.6, false, 0x7d7b75);
+    k.plain.flat(deck, y, true, l === 3 ? 0xb4b0a6 : 0x6f6d68);
     if (l === 3) continue;
     for (let i = 0; i < inner.length; i++) {
       const [F, len] = side(inner, i);
@@ -80,11 +89,12 @@ function* frame(b: DistrictBuilder): Generator<string> {
     }
     yield 'garage floors';
   }
-  solidRing(b, at(S.RING), S.DECKS[0] - 0.62, S.DECKS[3]);
+  solidRing(b, at(S.RING), S.DECKS[0] - 0.62, SILL);
+  solidRing(b, at(above), SILL, S.DECKS[3]);
   solidRing(b, at(S.CORE), 0, S.DECKS[0] - 0.62);
   for (let i = 0; i < S.RING.length; i++) {
     const [F, len] = side(S.RING, i);
-    snug(b, F, 0, len, -0.45, 0.06, S.DECKS[3], S.TOP, 0.4);
+    snug(b, F, ...open(i, 3, len), -0.45, 0.06, S.DECKS[3], S.TOP, 0.4);
   }
   yield 'garage solid';
 }
@@ -116,8 +126,10 @@ function* ground(b: DistrictBuilder): Generator<string> {
       }
       // in on the one side, out on the other: a board over each, a yellow curb between them with the ticket box, both arms up
       const u = S.DRIVE.island - S.RING[0][1];
-      hangCell(k.art, k.art.cell(170, 34, A.lane('EXIT', '#ff6a4a')), F, (u0 + u) / 2, 3.1, 4.2, 0.84, -0.1);
-      hangCell(k.art, k.art.cell(170, 34, A.lane('ENTER', '#7dff8a')), F, (u + u1) / 2, 3.1, 4.2, 0.84, -0.1);
+      for (const [word, tone, m] of [['EXIT', '#ff6a4a', (u0 + u) / 2], ['ENTER', '#7dff8a', (u + u1) / 2]] as const) {
+        hangCell(k.art, k.art.cell(170, 34, A.lane(word, tone)), F, m, 3.1, 4.2, 0.84, 0.1);
+        box(k.plain, F, m - 2.1, m + 2.1, 3.1, 3.94, -0.1, 0.09, 0x22252a);
+      }
       box(k.plain, F, u - 0.45, u + 0.45, 0, 0.18, -5.4, -1.2, 0xe8b820);
       box(k.plain, F, u - 0.22, u + 0.22, 0.18, 1.35, -3, -2.6, 0xd8dade);
       box(k.lamp, F, u - 0.15, u + 0.15, 1, 1.25, -2.6, -2.57, 0x7dff8a);
@@ -271,7 +283,7 @@ function* roof(b: DistrictBuilder): Generator<string> {
   for (const [r, v0] of [86.5, 105, 110.4, 135, 140.4, 165, 170.4, 187.5].entries()) {
     const q = r % 2 ? 1 : 3;
     for (let i = 0; i <= 26; i++) {
-      const u = -36 + i * 2.6;
+      const u = -44.4 + i * 2.6;
       k.plain.quad(M.p(u - 0.06, y + 0.03, v0 + 2.6), M.p(u + 0.06, y + 0.03, v0 + 2.6), M.p(u + 0.06, y + 0.03, v0 - 2.6), M.p(u - 0.06, y + 0.03, v0 - 2.6), 0xf2efe4);
       const h = (i * 37 + r * 91) % 100;
       if (i === 26 || h > 52) continue;
