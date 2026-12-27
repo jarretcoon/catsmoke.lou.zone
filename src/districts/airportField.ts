@@ -7,6 +7,7 @@ import type { Area, Part, Parts } from '../world/buildingGen.ts';
 import { createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
+import { paintLawns } from '../world/stripGround.ts';
 import { Merger } from '../world/southKit.ts';
 import { airfieldPaving } from '../world/stripGround.ts';
 import { adopt } from './s1Welcome.ts';
@@ -216,6 +217,9 @@ export function* buildCover(b: DistrictBuilder, areas: readonly Area[], origin: 
     if (++n % 30 === 0) yield 'lots';
   }
   part(parts, 'ground/1'); // (never empty of keys: an all-asphalt square still sorts its layers)
-  for (const m of frontageMeshes(parts, createFrontageMaterials(b.res), b.res)) b.add(m);
+  yield* paintLawns();
+  const mats = createFrontageMaterials(b.res);
+  for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'lots';
 }

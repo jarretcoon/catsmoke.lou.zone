@@ -284,4 +284,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/691478555', 'way/1249542290', 'relation/17146031', 'relation/17149239', 'relation/17177156', 'relation/17177157', 'way/1246172350', 'way/1245945508', 'way/1245945509',
   // Caesars Forum (forumPlan)
   'way/762169780',
+  // the Mandalay Bay Convention Center and the piece of it the map draws again (bayCenterPlan)
+  'way/116660354', 'way/1037220077',
 ]);

@@ -16,7 +16,7 @@ export const YARD_TILE_M = 64;
 export const APRON_TILE_M = 12;
 export const GRAVEL_TILE_M = GRAVEL_REPEAT_M;
 export const DECK_TILE_M = 24;
-export const GRASS_TILE_M = 8;
+export const GRASS_TILE_M = GRAVEL_REPEAT_M;
 
 /** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
 const rand = (s: string): number => {
@@ -232,6 +232,10 @@ export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
   if (!t) decks.set(res, (t = picture(res, DECK)));
   return t;
 }
+
+/** Mown grass, and the pictures of grass and stones painted a short step at a time ahead of their first use. */
+export const grassTexture = (res: ResourceScope): THREE.CanvasTexture => picture(res, GRASS);
+export const paintLawns = (): Generator<string, void, void> => paintGroundPictures([GRASS, GRAVEL_STONES]);
 
 /** A ground-cover material: painter's order (it writes no depth), one unit nearer than the floor under it. */
 /** Stones on bare ground, nearly white (a colour goes over it): `over` is the size in metres of the plane it covers, when its corners run from 0 to 1. */
