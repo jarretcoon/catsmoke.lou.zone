@@ -128,11 +128,13 @@ function paint(g: Ctx, c: Cell): void {
     if (s.bg) {
       g.fillStyle = `#${s.bg}`;
       g.fillRect(x - 1, y - 1, w + 2, h + 2);
-      g.strokeStyle = `#${s.fg}`;
-      g.lineWidth = s.kind === 'neon' ? 2 : 3;
-      g.globalAlpha = s.kind === 'neon' ? 1 : 0.55;
-      g.strokeRect(x + 3, y + 3, w - 6, h - 6);
-      g.globalAlpha = 1;
+      if (s.kind !== 'letters') {
+        g.strokeStyle = `#${s.fg}`;
+        g.lineWidth = s.kind === 'neon' ? 2 : 3;
+        g.globalAlpha = s.kind === 'neon' ? 1 : 0.55;
+        g.strokeRect(x + 3, y + 3, w - 6, h - 6);
+        g.globalAlpha = 1;
+      }
     }
     const lh = h / s.lines.length;
     s.lines.forEach((l, i) => {
