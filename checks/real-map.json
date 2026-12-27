@@ -18,6 +18,40 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-ballpark-yard": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 155653
+    },
+    "hero-bliss": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 17784
+    },
     "hero-blvd": {
       "shops": 1,
       "games": 0,
@@ -33,7 +67,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 87707
     },
     "hero-cathedral": {
       "shops": 1,
@@ -50,7 +84,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 11309
     },
     "hero-container-park": {
       "shops": 19,
@@ -67,7 +101,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 193396
     },
     "hero-cosmo": {
       "shops": 2,
@@ -103,6 +137,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-crystals": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 32154
+    },
     "hero-events-center": {
       "shops": 8,
       "games": 0,
@@ -118,7 +169,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 85178
     },
     "hero-festival": {
       "shops": 5,
@@ -135,9 +186,60 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 78690
     },
     "hero-flamingo": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-flowers": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 29702
+    },
+    "hero-graceland": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 30368
+    },
+    "hero-hilton": {
       "shops": 1,
       "games": 0,
       "seats": 0,
@@ -187,6 +289,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0
+    },
+    "hero-little-white": {
+      "shops": 2,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 57635
     },
     "hero-mgm": {
       "shops": 1,
@@ -271,7 +390,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 3666
     },
     "hero-planet": {
       "shops": 15,
@@ -305,7 +424,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 29636
     },
     "hero-shopfronts-bellagio": {
       "shops": 1,
@@ -322,7 +441,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-bonanza": {
       "shops": 3,
@@ -339,7 +458,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 480
     },
     "hero-shopfronts-caesars": {
       "shops": 7,
@@ -356,7 +475,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 1030
     },
     "hero-shopfronts-circlek": {
       "shops": 1,
@@ -373,7 +492,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-convention": {
       "shops": 1,
@@ -390,7 +509,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-cosmo": {
       "shops": 3,
@@ -407,7 +526,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 444
     },
     "hero-shopfronts-crystals": {
       "shops": 1,
@@ -424,7 +543,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 142
     },
     "hero-shopfronts-encore": {
       "shops": 4,
@@ -441,7 +560,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 622
     },
     "hero-shopfronts-flamingo": {
       "shops": 8,
@@ -458,7 +577,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 1190
     },
     "hero-shopfronts-gordo": {
       "shops": 1,
@@ -475,7 +594,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-green-valley": {
       "shops": 1,
@@ -492,7 +611,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-harmon": {
       "shops": 2,
@@ -509,7 +628,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 320
     },
     "hero-shopfronts-hersheys": {
       "shops": 1,
@@ -526,7 +645,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-linq": {
       "shops": 5,
@@ -543,7 +662,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 764
     },
     "hero-shopfronts-livbeach": {
       "shops": 1,
@@ -560,7 +679,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-mandalay": {
       "shops": 4,
@@ -577,7 +696,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 622
     },
     "hero-shopfronts-palazzo": {
       "shops": 13,
@@ -594,7 +713,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 1918
     },
     "hero-shopfronts-palazzo-north": {
       "shops": 6,
@@ -611,7 +730,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 870
     },
     "hero-shopfronts-paris": {
       "shops": 4,
@@ -628,7 +747,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 604
     },
     "hero-shopfronts-planet": {
       "shops": 6,
@@ -645,7 +764,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 888
     },
     "hero-shopfronts-russell": {
       "shops": 2,
@@ -662,7 +781,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 320
     },
     "hero-shopfronts-sahara": {
       "shops": 4,
@@ -679,7 +798,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 622
     },
     "hero-shopfronts-south-mall": {
       "shops": 4,
@@ -696,7 +815,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 604
     },
     "hero-shopfronts-ti": {
       "shops": 5,
@@ -713,7 +832,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 782
     },
     "hero-shopfronts-waldorf": {
       "shops": 1,
@@ -730,7 +849,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 160
     },
     "hero-shopfronts-welcome": {
       "shops": 4,
@@ -747,7 +866,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 622
     },
     "hero-shopfronts-wynn": {
       "shops": 3,
@@ -764,10 +883,27 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 462
     },
     "hero-showcase": {
       "shops": 20,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 27742
+    },
+    "hero-sky": {
+      "shops": 1,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -798,7 +934,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-arena-store": {
       "shops": 1,
@@ -815,7 +951,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-big-bus": {
       "shops": 1,
@@ -832,7 +968,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 130
     },
     "hero-stand-canyon": {
       "shops": 1,
@@ -849,7 +985,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-cookie-dough": {
       "shops": 1,
@@ -866,7 +1002,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-diamond-lot": {
       "shops": 1,
@@ -883,7 +1019,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-forum-south": {
       "shops": 1,
@@ -900,7 +1036,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-forum-west": {
       "shops": 1,
@@ -917,7 +1053,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-lvcc": {
       "shops": 1,
@@ -934,7 +1070,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-shark-reef": {
       "shops": 1,
@@ -951,7 +1087,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 238
     },
     "hero-stand-tailgate": {
       "shops": 1,
@@ -968,7 +1104,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 352
     },
     "hero-stand-valet-bellagio": {
       "shops": 1,
@@ -985,7 +1121,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 455
     },
     "hero-stand-valet-four-seasons": {
       "shops": 1,
@@ -1002,7 +1138,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 455
     },
     "hero-stand-valet-mandalay": {
       "shops": 1,
@@ -1019,7 +1155,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 455
     },
     "hero-stand-valet-palazzo": {
       "shops": 1,
@@ -1036,7 +1172,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 455
     },
     "hero-stand-valet-wynn": {
       "shops": 1,
@@ -1048,6 +1184,23 @@
       "cigarettes": 0,
       "water": 0,
       "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 455
+    },
+    "hero-strat": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 6,
       "performers": 0,
       "guards": 0,
       "props": 0,
@@ -1070,7 +1223,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 0
+      "vertices": 129203
     },
     "hero-topgolf": {
       "shops": 12,
@@ -1699,7 +1852,7 @@
       "props": 0,
       "usable": 34,
       "dead": 0,
-      "vertices": 56242
+      "vertices": 56218
     },
     "inside-hm-blvd": {
       "shops": 1,
@@ -2226,7 +2379,7 @@
       "props": 0,
       "usable": 147,
       "dead": 0,
-      "vertices": 139302
+      "vertices": 139278
     },
     "inside-t1-baggage": {
       "shops": 9,
@@ -3348,7 +3501,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 51443
+      "vertices": 48161
     },
     "store-innout-unlv": {
       "shops": 0,
@@ -3365,7 +3518,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8066
+      "vertices": 5954
     },
     "street-13": {
       "shops": 0,
