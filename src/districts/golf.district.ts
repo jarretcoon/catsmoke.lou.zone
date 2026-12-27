@@ -195,7 +195,7 @@ function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number
   yield 'stones';
 }
 
-function play(b: DistrictBuilder, l: Layout, ox: number, oz: number, flag: number): void {
+function* play(b: DistrictBuilder, l: Layout, ox: number, oz: number, flag: number): Generator<string, void, void> {
   const k = new Kit();
   const white = vcMat(0.6);
   for (const [px, pz] of l.pins) {
@@ -223,9 +223,14 @@ function play(b: DistrictBuilder, l: Layout, ox: number, oz: number, flag: numbe
   const g = new THREE.Group();
   adopt(b, k.flush(g));
   b.root.add(g);
+  yield 'flags';
   const poses = ['hold', 'free', 'pockets', 'gawk'] as const;
   standers(b, 'golfers', l.players.map(([x, z, yaw], i) => ({ x: x - ox, y: 0, z: z - oz, yaw, pose: poses[(i * 3) % 4] })));
-  l.carts.forEach(([x, z, yaw], i) => spawnGolfCart(b, x - ox, z - oz, yaw + (i % 2 ? Math.PI : 0), { body: 0xf4f1ea, roof: i % 3 ? 0xf4f1ea : 0x1f5a30 }));
+  yield 'golfers';
+  for (const [i, [x, z, yaw]] of l.carts.entries()) {
+    spawnGolfCart(b, x - ox, z - oz, yaw + (i % 2 ? Math.PI : 0), { body: 0xf4f1ea, roof: i % 3 ? 0xf4f1ea : 0x1f5a30 });
+    yield 'carts';
+  }
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
@@ -249,8 +254,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
         b.zone(c.name, -w / 2 + 40, w / 2 - 45, -d / 2 + 140, d / 2 - 180);
         yield* ground(b, c, l, origin.x, origin.z);
         yield* woods(b, c, l, origin.x, origin.z);
-        play(b, l, origin.x, origin.z, c.id === 'wynn' ? 0xb3202a : 0xf2d22e);
-        yield 'players';
+        yield* play(b, l, origin.x, origin.z, c.id === 'wynn' ? 0xb3202a : 0xf2d22e);
         if (c.id === 'bali-hai') yield* clubhouse(b, origin.x, origin.z);
       },
     });

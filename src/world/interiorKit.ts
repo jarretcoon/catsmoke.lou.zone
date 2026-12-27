@@ -205,6 +205,15 @@ export class Kit {
     return this.lists.size === 0;
   }
   flush(parent: THREE.Object3D): THREE.Mesh[] {
+    const parts = this.flushing(parent);
+    for (;;) {
+      const { done, value } = parts.next();
+      if (done) return value;
+    }
+  }
+
+  /** The same, one material at a time. */
+  *flushing(parent: THREE.Object3D): Generator<string, THREE.Mesh[]> {
     const out: THREE.Mesh[] = [];
     for (const [m, geos] of this.lists) {
       if (!geos.length) continue;
@@ -218,6 +227,7 @@ export class Kit {
       me.updateMatrix();
       parent.add(me);
       out.push(me);
+      yield `${m.name || m.type} x${geos.length}`;
     }
     this.lists.clear();
     return out;

@@ -219,7 +219,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const shopFront = b.res.material(new THREE.MeshStandardMaterial({ map: shops, emissive: 0xffffff, emissiveMap: shops, emissiveIntensity: 0.12, roughness: 0.25, metalness: 0.1 }));
   b.nightGlow(shopFront, 0.12, 0.5);
   const mats = { glowing: kitMats.glowing, lamps: kitMats.lamps, forKey: (key: string) => (key === 'shopglass' ? shopGlass : key === 'shopfront' ? shopFront : kitMats.forKey(key)) };
-  for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
+  for (const m of frontageMeshes(front.parts, mats, b.res)) {
+    b.add(m);
+    yield 'frontage mesh';
+  }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'frontage meshes';

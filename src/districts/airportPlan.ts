@@ -200,21 +200,25 @@ function nearSeg(x: number, z: number, a: Pt, b: Pt): number {
  * the line (the building is the wall there).
  */
 export function fenceRuns(boundary: readonly Pt[], ways: readonly Way[], walls: readonly (readonly Pt[])[]): Seg[] {
-  const roads: { a: Pt; b: Pt; half: number }[] = [];
+  const line = pieces([...boundary, boundary[0]], 4);
+  // the roads by the square, of the squares the line passes only: thousands of pieces against thousands otherwise
+  type Road = { a: Pt; b: Pt; half: number };
+  const at = (v: number): number => Math.floor(v / 60);
+  const roads = new Map<string, Road[]>(line.map((s) => [`${at(midOf(s)[0])} ${at(midOf(s)[1])}`, []]));
   for (const w of ways) {
     const half = halfRoad(w);
     if (half === null) continue;
-    for (let i = 1; i < w.pts.length; i++) roads.push({ a: w.pts[i - 1] as Pt, b: w.pts[i] as Pt, half });
+    const reach = half + 3;
+    for (let i = 1; i < w.pts.length; i++) {
+      const [a, b] = [w.pts[i - 1] as Pt, w.pts[i] as Pt];
+      for (let cx = at(Math.min(a[0], b[0]) - reach); cx <= at(Math.max(a[0], b[0]) + reach); cx++) for (let cz = at(Math.min(a[1], b[1]) - reach); cz <= at(Math.max(a[1], b[1]) + reach); cz++) roads.get(`${cx} ${cz}`)?.push({ a, b, half });
+    }
   }
-  // (only the road pieces that come anywhere near the line: thousands against thousands otherwise)
-  const line = [...boundary, boundary[0]];
-  const by = line.slice(1).map((c, i) => [Math.min(line[i][0], c[0]) - 20, Math.max(line[i][0], c[0]) + 20, Math.min(line[i][1], c[1]) - 20, Math.max(line[i][1], c[1]) + 20]);
-  const close = roads.filter((r) => by.some(([x0, x1, z0, z1]) => Math.max(r.a[0], r.b[0]) >= x0 && Math.min(r.a[0], r.b[0]) <= x1 && Math.max(r.a[1], r.b[1]) >= z0 && Math.min(r.a[1], r.b[1]) <= z1));
   const edges = walls.flatMap((r) => r.map((p, i) => ({ a: p, b: r[(i + 1) % r.length] })));
   return pieces([...boundary, boundary[0]], 4).filter((s) => {
     const [x, z] = midOf(s);
     const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
-    if (close.some((r) => nearSeg(x, z, r.a, r.b) < r.half + len / 2 + 0.5)) return false;
+    if (roads.get(`${at(x)} ${at(z)}`)!.some((r) => nearSeg(x, z, r.a, r.b) < r.half + len / 2 + 0.5)) return false;
     return !edges.some((e) => nearSeg(x, z, e.a, e.b) < 1.2) && !walls.some((r) => inRing(x, z, r));
   });
 }
@@ -305,6 +309,13 @@ export const RAMP_MASTS: readonly Pt[] = [[139, 3803], [275, 3527], [105, 3711]]
 /** Business jets in rows on the ramp: on the apron, clear of every building by a wing's length, and not every spot taken. */
 export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly (readonly Pt[])[]): Parked[] {
   const out: Parked[] = [];
+  // (of all the buildings round the airport only those by the ramp, and of the aprons only the ones it lies on: every spot asks each of them)
+  const by = (ring: readonly Pt[]): boolean => {
+    const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+    return Math.max(...xs) > RAMP_BOX.x0 - 40 && Math.min(...xs) < RAMP_BOX.x1 + 40 && Math.max(...zs) > RAMP_BOX.z0 - 40 && Math.min(...zs) < RAMP_BOX.z1 + 40;
+  };
+  apron = apron.filter(by);
+  buildings = buildings.filter(by);
   const clear = (x: number, z: number, r: number): boolean => {
     if (!apron.some((a) => inRing(x, z, a))) return false;
     for (let k = 0; k < 8; k++) if (!apron.some((a) => inRing(x + Math.cos((k / 8) * 6.2832) * r, z + Math.sin((k / 8) * 6.2832) * r, a))) return false;

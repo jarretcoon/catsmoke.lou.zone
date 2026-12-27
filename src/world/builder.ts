@@ -168,8 +168,11 @@ export class WorldBuilder {
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
   /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
   readonly resetters: Array<() => () => void> = [];
-  /** Check-only: builds every interior that waits for the cat to come near, so the usable report (usable.ts) sees them all. */
-  readonly prebuild: Array<() => void> = [];
+  /**
+   * Builds every interior that waits for the cat to come near: the check's usable report (usable.ts) sees them all, and a streamed district (placed.ts)
+   * builds its own with them. A big one hands back its parts by name, to be built one `next()` at a time so that no frame waits for the whole of it.
+   */
+  readonly prebuild: Array<() => void | Iterator<string>> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];

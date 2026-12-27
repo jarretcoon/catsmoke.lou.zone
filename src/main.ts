@@ -3750,7 +3750,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     trafficBrakes,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
-      for (const f of world.prebuild) f();
+      for (const f of world.prebuild) for (const parts = f(); parts && !parts.next().done; );
       // everything Lou can steal with [G]: the traffic and the far (instanced or parked) cars
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);

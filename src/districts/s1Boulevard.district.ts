@@ -239,10 +239,14 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   }
   yield 'names';
   const mats = createFrontageMaterials(b.res);
-  for (const m of frontageMeshes(front.parts, mats, b.res)) b.add(m);
+  for (const m of frontageMeshes(front.parts, mats, b.res)) {
+    b.add(m);
+    yield 'frontage mesh'; // (a surface nobody has used yet paints its picture first)
+  }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
   const tile = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
   const stops = stopsIn(tile, { x: cx, z: cz }, data.areas, data.roads);
+  yield 'stop signs';
   const sg = signMeshes([...front.signs, ...stopSigns(stops)], b.res);
   for (const m of sg.meshes) b.add(m);
   for (const g of sg.glowing) b.nightGlow(g.material, 0, g.glow);
@@ -340,7 +344,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const over = yield* steerSteps(crossingWalks(generated, near, cut, cx0, cz0, (x, z) => R.y(x, z) + CURB_H), solid, life.lanes);
   yield 'walks over';
   const crossings = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx0, z: s.z + cz0, w: s.w }));
-  plantLife(b, { walkways: offLanes([...past, ...over], life.lanes, crossings), traffic });
+  const walkways = offLanes([...past, ...over], life.lanes, crossings);
+  yield 'walks off the lanes';
+  plantLife(b, { walkways, traffic });
   yield 'life';
 
   if (hasSign) {

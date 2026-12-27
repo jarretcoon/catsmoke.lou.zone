@@ -464,8 +464,10 @@ export function* airfieldPaving(res: ResourceScope, pieces: readonly { kind: Pav
     if (!flat.has(kind)) continue;
     const [pic, tile, , detail] = of[kind];
     yield* paintGroundPictures([pic]);
+    const material = cover(res, picture(res, pic));
+    yield 'ground pictures';
     // (below the roads, and offset so that they stay on top from far off: buildingKit's SITE_PAVING)
-    const m = addGroundDetail(Object.assign(cover(res, picture(res, pic)), { depthWrite: true, polygonOffsetFactor: kind === 'field' ? 1.8 : 1.5, polygonOffsetUnits: kind === 'field' ? 10 : 5 }), { kind: detail, wear: 0.7 });
+    const m = addGroundDetail(Object.assign(material, { depthWrite: true, polygonOffsetFactor: kind === 'field' ? 1.8 : 1.5, polygonOffsetUnits: kind === 'field' ? 10 : 5 }), { kind: detail, wear: 0.7 });
     if (kind === 'apron' || kind === 'walk') lit.push(lampLit(m));
     // (after the floors: where the near picture ends all depths are one, and the last one drawn wins)
     const mesh = flatMesh(flat, kind, res, m, tile, origin, kind === 'field' ? 0.2 : 0.3);

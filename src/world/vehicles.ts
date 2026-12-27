@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { roundedBox } from './roundedBox.ts';
 import { buildDriver } from '../npcs';
 import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
@@ -694,15 +694,15 @@ function kitSides(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     const mr = o.mirror ?? { w: 0.13, h: 0.19, d: 0.3 };
     const mx = hw + 0.03 + mr.w * 0.77;
     if (!o.noMirror) {
-      p.add(paint, new RoundedBoxGeometry(mr.w, mr.h, mr.d, 2, Math.min(0.05, mr.w * 0.4)), side * mx, s.belt + 0.1 + mr.h * 0.5, o.mirrorZ);
+      p.add(paint, roundedBox(mr.w, mr.h, mr.d, 2, Math.min(0.05, mr.w * 0.4)), side * mx, s.belt + 0.1 + mr.h * 0.5, o.mirrorZ);
       p.add(trim, new THREE.BoxGeometry(0.1, 0.035, 0.08), side * (hw + 0.03), s.belt + 0.1, o.mirrorZ + 0.04);
       p.raw(lamps, aquad(V(side * (mx + mr.w / 2 + 0.002), s.belt + 0.1 + mr.h * 0.5, o.mirrorZ), ...SIDE(side, 0.07, 0.02), R.amber));
     }
     for (const r of o.ridges ?? []) p.add(paint, ridge(r.z1 - r.z0, r.h, r.d), side * (hw + 0.004), r.y, (r.z0 + r.z1) / 2, 0, side < 0 ? Math.PI : 0, 0);
     if (o.strip) p.add(bright, new THREE.BoxGeometry(0.015, 0.03, o.strip.z1 - o.strip.z0), side * (hw + 0.016), o.strip.y, (o.strip.z0 + o.strip.z1) / 2);
-    if (o.board) p.add(trim, new RoundedBoxGeometry(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
+    if (o.board) p.add(trim, roundedBox(0.17, 0.05, s.wf - s.wb - 2 * (s.wr + 0.12), 1, 0.02), side * (hw - 0.01), s.clear + 0.02, (s.wf + s.wb) / 2);
     if (o.rail) p.add(bright, new THREE.BoxGeometry(0.03, 0.04, o.rail.z1 - o.rail.z0), side * (cabinHalf(s, s.roof) - 0.1), s.roof + 0.03, (o.rail.z0 + o.rail.z1) / 2);
-    for (const z of o.handles) p.add(bright, new RoundedBoxGeometry(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
+    for (const z of o.handles) p.add(bright, roundedBox(0.03, 0.035, 0.15, 1, 0.012), side * (hw + 0.024), s.belt - 0.2, z);
     for (const z of o.shuts) p.add(trim, new THREE.BoxGeometry(0.012, s.belt - s.clear - 0.13, 0.016), side * (hw + 0.012), (s.belt - 0.03 + s.clear + 0.1) / 2, z);
   }
 }
@@ -722,7 +722,7 @@ function limoFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     const w = gwb + (gw - gwb) * t - 0.02;
     p.add(bright, new THREE.BoxGeometry(w, 0.034, 0.05), 0, gy - gh / 2 + gh * t, fz + 0.034);
   }
-  p.add(bright, new RoundedBoxGeometry(0.16, 0.12, 0.05, 1, 0.025), 0, gy, fz + 0.05);
+  p.add(bright, roundedBox(0.16, 0.12, 0.05, 1, 0.025), 0, gy, fz + 0.05);
   // headlamps: a swept unit, tall at the inner edge and low at the outer, the vertical LED strip lit beside the grille and a lens under it
   for (const side of [-1, 1]) {
     const hx = side * 0.71;
@@ -735,19 +735,19 @@ function limoFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
     p.raw(lamps, aquad(V(side * 0.8, 0.84, fz + 0.03), ...FRONT(0.055, 0.04), R.head));
     p.add(bright, new THREE.BoxGeometry(0.3, 0.02, 0.05), hx, 1.17, fz + 0.012);
     // fog lamp: a tall dark pod low in the bumper with a white lens
-    p.add(trim, new RoundedBoxGeometry(0.1, 0.2, 0.05, 1, 0.02), side * 0.74, 0.55, fz - 0.002);
+    p.add(trim, roundedBox(0.1, 0.2, 0.05, 1, 0.02), side * 0.74, 0.55, fz - 0.002);
     p.raw(lamps, aquad(V(side * 0.74, 0.55, fz + 0.026), ...FRONT(0.03, 0.08), R.white));
     p.raw(lamps, aquad(V(side * (hw + 0.004), 0.9, fz - 0.3), ...SIDE(side, 0.07, 0.035), R.amber));
   }
   // the bumper: a body-colour cover, a black skid below it and the plate between
-  p.add(paint, new RoundedBoxGeometry(s.W - 0.1, 0.22, 0.14, 1, 0.07), 0, 0.64, fz - 0.03);
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.15, 0.12, 1, 0.04), 0, 0.46, fz - 0.045);
+  p.add(paint, roundedBox(s.W - 0.1, 0.22, 0.14, 1, 0.07), 0, 0.64, fz - 0.03);
+  p.add(trim, roundedBox(s.W - 0.5, 0.15, 0.12, 1, 0.04), 0, 0.46, fz - 0.045);
   p.add(bright, new THREE.BoxGeometry(0.9, 0.03, 0.06), 0, 0.55, fz + 0.012);
   p.raw(lamps, aquad(V(0, 0.52, fz + 0.03), ...FRONT(0.15, 0.075), R.plate));
   // the chrome bar across the top of the grille, wide enough to run into both lamps
-  p.add(bright, new RoundedBoxGeometry(1.46, 0.035, 0.07, 1, 0.012), 0, gy + gh / 2 + 0.06, fz - 0.002);
+  p.add(bright, roundedBox(1.46, 0.035, 0.07, 1, 0.012), 0, gy + gh / 2 + 0.06, fz - 0.002);
   // the lower intake: a dark mesh opening in the bumper cover between the fog pods, three fine chrome slats across it
-  p.add(trim, new RoundedBoxGeometry(0.86, 0.12, 0.06, 1, 0.02), 0, 0.655, fz + 0.03);
+  p.add(trim, roundedBox(0.86, 0.12, 0.06, 1, 0.02), 0, 0.655, fz + 0.03);
   for (let i = 0; i < 3; i++) p.add(bright, new THREE.BoxGeometry(0.8, 0.008, 0.02), 0, 0.62 + i * 0.035, fz + 0.062);
 }
 
@@ -759,8 +759,8 @@ function limoRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materia
     p.raw(lamps, aquad(V(side * 0.79, 1.02, rz - 0.022), ...BACK(0.06, 0.32), R.tail));
     p.add(bright, new THREE.CylinderGeometry(0.048, 0.048, 0.14, 12), side * 0.5, 0.43, rz - 0.02, Math.PI / 2);
   }
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.14, 0.26, 0.13, 1, 0.05), 0, 0.52, rz + 0.02);
-  p.add(bright, new RoundedBoxGeometry(1.5, 0.05, 0.2, 1, 0.02), 0, 0.68, rz - 0.01);
+  p.add(trim, roundedBox(s.W - 0.14, 0.26, 0.13, 1, 0.05), 0, 0.52, rz + 0.02);
+  p.add(bright, roundedBox(1.5, 0.05, 0.2, 1, 0.02), 0, 0.68, rz - 0.01);
   p.raw(lamps, aquad(V(0, 0.95, rz - 0.022), ...BACK(0.15, 0.075), R.plate));
   p.raw(lamps, aquad(V(0, s.roof - 0.06, s.rw1 - 0.03), ...BACK(0.18, 0.018), R.brake));
 }
@@ -770,18 +770,18 @@ function ojaiFace(p: Parts, s: Spec, paint: THREE.Material, bright: THREE.Materi
   void paint;
   const fz = s.L / 2;
   const hw = s.W / 2;
-  p.add(trim, new RoundedBoxGeometry(0.9, 0.12, 0.05, 1, 0.03), 0, s.nose - 0.1, fz - 0.016);
+  p.add(trim, roundedBox(0.9, 0.12, 0.05, 1, 0.03), 0, s.nose - 0.1, fz - 0.016);
   for (const side of [-1, 1]) {
-    p.add(trim, new RoundedBoxGeometry(0.44, 0.15, 0.07, 1, 0.045), side * 0.68, 0.8, fz - 0.025);
+    p.add(trim, roundedBox(0.44, 0.15, 0.07, 1, 0.045), side * 0.68, 0.8, fz - 0.025);
     p.raw(lamps, aquad(V(side * 0.68, 0.805, fz + 0.012), ...FRONT(0.17, 0.045), R.head));
     p.raw(lamps, aquad(V(side * 0.68, 0.75, fz + 0.012), ...FRONT(0.12, 0.007), R.white));
     // the sensor pod on the lower corner: a black block with a round lens
-    p.add(trim, new RoundedBoxGeometry(0.2, 0.22, 0.2, 1, 0.07), side * (hw - 0.11), 0.74, fz - 0.1);
+    p.add(trim, roundedBox(0.2, 0.22, 0.2, 1, 0.07), side * (hw - 0.11), 0.74, fz - 0.1);
     p.add(bright, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 14), side * (hw - 0.17), 0.74, fz - 0.005, Math.PI / 2);
     p.raw(lamps, aquad(V(side * (hw + 0.004), 0.76, fz - 0.28), ...SIDE(side, 0.05, 0.02), R.amber));
   }
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.22, 0.3, 0.11, 1, 0.07), 0, 0.46, fz - 0.05);
-  p.add(trim, new RoundedBoxGeometry(0.08, 0.3, 0.08, 1, 0.035), 0, 0.68, fz - 0.005);
+  p.add(trim, roundedBox(s.W - 0.22, 0.3, 0.11, 1, 0.07), 0, 0.46, fz - 0.05);
+  p.add(trim, roundedBox(0.08, 0.3, 0.08, 1, 0.035), 0, 0.68, fz - 0.005);
   p.raw(lamps, aquad(V(0, 0.44, fz + 0.01), ...FRONT(0.15, 0.075), R.plate));
 }
 
@@ -790,14 +790,14 @@ function ojaiRear(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materia
   void bright;
   const rz = -s.L / 2;
   const hw = s.W / 2;
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.5, 0.06, 0.05, 1, 0.02), 0, s.deck - 0.14, rz + 0.01);
+  p.add(trim, roundedBox(s.W - 0.5, 0.06, 0.05, 1, 0.02), 0, s.deck - 0.14, rz + 0.01);
   p.raw(lamps, aquad(V(0, s.deck - 0.14, rz - 0.016), ...BACK(s.W / 2 - 0.3, 0.014), R.tail));
   for (const side of [-1, 1]) {
-    p.add(trim, new RoundedBoxGeometry(0.12, 0.44, 0.05, 1, 0.03), side * (hw - 0.14), s.deck - 0.36, rz + 0.012);
+    p.add(trim, roundedBox(0.12, 0.44, 0.05, 1, 0.03), side * (hw - 0.14), s.deck - 0.36, rz + 0.012);
     p.raw(lamps, aquad(V(side * (hw - 0.14), s.deck - 0.36, rz - 0.017), ...BACK(0.03, 0.2), R.tail));
-    p.add(trim, new RoundedBoxGeometry(0.18, 0.2, 0.16, 1, 0.06), side * (hw - 0.1), 0.62, rz + 0.08);
+    p.add(trim, roundedBox(0.18, 0.2, 0.16, 1, 0.06), side * (hw - 0.1), 0.62, rz + 0.08);
   }
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.22, 0.28, 0.11, 1, 0.07), 0, 0.46, rz + 0.05);
+  p.add(trim, roundedBox(s.W - 0.22, 0.28, 0.11, 1, 0.07), 0, 0.46, rz + 0.05);
   p.raw(lamps, aquad(V(0, 0.5, rz - 0.012), ...BACK(0.15, 0.075), R.plate));
 }
 
@@ -806,13 +806,13 @@ function truckFace(p: Parts, s: Spec, bright: THREE.Material, trim: THREE.Materi
   const fz = s.L / 2;
   const hw = s.W / 2;
   for (const side of [-1, 1]) {
-    p.add(trim, new RoundedBoxGeometry(0.34, 0.2, 0.06, 1, 0.03), side * (hw - 0.3), s.nose - 0.28, fz - 0.004);
+    p.add(trim, roundedBox(0.34, 0.2, 0.06, 1, 0.03), side * (hw - 0.3), s.nose - 0.28, fz - 0.004);
     p.raw(lamps, aquad(V(side * (hw - 0.3), s.nose - 0.28, fz + 0.03), ...FRONT(0.14, 0.07), R.head));
     p.raw(lamps, aquad(V(side * (hw - 0.07), s.nose - 0.28, fz + 0.03), ...FRONT(0.035, 0.07), R.amber));
     p.raw(lamps, aquad(V(side * (hw + 0.004), s.nose - 0.28, fz - 0.2), ...SIDE(side, 0.07, 0.04), R.amber));
   }
   bigGrille(p, s, trim, bright);
-  p.add(trim, new RoundedBoxGeometry(s.W - 0.2, 0.22, 0.16, 1, 0.05), 0, 0.58, fz - 0.03);
+  p.add(trim, roundedBox(s.W - 0.2, 0.22, 0.16, 1, 0.05), 0, 0.58, fz - 0.03);
   p.raw(lamps, aquad(V(0, 0.58, fz + 0.056), ...FRONT(0.15, 0.075), R.plate));
 }
 
@@ -962,16 +962,16 @@ function waymoKit(p: Parts, s: Spec, paint: THREE.Material, model: RideModel): {
   const zc = ojai ? s.ws1 - 0.02 : lerp(rwAt(s, s.roof), wsAt(s, s.roof), 0.62);
   const y0 = s.roof;
   if (ojai) {
-    p.add(paint, new RoundedBoxGeometry(1.34, 0.1, 0.74, 2, 0.05), 0, y0 + 0.05, zc - 0.05);
-    p.add(trim, new RoundedBoxGeometry(1.3, 0.07, 0.05, 1, 0.02), 0, y0 + 0.07, zc + 0.33);
-    for (const sx of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.14, 0.11, 0.14, 1, 0.04), sx * 0.58, y0 + 0.11, zc + 0.25);
+    p.add(paint, roundedBox(1.34, 0.1, 0.74, 2, 0.05), 0, y0 + 0.05, zc - 0.05);
+    p.add(trim, roundedBox(1.3, 0.07, 0.05, 1, 0.02), 0, y0 + 0.07, zc + 0.33);
+    for (const sx of [-1, 1]) p.add(trim, roundedBox(0.14, 0.11, 0.14, 1, 0.04), sx * 0.58, y0 + 0.11, zc + 0.25);
     p.add(trim, new THREE.CylinderGeometry(0.31, 0.34, 0.14, 20), 0, y0 + 0.17, zc);
     p.add(paint, new THREE.CylinderGeometry(0.3, 0.31, 0.04, 20), 0, y0 + 0.26, zc);
   } else {
-    p.add(paint, new RoundedBoxGeometry(0.8, 0.1, 0.92, 2, 0.04), 0, y0 + 0.05, zc);
+    p.add(paint, roundedBox(0.8, 0.1, 0.92, 2, 0.04), 0, y0 + 0.05, zc);
     p.add(trim, new THREE.CylinderGeometry(0.31, 0.34, 0.18, 20), 0, y0 + 0.19, zc);
     p.add(paint, new THREE.CylinderGeometry(0.3, 0.31, 0.04, 20), 0, y0 + 0.3, zc);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.1, 0.07, 0.1, 1, 0.02), sx * 0.36, y0 + 0.1, zc + sz * 0.4);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) p.add(trim, roundedBox(0.1, 0.07, 0.1, 1, 0.02), sx * 0.36, y0 + 0.1, zc + sz * 0.4);
   }
   // the dome's LED panel when idle (a dim W); the rider's initials sit just outside it on their own mesh
   for (const f of [1, -1]) p.raw(lamps, aquad(V(0, y0 + 0.19, zc + f * 0.338), ...(f > 0 ? FRONT(0.13, 0.05) : BACK(0.13, 0.05)), R.domeIdle));
@@ -980,15 +980,15 @@ function waymoKit(p: Parts, s: Spec, paint: THREE.Material, model: RideModel): {
   // perimeter pods on the front fenders and rear quarters, the nose unit, the tail unit
   for (const side of [-1, 1]) {
     if (!ojai) {
-      p.add(trim, new RoundedBoxGeometry(0.14, 0.18, 0.26, 1, 0.055), side * (hw + 0.03), s.belt + 0.04, Math.min(s.ws0 + 0.3, fz - 0.45));
-      p.add(trim, new RoundedBoxGeometry(0.1, 0.12, 0.14, 1, 0.04), side * (hw + 0.01), s.deck - 0.04, rz + 0.45);
+      p.add(trim, roundedBox(0.14, 0.18, 0.26, 1, 0.055), side * (hw + 0.03), s.belt + 0.04, Math.min(s.ws0 + 0.3, fz - 0.45));
+      p.add(trim, roundedBox(0.1, 0.12, 0.14, 1, 0.04), side * (hw + 0.01), s.deck - 0.04, rz + 0.45);
     }
     if (s.body) p.raw(decalMat(), decalPatch(s.body, side as 1 | -1, 0.12, 0.76, s.belt - 0.32, s.belt - 0.2, R.waymo));
     else p.raw(decalMat(), aquad(V(side * (hw + 0.009), s.belt - 0.27, (s.ws0 - 0.12 + s.posts[0]) / 2 - 0.3), ...SIDE(side, 0.3, 0.06), R.waymo));
   }
   if (!ojai) {
-    p.add(trim, new RoundedBoxGeometry(0.28, 0.1, 0.07, 1, 0.02), 0, s.clear + 0.32, fz + 0.05);
-    p.add(trim, new RoundedBoxGeometry(0.26, 0.09, 0.06, 1, 0.02), 0, s.deck - 0.07, rz - 0.04);
+    p.add(trim, roundedBox(0.28, 0.1, 0.07, 1, 0.02), 0, s.clear + 0.32, fz + 0.05);
+    p.add(trim, roundedBox(0.26, 0.09, 0.06, 1, 0.02), 0, s.deck - 0.07, rz - 0.04);
   }
   // spinning lidar: dark drum, three bright window strips (so the spin reads), white cap
   const parts: THREE.BufferGeometry[] = [colored(new THREE.CylinderGeometry(0.2, 0.21, 0.2, 18), 0x1a1d22)];
@@ -1101,12 +1101,12 @@ export function buildZoox(): { group: THREE.Group; length: number; seat: THREE.V
   const lamps = lampMat();
   const hw = W / 2;
   // lower tub with dark cladding, light upper body, a glass box between the four corner posts, the roof
-  p.add(lower, new RoundedBoxGeometry(W, 0.5, L, 2, 0.16), 0, 0.5, 0);
-  p.add(body, new RoundedBoxGeometry(W, 0.34, L - 0.06, 2, 0.14), 0, 0.88, 0);
+  p.add(lower, roundedBox(W, 0.5, L, 2, 0.16), 0, 0.5, 0);
+  p.add(body, roundedBox(W, 0.34, L - 0.06, 2, 0.14), 0, 0.88, 0);
   const g0 = 1.05;
   const g1 = 1.78;
   for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) p.add(body, new RoundedBoxGeometry(0.16, g1 - g0 + 0.02, 0.3, 1, 0.05), sx * (hw - 0.08), (g0 + g1) / 2, sz * (L / 2 - 0.15));
+    for (const sz of [-1, 1]) p.add(body, roundedBox(0.16, g1 - g0 + 0.02, 0.3, 1, 0.05), sx * (hw - 0.08), (g0 + g1) / 2, sz * (L / 2 - 0.15));
     p.raw(glass, planar([V(sx * (hw - 0.03), g0, -L / 2 + 0.3), V(sx * (hw - 0.03), g0, L / 2 - 0.3), V(sx * (hw - 0.03), g1, L / 2 - 0.3), V(sx * (hw - 0.03), g1, -L / 2 + 0.3)], V(sx, 0, 0)));
     // sliding door seam in the middle of each side
     p.add(trim, new THREE.BoxGeometry(0.02, g1 - g0, 0.03), sx * (hw - 0.02), (g0 + g1) / 2, 0);
@@ -1119,11 +1119,11 @@ export function buildZoox(): { group: THREE.Group; length: number; seat: THREE.V
     p.raw(lamps, aquad(V(0, 0.98, sz * (L / 2 + 0.01)), ...(sz > 0 ? FRONT(hw - 0.2, 0.025) : BACK(hw - 0.2, 0.025)), sz > 0 ? R.head : R.tail));
     p.raw(lamps, aquad(V(0, 0.42, sz * (L / 2 + 0.01)), ...(sz > 0 ? FRONT(0.15, 0.075) : BACK(0.15, 0.075)), R.plate));
   }
-  p.add(body, new RoundedBoxGeometry(W, 0.12, L, 2, 0.05), 0, g1 + 0.06, 0);
+  p.add(body, roundedBox(W, 0.12, L, 2, 0.05), 0, g1 + 0.06, 0);
   // corner sensor towers (lidar, radar, cameras), each with a white cap
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      p.add(trim, new RoundedBoxGeometry(0.3, 0.34, 0.3, 2, 0.1), sx * (hw - 0.05), g1 + 0.24, sz * (L / 2 - 0.08));
+      p.add(trim, roundedBox(0.3, 0.34, 0.3, 2, 0.1), sx * (hw - 0.05), g1 + 0.24, sz * (L / 2 - 0.08));
       p.add(body, new THREE.CylinderGeometry(0.11, 0.13, 0.08, 12), sx * (hw - 0.05), g1 + 0.45, sz * (L / 2 - 0.08));
     }
   }
@@ -1240,11 +1240,11 @@ function buildBusBody(s: Spec, open: boolean, apart: boolean): Parts {
   p.raw(paint, smooth(extrudeSide(sh, s.W, 0.08, 2, 4)));
   // black rocker panel and bumpers
   for (const side of [-1, 1]) p.add(trim, new THREE.BoxGeometry(0.03, 0.1, s.wf - s.wb - 2 * (s.wr + 0.2)), side * (hw + 0.002), s.clear + 0.1, (s.wf + s.wb) / 2);
-  p.add(trim, new RoundedBoxGeometry(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, hl - 0.03);
-  p.add(trim, new RoundedBoxGeometry(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, -hl + 0.03);
+  p.add(trim, roundedBox(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, hl - 0.03);
+  p.add(trim, roundedBox(s.W + 0.02, 0.3, 0.2, 1, 0.08), 0, s.clear + 0.18, -hl + 0.03);
 
   // ---- header: the white band under the roof that carries the livery
-  p.add(paint, new RoundedBoxGeometry(s.W - 0.02, s.roof - top, s.L - 0.24, 2, 0.12), 0, (top + s.roof) / 2, 0);
+  p.add(paint, roundedBox(s.W - 0.02, s.roof - top, s.L - 0.24, 2, 0.12), 0, (top + s.roof) / 2, 0);
   for (const side of [-1, 1]) {
     const x = side * (hw - 0.01 + 0.006);
     p.raw(blue, waveBand(x, -5.5, 5.5, s.roof - 0.27, s.roof - 0.12, 0.05, 5));
@@ -1293,14 +1293,14 @@ function buildBusBody(s: Spec, open: boolean, apart: boolean): Parts {
   p.add(trim, new THREE.BoxGeometry(0.06, top - belt, 0.06), 0, (belt + top) / 2, hl - 0.2);
   p.add(paint, new THREE.BoxGeometry(2 * sx, top - belt, 0.16), 0, (belt + top) / 2, -hl + 0.04);
   // rear engine grille, high on the tail
-  p.add(trim, new RoundedBoxGeometry(1.7, 1.0, 0.05, 1, 0.03), -0.1, 1.95, -hl - 0.02);
+  p.add(trim, roundedBox(1.7, 1.0, 0.05, 1, 0.03), -0.1, 1.95, -hl - 0.02);
   for (let i = 0; i < 6; i++) p.add(bright, new THREE.BoxGeometry(1.56, 0.03, 0.04), -0.1, 1.55 + i * 0.16, -hl - 0.045);
-  p.add(trim, new RoundedBoxGeometry(1.5, 0.42, 0.05, 1, 0.03), -0.1, 0.9, -hl - 0.02);
+  p.add(trim, roundedBox(1.5, 0.42, 0.05, 1, 0.03), -0.1, 0.9, -hl - 0.02);
 
   // ---- roof: the radiator box over the engine, two fans
-  p.add(paint, new RoundedBoxGeometry(2.0, 0.34, 2.1, 1, 0.08), 0, s.roof + 0.15, -4.3);
+  p.add(paint, roundedBox(2.0, 0.34, 2.1, 1, 0.08), 0, s.roof + 0.15, -4.3);
   for (const fz of [-3.85, -4.75]) p.add(trim, new THREE.CylinderGeometry(0.4, 0.4, 0.06, 14), 0, s.roof + 0.35, fz);
-  p.add(paint, new RoundedBoxGeometry(0.9, 0.12, 0.7, 1, 0.04), 0, s.roof + 0.06, 1.2);
+  p.add(paint, roundedBox(0.9, 0.12, 0.7, 1, 0.04), 0, s.roof + 0.06, 1.2);
 
   // ---- front: lamps, a small lower grille, two tall arm mirrors
   for (const side of [-1, 1]) {
@@ -1308,7 +1308,7 @@ function buildBusBody(s: Spec, open: boolean, apart: boolean): Parts {
     p.raw(lamps, aquad(V(side * 1.17, 0.88, hl + 0.022), ...FRONT(0.07, 0.07), R.amber));
     p.add(trim, new THREE.BoxGeometry(0.5, 0.26, 0.03), side * 1.0, 0.88, hl + 0.005);
     p.add(trim, new THREE.BoxGeometry(0.03, 0.62, 0.05), side * (hw + 0.14), 2.3, hl - 0.25);
-    p.add(trim, new RoundedBoxGeometry(0.1, 0.46, 0.1, 1, 0.03), side * (hw + 0.2), 2.3, hl - 0.3);
+    p.add(trim, roundedBox(0.1, 0.46, 0.1, 1, 0.03), side * (hw + 0.2), 2.3, hl - 0.3);
     p.add(trim, new THREE.BoxGeometry(0.17, 0.03, 0.04), side * (hw + 0.07), 2.52, hl - 0.28);
   }
   p.add(trim, new THREE.BoxGeometry(0.9, 0.14, 0.03), 0, 0.5, hl + 0.01);
@@ -1363,7 +1363,7 @@ function buildBusBody(s: Spec, open: boolean, apart: boolean): Parts {
     const [dx, dy, dz] = s.seat ?? [0.74, 1.2, 4.85];
     p.add(seatMat, new THREE.BoxGeometry(0.5, 0.14, 0.5), dx, dy - 0.2, dz);
     p.add(seatMat, new THREE.BoxGeometry(0.5, 0.62, 0.1), dx, dy + 0.14, dz - 0.27);
-    p.add(floorMat, new RoundedBoxGeometry(1.5, 0.36, 0.4, 1, 0.05), dx - 0.2, 1.08, hl - 0.45);
+    p.add(floorMat, roundedBox(1.5, 0.36, 0.4, 1, 0.05), dx - 0.2, 1.08, hl - 0.45);
     p.add(trim, new THREE.CylinderGeometry(0.22, 0.22, 0.04, 14), dx, dy + 0.06, dz + 0.62, -0.95);
     p.add(trim, new THREE.BoxGeometry(0.05, 0.4, 0.05), dx, dy - 0.15, dz + 0.74, -0.4);
     p.add(trim, new THREE.BoxGeometry(0.03, 0.5, 1.0), dx - 0.46, 1.0, dz); // the driver's barrier (low, so the cat shows from the curb side)
@@ -1432,7 +1432,7 @@ function motoFront(s: Spec): Array<['bright' | 'trim', THREE.BufferGeometry]> {
   const top = V(0, 1.0, MOTO_HEAD_Z - 0.16);
   for (const x of [-0.09, 0.09]) out.push(['bright', tubeGeo(V(x, s.wr, s.wf), V(x, 1.0, top.z), 0.042)]);
   for (const x of [-0.09, 0.09]) out.push(['trim', tubeGeo(V(x, 0.42, s.wf - 0.1), V(x, 0.8, top.z + 0.1), 0.06)]); // the dark sliders
-  out.push(['trim', norm(new RoundedBoxGeometry(0.3, 0.06, 0.11, 1, 0.02).translate(0, 1.0, top.z))]);
+  out.push(['trim', norm(roundedBox(0.3, 0.06, 0.11, 1, 0.02).translate(0, 1.0, top.z))]);
   for (const x of [-1, 1]) {
     out.push(['bright', tubeGeo(V(x * 0.06, 1.02, top.z), V(x * 0.17, 1.14, top.z - 0.07), 0.03)]);
     out.push(['bright', tubeGeo(V(x * 0.17, 1.14, top.z - 0.07), V(x * 0.36, 1.1, top.z + 0.02), 0.028)]);
@@ -1487,12 +1487,12 @@ function motoRider(p: Parts, glass: THREE.Material): void {
   for (const x of [-1, 1]) {
     p.raw(jeans, tubeGeo(V(x * 0.13, 0.86, -0.3), V(x * 0.19, 0.8, 0.1), 0.16, 0.18));
     p.raw(jeans, tubeGeo(V(x * 0.19, 0.8, 0.1), V(x * 0.21, 0.36, 0.26), 0.13, 0.13));
-    p.add(boots, new RoundedBoxGeometry(0.11, 0.1, 0.27, 1, 0.03), x * 0.21, 0.3, 0.33);
+    p.add(boots, roundedBox(0.11, 0.1, 0.27, 1, 0.03), x * 0.21, 0.3, 0.33);
     p.raw(jacket, tubeGeo(V(x * 0.2, 1.38, -0.15), V(x * 0.36, 1.12, 0.34), 0.1, 0.1));
-    p.add(boots, new RoundedBoxGeometry(0.09, 0.09, 0.12, 1, 0.03), x * 0.38, 1.1, 0.4);
+    p.add(boots, roundedBox(0.09, 0.09, 0.12, 1, 0.03), x * 0.38, 1.1, 0.4);
   }
   p.raw(jacket, tubeGeo(V(0, 0.9, -0.34), V(0, 1.43, -0.12), 0.34, 0.2));
-  p.add(jacket, new RoundedBoxGeometry(0.4, 0.14, 0.2, 1, 0.05), 0, 1.4, -0.12, 0.3); // the shoulders
+  p.add(jacket, roundedBox(0.4, 0.14, 0.2, 1, 0.05), 0, 1.4, -0.12, 0.3); // the shoulders
   p.add(helmet, new THREE.SphereGeometry(0.14, 12, 9), 0, 1.57, -0.04, 0, 0, 0, 1, 1.05, 1.1);
   p.add(glass, new THREE.BoxGeometry(0.19, 0.07, 0.1), 0, 1.57, 0.07);
 }
@@ -1512,11 +1512,11 @@ function buildMotoBody(s: Spec, open: boolean, apart: boolean): Parts {
     for (const [part, g] of motoFront(s)) p.raw(part === 'bright' ? bright : trim, g);
   }
   // frame, engine, pipes
-  p.add(trim, new RoundedBoxGeometry(0.3, 0.38, 0.46, 1, 0.05), 0, 0.46, 0.06);
-  for (const [z, rx] of [[0.27, -0.5], [-0.17, 0.5]] as const) p.add(trim, new RoundedBoxGeometry(0.24, 0.27, 0.15, 1, 0.03), 0, 0.72, z, rx);
+  p.add(trim, roundedBox(0.3, 0.38, 0.46, 1, 0.05), 0, 0.46, 0.06);
+  for (const [z, rx] of [[0.27, -0.5], [-0.17, 0.5]] as const) p.add(trim, roundedBox(0.24, 0.27, 0.15, 1, 0.03), 0, 0.72, z, rx);
   p.add(bright, new THREE.CylinderGeometry(0.1, 0.1, 0.12, 12).rotateZ(Math.PI / 2), 0.2, 0.6, -0.06);
   p.raw(trim, tubeGeo(V(0, 0.96, MOTO_HEAD_Z - 0.2), V(0, 0.34, 0.3), 0.06));
-  p.add(trim, new RoundedBoxGeometry(0.18, 0.08, 0.95, 1, 0.03), 0, 0.28, 0.02);
+  p.add(trim, roundedBox(0.18, 0.08, 0.95, 1, 0.03), 0, 0.28, 0.02);
   for (const x of [-1, 1]) {
     p.raw(trim, tubeGeo(V(x * 0.11, 0.64, -0.05), V(x * 0.11, s.wr + 0.1, s.wb), 0.04));
     p.raw(trim, tubeGeo(V(x * 0.13, 0.38, -0.2), V(x * 0.13, s.wr, s.wb), 0.05, 0.08)); // the swing arm
@@ -1524,17 +1524,17 @@ function buildMotoBody(s: Spec, open: boolean, apart: boolean): Parts {
     p.raw(bright, pipeGeo(0.04, 1.0, x * 0.2, 0.3, -0.12, 'z'));
     p.raw(bright, pipeGeo(0.062, 0.62, x * 0.22, 0.34, -0.62, 'z', 10));
     p.add(trim, new THREE.BoxGeometry(0.11, 0.03, 0.05), x * 0.29, 0.3, 0.27); // the foot pegs
-    p.add(paint, new RoundedBoxGeometry(0.1, 0.22, 0.38, 1, 0.04), x * 0.18, 0.62, -0.4); // side covers
+    p.add(paint, roundedBox(0.1, 0.22, 0.38, 1, 0.04), x * 0.18, 0.62, -0.4); // side covers
   }
   // tank, seat, mudguard
   p.add(paint, new THREE.SphereGeometry(1, 14, 10), 0, 0.9, 0.2, 0, 0, 0, 0.17, 0.125, 0.31);
-  p.add(trim, new RoundedBoxGeometry(0.3, 0.09, 0.64, 1, 0.04), 0, 0.72, -0.4);
+  p.add(trim, roundedBox(0.3, 0.09, 0.64, 1, 0.04), 0, 0.72, -0.4);
   p.add(trim, new THREE.BoxGeometry(0.18, 0.18, 0.5), 0, 0.6, -0.4);
   p.add(paint, extrudeSide(arcShape(s.wb, s.wr, s.wr + 0.03, s.wr + 0.075, (20 * Math.PI) / 180, (165 * Math.PI) / 180), 0.2, 0.014, 1, 8));
   // sissy bar and a pad for a passenger
   p.add(bright, new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), -0.14, 1.02, -0.72);
   p.add(bright, new THREE.CylinderGeometry(0.014, 0.014, 0.5, 6), 0.14, 1.02, -0.72);
-  p.add(trim, new RoundedBoxGeometry(0.26, 0.12, 0.05, 1, 0.02), 0, 1.0, -0.74);
+  p.add(trim, roundedBox(0.26, 0.12, 0.05, 1, 0.02), 0, 1.0, -0.74);
   // lights: the headlamp in its bucket, the tail lamp and plate on the mudguard
   p.add(paint, new THREE.SphereGeometry(1, 12, 9), 0, 0.98, MOTO_HEAD_Z + 0.04, 0, 0, 0, 0.13, 0.13, 0.1);
   p.raw(lamps, aquad(V(0, 0.98, MOTO_HEAD_Z + 0.14), ...FRONT(0.075, 0.075), R.head));
@@ -1584,7 +1584,7 @@ function fitMotoWheels(group: THREE.Group, s: Spec): void {
 /** The Escalade's and the F-150's big front: a black block in a chrome frame, with bars across it. */
 function bigGrille(p: Parts, s: Spec, trim: THREE.Material, bright: THREE.Material): void {
   const fz = s.L / 2;
-  p.add(trim, new RoundedBoxGeometry(0.98, 0.5, 0.06, 1, 0.03), 0, s.nose - 0.33, fz + 0.01);
+  p.add(trim, roundedBox(0.98, 0.5, 0.06, 1, 0.03), 0, s.nose - 0.33, fz + 0.01);
   for (let i = 0; i < 5; i++) p.add(bright, new THREE.BoxGeometry(0.98, 0.025, 0.07), 0, s.nose - 0.56 + i * 0.115, fz + 0.016);
   for (const x of [-0.49, 0.49]) p.add(bright, new THREE.BoxGeometry(0.025, 0.5, 0.07), x, s.nose - 0.33, fz + 0.016);
 }
@@ -1606,7 +1606,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   const hw = s.W / 2;
   if (kind === 'taxi') {
     // Vegas cab: roof-top ad box and a checker stripe
-    p.add(trim, new RoundedBoxGeometry(0.98, 0.06, 0.34, 1, 0.025), 0, s.roof + 0.03, -0.32);
+    p.add(trim, roundedBox(0.98, 0.06, 0.34, 1, 0.025), 0, s.roof + 0.03, -0.32);
     p.add(trim, new THREE.BoxGeometry(1.0, 0.32, 0.26), 0, s.roof + 0.22, -0.32);
     for (const side of [-1, 1]) p.raw(lamps, aquad(V(0, s.roof + 0.22, -0.32 + side * 0.132), ...(side > 0 ? FRONT(0.48, 0.15) : BACK(0.48, 0.15)), R.taxi));
     for (const side of [-1, 1] as const) {
@@ -1623,7 +1623,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
     const bl = bz0 - bz1;
     const by0 = s.deck + 0.03;
     const bh = s.bed! - by0;
-    p.add(paint, new RoundedBoxGeometry(bw, bh, bl, 1, 0.1), 0, by0 + bh / 2, (bz0 + bz1) / 2);
+    p.add(paint, roundedBox(bw, bh, bl, 1, 0.1), 0, by0 + bh / 2, (bz0 + bz1) / 2);
     p.add(trim, new THREE.BoxGeometry(bw - 0.3, 0.1, bl - 0.2), 0, by0 - 0.02, (bz0 + bz1) / 2);
     for (const side of [-1, 1]) {
       const x = side * (bw / 2 + 0.018);
@@ -1634,7 +1634,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
       for (let i = 0; i < 3; i++) p.raw(lamps, aquad(V(x + side * 0.003, by0 + 0.12, bz1 + 0.5 + i * (bl - 1) / 2), ...SIDE(side, 0.1, 0.03), R.amber));
       p.add(trim, new THREE.BoxGeometry(0.03, 0.34, 0.3), side * (hw - 0.05), s.clear + 0.1, s.wb - 0.55); // mud flap
       p.add(trim, new THREE.BoxGeometry(0.03, 0.8, 0.05), side * (hw + 0.1), 1.95, fz - 0.35); // tall arm mirror
-      p.add(trim, new RoundedBoxGeometry(0.1, 0.42, 0.14, 1, 0.03), side * (hw + 0.16), 1.9, fz - 0.4);
+      p.add(trim, roundedBox(0.1, 0.42, 0.14, 1, 0.03), side * (hw + 0.16), 1.9, fz - 0.4);
     }
     // rear doors: a centre line, handles, a bright sill rail
     p.add(trim, new THREE.BoxGeometry(0.025, bh - 0.3, 0.03), 0, by0 + bh / 2, bz1 - 0.02);
@@ -1647,19 +1647,19 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
     // the bed: rails and a tailgate in body colour, a dark liner on the floor, the wheel wells; a big grille, running boards, tow hitch
     // (its bed is the street body's) a tow hitch, and the wheel boxes in the bed
     p.add(trim, new THREE.BoxGeometry(0.1, 0.1, 0.18), 0, s.clear + 0.06, -fz - 0.04);
-    for (const side of [-1, 1]) p.add(trim, new RoundedBoxGeometry(0.24, 0.16, 0.9, 1, 0.06), side * (hw - 0.27), s.body!.bed!.floor + 0.07, s.wb);
+    for (const side of [-1, 1]) p.add(trim, roundedBox(0.24, 0.16, 0.9, 1, 0.06), side * (hw - 0.27), s.body!.bed!.floor + 0.07, s.wb);
   } else if (kind === 'sport') {
     // a wing on two posts, quad exhausts
     for (const side of [-1, 1]) {
       p.add(trim, new THREE.BoxGeometry(0.03, 0.2, 0.14), side * 0.58, s.deck + 0.12, -fz + 0.28);
       for (const x of [0.42, 0.54]) p.add(bright, new THREE.CylinderGeometry(0.04, 0.04, 0.1, 12), side * x, s.clear + 0.09, -fz - 0.01, Math.PI / 2);
     }
-    p.add(paint, new RoundedBoxGeometry(1.62, 0.035, 0.28, 1, 0.015), 0, s.deck + 0.23, -fz + 0.24, -0.1);
+    p.add(paint, roundedBox(1.62, 0.035, 0.28, 1, 0.015), 0, s.deck + 0.23, -fz + 0.24, -0.1);
   } else if (kind === 'cop') {
     // push bar, light-bar base, spotlight, and METRO POLICE along the white doors (the second paint of the body)
     p.add(trim, new THREE.BoxGeometry(1.0, 0.07, 0.07), 0, s.clear + 0.42, fz + 0.2);
     for (const side of [-1, 1]) p.add(trim, new THREE.BoxGeometry(0.07, 0.45, 0.07), side * 0.38, s.clear + 0.22, fz + 0.2);
-    p.add(trim, new RoundedBoxGeometry(1.4, 0.08, 0.34, 1, 0.03), 0, s.roof + 0.04, -0.2);
+    p.add(trim, roundedBox(1.4, 0.08, 0.34, 1, 0.03), 0, s.roof + 0.04, -0.2);
     p.add(bright, new THREE.CylinderGeometry(0.06, 0.06, 0.12, 10), -(cabinHalf(s, s.belt + 0.1) + 0.06), s.belt + 0.14, s.ws0 - 0.18, 0, 0, Math.PI / 2);
     for (const side of [-1, 1] as const) {
       p.raw(decalMat(), decalPatch(s.body!, side, -0.98, 0.98, s.belt - 0.38, s.belt - 0.12, R.police));
@@ -1669,8 +1669,8 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
     const bz0 = -s.L / 2 + 0.02;
     const bz1 = s.rw0 - 0.02;
     const bl = bz1 - bz0;
-    p.add(paint, new RoundedBoxGeometry(s.W + 0.06, 1.62, bl, 2, 0.06), 0, 1.62, (bz0 + bz1) / 2);
-    p.add(trim, new RoundedBoxGeometry(s.W + 0.1, 0.06, bl + 0.04, 1, 0.025), 0, 0.82, (bz0 + bz1) / 2);
+    p.add(paint, roundedBox(s.W + 0.06, 1.62, bl, 2, 0.06), 0, 1.62, (bz0 + bz1) / 2);
+    p.add(trim, roundedBox(s.W + 0.1, 0.06, bl + 0.04, 1, 0.025), 0, 0.82, (bz0 + bz1) / 2);
     for (const side of [-1, 1]) {
       const x = side * (hw + 0.035);
       for (let i = 0; i < 2; i++) {
@@ -1683,7 +1683,7 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
       }
       p.raw(decalMat(), aquad(V(side * (hw + 0.045), 1.45, (bz0 + bz1) / 2), ...SIDE(side, bl / 2 - 0.25, 0.16), R.animal));
     }
-    p.add(trim, new RoundedBoxGeometry(1.4, 0.08, 0.34, 1, 0.03), 0, s.roof + 0.04, (s.ws1 + s.rw1) / 2);
+    p.add(trim, roundedBox(1.4, 0.08, 0.34, 1, 0.03), 0, s.roof + 0.04, (s.ws1 + s.rw1) / 2);
     p.raw(lamps, aquad(V(0, 2.25, bz0 - 0.03), ...BACK(0.5, 0.08), R.animal));
   }
   const merged = p.merged();
@@ -1860,7 +1860,7 @@ export function buildChaseVehicle(kind: 'van' | 'cop', open = false): { group: T
   const lightA = new THREE.MeshBasicMaterial({ color: 0xff2020 });
   const lightB = new THREE.MeshBasicMaterial({ color: 0x2050ff });
   const z = kind === 'cop' ? -0.2 : (s.ws1 + s.rw1) / 2;
-  const bar = new RoundedBoxGeometry(0.62, 0.13, 0.28, 1, 0.04);
+  const bar = roundedBox(0.62, 0.13, 0.28, 1, 0.04);
   for (const [m, x] of [[lightA, -0.34], [lightB, 0.34]] as const) {
     const mesh = new THREE.Mesh(bar, m);
     mesh.position.set(x, s.roof + 0.14, z);
@@ -2002,13 +2002,13 @@ function buildDeuceGeo(livery: { body: number; band: number; accent: number }): 
     p.add(bright, new THREE.BoxGeometry(0.035, 1.5, 0.025), x - 0.012, 1.25, (z0 + z1) / 2);
   }
   // corner posts (rounded) front and rear, both decks
-  const post = new RoundedBoxGeometry(0.2, upY1 - lowY0, 0.2, 1, 0.08);
+  const post = roundedBox(0.2, upY1 - lowY0, 0.2, 1, 0.08);
   for (const side of [-1, 1]) {
     p.add(band, post, side * (hw - 0.1), (lowY0 + upY1) / 2, F - 0.1);
     p.add(body, post, side * (hw - 0.1), (lowY0 + upY1) / 2, -F + 0.1);
   }
   // between-deck band (gold) with the black destination panel up front
-  p.add(body, new RoundedBoxGeometry(W, upY0 - lowY1, 2 * F, 1, 0.1), 0, (lowY1 + upY0) / 2, 0);
+  p.add(body, roundedBox(W, upY0 - lowY1, 2 * F, 1, 0.1), 0, (lowY1 + upY0) / 2, 0);
   p.add(band, new THREE.BoxGeometry(W - 0.3, upY0 - lowY1 - 0.04, 0.05), 0, (lowY1 + upY0) / 2, F + 0.005);
   p.raw(lamps, aquad(V(0, (lowY1 + upY0) / 2, F + 0.035), ...FRONT(1.02, 0.15), R.dest));
   p.raw(lamps, aquad(V(0, (lowY1 + upY0) / 2, -F - 0.012), ...BACK(0.98, 0.13), R.dest));
@@ -2017,31 +2017,31 @@ function buildDeuceGeo(livery: { body: number; band: number; accent: number }): 
     p.raw(decal, aquad(V(side * (hw + 0.006), (lowY1 + upY0) / 2 + 0.02, -0.6), ...SIDE(side, 0.95, 0.17), R.deuce));
   }
   // roof: rounded gold lid
-  p.add(body, new RoundedBoxGeometry(W, 0.42, 2 * F, 2, 0.18), 0, upY1 + 0.17, 0);
-  p.add(trim, new RoundedBoxGeometry(1.1, 0.12, 1.6, 1, 0.05), 0, upY1 + 0.42, -3.6);
+  p.add(body, roundedBox(W, 0.42, 2 * F, 2, 0.18), 0, upY1 + 0.17, 0);
+  p.add(trim, roundedBox(1.1, 0.12, 1.6, 1, 0.05), 0, upY1 + 0.42, -3.6);
 
   // ---- front: windscreens, LED sign, bumper, lamps, rabbit-ear mirrors
   p.raw(glass, planar([V(-hw + 0.18, lowY0 - 0.15, F + 0.02), V(hw - 0.18, lowY0 - 0.15, F + 0.02), V(hw - 0.18, lowY1 - 0.02, F + 0.02), V(-hw + 0.18, lowY1 - 0.02, F + 0.02)], V(0, 0, 1)));
   p.raw(glass, planar([V(-hw + 0.18, upY0 + 0.02, F + 0.02), V(hw - 0.18, upY0 + 0.02, F + 0.02), V(hw - 0.18, upY1 - 0.05, F + 0.02), V(-hw + 0.18, upY1 - 0.05, F + 0.02)], V(0, 0, 1)));
   p.add(band, new THREE.BoxGeometry(W - 0.3, 0.06, 0.06), 0, upY0, F);
-  p.add(trim, new RoundedBoxGeometry(W + 0.04, 0.26, 0.24, 1, 0.08), 0, 0.42, F + 0.02);
-  p.add(trim, new RoundedBoxGeometry(1.1, 0.22, 0.05, 1, 0.03), 0, 0.82, F + 0.02);
+  p.add(trim, roundedBox(W + 0.04, 0.26, 0.24, 1, 0.08), 0, 0.42, F + 0.02);
+  p.add(trim, roundedBox(1.1, 0.22, 0.05, 1, 0.03), 0, 0.82, F + 0.02);
   p.raw(lamps, aquad(V(0, 0.62, F + 0.05), ...FRONT(0.17, 0.085), R.plate));
   for (const side of [-1, 1]) {
-    p.add(trim, new RoundedBoxGeometry(0.5, 0.22, 0.05, 1, 0.04), side * 0.88, 0.78, F + 0.015);
+    p.add(trim, roundedBox(0.5, 0.22, 0.05, 1, 0.04), side * 0.88, 0.78, F + 0.015);
     p.raw(lamps, aquad(V(side * 0.95, 0.78, F + 0.045), ...FRONT(0.11, 0.075), R.head));
     p.raw(lamps, aquad(V(side * 0.74, 0.78, F + 0.045), ...FRONT(0.08, 0.06), R.head));
     p.raw(lamps, aquad(V(side * 1.15, 0.6, F + 0.045), ...FRONT(0.06, 0.04), R.amber));
     // mirror arm sweeps forward from the roofline, head hangs by the windscreen
     p.add(trim, new THREE.CylinderGeometry(0.025, 0.025, 0.55, 6), side * (hw - 0.05), 2.32, F + 0.22, Math.PI / 2 - 0.35);
-    p.add(trim, new RoundedBoxGeometry(0.1, 0.36, 0.16, 1, 0.04), side * (hw - 0.02), 2.05, F + 0.47);
+    p.add(trim, roundedBox(0.1, 0.36, 0.16, 1, 0.04), side * (hw - 0.02), 2.05, F + 0.47);
     p.add(trim, new THREE.CylinderGeometry(0.02, 0.02, 0.24, 6), side * (hw - 0.02), 2.3, F + 0.47);
   }
 
   // ---- rear: engine louvres, tail lamps, rear window, plate, logo
-  p.add(trim, new RoundedBoxGeometry(1.5, 0.55, 0.05, 1, 0.03), 0, 0.85, -F - 0.01);
+  p.add(trim, roundedBox(1.5, 0.55, 0.05, 1, 0.03), 0, 0.85, -F - 0.01);
   for (let i = 0; i < 6; i++) p.add(band, new THREE.BoxGeometry(1.4, 0.03, 0.04), 0, 0.64 + i * 0.08, -F - 0.03);
-  p.add(trim, new RoundedBoxGeometry(W + 0.04, 0.24, 0.22, 1, 0.08), 0, 0.42, -F - 0.02);
+  p.add(trim, roundedBox(W + 0.04, 0.24, 0.22, 1, 0.08), 0, 0.42, -F - 0.02);
   p.add(body, new THREE.BoxGeometry(W - 0.3, lowY1 - lowY0, 0.05), 0, (lowY0 + lowY1) / 2, -F + 0.01);
   p.raw(decal, aquad(V(0, (lowY0 + lowY1) / 2 + 0.05, -F - 0.02), ...BACK(0.72, 0.18), R.rtc));
   p.raw(lamps, aquad(V(0, 0.4, -F - 0.135), ...BACK(0.17, 0.085), R.plate));
@@ -2072,7 +2072,7 @@ function buildDeuceGeo(livery: { body: number; band: number; accent: number }): 
   // the driver's seat, dash and wheel (front left of the lower deck): Lou sits here when he takes the wheel (deuceDrive.ts seatAt 0.75, 1.5, 5.0)
   p.add(seatMat, new THREE.BoxGeometry(0.5, 0.2, 0.5), 0.75, 1.4, 5.0);
   p.add(seatMat, new THREE.BoxGeometry(0.5, 0.62, 0.1), 0.75, 1.76, 4.72);
-  p.add(floorMat, new RoundedBoxGeometry(1.3, 0.32, 0.4, 1, 0.05), 0.55, 1.46, 5.98);
+  p.add(floorMat, roundedBox(1.3, 0.32, 0.4, 1, 0.05), 0.55, 1.46, 5.98);
   p.add(trim, new THREE.CylinderGeometry(0.2, 0.2, 0.04, 14), 0.75, 1.72, 5.55, -1.0);
   p.add(trim, new THREE.BoxGeometry(0.05, 0.4, 0.05), 0.75, 1.56, 5.72, -0.45);
   return { lists: p.merged(), axle: axleGeo() };
