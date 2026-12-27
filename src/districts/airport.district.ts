@@ -137,7 +137,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   }
 
   const cover = areas.filter((a) => {
-    if (!isCover(a)) return false;
+    // (a claimed place lays its own ground: the private terminals stand where the map still has a building site)
+    if (!isCover(a) || HERO_IDS.has(a.id)) return false;
     const [x, z] = centroid(a.polys[0].o);
     return inTown(x, z) && !ownedByOthers(x, z);
   });

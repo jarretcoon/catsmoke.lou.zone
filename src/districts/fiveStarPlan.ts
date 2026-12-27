@@ -1,7 +1,7 @@
 // 5 Star Helicopter Tours on Haven Street: the hangar whose front looks east over the helicopters' pads. Its outline is the map's (way/172577666); what the front has, bay
 // by bay, is after photographs. World metres. How it looks: heroFiveStar.district.ts.
 export type P = readonly [number, number];
-export const FIVE_STAR = { id: 'hero-five-star', zone: '5 Star Helicopter Tours', origin: { x: 531, z: 2982 }, site: { x0: 505, x1: 562, z0: 2944, z1: 3010 } } as const;
+export const FIVE_STAR = { id: 'hero-five-star', zone: '5 Star Helicopter Tours', origin: { x: 531, z: 2982 }, site: { x0: 505, x1: 602, z0: 2940, z1: 3014 } } as const;
 export const FIVE_STAR_ID = 'way/172577666';
 /** From the front's left end as one sees it from the pads, on round the house. */
 export const RING: readonly P[] = [[533.5, 3003.7], [549.8, 2970.3], [527.9, 2959.6], [511.5, 2993.1]];

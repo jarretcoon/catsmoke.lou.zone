@@ -496,8 +496,8 @@ function* lobby(b: DistrictBuilder): Generator<string> {
     k.plain.post(...W.g(x, z), 0.05, 0.58, 0.8, 0x4d7a3c, 6, 0.17);
     solid(b, W, x - 0.45, x + 0.45, z - 0.45, z + 0.45, 0, 0.45, false);
   }
-  b.light(0xffe2b8, 38, 24, ...W.p(182, 6, 3462), 0.35);
-  b.light(0xffe2b8, 38, 24, ...W.p(192, 6, 3462), 0.35);
+  b.light(0xffe2b8, 22, 24, ...W.p(182, 6, 3462), 0.35);
+  b.light(0xffe2b8, 22, 24, ...W.p(192, 6, 3462), 0.35);
   b.shopSpots.push({ kind: 'store', position: b.toWorld(D.x - O.x, 0, D.z - D.r - 0.9 - O.z), radius: 2.2, label: 'NetJets front desk', hint: 'an owner? he owns a hat', catalog: 'west-netjets-desk' });
   const who = S.KEEPER;
   b.crowd.tourists.push({ pts: [[who[0], who[1]], [who[0] - 0.05, who[1]]], prop: 'none', y: FLOOR_Y });

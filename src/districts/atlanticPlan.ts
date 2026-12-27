@@ -36,7 +36,7 @@ export const ROWS: readonly (readonly [number, number, number, 1 | -1])[] = [[10
 export const PALMS: readonly (readonly [number, number, number])[] = [
   [1042, 1580.5, 10], [1050.5, 1579.4, 11], [1059, 1581, 10.4], [1068, 1579.6, 11.4], [1077, 1581, 10.2], [1085.6, 1579.8, 11], [1111, 1580.6, 10.6], [1121, 1582, 11.2], [1131, 1580.4, 10.3], [1141, 1582, 11],
 ];
-export const LAMPS: readonly P[] = [[1058, 1585], [1081.6, 1590.4], [1056, 1609.6]];
+export const LAMPS: readonly P[] = [[1081.6, 1590.4], [1056, 1609.6]];
 export const PEOPLE: readonly { readonly pts: readonly P[]; readonly prop: 'none' | 'bag' }[] = [
   { pts: [[1112, 1602.4], [1119, 1602.6]], prop: 'bag' }, { pts: [[1125.4, 1639.4], [1132, 1645]], prop: 'none' }, { pts: [[1084.6, 1587.6], [1093, 1594]], prop: 'bag' },
 ];

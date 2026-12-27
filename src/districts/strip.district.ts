@@ -154,7 +154,8 @@ function data(): Promise<Data> {
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => (planted.has(`${x},${z}`) ? false : (planted.add(`${x},${z}`), true))),
     }));
-    const all = [...byId.values()].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+    // (the pool of a hotel that is gone is gone too)
+    const all = [...byId.values()].filter((a) => a.k !== 'water' || !REAL_MAP || !HERO_IDS.has(a.id)).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
     // the landmarks load with the real map; without it the generic buildings stand in, so nothing is left as a hole
     const buildings = all.filter((a) => a.k === 'building');
     const outlines = buildings.flatMap((a) => a.polys.map((p) => p.o));
@@ -217,7 +218,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const parts: Parts = new Map();
   const cover: { a: Area; size: number }[] = [];
   for (const a of d.all) {
-    if (a.k === 'building' || a.k === 'part' || !groundLook(a)) continue;
+    if (a.k === 'building' || a.k === 'part' || !groundLook(a) || (REAL_MAP && HERO_IDS.has(a.id))) continue;
     const [cx, cz] = centroid(a.polys[0].o);
     // S1 lays the grass and sand of its own box, resorts included
     if (inTile(cx, cz) && (SOLID_KINDS.has(a.k) || !inS1Box(cx, cz))) cover.push({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) });
