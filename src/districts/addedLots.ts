@@ -23,6 +23,9 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('metro-yard', [-164, 3341], [-122, 3341], [-122, 3372], [-131, 3372], [-131, 3392.5], [-164, 3392.5]),
   lot('hall-front', ...box(28, 3476, 64, 3578)),
   lot('hall-back', ...box(136, 3478, 160, 3586)),
+  // Virgin Hotels Las Vegas: the two lots between its drive, Harmon Avenue and Paradise Road
+  lot('virgin-front', ...box(1674, 723, 1822, 749)),
+  lot('virgin-side', ...box(1772, 668, 1822, 712)),
   // north of Sahara Avenue
   lot('north-1', [1396, -3437], [1441, -3437], [1455, -3402], [1398, -3398]),
   lot('north-2', [1410, -3380], [1437, -3376], [1422, -3346], [1410, -3344]),

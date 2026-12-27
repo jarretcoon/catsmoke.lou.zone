@@ -264,4 +264,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/130585560', 'way/206147648',
   // the Metro station south of Mandalay Bay (metroStationPlan)
   'way/364846560',
+  // Virgin Hotels Las Vegas: the casino's house, its curved tower, the two glass slabs, the gold canopy, the roof beside the drive, the terrace house and
+  // the gate house in the gardens (heroVirginPlan)
+  'way/133757429', 'way/133757428', 'way/133758151', 'way/1582229506', 'way/133757524', 'way/1421206066', 'way/133758066', 'way/1509415874',
 ]);
