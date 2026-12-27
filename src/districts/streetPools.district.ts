@@ -18,6 +18,8 @@ interface Pool {
   name: string;
   beds: At[];
   bar?: At;
+  /** x, z of the palms round its deck (poolPalms.district.ts). */
+  palms?: (readonly [number, number])[];
 }
 
 /** Whose pool it is, where the map gives the water no name: the resort whose pools lie nearest. */

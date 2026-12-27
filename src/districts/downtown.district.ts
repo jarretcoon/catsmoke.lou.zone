@@ -21,6 +21,7 @@ import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { garageTops } from './garageTops.ts';
+import { layCourts } from './courts.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -141,6 +142,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const laid = yield* stripGroundSteps(parts, b.res, d.mine.filter((a) => !EVENTS_CENTER.includes(a.id)), inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
+  layCourts(b, cover.map((c) => c.a), origin, GROUND_Y);
   desertLeaves(b, laid.plants);
   yield 'ground cover';
 

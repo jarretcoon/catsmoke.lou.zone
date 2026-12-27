@@ -325,8 +325,10 @@ export interface GroundCover {
   plants: DesertPlant[];
 }
 
+/** Sports played on a hard floor: every other pitch is grass. */
+const HARD_COURTS = new Set(['tennis', 'pickleball', 'basketball', 'four_square', 'chess', 'volleyball', 'boules', 'equestrian']);
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
-const isLawn = (a: Area): boolean => a.k === 'grass' && a.tags.amenity !== 'festival_grounds';
+const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null) || (a.k === 'pitch' && !HARD_COURTS.has(a.tags.sport ?? ''));
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
 export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 
@@ -365,6 +367,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     } else if (a.k === 'water') {
       const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
       if (deck) for (const poly of a.polys) {
+        // round a good-sized pool a strip of lawn, where its palms stand (poolPalms.district.ts)
+        if (polyArea(poly) > 40 && deck > 5) addBorder(flat, 'lawn', local(poly.o, origin), deck + 3.4, y, 0xffffff);
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
@@ -395,14 +399,23 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const slabs = lampLit(cover(res, apronTexture(res)));
-  const grass = flat.has('grass') ? lampLit(cover(res, picture(res, GRASS))) : null;
+  const grass = flat.has('grass') || flat.has('lawn') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
+    grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
   return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
+}
+
+/** Open desert under everything a tile lays (the land beside the freeways): pieces as an outline and its holes, world metres. */
+export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring, ...Ring[]])[], origin: [number, number], y: number): Generator<string, THREE.Mesh | null, void> {
+  yield* paintGroundPictures([GRAVEL_STONES]);
+  const flat: Parts = new Map();
+  for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(0xb09a78), () => [0, 0]);
+  return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
 }
 
 /** The same in one go. */

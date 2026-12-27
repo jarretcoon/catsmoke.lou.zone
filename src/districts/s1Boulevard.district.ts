@@ -25,12 +25,17 @@ import { withAddedLots } from './addedLots.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
+import { openJunctions } from './openJunctions.ts';
+import { streetLines } from '../world/roadgen/build.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
-import { medianLawns, medianPalms, onRoadSurface, withoutPolesIn } from './s1Median.ts';
+import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
+import { layTurf } from './medianTurf.ts';
+import { GAUGE_M } from '../world/roadgen/consts.ts';
+import { medianShrubs, plantBeds } from './stripStreet.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
@@ -148,8 +153,11 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'road network';
   const plan = planOf(index, data.roads);
   yield 'road plan';
-  const generated = yield* clipSteps(plan);
+  const border = (x: number, z: number): boolean => Math.abs(x) > w / 2 - 26 || Math.abs(z) > d / 2 - 26;
+  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25));
   yield 'road clip';
+  const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
+  yield 'streets';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
   // no lamp post or signal mast standing in a driving lane, or anywhere on the pavement (district-local; a post's middle 0.3 m off it)
@@ -168,7 +176,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'roads';
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
-  for (const m of roadMeshes(roads, kit, b.res)) {
+  const drawn = yield* openJunctions(roads, lines, [], cx0, cz0);
+  for (const m of roadMeshes(drawn, kit, b.res)) {
     m.userData.road = true; // laneOpenings.ts leaves the road itself alone
     b.add(m);
   }
@@ -227,7 +236,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const hasSign = WELCOME_SIGN_AT.z >= z0 && WELCOME_SIGN_AT.z < z1;
   const sx = WELCOME_SIGN_AT.x - cx;
   const sz = WELCOME_SIGN_AT.z - cz;
-  const palms = medianPalms(roads, 16, 3.5, hasSign ? [signParkKeepOut(sx, sz)] : [], (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75));
+  const onTracks = nearTracks(roads, { x: cx, z: cz });
+  const signPark: Rect[] = hasSign ? [signParkKeepOut(sx, sz)] : [];
+  const palms = medianPalms(roads, 16, 3.5, signPark, (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75) && !onTracks(x, z, 1));
   yield 'palms placed';
   if (palms.length) {
     const mg = new Merger();
@@ -237,19 +248,42 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
       else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
-    // low turf mounds between the palms of a row, on the crushed rock
-    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
-    // no wedge of turf out over the asphalt
-    for (const l of medianLawns(palms).filter((l) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => !paved(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, 1.3)))) {
-      const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.45, 0.95 + (l.seed % 5) * 0.08); // a gentle berm 0.35 m above the crushed rock (0.13 m read as a flat sliver in the look check)
-      g.rotateY(-Math.atan2(l.tz, l.tx));
-      g.translate(l.x, MEDIAN_TOP - 0.1, l.z);
-      mg.add(g, turf, false);
-    }
+    // strips of turf between the palms of a row, on the crushed rock
+    layTurf(b, mg, medianLawns(palms), MEDIAN_TOP, (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach));
     adopt(b, mg.flush(b));
   }
   yield 'palms';
+
+  // the railroad goes on over the median between the two carriageways, in concrete planks as in the picture of the crossing
+  const inMedian = roadGrid(roads, (m) => m === 'median');
+  const tracks = roads.entities.filter((e) => e.kind === 'rail' && !e.deck);
+  if (tracks.length) {
+    const mg = new Merger();
+    const plank = b.res.material(new THREE.MeshStandardMaterial({ color: 0x8f8b84, roughness: 0.95 }));
+    const steel = b.res.material(new THREE.MeshStandardMaterial({ color: 0xc9c9cd, roughness: 0.5, metalness: 0.8 }));
+    const STEP = 0.8;
+    for (const e of tracks) {
+      const line = e.centre as Array<[number, number, number]>;
+      for (let i = 1; i < line.length; i++) {
+        const [ax, az] = [line[i - 1][0] - cx, line[i - 1][2] - cz];
+        const [dx, dz] = [line[i][0] - cx - ax, line[i][2] - cz - az];
+        const len = Math.hypot(dx, dz);
+        const yaw = -Math.atan2(dz, dx);
+        for (let s = STEP / 2; s < len; s += STEP) {
+          const [x, z] = [ax + (dx * s) / len, az + (dz * s) / len];
+          if (!inMedian(x, z)) continue;
+          mg.box(plank, x, MEDIAN_TOP - 0.02, z, STEP, 0.1, 2.9, yaw);
+          for (const o of [-GAUGE_M / 2, GAUGE_M / 2]) mg.box(steel, x - (dz / len) * o, MEDIAN_TOP + 0.01, z + (dx / len) * o, STEP, 0.1, 0.08, yaw);
+        }
+      }
+    }
+    adopt(b, mg.flush(b));
+  }
+  yield 'railroad';
+
+  // and between them shrubs, agaves and bunch grass, as on the rest of the Boulevard; the Welcome sign's bed has its own
+  plantBeds(b, medianShrubs(roads, signPark, 3.2).filter((s) => !paved(s.x, s.z, s.r + 0.15) && !onTracks(s.x, s.z, s.r) && !underRail(s.x + cx, s.z + cz, 2, s.r)));
+  yield 'median planting';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
   const trees = treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45));

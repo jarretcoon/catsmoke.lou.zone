@@ -41,6 +41,14 @@ test('F2 walls face out of the solid: stored normal, winding and the outside of 
   const p = { pos: [], nrm: [], uv: [], col: [], idx: [] };
   const ring = sq(0, 0, 10); // positive signed area
   addWalls(p, ring, 0, 5, [1, 1, 1], [12, 8], 0);
+  // a wall of a kind with bays shows whole ones, however long it is; one too short for a window shows none
+  for (const [long, windows] of [[13, 3], [14.5, 4], [4.4, 1], [2, 0]]) {
+    const q = { pos: [], nrm: [], uv: [], col: [], idx: [] };
+    addWalls(q, [[0, 0], [long, 0], [long, 30], [0, 30]], 0, 5, [1, 1, 1], [24, 8], 8, { bay: 4, plain: [0.1, 0.3] });
+    const bays = ((q.uv[2] - q.uv[0]) * 24) / 4;
+    if (windows) assert.ok(Math.abs(bays - windows) < 1e-9 && Math.abs(((q.uv[0] * 24) / 4) % 1) < 1e-9, `${long} m: ${bays}`);
+    else assert.ok(bays < 0.1);
+  }
   assert.equal(p.idx.length, 24);
   for (let i = 0; i < p.idx.length; i += 3) {
     const v = [0, 1, 2].map((k) => p.pos.slice(p.idx[i + k] * 3, p.idx[i + k] * 3 + 3));

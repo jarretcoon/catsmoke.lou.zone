@@ -296,8 +296,11 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
     way(2, [[60, -80], [60, 0], [60, 80]], { name: 'Crossing Rd', lanes: '2' }, 'residential', 'road', [570, 555, 571]),
   ], { nodes });
   const track = lc.entities.find((e) => e.id === 'way/1');
-  assert.equal(track.centre.length, 3, 'the track is one polyline through the crossing');
-  assert.ok(track.centre.every((p) => Math.abs(p[1]) < 1e-9) && track.centre[1][0] === 60);
+  assert.equal(track.centre[0][0], 0);
+  assert.equal(track.centre.at(-1)[0], 120, 'the track is one polyline through the crossing');
+  assert.ok(Math.abs(track.centre[0][1]) < 1e-9 && Math.abs(track.centre.at(-1)[1]) < 1e-9, 'on its ballast away from the road');
+  const inRoad = track.centre.filter((p) => Math.abs(p[0] - 60) < 6);
+  assert.ok(inRoad.length && inRoad.every((p) => Math.abs(p[1] + C.CROSSING_SINK_M) < 1e-9), 'in the road the rail heads are flush with it');
   const have = new Set(lc.entities.map((e) => e.id));
   for (const id of ['node/555', 'node/555/gate#0', 'node/555/gate#1', 'node/555/signal#0', 'node/555/signal#1']) assert.ok(have.has(id), `${id} missing`);
   for (const id of ['node/555/gate#0', 'node/555/gate#1']) {
@@ -306,6 +309,28 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
   }
   assert.equal(lc.entities.find((e) => e.id === 'node/555').role, 'decor');
   assert.ok(!lc.colliders.some((c) => c.entity === 'node/555'), 'the crossing zone itself blocks nothing');
+  // Its masts stand beside the road and clear of the track, also where the two meet at a slant.
+  const slant = synth([
+    way(1, [[-200, -100], [0, 0], [200, 100]], { name: 'Test Line' }, 'rail', 'rail', [554, 555, 556]),
+    way(2, [[0, 80], [0, 0], [0, -80]], { name: 'Crossing Blvd', lanes: '4', oneway: 'yes' }, 'primary', 'road', [570, 555, 571]),
+  ], { nodes: [{ id: 555, x: 0, z: 0, tags: { railway: 'level_crossing' } }] });
+  for (const id of ['node/555/gate#0', 'node/555/gate#1']) {
+    const [x, , z] = slant.entities.find((e) => e.id === id).at;
+    assert.ok(Math.abs(x) > 4 * C.LANE_M / 2, `${id} is off the lanes: ${x}`);
+    assert.ok(z > 0, `${id} is where the drivers of a one-way road see it before the track`);
+    assert.ok(Math.abs(x * 100 - z * 200) / Math.hypot(200, 100) > 4, `${id} is clear of the track`);
+  }
+  // A rail bridge a quarter of a mile off does not hold the track up over the road.
+  const down = synth([
+    way(1, [[-700, 0], [-400, 0]], { bridge: 'yes', layer: '1' }, 'rail', 'rail', [550, 551]),
+    way(3, [[-400, 0], [0, 0], [300, 0]], { name: 'Test Line' }, 'rail', 'rail', [551, 555, 556]),
+    way(2, [[0, -80], [0, 0], [0, 80]], { name: 'Crossing Rd', lanes: '2' }, 'residential', 'road', [570, 555, 571]),
+    way(4, [[-550, -80], [-550, 80]], {}, 'motorway', 'road', [580, 581]),
+  ], { nodes: [{ id: 555, x: 0, z: 0, tags: { railway: 'level_crossing' } }] });
+  const run = down.entities.find((e) => e.id === 'way/3').centre;
+  assert.ok(Math.abs(run[0][1] - C.DECK_PER_LAYER_M) < 1e-6, 'it leaves the bridge at the deck');
+  assert.ok(run.filter((p) => p[0] > -6).every((p) => p[1] <= 1e-9), 'and is down at the road and after it');
+  for (let i = 1; i < run.length; i++) if (run[i][0] < -50) assert.ok(Math.abs(run[i][1] - run[i - 1][1]) <= 0.0201 * (run[i][0] - run[i - 1][0]), 'no steeper than it has to be');
   // A fixture crossing has the same pieces.
   const fx = fixtureDistrict();
   const crossingsInFixture = fx.entities.filter((e) => e.kind === 'level-crossing');

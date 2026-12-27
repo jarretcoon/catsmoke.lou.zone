@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { STREET_SHOPS } from '../../src/world/realShops.ts';
 import { BY_HAND, CELL, FRONT_REACH_M, bays, doorSpot, frontPart, nearestBoulevard, placeShops, streetWalls } from '../../src/world/streetFront.ts';
+import { OTHER_WINDOW, POSTERS, cellBox, frontHeight } from '../../src/world/frontPictures.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** A 40 m square box beside the Boulevard at z 2000, its west wall `gap` metres east of the centre line. */
@@ -40,6 +41,24 @@ test('F3 a wall with no known shop names nobody and shows no way in', () => {
   assert.ok(row.every((b) => b.sign === -1 && b.cell > CELL.doors), 'no board, no lit shop window, no glass door');
   assert.deepEqual(bays(wall), row, 'the same every time');
   assert.ok(bays({ ...wall, plain: true }).every((b) => b.sign === -1 && b.cell > CELL.doors), 'nor has a garage');
+  // every bay of many walls is a picture that is there and shows no shop's window
+  const windows = new Set([CELL.display, CELL.cafe, CELL.gifts, CELL.fashion].map((c) => c + OTHER_WINDOW));
+  for (let i = 0; i < 300; i++) for (const b of bays({ ...wall, id: `way/${i}`, plain: i % 5 === 0 })) assert.ok(Number.isInteger(b.cell) && b.cell > CELL.doors && b.cell < 22 && !windows.has(b.cell), `${i}: ${b.cell}`);
+});
+
+test('F3c two posters or two windows side by side are never the same picture', () => {
+  const [wall] = streetWalls([box(30)], []).filter((w) => w.nx < -0.5);
+  const shop = { id: 'way/1', name: 'A', look: 'gifts', colors: ['#000000', '#ffffff'], catalog: 'a', hint: 'a' };
+  let seen = 0;
+  for (let i = 0; i < 300; i++) {
+    const w = { ...wall, id: `way/${i}` };
+    for (const row of [bays(w), bays(w, [{ wall: w, shop: 0, t: 0.5 }], [], [shop])]) for (let k = 1; k < row.length; k++) if (POSTERS.includes(row[k].cell) || row[k].cell % OTHER_WINDOW === CELL.gifts) {
+      seen++;
+      assert.notEqual(row[k].cell, row[k - 1].cell);
+    }
+  }
+  assert.ok(seen > 200);
+  assert.ok(streetWalls([box(30)], []).length && cellBox(21)[1] + cellBox(21)[3] <= frontHeight(0), 'the last picture is on the sheet');
 });
 
 test('F3b a shop gets one glass door on its best wall, where F opens it; a name without a menu gets none', () => {

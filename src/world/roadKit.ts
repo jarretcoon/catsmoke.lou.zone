@@ -28,23 +28,28 @@ const YELLOW = '#e2b523';
 
 interface RoadKey {
   prim: string;
-  kind: 'one' | 'two' | 'two-turn';
+  /** `plain`: no lines at all, the inside of a junction (openJunctions.ts). */
+  kind: 'one' | 'two' | 'two-turn' | 'plain';
   lanes: number;
+  concrete?: boolean;
 }
 
-/** `road/P9/one/3` to its parts. */
+/** `road/P9/one/3` to its parts; `road/P1/one/4/concrete` is a road of concrete slabs. */
 export function parseRoadKey(name: string): RoadKey | null {
-  const m = /^road\/(P\d+)\/(one|two|two-turn)\/(\d+)$/.exec(name);
-  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
+  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)(\/concrete)?$/.exec(name);
+  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])), ...(m[4] ? { concrete: true } : {}) } : null;
 }
+
+/** The freeways and their ramps, on the ground and in the air. */
+const FREEWAY = new Set(['P1', 'P2', 'P4', 'P5', 'P6', 'P7', 'P8']);
 
 /** The paint of one road section: which lines, where. Pure, so a test can read it without a canvas. */
 export function linesOf(k: RoadKey): Line[] {
   const out: Line[] = [];
   const a = (k.lanes * C.LANE_M) / 2;
-  const freeway = k.prim === 'P1' || k.prim === 'P2' || k.prim === 'P4' || k.prim === 'P5' || k.prim === 'P6' || k.prim === 'P7' || k.prim === 'P8';
+  const freeway = FREEWAY.has(k.prim);
   const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
-  if (!marked || k.prim === 'P13' || k.prim === 'P14') return out;
+  if (k.kind === 'plain' || !marked || k.prim === 'P13' || k.prim === 'P14') return out;
   if (k.kind === 'one') {
     for (let i = 1; i < k.lanes; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });
     if (freeway) {
@@ -89,6 +94,7 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   pole: { color: 0xa4a8ab, rough: 0.55, metal: 0.12 },
   signal: { color: 0x26272a, rough: 0.7 },
   gate: { color: 0xf0f0f0, rough: 0.7 },
+  'gate-red': { color: 0xb3171b, rough: 0.6 }, // the stripes and lamps of a railroad crossing
   steel: { color: 0x7d8791, rough: 0.55, metal: 0.6 },
   sign: { color: 0x0f7a49, rough: 0.6 },
   wall: { color: 0x968c82, rough: 0.95 },
@@ -332,7 +338,7 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
   for (const name of [...byMaterial.keys()].sort()) {
     const k = parseRoadKey(name);
     if (!k) continue;
-    const layer = layerFor(k.lanes, linesOf(k));
+    const layer = layerFor(k.lanes, linesOf(k), k.concrete);
     for (const p of byMaterial.get(name) as MeshPart[]) {
       roads.push(p);
       for (let i = 0; i < p.positions.length; i += 3) looks.push(layer, k.lanes, 0, 0);

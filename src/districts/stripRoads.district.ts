@@ -37,6 +37,7 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipSteps, curbSpots, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
+import { layTurf } from './medianTurf.ts';
 import { movePosts, nearestSpot } from './verge.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import type { Lanes } from './laneClear.ts';
@@ -50,14 +51,14 @@ import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
+import { openJunctions } from './openJunctions.ts';
+import { streetLines } from '../world/roadgen/build.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 import { netOf } from '../world/roadgen/build.ts';
 
 /** A post's middle stays this far from the pavement (half its width and a curb's), and a palm's this far (it needs soil). */
 const POST_ROOM = 0.3;
 const PALM_ROOM = 0.75;
-/** A lawn mound's half width. */
-const LAWN_HALF = 1.3;
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -102,6 +103,9 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
 
 /** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
 const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
+
+/** How near the border the tile next door's roads are asked for: its widest median and walk reach over by less. */
+const BORDER_M = 26;
 
 /** (airportRoads.district.ts lays the airport's tiles with it too) */
 export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
@@ -158,8 +162,18 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'roads';
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
-  const drawn = yield* clipSteps(roads);
+  // the roads next door that come up to the border, from the shared map of the pavement (a hand inside its straight edges, so nothing is cut that need not be)
+  const nextDoor = (x: number, z: number): boolean => (x + cx < tile.x0 + BORDER_M || x + cx > tile.x1 - BORDER_M || z + cz < tile.z0 + BORDER_M || z + cz > tile.z1 - BORDER_M) && shared.paved(x + cx, z + cz, -0.25);
+  // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
+  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
+  yield 'junction paint';
+  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  yield 'side crossings';
+  const cut = yield* clipSteps(roads, nextDoor);
   yield 'road clip';
+  const streets = streetLines([{ id: 'south', chunks: near }], [tile.x0 - BORDER_M, tile.z0 - BORDER_M, tile.x1 + BORDER_M, tile.z1 + BORDER_M]);
+  yield 'streets';
+  const drawn = yield* openJunctions(cut, streets, [...marked, ...mouths], cx, cz);
   // stripStreet draws the lamps
   for (const m of roadMeshes({ ...drawn, parts: drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
   yield 'meshes';
@@ -199,24 +213,11 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
       else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
-    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
-    // no wedge of turf out over the asphalt
-    for (const l of medianLawns(palms).filter((l) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => !paved(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, LAWN_HALF)))) {
-      const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.2, 0.95 + (l.seed % 5) * 0.08);
-      g.rotateY(-Math.atan2(l.tz, l.tx));
-      g.translate(l.x, 0.1, l.z);
-      mg.add(g, turf, false);
-    }
+    layTurf(b, mg, medianLawns(palms), 0.2, (x, z, reach) => !paved(x, z, reach));
     adopt(b, mg.flush(b));
   }
   yield 'palms';
 
-  // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
-  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz);
-  yield 'junction paint';
-  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
-  yield 'side crossings';
   const signs = blades(roads, near, cx, cz);
   const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H));
   const posted = lamps(roads, cx, cz);

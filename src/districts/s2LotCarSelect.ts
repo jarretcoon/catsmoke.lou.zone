@@ -5,7 +5,7 @@
 // shops and thin out in the far corners of a lot, the way the aerials show them (notes references S2/town-square-las-vegas 07 and 08).
 // A car is kept inside its lot with all four corners, off the buildings, the lot lamps, whatever the district asks to keep clear (the landscape islands) and the roads.
 // Deterministic: the order is the lots' ids, then the double rows, then the stalls along the row, and every choice is a hash of its place.
-import { inRing } from '../world/buildingGen.ts';
+import { inRing, rowStart } from '../world/buildingGen.ts';
 import type { Area, Ring } from '../world/buildingGen.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -26,6 +26,8 @@ export const STALL_MID_M = 2.75;
 export const CAR_EDGE_M = 0.5;
 export const CAR_BUILDING_M = 2.5;
 export const CAR_ROAD_M = 5;
+/** A lot drawn to fit its rows (forecourts.ts) has cars from this size up. */
+const FITTED_MIN_M2 = 190;
 /** The car body kinds the game's car kit has (westKit.ts getCarGeos: 0 sedan, 1 SUV, 2 cargo van) with their length and width in metres. */
 export const KIND_LEN_M = [4.4, 4.6, 5.3] as const;
 export const KIND_WID_M = [1.85, 1.95, 2.0] as const;
@@ -219,7 +221,7 @@ export function lotCarsIn(
     for (const p of a.polys) {
       const [fx, fz] = p.o[0];
       if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
-      if (ringArea(p.o) < LOT_MIN_M2) continue;
+      if (ringArea(p.o) < (a.tags?.row ? FITTED_MIN_M2 : LOT_MIN_M2)) continue;
       let sx = 0;
       let sz = 0;
       for (const [x, z] of p.o) {
@@ -241,6 +243,7 @@ export function lotCarsIn(
       }
       const c = Math.cos(ang);
       const s = Math.sin(ang);
+      const [rowU, rowV] = rowStart(a, [origin.x, origin.z], c, s);
       let u0 = Infinity;
       let u1 = -Infinity;
       let v0 = Infinity;
@@ -248,8 +251,8 @@ export function lotCarsIn(
       for (const [wx, wz] of p.o) {
         const x = wx - origin.x;
         const z = wz - origin.z;
-        const u = x * c + z * s;
-        const v = -x * s + z * c;
+        const u = x * c + z * s - rowU;
+        const v = -x * s + z * c - rowV;
         u0 = Math.min(u0, u);
         u1 = Math.max(u1, u);
         v0 = Math.min(v0, v);
@@ -293,8 +296,8 @@ export function lotCarsIn(
             let kd = kindDraw;
             while (kind < 2 && kd >= KIND_SHARE[kind]) kd -= KIND_SHARE[kind++];
             const v = j * ROW_PITCH_M + side * (STALL_MID_M + (kind === 2 ? 0.05 : 0)) + jitterV;
-            const lx = (u + jitterU) * c - v * s;
-            const lz = (u + jitterU) * s + v * c;
+            const lx = (u + rowU + jitterU) * c - (v + rowV) * s;
+            const lz = (u + rowU + jitterU) * s + (v + rowV) * c;
             const wx = lx + origin.x;
             const wz = lz + origin.z;
             // thickest by a shop, thinning to the far corner of the lot

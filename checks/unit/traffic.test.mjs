@@ -397,7 +397,7 @@ test('T15 a lane with a left arrow only turns left where the cars that go straig
     for (const n of g.next) if (n.turn === 0 && n.next[0]?.alive && straight.get(n.next[0]) > 1) bad.push(`${n.id}`);
   }
   assert.ok(arrows > 100, `only ${arrows} arrow lanes`);
-  assert.ok(bad.length <= 1, bad.join(' ')); // (one lane has two lights in a row, and its arrow is not the last)
+  assert.ok(bad.length <= 2, bad.join(' ')); // (two lanes have two lights in a row, and their arrow is not the last: the Boulevard at the Wynn's north drive, Valley View at Desert Inn Road)
 });
 
 test('T16 Lou stands across a lane in his car: whoever is behind honks, swings round him soon and touches nobody', () => {

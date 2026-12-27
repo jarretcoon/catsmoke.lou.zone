@@ -3,6 +3,9 @@
 // those were flown, from the lanes the map has across it. World metres. They join the map's own areas, so they get its stalls, kerbs, lamps and cars.
 import type { Area } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
+import FORECOURTS from '../../data/street/forecourts.json' with { type: 'json' };
+import { forecourtArea } from './forecourts.ts';
+import type { Forecourt } from './forecourts.ts';
 
 type Ring = [number, number][];
 const area = (k: string, cls: string, name: string, o: Ring): Area => ({ id: `added/${name}`, k, cls, tags: {}, polys: [{ o, h: [] }] });
@@ -41,5 +44,5 @@ export const ADDED_TREES: readonly [number, number, number, number][] = [
 
 /** The map's cells with these among them. */
 export function withAddedLots(chunks: readonly AreaChunk[]): AreaChunk[] {
-  return [...chunks, { areas: [...ADDED_LOTS, ...ADDED_LAWNS], trees: ADDED_TREES.map((t) => [...t]) }];
+  return [...chunks, { areas: [...ADDED_LOTS, ...ADDED_LAWNS, ...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea)], trees: ADDED_TREES.map((t) => [...t]) }];
 }

@@ -6,7 +6,7 @@ import { canvasTex, fitText, lazyInterior, mapLit, type Px } from '../world/them
 import { looksUsable } from '../world/usable';
 import '../world/airportCatalogs';
 import '../world/vacantLotCatalogs';
-import { BAGS, flat, seatRow, suitcase, terrazzo } from './airportBaggage';
+import { BAGS, flat, seatRow, suitcase, terrazzo } from './airportPieces';
 
 /*
  * The customer building of Harry Reid's Rent-A-Car Center (7135 Gilespie Street), where the shuttle from the terminals ends: a round lobby under one grey

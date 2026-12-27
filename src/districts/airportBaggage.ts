@@ -1,14 +1,14 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BAGGAGE_DOOR as DOOR, BAGGAGE_HALL as HALL, FLIGHT_GATE, baggageWall } from '../realMap/airportHallFacts.ts';
-import { viewer, type WorldBuilder } from '../world/builder';
+import type { WorldBuilder } from '../world/builder';
 import { GUEST_SHIRTS, Kit, buildSlots, glassMat, glowMat, peopleInGroups, ropeLine, slotBankSpots, usableDoor, vcMat, type GateBox, type PeopleLists, type SlotPlacement } from '../world/interiorKit';
 import { Fitout } from '../world/newFloorKit';
-import { canvasTex, fitText, lazyInterior, mapGlow, mapLit, type Px } from '../world/themedKit';
+import { canvasTex, fitText, lazyInterior, mapGlow, type Px } from '../world/themedKit';
 import { looksUsable } from '../world/usable';
 import { lightPool, pottedPalm } from '../world/walkinKit';
 import '../world/airportCatalogs';
 import { flatBarCatalog } from '../flatBars';
+import { BAGS, DARK, STEEL, beltUnder, beltsTurn, carousel, carry, doorPosts, flat, openDoors, oval, scanLane, seatRow, stairUnder, stairs, stairsTurn, suitcase, terrazzo, type Stairs } from './airportPieces';
 
 /*
  * Terminal 1's baggage claim, made for the true-size map: the double-height hall between the curb and the garage, with six carousels, the slot machines
@@ -22,81 +22,14 @@ const T = 0.4;
 const MEZ = { x: 9, y: 4.6, t: 0.5 } as const;
 /** The two flights: from the hall floor at `x0` up to the mezzanine's edge. */
 const FLIGHT = { x0: -0.4, x1: MEZ.x, up: -3.1, down: -1.3, half: 0.6, steps: 23 } as const;
-/** The carousels: their middles, half the straight part, and the inner and outer edge of the belt. */
+const STAIRS: Stairs = { ...FLIGHT, foot: FLIGHT.x0, top: FLIGHT.x1, h: MEZ.y };
+/** The middles of the carousels. */
 const BELTS: ReadonlyArray<readonly [number, number]> = [[-2, -33.5], [-2, -24], [-2, -14.5], [-2, 11.5], [-2, 21], [-2, 30.5]];
-const BELT = { l: 5.6, r0: 1.05, r1: 2.4, y0: 0.62, y1: 0.42, speed: 0.55 } as const;
-const MID = (BELT.r0 + BELT.r1) / 2;
-const LOOP = 4 * BELT.l + 2 * Math.PI * MID;
 const COLUMNS: ReadonlyArray<readonly [number, number]> = [-38, -28.8, -19.2, -9.8, 6.7, 16.3, 25.8, 35.4].flatMap((z) => [[-15.2, z], [10.4, z]] as const);
 
 const BURGUNDY = 0x6e2a2e;
-const STEEL = 0xb4b9be;
-const DARK = 0x1c1f25;
 const WHITE = 0xe4e2dd;
 const SANS = '"Segoe UI", system-ui, Arial, sans-serif';
-
-/** Where the middle of a belt is `s` metres along its loop, and which way it runs there. */
-function loopAt(s: number): { x: number; z: number; dx: number; dz: number } {
-  const { l } = BELT;
-  const arc = Math.PI * MID;
-  let d = ((s % LOOP) + LOOP) % LOOP;
-  if (d < 2 * l) return { x: l - d, z: MID, dx: -1, dz: 0 };
-  d -= 2 * l;
-  if (d < arc) {
-    const a = Math.PI / 2 + d / MID;
-    return { x: -l + Math.cos(a) * MID, z: Math.sin(a) * MID, dx: -Math.sin(a), dz: Math.cos(a) };
-  }
-  d -= arc;
-  if (d < 2 * l) return { x: -l + d, z: -MID, dx: 1, dz: 0 };
-  d -= 2 * l;
-  const a = -Math.PI / 2 + d / MID;
-  return { x: l + Math.cos(a) * MID, z: Math.sin(a) * MID, dx: -Math.sin(a), dz: Math.cos(a) };
-}
-
-/** A strip round the whole loop, from (r0, y0) out or down to (r1, y1); its picture runs with the belt, one length of it every `tile` metres. */
-function ring(ra: number, ya: number, rb: number, yb: number, tile = 1.4): THREE.BufferGeometry {
-  const pos: number[] = [];
-  const uv: number[] = [];
-  const idx: number[] = [];
-  const at: Array<[cx: number, a: number, s: number]> = [];
-  const n = 14;
-  // the same way round as loopAt: the south side to the west, round the west end, back along the north side
-  for (let i = 0; i <= n; i++) at.push([-BELT.l, Math.PI / 2 + (Math.PI * i) / n, 2 * BELT.l + (Math.PI * MID * i) / n]);
-  for (let i = 0; i <= n; i++) at.push([BELT.l, -Math.PI / 2 + (Math.PI * i) / n, 4 * BELT.l + Math.PI * MID + (Math.PI * MID * i) / n]);
-  at.push([-BELT.l, Math.PI / 2 + Math.PI * 2, LOOP + 2 * BELT.l]);
-  for (const [cx, a, s] of at) {
-    pos.push(cx + Math.cos(a) * ra, ya, Math.sin(a) * ra, cx + Math.cos(a) * rb, yb, Math.sin(a) * rb);
-    uv.push(s / tile, 1, s / tile, 0);
-  }
-  for (let i = 0; i + 1 < at.length; i++) idx.push(2 * i, 2 * i + 2, 2 * i + 1, 2 * i + 2, 2 * i + 3, 2 * i + 1);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-let _terrazzo: THREE.MeshStandardMaterial | null = null;
-/** Polished chips in a pale ground; the colour comes from what is laid with it. */
-export const terrazzo = (): THREE.MeshStandardMaterial =>
-  (_terrazzo ??= mapLit(
-    canvasTex(512, 512, (ctx, w, hh) => {
-      ctx.fillStyle = '#cfcfcf';
-      ctx.fillRect(0, 0, w, hh);
-      let s = 7;
-      const r = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
-      for (let i = 0; i < 5200; i++) {
-        ctx.fillStyle = ['#ececec', '#a6a8ac', '#bcbcba', '#8f9297', '#e8e0d2', '#b4aa9e'][i % 6];
-        const q = 0.8 + r() * 2.2;
-        ctx.beginPath();
-        ctx.ellipse(r() * w, r() * hh, q, q * (0.5 + r() * 0.5), r() * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }, true),
-    0.2,
-    0.05,
-  ));
 
 let _tiles: THREE.MeshBasicMaterial | null = null;
 /** The ceiling: perforated metal panels, 1.2 m square. It has its own light: the lamps under it would burn white spots into it. */
@@ -112,71 +45,6 @@ const tiles = (): THREE.MeshBasicMaterial =>
       ctx.fillRect(0, 0, 3, hh);
     }, true),
   ));
-
-let _slats: THREE.MeshStandardMaterial | null = null;
-/** The belt: steel plates that slide over each other. */
-const slats = (): THREE.MeshStandardMaterial =>
-  (_slats ??= mapLit(
-    canvasTex(256, 64, (ctx, w, hh) => {
-      for (let i = 0; i < 4; i++) {
-        const g = ctx.createLinearGradient(i * 64, 0, i * 64 + 64, 0);
-        g.addColorStop(0, '#3c4046');
-        g.addColorStop(0.1, '#9aa0a8');
-        g.addColorStop(0.75, '#777d85');
-        g.addColorStop(1, '#2a2d32');
-        ctx.fillStyle = g;
-        ctx.fillRect(i * 64, 0, 64, hh);
-      }
-    }, true),
-    0.34,
-    0.65,
-  ));
-
-/** A flat shape on the floor (or the ceiling) with a picture every `tile` metres. */
-export function flat(k: Kit, m: THREE.Material, pts: ReadonlyArray<readonly [number, number]>, y: number, tile: number, tint: number): void {
-  const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z))));
-  g.rotateX(-Math.PI / 2);
-  const p = g.getAttribute('position');
-  const uv = g.getAttribute('uv');
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / tile, p.getZ(i) / tile);
-  k.add(g, m, tint, 0, y, 0);
-}
-/** The outline of a carousel `r` metres round its middle line. */
-const oval = (x: number, z: number, r: number, l: number = BELT.l): Array<[number, number]> =>
-  Array.from({ length: 34 }, (_, i) => {
-    const a = (i % 17) * (Math.PI / 16) + (i < 17 ? -Math.PI / 2 : Math.PI / 2);
-    return [x + (i < 17 ? l : -l) + Math.cos(a) * r, z + Math.sin(a) * r];
-  });
-
-/** A suitcase standing on its wheels, its handle up. */
-export function suitcase(k: Kit, x: number, z: number, ry: number, color: number, tall = 0.66, y = 0): void {
-  k.at(x, y, z, ry, () => {
-    k.box(vcMat(0.4, 0.1), color, 0, 0.08 + tall / 2, 0, 0.44, tall, 0.2);
-    k.box(vcMat(0.4, 0.1), color, 0, 0.08 + tall / 2, 0, 0.38, tall - 0.08, 0.26);
-    k.box(vcMat(0.6), DARK, 0, 0.08 + tall / 2, 0, 0.45, 0.03, 0.21);
-    for (const s of [-1, 1]) {
-      k.box(vcMat(0.6), DARK, s * 0.17, 0.04, 0, 0.05, 0.08, 0.18);
-      k.box(vcMat(0.3, 0.8), STEEL, s * 0.12, 0.08 + tall + 0.17, -0.06, 0.02, 0.36, 0.02);
-    }
-    k.box(vcMat(0.6), DARK, 0, 0.08 + tall + 0.35, -0.06, 0.28, 0.035, 0.04);
-  });
-}
-export const BAGS = [0x1d2533, 0xa8202c, 0x2d5fb8, 0x15161a, 0x6a2a8a, 0xd8902a, 0x3a3e46, 0x2a7a6a, 0xc8b8a0, 0xd86aa8];
-
-/** A case lying on the belt: one shape, white where its colour goes. */
-function lyingCase(): THREE.BufferGeometry {
-  const part = (w: number, hh: number, d: number, y: number, x: number, z: number, c: number): THREE.BufferGeometry => {
-    const g = new THREE.BoxGeometry(w, hh, d).translate(x, y, z);
-    const col = new THREE.Color(c);
-    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.getAttribute('position').count }, () => [col.r, col.g, col.b]).flat(), 3));
-    return g;
-  };
-  return mergeGeometries([
-    part(0.64, 0.22, 0.42, 0.14, 0, 0, 0xffffff), part(0.58, 0.27, 0.37, 0.14, 0, 0, 0xf4f4f4), part(0.65, 0.03, 0.43, 0.14, 0, 0, 0x222428),
-    part(0.03, 0.05, 0.2, 0.15, 0.335, 0, 0x222428), part(0.06, 0.1, 0.06, 0.08, -0.34, 0.15, 0x222428), part(0.06, 0.1, 0.06, 0.08, -0.34, -0.15, 0x222428),
-    part(0.08, 0.005, 0.16, 0.279, 0.2, 0.02, 0xfffbe8),
-  ])!;
-}
 
 /** The Hacienda's Cessna 172, nose along +z: a round-shouldered cabin under a high wing, on its three wheels. */
 function cessna(k: Kit, side: (u: number) => void): void {
@@ -457,28 +325,6 @@ function pictures(f: Fitout) {
   return { welcome, shows, cards, pylons, gates, a20, bridge, flight, down, claim, curb, check, lotto, arrivals, departures, story, hacienda, flag, doors };
 }
 
-/** `n` black seats on a steel beam along z, looking to +x or to -x (`yaw`); somebody sits on those in `taken`. */
-export function seatRow(b: WorldBuilder, f: Fitout, x: number, z: number, n: number, yaw: number, y = 0, taken: readonly number[] = []): void {
-  const s = Math.sign(Math.sin(yaw));
-  b.collider(x - 0.32, x + 0.32, z - (n * 0.62) / 2, z + (n * 0.62) / 2, y, y + 0.45, true);
-  for (let i = 0; i < n; i++) if (!taken.includes(i)) b.seat({ kind: 'chair', x, y, z: z + (i - (n - 1) / 2) * 0.62, h: 0.47, yaw, furniture: true, reach: 1.5 });
-  f.draw((k, ppl) => {
-    k.at(x, y, z, yaw, () => {
-      k.box(vcMat(0.3, 0.8), 0x7c8188, 0, 0.3, -0.02, n * 0.62, 0.07, 0.09);
-      for (const u of [-1, 1]) k.box(vcMat(0.3, 0.8), 0x7c8188, u * (n * 0.31 - 0.45), 0.15, -0.02, 0.08, 0.3, 0.55);
-      for (let i = 0; i <= n; i++) {
-        const u = (i - n / 2) * 0.62;
-        k.box(vcMat(0.3, 0.8), STEEL, u, 0.62, 0.05, 0.035, 0.04, 0.42);
-        k.box(vcMat(0.3, 0.8), STEEL, u, 0.47, -0.12, 0.035, 0.3, 0.035);
-        if (i === n) break;
-        k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.42, 0.04, 0.54, 0.09, 0.5);
-        k.box(vcMat(0.55), 0x17181c, u + 0.31, 0.74, -0.24, 0.54, 0.6, 0.08, 0, -0.16);
-      }
-    });
-    for (const i of taken) ppl.seated.push({ x: x + s * 0.05, y: y + 0.02, z: z + (i - (n - 1) / 2) * 0.62, rot: yaw, shirt: GUEST_SHIRTS[(i * 3 + Math.abs(Math.round(z))) % GUEST_SHIRTS.length] });
-  });
-}
-
 export function buildBaggageClaim(b: WorldBuilder): void {
   const f = new Fitout(b, 'Terminal 1', [1024, 2560]);
   const pic = pictures(f);
@@ -570,52 +416,8 @@ export function buildBaggageClaim(b: WorldBuilder): void {
 
   // ---- the carousels
   BELTS.forEach(([x, z], i) => {
-    // (he can step up on the belt and ride it)
-    const slab = (r: number, y: number, isWall: boolean): void => {
-      b.collider(x - BELT.l, x + BELT.l, z - r, z + r, 0, y, isWall);
-      const n = 4;
-      for (let j = 0; j < n; j++) {
-        const [a, c] = [(r * j) / n, (r * (j + 1)) / n];
-        const d = Math.sqrt(r * r - ((a + c) / 2) ** 2);
-        b.collider(x + BELT.l + a, x + BELT.l + c, z - d, z + d, 0, y, isWall);
-        b.collider(x - BELT.l - c, x - BELT.l - a, z - d, z + d, 0, y, isWall);
-      }
-    };
-    slab(BELT.r1, 0.5, false);
-    slab(BELT.r0, 1.15, true);
-    b.collider(x - 2.9, x + 2.9, z - 0.2, z + 0.2, 1.1, 2.75, true);
-    const px = x - BELT.l - BELT.r1 - 1.5;
-    b.collider(px - 0.28, px + 0.28, z - 0.5, z + 0.5, 0, 2.5, true);
-    f.draw((k, ppl, sheet) => {
-      k.at(x, 0, z, 0, () => {
-        k.add(ring(BELT.r1 + 0.02, BELT.y1, BELT.r1 + 0.02, 0), vcMat(0.3, 0.75), 0x9ba1a8);
-        k.add(ring(BELT.r1 + 0.05, BELT.y1 + 0.03, BELT.r1 + 0.05, BELT.y1 - 0.09), vcMat(0.7), 0x16181c);
-        k.add(ring(BELT.r1 - 0.03, BELT.y1 + 0.03, BELT.r1 + 0.05, BELT.y1 + 0.03), vcMat(0.7), 0x16181c);
-        k.add(ring(BELT.r0, 1.15, BELT.r0, BELT.y0 - 0.04), vcMat(0.45, 0.2), 0x5b2a2d);
-        k.add(ring(0.01, 1.15, BELT.r0 + 0.03, 1.15), vcMat(0.4, 0.4), 0x8f949b);
-        // the sign on the island, and the hatch the bags come out of
-        k.box(vcMat(0.4, 0.5), DARK, 0, 1.98, 0, 5.7, 1.62, 0.32);
-        for (const s of [-1, 1]) {
-          sheet.quad(k, (i + (s > 0 ? 0 : 1)) % 3 === 2 ? pic.shows : pic.welcome, 0, 1.98, s * 0.17, 5.5, 1.5, s > 0 ? 0 : Math.PI);
-          k.box(vcMat(0.4, 0.5), 0x3a3e44, s * 4.6, 1.5, 0, 1.6, 0.72, 1.7);
-          k.box(vcMat(0.9), 0x0c0d10, s * 4.6, 1.42, 0, 1.3, 0.5, 1.74);
-          for (let j = 0; j < 6; j++) for (const q of [-1, 1]) k.box(vcMat(0.8), 0x2a2c30, s * 4.6 - 0.54 + j * 0.216, 1.42, q * 0.88, 0.19, 0.5, 0.015);
-          k.cyl(glowMat(), 0xffa62a, s * 3.4, 1.27, 0.5, 0.07, 0.07, 0.2, 10);
-        }
-      });
-      // its number, to the doors and to the hall
-      k.box(vcMat(0.5, 0.2), 0x8f8a98, px, 1.25, z, 0.5, 2.5, 1);
-      for (const s of [-1, 1]) sheet.quad(k, pic.pylons[i], px + s * 0.256, 1.25, z, 0.98, 2.45, (s * Math.PI) / 2);
-      // who waits for it
-      for (let j = 0; j < 12; j++) {
-        const side = j < 6 ? -1 : 1;
-        if ((i * 5 + j * 7) % 11 > 6) continue;
-        const u = x - 5.6 + (j % 6) * 2.2 + (((i * 3 + j * 5) % 7) - 3) * 0.14;
-        const w = z + side * (3.15 + ((i + j * 3) % 4) * 0.22);
-        ppl.standing.push({ x: u, z: w, rot: (side > 0 ? Math.PI : 0) + (((j * 5 + i) % 5) - 2) * 0.16, shirt: GUEST_SHIRTS[(i * 5 + j * 3) % GUEST_SHIRTS.length] });
-        if (j % 3) suitcase(k, u + 0.62, w + side * 0.1, j * 0.7, BAGS[(i * 3 + j) % BAGS.length], j % 2 ? 0.66 : 0.5);
-      }
-    });
+    const face = (n: number): Px => (n % 3 === 2 ? pic.shows : pic.welcome);
+    carousel(b, f, x, z, { signs: [face(i), face(i + 1)], pylon: pic.pylons[i], drum: 0x5b2a2d, n: i });
   });
 
   // ---- the slot machines, under their jackpot
@@ -693,37 +495,7 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   });
 
   // ---- the escalators: he walks up them, or stands and is carried
-  const rise = MEZ.y / FLIGHT.steps;
-  const go = (FLIGHT.x1 - FLIGHT.x0) / FLIGHT.steps;
-  for (const z of [FLIGHT.up, FLIGHT.down]) {
-    looksUsable('escalator', FLIGHT.x0 - 0.8, z, { to: [FLIGHT.x1 + 0.9, z], y: 0, toY: MEZ.y });
-    for (let i = 0; i < FLIGHT.steps; i++) b.collider(FLIGHT.x0 + go * i, FLIGHT.x0 + go * (i + 1), z - FLIGHT.half, z + FLIGHT.half, 0, rise * (i + 1));
-    for (let i = 0; i < FLIGHT.steps; i += 3)
-      for (const s of [-1, 1]) b.collider(FLIGHT.x0 + go * i, FLIGHT.x0 + go * Math.min(FLIGHT.steps, i + 3), z + s * 0.72 - 0.1, z + s * 0.72 + 0.1, 0, Math.min(MEZ.y, rise * (i + 3)) + 0.95, true);
-  }
-  f.draw((k) => {
-    const [dx, dy] = [FLIGHT.x1 - FLIGHT.x0, MEZ.y];
-    const len = Math.hypot(dx, dy);
-    const tilt = Math.atan2(dy, dx);
-    const [cx, cy] = [(FLIGHT.x0 + FLIGHT.x1) / 2, MEZ.y / 2];
-    for (const z of [FLIGHT.up, FLIGHT.down]) {
-      // the closed truss under it, down to the floor
-      const s = new THREE.Shape([[FLIGHT.x0 - 0.7, 0], [FLIGHT.x1, 0], [FLIGHT.x1, dy - 0.42], [FLIGHT.x0 + 0.7, 0.04], [FLIGHT.x0 - 0.7, 0.05]].map(([x, y]) => new THREE.Vector2(x, y)));
-      k.add(new THREE.ExtrudeGeometry(s, { depth: 1.5, bevelEnabled: false }), vcMat(0.4, 0.2), BURGUNDY, 0, 0, z - 0.75);
-      for (const q of [-1, 1]) {
-        k.box(vcMat(0.3, 0.75), STEEL, cx, cy + 0.02, z + q * 0.7, len, 0.22, 0.2, 0, 0, tilt);
-        k.box(glassMat(), 0xffffff, cx, cy + 0.55, z + q * 0.7, len, 0.85, 0.03, 0, 0, tilt);
-        k.box(vcMat(0.55), 0x15171b, cx, cy + 0.98, z + q * 0.7, len + 0.1, 0.07, 0.1, 0, 0, tilt);
-        for (const [ex, ey] of [[FLIGHT.x0 - 0.35, 0.95], [FLIGHT.x1 + 0.3, MEZ.y + 0.95]]) {
-          k.box(vcMat(0.55), 0x15171b, ex, ey, z + q * 0.7, 0.9, 0.07, 0.1);
-          k.box(glassMat(), 0xffffff, ex, ey - 0.45, z + q * 0.7, 0.8, 0.85, 0.03);
-          k.cyl(vcMat(0.55), 0x15171b, ex + (ex < cx ? -0.45 : 0.45), ey - 0.2, z + q * 0.7, 0.23, 0.23, 0.1, 14, 0, Math.PI / 2);
-        }
-      }
-      k.box(vcMat(0.4, 0.7), 0x6a6f76, FLIGHT.x0 - 0.6, 0.05, z, 1.2, 0.03, 1.2);
-      k.box(vcMat(0.4, 0.7), 0x6a6f76, FLIGHT.x1 + 0.5, MEZ.y + 0.03, z, 1, 0.03, 1.2);
-    }
-  });
+  stairs(b, f, STAIRS, BURGUNDY);
 
   // ---- upstairs: the security checkpoint
   const up = MEZ.y;
@@ -754,26 +526,7 @@ export function buildBaggageClaim(b: WorldBuilder): void {
         k.cyl(vcMat(0.25, 0.8), STEEL, (13 + x1) / 2, 1.6, z, 0.03, 0.03, x1 - 13, 6, 0, 0, Math.PI / 2);
       }
       lanes.forEach((z, i) => {
-        // rollers, the tunnel, the grey bins; the ring he walks through beside it
-        const q = z + 1.65;
-        k.box(vcMat(0.35, 0.7), 0x8b9096, 18, 0.72, q, 6, 0.08, 0.8);
-        for (let x = 15.2; x < 21; x += 0.3) k.cyl(vcMat(0.3, 0.8), 0xd0d4d8, x, 0.78, q, 0.05, 0.05, 0.7, 6, 0, Math.PI / 2);
-        for (const x of [15.3, 20.7]) for (const s of [-1, 1]) k.box(vcMat(0.4, 0.6), 0x5a5f66, x, 0.36, q + s * 0.34, 0.08, 0.72, 0.08);
-        k.box(vcMat(0.45, 0.2), 0xe2e5e8, 17.9, 1.02, q, 2.2, 0.9, 1);
-        k.box(vcMat(0.5), 0x23417a, 17.9, 1.3, q, 2.22, 0.12, 1.02);
-        for (const x of [16.79, 19.01]) k.box(vcMat(0.9), 0x101216, x, 0.98, q, 0.02, 0.44, 0.66);
-        for (const [j, x] of [15.7, 16.3, 19.7, 20.3].entries()) {
-          if ((i + j) % 4 === 3) continue;
-          k.box(vcMat(0.7), 0x9a9ea4, x, 0.88, q, 0.52, 0.1, 0.38);
-          k.box(vcMat(0.7), BAGS[(i * 4 + j) % BAGS.length], x, 0.95, q, 0.32, 0.12, 0.26);
-        }
-        const g = z - 0.1;
-        for (const s of [-1, 1]) {
-          k.box(vcMat(0.35, 0.4), 0xdfe3e7, 18, 1.15, g + s * 0.72, 0.9, 2.3, 0.1);
-          k.box(vcMat(0.35, 0.4), 0x9aa6b4, 18, 0.03, g, 1.2, 0.04, 1.4);
-        }
-        k.box(vcMat(0.35, 0.4), 0xdfe3e7, 18, 2.36, g, 0.9, 0.14, 1.54);
-        k.box(glowMat(), i % 2 ? 0x58f088 : 0x58c8f0, 17.54, 2.36, g, 0.02, 0.06, 1.2);
+        k.at(18, 0, z, 0, () => scanLane(k, i));
       });
       // benches to put the shoes back on, and the mountains behind them
       const sky = new THREE.PlaneGeometry(14.6, 2.8);
@@ -990,18 +743,7 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   const front = [(ax + bx) / 2, mid] as const;
   porch.at(front[0], 0, front[1], turn, () => {
     // its own x runs along the front to the south, its own +z looks into the building or out of it: every part is as deep as the wall, both sides alike
-    const half = run / 2;
-    const post = (u: number, w: number): void => porch.box(vcMat(0.35, 0.6), 0x5a5f66, u, DOOR.h / 2, 0, w, DOOR.h, 0.5);
-    for (const s of [-1, 1]) {
-      post(s * (half - 0.12), 0.3);
-      post(s * 1.0, 0.16);
-      porch.box(glassMat(), 0xffffff, s * 0.52, 1.55, 0.12 * s, 0.9, 2.9, 0.04);
-      porch.box(glassMat(), 0xffffff, s * (half - 0.75), 1.55, 0.12 * s, 0.95, 2.9, 0.04);
-      for (const u of [s * 0.1, s * 0.96, s * (half - 0.3), s * (half - 1.2)]) porch.box(vcMat(0.35, 0.6), 0x3a3e44, u, 1.55, 0.12 * s, 0.06, 2.9, 0.07);
-    }
-    porch.box(vcMat(0.35, 0.6), 0x5a5f66, 0, 3.12, 0, run, 0.18, 0.5);
-    porch.box(vcMat(0.5), DARK, 0, (3.2 + DOOR.h) / 2, 0, run, DOOR.h - 3.2, 0.46);
-    porch.box(vcMat(0.3, 0.6), 0x9a9fa6, 0, 0.025, 0, run, 0.03, 1.5);
+    openDoors(porch, run, DOOR.h);
     for (const ry of [0, Math.PI]) porch.at(0, 0, 0, ry, () => {
       f.sheet.quad(porch, pic.doors[0], -2.7, (3.2 + DOOR.h) / 2, 0.25, 0.7, 0.7);
       f.sheet.quad(porch, pic.doors[1], 2.7, (3.2 + DOOR.h) / 2, 0.25, 0.7, 0.7);
@@ -1009,7 +751,7 @@ export function buildBaggageClaim(b: WorldBuilder): void {
     });
   });
   const along = (u: number): [number, number] => [front[0] + ((bx - ax) / run) * u, front[1] + ((DOOR.z1 - DOOR.z0) / run) * u];
-  for (const u of [-0.8, -0.4, 0, 0.4, 0.8, -(run / 2 - 0.15), run / 2 - 0.15]) {
+  for (const u of doorPosts(run)) {
     const [x, z] = along(u);
     b.collider(x - 0.2, x + 0.2, z - 0.22, z + 0.22, 0, DOOR.h, true);
   }
@@ -1033,80 +775,9 @@ export function buildBaggageClaim(b: WorldBuilder): void {
     buildSlots(group, slots, 0x1b1d22);
     const crowd = peopleInGroups(group, ppl, 14, 20);
 
-    const belt = new THREE.Mesh(mergeGeometries(BELTS.map(([x, z]) => {
-      const g = ring(BELT.r0, BELT.y0, BELT.r1, BELT.y1).translate(x, 0, z);
-      g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
-      return g;
-    }))!, slats());
-    group.add(belt);
-
-    // the bags on the belts, the steps of the escalators
-    const EACH = 11;
-    const bags = new THREE.InstancedMesh(lyingCase(), vcMat(0.45, 0.1), BELTS.length * EACH);
-    const col = new THREE.Color();
-    for (let i = 0; i < bags.count; i++) bags.setColorAt(i, col.setHex(BAGS[(i * 7 + (i >> 3)) % BAGS.length]));
-    const N = 24;
-    const steps = new THREE.InstancedMesh(new THREE.BoxGeometry((go * FLIGHT.steps) / N, 0.24, 1.16).translate(0, -0.12, 0), vcMat(0.45, 0.5), N * 2);
-    for (let i = 0; i < steps.count; i++) steps.setColorAt(i, col.setHex(i % 2 ? 0x777c83 : 0x5f646b));
-    for (const m of [bags, steps]) {
-      m.frustumCulled = false;
-      m.userData.dynamic = true;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      const n = m.geometry.getAttribute('position').count;
-      if (!m.geometry.getAttribute('color')) m.geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-      group.add(m);
-    }
-    const M = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const lean = new THREE.Quaternion();
-    const Y = new THREE.Vector3(0, 1, 0);
-    const X = new THREE.Vector3(1, 0, 0);
-    const one = new THREE.Vector3(1, 1, 1);
-    const p = new THREE.Vector3();
-    const tilt = Math.atan2(BELT.y0 - BELT.y1, BELT.r1 - BELT.r0);
-    return [crowd, (t) => {
-      const map = slats().map!;
-      map.offset.x = -((t * BELT.speed) / 1.4) % 1;
-      BELTS.forEach(([x, z], c) => {
-        for (let i = 0; i < EACH; i++) {
-          // (not evenly: some come in twos)
-          const s = t * BELT.speed + ((i + ((i * 5 + c * 3) % 7) * 0.09) * LOOP) / EACH;
-          const at = loopAt(s);
-          q.setFromAxisAngle(Y, Math.atan2(-at.dz, at.dx) + (((i * 3 + c) % 5) - 2) * 0.12).multiply(lean.setFromAxisAngle(X, tilt));
-          M.compose(p.set(x + at.x, (BELT.y0 + BELT.y1) / 2 + 0.01, z + at.z), q, one);
-          bags.setMatrixAt(c * EACH + i, M);
-        }
-      });
-      bags.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < N; i++) for (const [j, z] of [FLIGHT.up, FLIGHT.down].entries()) {
-        const u = ((i + (j ? -1 : 1) * t * 1.3) % N + N) % N / N;
-        M.makeTranslation(FLIGHT.x0 + u * (FLIGHT.x1 - FLIGHT.x0), Math.max(0.05, u * MEZ.y + 0.02), z);
-        steps.setMatrixAt(j * N + i, M);
-      }
-      steps.instanceMatrix.needsUpdate = true;
-    }];
+    return [crowd, beltsTurn(group, BELTS), stairsTurn(group, [STAIRS])];
   });
 
   // ---- what carries him: a belt he stands on, a moving stair
-  let carried = false;
-  b.every(() => {
-    const { x, y, z } = viewer.cat;
-    let [vx, vz] = [0, 0];
-    if (!viewer.riding && x > x0 && x < x1 && z > z0 && z < z1) {
-      if (y > 0.4 && y < 0.7) {
-        const c = BELTS.find(([, cz]) => Math.abs(z - cz) < BELT.r1);
-        if (c) {
-          const dx = x - c[0];
-          const dz = z - c[1];
-          const over = Math.max(0, Math.abs(dx) - BELT.l);
-          const r = Math.hypot(over, dz);
-          if (r > BELT.r0 && r < BELT.r1) [vx, vz] = over ? [(-dz / r) * BELT.speed, ((Math.sign(dx) * over) / r) * BELT.speed] : [-Math.sign(dz) * BELT.speed, 0];
-        }
-      }
-      if (x > FLIGHT.x0 && x < FLIGHT.x1 && y > 0.1 && y < MEZ.y) for (const [fz, d] of [[FLIGHT.up, 1], [FLIGHT.down, -1]]) if (Math.abs(z - fz) < FLIGHT.half) [vx, vz] = [d * 0.7, 0];
-    }
-    if (vx || vz) viewer.belt.set(vx, 0, vz);
-    else if (carried) viewer.belt.set(0, 0, 0);
-    carried = !!(vx || vz);
-  });
+  carry(b, (x, y, z) => beltUnder(BELTS, x, y, z) ?? stairUnder([STAIRS], x, y, z));
 }

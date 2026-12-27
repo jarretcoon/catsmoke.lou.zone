@@ -53,7 +53,7 @@ export function givesWay<M extends THREE.Material>(material: M): M {
   return material;
 }
 
-type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src'>;
+type Car = Pick<FarCar, 'x' | 'y' | 'z' | 'yaw' | 'color' | 'look' | 'hidden' | 'taken' | 'src' | 'halfLen'>;
 
 /** Whether a kind has a close body. The others (the box cars behind the resorts) keep their model and the detail laid over it (nearCarDetail.ts). */
 export const hasBody = (look: number): boolean => look < BODIES.length;
@@ -167,6 +167,51 @@ export function bodyMaterial(): THREE.MeshPhysicalMaterial {
   return m;
 }
 
+/** How far from the camera a car has the soft shade under it, metres, and the most cars that have it at once. */
+export const SHADE_M = 120;
+export const SHADES = 420;
+/** The shade reaches this far past the car's sides and ends, metres. */
+const SHADE_OVER = 0.42;
+
+/**
+ * The soft dark patch on the ground under every car: without it a car hangs over the road (a sun shadow is only cast on the higher settings, and never at
+ * night). One mesh for every car there is, on the street or in a lot. Returns how many of them have one, with their places written to `m` (4 by 4 each).
+ */
+export function shadesUnder(cars: readonly Car[], eye: { x: number; z: number }, m: Float32Array): number {
+  let n = 0;
+  for (let i = 0; i < cars.length && n < SHADES; i++) {
+    const c = cars[i];
+    if (c.hidden || c.taken || !c.src.live) continue;
+    const dx = c.x - eye.x, dz = c.z - eye.z;
+    if (dx * dx + dz * dz > SHADE_M * SHADE_M) continue;
+    const w = 1.94 + 2 * SHADE_OVER, l = 2 * (c.halfLen - 0.3) + 2 * SHADE_OVER; // (halfLen is 0.3 m more than the body's)
+    const sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), o = n++ * 16;
+    m[o] = cos * w; m[o + 1] = 0; m[o + 2] = -sin * w; m[o + 3] = 0;
+    m[o + 4] = 0; m[o + 5] = 1; m[o + 6] = 0; m[o + 7] = 0;
+    m[o + 8] = sin * l; m[o + 9] = 0; m[o + 10] = cos * l; m[o + 11] = 0;
+    m[o + 12] = c.x; m[o + 13] = c.y + 0.03; m[o + 14] = c.z; m[o + 15] = 1;
+  }
+  return n;
+}
+
+/** Its picture: full under the floor, gone at the edge. */
+function shadePicture(): THREE.DataTexture {
+  const [W, H] = [64, 128];
+  const px = new Uint8Array(W * H * 4);
+  // (the picture is stretched over some 2.8 by 5.4 metres: the edge is as wide on all four sides)
+  const soft = (d: number): number => { const t = Math.max(0, Math.min(1, d / 0.62)); return t * t * (3 - 2 * t); };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const side = Math.min(x + 0.5, W - x - 0.5) / W * 2.8, end = Math.min(y + 0.5, H - y - 0.5) / H * 5.4;
+    px[(y * W + x) * 4 + 3] = Math.round(178 * soft(side) * soft(end));
+  }
+  const t = new THREE.DataTexture(px, W, H);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** The close bodies' meshes, added to `scene`; call `update` once a frame after the cars have moved. */
 export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number; z: number }, cars: readonly Car[]): void } {
   const material = bodyMaterial();
@@ -177,10 +222,22 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
     mesh.frustumCulled = false; // its instances are all around the camera
     mesh.count = 0; // nothing near: nothing drawn
     mesh.renderOrder = ABOVE_POOLS;
+    mesh.castShadow = true;
     mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // the colour buffer exists from the start (a late one would change the shader)
     scene.add(mesh);
     return mesh;
   });
+  const shade = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ map: shadePicture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    SHADES,
+  );
+  shade.name = 'car-shade';
+  shade.renderOrder = -1; // see-through, so after everything solid (the lamps' glow too): the first of those, under any glass
+  shade.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  shade.frustumCulled = false; // its instances are all around the camera
+  shade.count = 0;
+  scene.add(shade);
   const at = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -206,6 +263,11 @@ export function createNearBodies(scene: THREE.Scene): { update(eye: { x: number;
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
       }
+      shade.count = shadesUnder(cars, eye, shade.instanceMatrix.array as Float32Array);
+      if (!shade.count) return;
+      shade.instanceMatrix.clearUpdateRanges();
+      shade.instanceMatrix.addUpdateRange(0, shade.count * 16);
+      shade.instanceMatrix.needsUpdate = true;
     },
   };
 }

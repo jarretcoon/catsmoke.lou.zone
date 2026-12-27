@@ -67,6 +67,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/160585815', // the Peppermill (heroPeppermill)
   'way/567194734', // the long roof over the restaurants at The Park (heroThePark)
   'way/564120640', // Guardian Angel Cathedral (heroCathedral)
+  'way/1023100979', // Topgolf (heroTopgolf)
   'way/52134170', // the Waldorf Astoria's podium with Whataburger (heroWaldorf)
   'way/1468590525', // the A's ballpark, half built (heroBallpark)
   'way/27897909', // Showcase, the bottle to Lids (heroShowcase)

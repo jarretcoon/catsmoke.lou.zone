@@ -1,7 +1,7 @@
 // What [F] does where Lou stands, for the key bar and the touch button (src/hud.ts). main.ts knows it from the spot itself, so nothing is guessed from the
 // words of the prompt ("Blackjack Table" is no meal, and a bar is no slot machine).
 
-export type UseKind = 'shop' | 'order' | 'drink' | 'play' | 'bowl' | 'talk' | 'vip' | 'eat' | 'mission' | 'gamble';
+export type UseKind = 'shop' | 'order' | 'drink' | 'play' | 'bowl' | 'golf' | 'talk' | 'vip' | 'eat' | 'mission' | 'gamble';
 
 export const USE_LABELS: Readonly<Record<UseKind, readonly [label: string, icon: string]>> = {
   shop: ['Shop', '🛍️'],
@@ -9,6 +9,7 @@ export const USE_LABELS: Readonly<Record<UseKind, readonly [label: string, icon:
   drink: ['Drink', '🍹'],
   play: ['Play', '🃏'],
   bowl: ['Bowl', '🎳'],
+  golf: ['Golf', '⛳'],
   talk: ['Talk', '💬'],
   vip: ['VIP', '🥂'],
   eat: ['Eat', '🍔'],
@@ -25,6 +26,7 @@ export function useOfShop(shop: { readonly kind: string; readonly gaming?: boole
   if (shop.gaming) return 'play';
   if (shop.kind === 'bar') return 'drink';
   if (shop.kind === 'bowling') return 'bowl';
+  if (shop.kind === 'golf') return 'golf';
   if (shop.kind === 'talk') return 'talk';
   if (shop.kind === 'vip-host') return 'vip';
   const drinks = items.filter(({ fx }) => fx?.buzz).length;

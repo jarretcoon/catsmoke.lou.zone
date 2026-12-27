@@ -873,8 +873,24 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
+// Topgolf's game, fetched the first time somebody steps up to a bay
+let golf: import('./golfRange').GolfRange | null = null;
+async function openGolf(label: string): Promise<void> {
+  const { GolfRange } = await import('./golfRange');
+  golf ??= new GolfRange(sfx, {
+    getCash: () => S.cash,
+    addCash: (n) => {
+      S.cash += n;
+      updateHUD();
+      save();
+    },
+    degen: (n, what) => degen.add(n, what),
+    toast: (msg) => showToast(msg),
+  });
+  if (!anyDialogOpen()) golf.open(label);
+}
 const access = new AccessUi({ describe: () => describeNow() });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -2008,6 +2024,7 @@ function triggerInteract(): void {
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
+    if (shop.kind === 'golf') return void openGolf(shop.label).catch(() => showToast('The bay is busy. Try again in a moment.'));
     if (shop.kind === 'boutique') return boutique.open();
     if (shop.kind === 'vip-host') {
       if (S.vip) return showToast('VIP Host: "Welcome back, high roller. Your tables are waiting."');
@@ -2508,7 +2525,7 @@ const phone = new Phone({
     return out;
   },
   stars: () => wanted.stars,
-  blocked: () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
+  blocked: () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
   onFoot: () => !riding && !driving.active && !rag.active && restaurants.cat.state !== 'eating',
   pose: (clip, at) => motion.holdPose(clip ? actions[clip] : null, at),
   model: () => catModel,
@@ -2645,6 +2662,8 @@ function keepDry(pos: THREE.Vector3): void {
   const falling = isGrounded ? catWasInAir : catVelocity.y < 0 && pos.y < 0.4;
   catWasInAir = !isGrounded;
   if (!realWater || (!isGrounded && !falling)) return;
+  // the map's water is under the sky: the pool on the roof of Paris is not in the casino under it
+  if (world.isIndoors(pos)) return;
   if (falling) {
     const body = realWater.at(pos.x, pos.y, pos.z);
     if (body) {
@@ -2808,7 +2827,7 @@ function describeNow(): string {
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
   promptUse = shop ? useOfShop(shop, catalogById(shop.catalog ?? '')?.items) : game ? 'gamble' : null;
   if (shop) {
-    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'golf' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
       : shop.kind === 'abc'
         ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'

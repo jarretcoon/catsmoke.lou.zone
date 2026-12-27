@@ -8,7 +8,7 @@ export async function roadNames(readdir, read) {
     const dir = new URL(`${set.name}/`, root);
     for (const f of readdir(dir).filter((n) => /^e.*\.json$/.test(n))) {
       const d = buildDistrict({ id: f, sets: [{ id: 'south', chunks: [JSON.parse(read(new URL(f, dir), 'utf8'))] }], ground: { y: () => 0 }, origin: { x: 0, z: 0 } });
-      for (const p of d.parts) if (/^road\/P\d+\/(one|two|two-turn)\/\d+$/.test(p.material)) names.add(p.material);
+      for (const p of d.parts) if (/^road\/P\d+\/(one|two|two-turn)\/\d+(\/concrete)?$/.test(p.material)) names.add(p.material);
     }
   }
   return names;
