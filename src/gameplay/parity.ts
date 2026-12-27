@@ -10,7 +10,7 @@ import type { DistrictHostApi } from '../streaming/districtHost.ts';
 import { loadWaterData } from '../realMap/water.ts';
 import { createRegistry } from '../streaming/registry.ts';
 import type { DistrictDef } from '../streaming/registry.ts';
-import { allStools, stoolAt } from '../world/seats';
+import { allStools, setStoolsAside, stoolAt } from '../world/seats';
 import { usableReport } from '../world/usable';
 
 const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside*,street*,hero*,rail}.district.ts');
@@ -26,7 +26,7 @@ export interface RealMapCounts {
   names: { shops: string[]; rides: string[] };
 }
 
-function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCounts['dead']): PlaceCounts {
+function count(b: DistrictBuilder, id: string, dead: RealMapCounts['dead']): PlaceCounts {
   const seats = new Set(b.seats.map((s) => s.id));
   const usable = usableReport({ gamblingSpots: b.gamblingSpots, shopSpots: b.shopSpots, colliders: b.colliders, rideables: b.rideables, vehicles: [], stoolAt }, moveCat, true);
   for (const [kind, k] of Object.entries(usable.kinds)) for (const at of k.examples) dead.push({ place: id, kind, at });
@@ -34,7 +34,7 @@ function count(b: DistrictBuilder, stools: number, id: string, dead: RealMapCoun
     shops: b.shopSpots.length,
     games: b.gamblingSpots.length,
     seats: seats.size,
-    stools: allStools().length - stools,
+    stools: allStools().length,
     rides: b.rideables.filter((r) => !seats.has(r.id)).length,
     restaurants: b.restaurants.length,
     cigarettes: b.cigPickups.length,
@@ -55,16 +55,18 @@ export async function realMapCounts(host: Pick<DistrictHostApi, 'buildDetached' 
   const out: RealMapCounts = { places: {}, dead: [], names: { shops: [], rides: [] } };
   const all: DistrictDef<DistrictBuilder>[] = [...registry.all()];
   for (const def of all.sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const stools = allStools().length;
+    // by itself: a stool of the old map's on the same spot, or one that goes round with its bar, made the count differ by one from run to run
+    const putBack = setStoolsAside();
     const b = host.buildDetached(def);
     try {
-      const c = count(b, stools, def.id, out.dead);
+      const c = count(b, def.id, out.dead);
       out.names.shops.push(...b.shopSpots.map((s) => s.label));
       out.names.rides.push(...b.rideables.filter((r) => r.kind !== 'seat').map((r) => `${r.kind}|${r.label}`));
       if (!def.near) c.vertices = 0;
       if (def.near || Object.values(c).some((n) => n > 0)) out.places[def.id] = c;
     } finally {
       host.abort(def, b);
+      putBack();
     }
   }
   const none = { shops: 0, games: 0, seats: 0, stools: 0, rides: 0, restaurants: 0, cigarettes: 0, people: 0, performers: 0, guards: 0, props: 0, usable: 0, dead: 0, vertices: 0 };
