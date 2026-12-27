@@ -221,7 +221,7 @@ test('F9 ground is emitted in painter order (layer, then biggest first) so a bun
   const small = area('way/11', 'golf', 'fairway', {}, sq(40, 40, 10));
   const rough = area('way/12', 'grass', 'golf_course', {}, sq(-20, -20, 200));
   const f = frontageOf({ x0: -100, x1: 300, z0: -100, z1: 300 }, { x: 0, z: 0 }, [{ areas: [small, big, rough] }], [], []);
-  const l1 = f.parts.get('ground/1');
+  const l1 = f.parts.get('ground/1/grass');
   const l2 = f.parts.get('ground/2');
   assert.ok(l1 && l2);
   const firstX = (p) => p.pos[0];

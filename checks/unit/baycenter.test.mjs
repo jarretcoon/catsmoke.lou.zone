@@ -90,4 +90,9 @@ test('BC6 a lawn has the picture of grass on it, wherever it is laid', () => {
   const p = parts.get('ground/1/grass');
   assert.ok(Math.max(...p.uv) >= 1.9, 'the picture repeats over it');
   assert.ok(p.col.every((v) => v > 0.99), 'and keeps its own green');
+  // and it is drawn over the paving of its layer and under the stones and the next layer
+  const kit = fs.readFileSync('src/world/buildingKit.ts', 'utf8');
+  const [grass, stones] = [/endsWith\('\/grass'\) \? ([\d.]+)/, /endsWith\('\/gravel'\) \? ([\d.]+)/].map((r) => Number(kit.match(r)?.[1]));
+  const brick = Number(fs.readFileSync('src/districts/s2Frontage.ts', 'utf8').match(/BRICK_KEY = 'ground\/([\d.]+)/)[1]) - 1;
+  assert.ok(brick < grass && grass < stones && stones < 1, `bricks ${brick}, grass ${grass}, stones ${stones}`);
 });

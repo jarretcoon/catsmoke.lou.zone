@@ -313,7 +313,8 @@ export function* frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Reso
     g.setIndex(new THREE.BufferAttribute(p.pos.length / 3 > 65535 ? new Uint32Array(p.idx) : new Uint16Array(p.idx), 1));
     const mesh = new THREE.Mesh(g, m);
     mesh.name = key;
-    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]);
+    // (lawns lie on the paving of their layer, bricks among it, and stones on the lawns: as in stripGround.ts)
+    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]) + (key.endsWith('/grass') ? 0.6 : key.endsWith('/gravel') ? 0.7 : 0);
     if (key.endsWith('/pool') || key.endsWith('/lake')) mesh.onBeforeRender = driftWater;
     yield mesh;
   }
