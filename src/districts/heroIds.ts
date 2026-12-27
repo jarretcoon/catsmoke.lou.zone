@@ -326,6 +326,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/134677416', 'way/134677417', 'way/134677425', 'way/134677429', 'way/134678078', 'way/134678384', 'way/1265036420',
   // Elara (its outline and the two parts of it), Marriott's Grand Chateau, Polo Towers (harmonTowersPlan)
   'relation/5342155', 'way/1582512320', 'way/1582512321', 'way/276427203', 'way/27897911',
+  // UNLV: Lied Library with its two parts and the canopy over its court, Artemus Ham Hall, the Judy Bayley Theatre (unlvPlan)
+  'way/27525255', 'way/308289401', 'way/308289402', 'way/1314734208', 'way/129477697', 'way/129477687',
+  // the Jockey Club's two houses and its lobby, Hilton's club behind the Flamingo with its porch, Park Towers with their lobby, the Wells Fargo Tower (midTowersPlan)
+  'way/27897904', 'way/699020450', 'way/699020451', 'way/115768623', 'way/115768624', 'way/182464631', 'way/182464616', 'way/182464617', 'way/156624462',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
