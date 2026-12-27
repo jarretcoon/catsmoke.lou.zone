@@ -5,12 +5,26 @@ import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
-import { buildPlanetHollywoodWalkIn } from '../world/planetHollywoodInterior';
+import { buildPlanetHollywoodWalkIn, starCarpet } from '../world/planetHollywoodInterior';
 import { mat } from '../world/props';
 import { canopy, wayIn } from './insideKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { PLANET_HALL } from './moreFloorPlan.ts';
 
 function casino(b: WorldBuilder): void {
-  buildPlanetHollywoodWalkIn(b, { indoors: true });
+  buildPlanetHollywoodWalkIn(b, { indoors: true }, PLANET_HALL.way);
+}
+
+/** The big floor off Hollywood Boulevard: the same stars in the carpet, magenta light, the Pleasure Pit down its middle. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...PLANET_HALL, id: 'planet-hollywood-floor', casinoName: 'Planet Hollywood', slotLabel: 'Planet Hollywood Slots',
+    carpet: ['#1a1022', '#d4af37', '#8a2a7a'], carpetMap: { map: starCarpet(), metres: 4 }, wall: 0x24242c, ceiling: 0x1a1022, ceilingGlow: 0x5a2070, light: 0xffd0f0, felt: 0x4a1060,
+    slots: { accent: '#ff4aa8', topper: 0xff4aa8, rows: [] },
+    pit: { x: 45, z: 164, along: 'x', games: ['blackjack', 'roulette', 'blackjack', 'craps', 'blackjack', 'craps', 'blackjack', 'roulette'] },
+    interior: { ceiling: 'deco', ceilingY: 8.2, trim: 0xd4af37, cove: 0xff4aa8, wainscot: 0x2a1236, upperWall: 0x4a2a5a, seat: 0x8a1a5a, columnWrap: 0x3a1a4a, slotThemes: [4, 0, 3, 5, 2, 7] },
+    sign: { text: 'THE PLEASURE PIT', sub: 'tables  •  slots  •  race and sports', bg: '#0e0818', fg: '#ff9ad8' },
+  });
 }
 
 function door(b: WorldBuilder): void {
@@ -25,5 +39,5 @@ function door(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, PLANET, [casino, door], { vertices: 90000, geometryMB: 5, canvasMB: 60 });
+  return insideDistrict(registry, PLANET, [casino, gamingFloor, door], { vertices: 205000, geometryMB: 12, canvasMB: 60 });
 }

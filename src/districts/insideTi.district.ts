@@ -8,9 +8,11 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { Kit } from '../world/grandInteriors';
 import { basic, mat, neonSign } from '../world/props';
-import { buildTIWalkIn } from '../world/tiInterior';
+import { buildTIWalkIn, tiCarpet } from '../world/tiInterior';
 import { buildTiLobby } from '../world/tiLobby';
 import { doorway, hall, kickTo } from './insideNorthKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { TI_HALL } from './moreFloorPlan.ts';
 
 /**
  * The wooden bridge over the cove, from the Boulevard's sidewalk straight to the doors, the way people have always walked in here. (Old map numbers: the
@@ -52,15 +54,28 @@ function boardwalk(b: WorldBuilder): void {
   b.root.add(sign);
 }
 
+/** The big floor south of the Breeze Bar: tan and brown, with gold light. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...TI_HALL, id: 'ti-floor', casinoName: 'Treasure Island', slotLabel: 'Treasure Island Slots',
+    carpet: ['#a07a50', '#5a3a22', '#e8d4b0'], carpetMap: { map: tiCarpet(), metres: 4 }, wall: 0xb26a4c, ceiling: 0xd8a860, ceilingGlow: 0x5a3a10, light: 0xffc890, felt: 0x1a5a3a,
+    slots: { accent: '#ffc040', topper: 0xffb030, rows: [] },
+    pit: { x: -104, z: -350.6, along: 'x', games: ['blackjack', 'craps', 'blackjack', 'roulette', 'blackjack', 'blackjack', 'roulette', 'blackjack', 'craps', 'blackjack'] },
+    interior: { ceiling: 'coffer', ceilingY: 7.2, trim: 0xc8a040, cove: 0xffc070, wainscot: 0x4a2a18, upperWall: 0xe8cfa0, seat: 0x8a1a1a, columnWrap: 0x5a3a22, slotThemes: [2, 0, 6, 7, 1, 4] },
+    sign: { text: 'CASINO', sub: 'tables  •  slots  •  race and sports', bg: '#7a2a18', fg: '#ffdf9a' },
+  });
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   const deck = mat(0x9a744c, 0.6);
   return insideDistrict(registry, TREASURE_ISLAND, [
-    buildTIWalkIn,
+    (b) => buildTIWalkIn(b, TI_HALL.way),
+    gamingFloor,
     (b) => hall(b, { name: 'Treasure Island Lobby • The way in', x0: -73, x1: -63.2, z0: -377.2, z1: -370.8, h: 5, open: ['west', 'east'], floor: deck, wall: 0xe2c49a, ceiling: 0xf0dcb8 }),
     (b) => doorway(b, { side: 'east', at: -63.2, mid: -374, width: 5.6, h: 4.4, trim: 0x8a5a30, sign: { text: 'TREASURE ISLAND', w: 6, bg: '#7a2a18', fg: '#ffdf9a' } }),
     // the old north door, which has no street of its own here: the front lobby with the long desk
     buildTiLobby,
     boardwalk,
     kickTo(-13.8, -373),
-  ], { vertices: 135000, geometryMB: 10, canvasMB: 40 });
+  ], { vertices: 264000, geometryMB: 15, canvasMB: 50 });
 }

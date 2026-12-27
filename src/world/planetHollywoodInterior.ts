@@ -53,7 +53,7 @@ const TABLES: Table[] = [
 // ---------------------------------------------------------------- textures
 let _carpet: THREE.CanvasTexture | null = null;
 /** Black carpet with gold stars and thin magenta film-strip bands (tile = 4 m). */
-function starCarpet(): THREE.CanvasTexture {
+export function starCarpet(): THREE.CanvasTexture {
   return (_carpet ??= canvasTex(
     512,
     512,
@@ -230,7 +230,8 @@ function memoCase(k: Kit, x: number, z: number, ry: number, prop: number): void 
 }
 
 // ---------------------------------------------------------------- build
-export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
+/** `way`: the true-size map's floor goes on through the south wall (src/districts/moreFloor.ts). */
+export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'planet-hollywood',
     casinoName: 'Planet Hollywood',
@@ -240,6 +241,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpe
     maxZ: CZ1,
     height: CH,
     entrance: { side: 'west', at: DOOR_Z, width: DOOR_W },
+    ...(way && { extraEntrances: [{ ...way, inner: true }] }),
     bare: ['west', 'east', 'north', 'south'],
     interior: {
       ceiling: 'deco',
@@ -444,7 +446,7 @@ export function buildPlanetHollywoodWalkIn(b: WorldBuilder, o: Partial<CasinoSpe
     poster('V THEATER', 'MAGIC • COMEDY', '#2a6ae0', '#0a1a3a'),
     poster('PH LIVE', 'ON SALE NOW', '#e0a020', '#3a2008'),
   ];
-  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'west', at: DOOR_Z, width: DOOR_W }]);
+  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'west', at: DOOR_Z, width: DOOR_W }, ...(way ? [way] : [])]);
   lazyInterior(b, 'interior:planet-hollywood-look', gate, (group) => {
     const k = new Kit();
     const ppl: PeopleLists = { seated: [], standing: [] };

@@ -12,6 +12,7 @@ import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/
 import { T3_AT, T3_DOOR, T3_DOORS, T3_HALL, t3Front } from '../realMap/terminal3Facts.ts';
 import { CRYSTALS_AT, CRYSTALS_ROOMS } from '../realMap/crystalsHallFacts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
+import { COSMO_HALL, HARRAHS_HALL, LINQ_HALL, NYNY_HALL, PARK_MGM_HALL, PLANET_HALL, TI_HALL, VENETIAN_HALL, hallRoom } from '../districts/moreFloorPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
@@ -163,6 +164,7 @@ export const NYNY = row('inside-nyny', makeTurn({ from: [-44, 400.5], to: [-89.2
   [-57.8, -48.2, 318.3, 340.6, -0.3, 14.7],
   [-97.7, -46.5, 294.2, 318.8, 8.6, 14.7],
   [-102.6, -97.6, 294.2, 318.8, 8.6, 14.7, 'solids'], // (the track lies here, and stays)
+  hallRoom(NYNY_HALL),
 ]);
 
 /**
@@ -186,6 +188,7 @@ export const LINQ_CASINO = row('inside-linq-casino', makeTurn({ from: [30.7, -11
   [27.4, 33.1, -117.3, -111.6, -0.3, 4.9], // the covered walk
   [28.4, 33, -111.7, -110.6, 0.02, 3.95], // the opening in the front
   [28.4, 33, -110.6, -108.5, -0.3, 3.95, 'solids'],
+  hallRoom(LINQ_HALL), // the big floor (moreFloor.ts)
 ]);
 
 /** Brooklyn Bowl: the old hall behind the middle door of its brick front on the Promenade's south side. */
@@ -254,6 +257,7 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
   [42.9, 43.5, -279, -273, 0.02, 5], // the lobby's doors
   [42.9, 43.5, -308, -302, 0.02, 4.2], // the casino's
   [38.5, 43.5, -308, -302, 0.3, 5.1], // and their canopy, between the columns
+  hallRoom(VENETIAN_HALL),
 ]);
 
 /** Wynn: the atrium and the casino, behind the short front that faces the drive between the two wings. */
@@ -300,6 +304,7 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
   [41, 44, -157.9, -148.1, 0.02, 4.4],
   [41, 44, -179, -173, 0.02, 4.4],
   [52.9, 73.1, -109.1, -95.9, 0.02, 9.9], // Carnaval Court's tent, on the paving south of the casino
+  hallRoom(HARRAHS_HALL),
 ]);
 
 /** The Flamingo: the casino behind the low front between the neon plume and Flamingo Road. */
@@ -357,6 +362,7 @@ export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
   [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
   [-112, -76, -417, -391.5, -0.3, 8.7], // the front lobby, behind the old north door
+  hallRoom(TI_HALL),
 ]);
 
 /**
@@ -479,6 +485,7 @@ export const PARK_MGM = row('inside-park-mgm', makeTurn({ from: [-20.2, 329.6], 
   [-47.5, -27.9, 343.1, 347.4, -0.3, 5.1],
   [-62.4, -46.6, 336.1, 347.4, -0.3, 5.1],
   [-20.6, -19.4, 328.3, 330.9, 0.02, 3.4], // the door
+  hallRoom(PARK_MGM_HALL),
 ]);
 
 /**
@@ -499,6 +506,7 @@ export const COSMO = row('inside-cosmo', makeTurn({ from: [-24, 182], to: [-70.9
   [-62.7, -23.3, 159.3, 204.7, -0.3, 9.93],
   [-23.4, -17.9, 177.9, 186.1, -0.3, 5.05], // the way in
   [-18.3, -17.3, 178.3, 185.7, 0.02, 4.6],
+  hallRoom(COSMO_HALL),
 ]);
 
 /** Planet Hollywood: a door in the recess of the mall's Strip front (x 18.4, z 575), the casino behind the shops. */
@@ -506,6 +514,7 @@ export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141
   [20.6, 62.1, 115.9, 144.1, -0.3, 14.9],
   [14.6, 21.1, 139.8, 144.1, -0.3, 5.1], // the way in
   [13.6, 15.4, 140.2, 143.7, 0.02, 3.95],
+  hallRoom(PLANET_HALL),
 ]);
 
 /**

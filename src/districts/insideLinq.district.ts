@@ -11,6 +11,8 @@ import { Kit, vcMat } from '../world/interiorKit';
 import { buildLinqWalkIn } from '../world/linqInterior';
 import { basic, mat, mesh } from '../world/props';
 import { linqCeiling, planks } from './insideMidStrip.ts';
+import { moreFloor } from './moreFloor.ts';
+import { LINQ_HALL } from './moreFloorPlan.ts';
 
 /** Dark metal round an opening cut into a shop front, and a mat of light on its underside. Old map numbers; `out` is the way to the street in z. */
 function frame(b: WorldBuilder, x0: number, x1: number, z: number, out: number, h: number, glow: number): void {
@@ -33,6 +35,18 @@ function casinoRoof(b: WorldBuilder): void {
   for (const z of [z0, z1]) b.box((x0 + x1) / 2, 8.9, z, x1 - x0, 1.1, 0.12, stucco);
 }
 
+/** The big floor toward the Boulevard: the same wood, black and violet, the pit in a line down its middle. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...LINQ_HALL, id: 'linq-floor', casinoName: 'The LINQ', slotLabel: 'LINQ Slots',
+    carpet: ['#150c28', '#6a3ad8'], carpetMap: { map: planks(), metres: 2.6 }, wall: 0x1c1030, ceiling: 0x120a22, ceilingGlow: 0x6a3ad8, light: 0xe8d8ff, felt: 0x3a1a6a,
+    slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [] },
+    pit: { x: 5.4, z: -135.4, along: 'x', games: ['blackjack', 'roulette', 'blackjack', 'craps', 'blackjack', 'blackjack', 'roulette', 'blackjack'] },
+    interior: { ceiling: 'tray', ceilingY: 6.3, trim: 0xb08aff, cove: 0xc060ff, wainscot: 0x241440, upperWall: 0x1c1030, seat: 0x6a3ad8, columnWrap: 0x2a1a4a, slotThemes: [4, 1, 6, 2, 0], sportsbook: false },
+    sign: { text: 'CASINO', sub: 'table games  •  slots', bg: '#08040f', fg: '#ffffff' },
+  });
+}
+
 function bowl(b: WorldBuilder): void {
   const k = new Kit();
   bowlShell(b, k, vcMat(0.8));
@@ -44,7 +58,7 @@ function bowl(b: WorldBuilder): void {
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
-    ...insideDistrict(registry, LINQ_CASINO, [(b) => buildLinqWalkIn(b, { map: planks(), metres: 2.6 }), (b) => linqCeiling(b, 6.2, [27.6, 56, -138, -117.8]), casinoRoof, (b) => frame(b, 28.4, 33, -111.5, 1, 3.95, 0xd090ff)], { vertices: 260000, geometryMB: 12, canvasMB: 40 }),
+    ...insideDistrict(registry, LINQ_CASINO, [(b) => buildLinqWalkIn(b, { map: planks(), metres: 2.6 }, LINQ_HALL.way), gamingFloor, (b) => linqCeiling(b, 6.2, [27.6, 56, -138, -117.8]), casinoRoof, (b) => frame(b, 28.4, 33, -111.5, 1, 3.95, 0xd090ff)], { vertices: 180000, geometryMB: 11, canvasMB: 40 }),
     ...insideDistrict(registry, BROOKLYN_BOWL, [bowl, brooklynBowlInterior, (b) => frame(b, 117.4, 119.8, -97, -1, 3.95, 0xff4a5a)], { vertices: 75000, geometryMB: 4, canvasMB: 8 }),
   ];
 }

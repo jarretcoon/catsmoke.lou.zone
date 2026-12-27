@@ -319,7 +319,8 @@ function buildBlissDance(b: WorldBuilder, x: number, z: number): void {
 
 // ================================================================ New York-New York
 /** The casino floor of New York-New York, by itself: the true-size map puts it in the real building (src/districts/insideNyny.district.ts). `o` changes its shell there. */
-export function buildNynyCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): void {
+/** `way`: an opening in the south wall beside the pianos (the true-size map's floor goes on there: src/districts/moreFloor.ts); it is one of `o.extraEntrances` too. */
+export function buildNynyCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}, way?: { at: number; width: number }): void {
   // ---- the casino: Greenwich Village under a painted night sky (set pieces in nynyInterior.ts)
   const pad = 2.6;
   buildCasinoFloor(b, {
@@ -390,6 +391,7 @@ export function buildNynyCasino(b: WorldBuilder, o: Partial<CasinoSpec> = {}): v
       { x: NY.x1, z: NY.mainDoor, nx: 1, nz: 0, half: NY.mainW / 2 },
       { x: NY.x1, z: NY.bridgeDoor, nx: 1, nz: 0, half: NY.bridgeW / 2 },
       ...(o.extraEntrances ? [] : [{ x: NY.northDoor, z: NY.z0, nx: 0, nz: -1, half: NY.northW / 2 }]),
+      ...(way ? [{ x: way.at, z: NY.z1, nx: 0, nz: 1, half: way.width / 2 }] : []),
     ],
   });
   b.zone('Times Square (NYNY Casino)', NY.x1 - 6, NY.x1, NY.z0, NY.mainDoor - NY.mainW / 2);

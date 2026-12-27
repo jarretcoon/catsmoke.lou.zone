@@ -143,6 +143,8 @@ cross.push(
   [-73.6, 546, -73.6, 558, 13, -0.5],
   [-112.2, 579.9, -112.1, 579.9, 5, -0.5],
   [47.4, 574, 47.4, 582, 17.5, -0.5],
+  // the Venetian's second hall, under the pools on its roof (insideVenetian.district.ts)
+  [270, -841, 270, -801, 12.5, -0.5],
 );
 const water = JSON.stringify({ bodies, cross });
 writeFileSync('public/realwater.json', water);

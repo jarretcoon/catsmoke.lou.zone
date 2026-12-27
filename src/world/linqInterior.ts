@@ -134,7 +134,8 @@ function lounger(k: Kit, x: number, z: number, ry: number, len: number, col: num
 }
 
 // ---------------------------------------------------------------- build
-export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; metres: number }): void {
+/** `way`: the true-size map's floor goes on through the west wall (src/districts/moreFloor.ts): no slot row stands there then, and no plinth behind it. */
+export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; metres: number }, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'linq-hotel',
     casinoName: 'The LINQ',
@@ -144,6 +145,7 @@ export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; m
     maxZ: CZ1,
     height: CH,
     entrance: { side: 'south', at: DOOR_X, width: DOOR_W },
+    ...(way && { extraEntrances: [{ ...way, inner: true }] }),
     interior: {
       ceiling: 'tray',
       ceilingY: CY,
@@ -172,7 +174,7 @@ export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; m
     light: 0xe8d8ff,
     // down the west wall beside the way in, and a short row by Chayo's window
     slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [
-        { x: 28.9, z: -125.5, count: 7, along: 'z', facing: Math.PI / 2 },
+        ...(way ? [] : [{ x: 28.9, z: -125.5, count: 7, along: 'z' as const, facing: Math.PI / 2 }]),
         { x: 35.7, z: -119.3, count: 4, along: 'x', facing: Math.PI },
       ] },
     slotLabel: 'LINQ Slots',
@@ -243,11 +245,11 @@ export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; m
     b.add(g);
     b.collider(27.5, WALK.x0, WALK.z0, WALK.z1, 0, 8, true);
     // plinth under the tower's west edge, between the old tower face and the casino wall (x 22..27.6)
-    b.collider(22, 27.5, CZ0, CZ1, 0, CH, true);
+    if (!way) b.collider(22, 27.5, CZ0, CZ1, 0, CH, true);
   }
 
   // the plinth's skin (x 22..27.5), so the lifted tower sits on a base, not on air
-  {
+  if (!way) {
     const k = new Kit();
     k.box(vcMat(0.7), 0x2a2a34, 24.75, CH / 2, (CZ0 + CZ1) / 2, 5.5, CH, CZ1 - CZ0);
     const g = new THREE.Group();
@@ -364,7 +366,7 @@ export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; m
       ctx.fillText(['DAL 24  •  PHI 27  Q4', 'BOS 101  •  DEN 98  Q4', 'MAIN EVENT  •  R3', 'LAD 4  •  SD 3  B8'][i], w / 2, h - 7);
     }),
   );
-  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'south', at: DOOR_X, width: DOOR_W }]);
+  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'south', at: DOOR_X, width: DOOR_W }, ...(way ? [way] : [])]);
   lazyInterior(b, 'interior:linq-hotel-look', gate, (group) => {
     const k = new Kit();
     const ppl: PeopleLists = { seated: [], standing: [] };

@@ -26,8 +26,8 @@ export interface CasinoSpec {
   minZ: number;
   maxZ: number;
   height: number;
-  /** Which wall faces the Strip / gets the doors, and where along it the doorway is centered. */
-  entrance: { side: 'east' | 'west' | 'north' | 'south'; at: number; width: number };
+  /** Which wall faces the Strip / gets the doors, and where along it the doorway is centered (`inner`: it opens on another room, as below). */
+  entrance: { side: 'east' | 'west' | 'north' | 'south'; at: number; width: number; inner?: boolean };
   /** The main entrance is drawn but something else stands across it: say what (the usable check counts it as scenery on purpose, not as a fake). */
   entranceBlocked?: string;
   /** Extra doorways (e.g. corner entrances). `inner` = an opening into a connected hall (no canopy, doors or runner). */
@@ -163,7 +163,7 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
         true
       );
       // An opening into a connected hall: just the lintel
-      const isInner = (s.extraEntrances ?? []).some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01);
+      const isInner = entrances.some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01);
       // a real entrance (doors swung open, canopy, runner), or an opening on a side the street-front code dresses (the Strip door is
       // that module's arch): Lou stands in front of it and has to be able to walk in. (An opening between two halls is not a door.)
       if (!isInner || s.bare?.includes(side)) {

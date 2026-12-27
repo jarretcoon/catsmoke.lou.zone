@@ -10,6 +10,8 @@ import { gold, Kit, lampPost } from '../world/grandInteriors';
 import { buildVenetianInteriors } from '../world/grandVenetian';
 import { basic, mat, neonSign } from '../world/props';
 import { doorway, kickTo, raisedRoof } from './insideNorthKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { VENETIAN_HALL } from './moreFloorPlan.ts';
 
 /**
  * The palace's doors stand on an island: the canal runs round it on three sides. A stone footbridge like the ones on the Piazzetta crosses the south arm,
@@ -117,14 +119,27 @@ function gate(b: WorldBuilder): void {
   b.light(0xffdfae, 8, 12, cx - nz, 3.6, cz + nx, 0);
 }
 
+/** The big floor behind the arch across the square: cream and gold, wine-red carpet. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...VENETIAN_HALL, id: 'venetian-floor', casinoName: 'The Venetian', slotLabel: 'Venetian Carnevale Slots',
+    carpet: ['#3a1420', '#d8b25a', '#2a4a7a'], wall: 0xd9b98a, ceiling: 0xe8d6b0, ceilingGlow: 0x6a4a20, light: 0xffd9a0, felt: 0x1f3f6a,
+    slots: { accent: '#ffd27a', topper: 0xffc34d, rows: [] },
+    pit: { x: 110, z: -299.4, along: 'x', games: ['blackjack', 'roulette', 'blackjack', 'craps', 'blackjack', 'craps', 'blackjack', 'roulette'] },
+    interior: { ceiling: 'coffer', ceilingY: 7.8, trim: 0xd0a040, cove: 0xffdfae, wainscot: 0x6a3a22, upperWall: 0xead6b0, seat: 0x7a1424, columnWrap: 0xe8dcc4, slotThemes: [1, 0, 6, 2, 4, 7] },
+    sign: { text: 'CASINO', sub: 'tables  •  slots  •  race and sports', bg: '#5a0a18', fg: '#ffe2a0' },
+  });
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, VENETIAN, [
-    (b) => buildVenetianInteriors(b, true),
+    (b) => buildVenetianInteriors(b, true, VENETIAN_HALL.way),
+    gamingFloor,
     doors,
     bridge,
     gate,
     // the canal's street and the square are 5 m taller than the podium behind the palace
     (b) => raisedRoof(b, 57.2, 89, -319, -245, 12.9, 18.15, 0xd7b7a4, 0xa99a84),
     kickTo(37, -290),
-  ], { vertices: 160000, geometryMB: 11, canvasMB: 60 });
+  ], { vertices: 260000, geometryMB: 13, canvasMB: 60 });
 }
