@@ -129,8 +129,11 @@ const martGate = (): GateBox => gateOf(MART.x0, MART.x1, COLD.z0, MART.z1, MART.
 
 export function buildArea15Spine(b: WorldBuilder): void {
   const { x0, x1, z0, z1, h } = SPINE;
+  // (the bar, its bottles and its guests are a step of the building by themselves)
+  const bar = new Fitout(b, 'AREA15', [64, 64]);
+  bar.bar(TREE.x, TREE.z, TREE.w, TREE.d, BAR, 'a15-tree', 'The Tree Bar (AREA15)', 'a drink that changes colour, bark', 41);
+  bar.finish('area15-bar', spineGate());
   const f = new Fitout(b, 'AREA15', [1024, 1024]);
-  f.bar(TREE.x, TREE.z, TREE.w, TREE.d, BAR, 'a15-tree', 'The Tree Bar (AREA15)', 'a drink that changes colour, bark', 41);
   f.food(x1 - 0.5, -1890.4, -Math.PI / 2, 8, 4.2, 0x1a1426, { text: 'MIDNIGHT NOODLES', fg: '#ffb0e0', bg: '#1a1030', sub: 'OPEN AT NOON' }, 'a15-noodles', 'Midnight Noodles', 'squid ink noodles, two buns, broth', PINK, [0x2a2230, 0xf0e4d0], { shirt: 0x17181c, vest: 0xff4fb0 });
   for (const [i, [x, z]] of ([[-787.4, -1886.6], [-787.4, -1890.4], [-787.4, -1894.2], [-791.8, -1885.4]] as const).entries()) diningTable(f, x, z, 0x2c2440, 0x5a2a8a, i % 2 === 0, true);
   // lanterns to stand at, cut like leaves

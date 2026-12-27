@@ -527,6 +527,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
     for (let x = Math.min(...xs) + 0.9; x < Math.max(...xs); x += 1.7) for (let z = Math.min(...zs) + 0.8; z < Math.max(...zs); z += 1.6) {
       const [px, pz] = [x + (((++k * 37) % 11) / 11 - 0.5) * 0.9, z + (((k * 53) % 13) / 13 - 0.5) * 0.9];
       if (!inRing(r, px, pz) || !inRing(r, px + 0.6, pz) || !inRing(r, px - 0.6, pz) || !free(px, pz)) continue;
+      if (k % 40 === 0) yield 'cactus';
       const pick = k % 7;
       if (pick === 0) {
         // a clump of ribbed columns, no two as tall
