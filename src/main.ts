@@ -87,6 +87,7 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
+import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import { means } from './reach.ts';
 import type { InReach } from './reach.ts';
@@ -1002,6 +1003,55 @@ function impound(kind: 'ac' | 'cop'): void {
   );
   updateHUD();
   save();
+}
+
+/** People and loose things in the way of what Lou drives or flies: `at` is its middle, `reach` how far to the side it takes them. */
+function runInto(at: THREE.Vector3, velocity: THREE.Vector3, speed: number, reach: number): void {
+  if (speed > 4) {
+    for (const npc of crowd.allPeople()) {
+      if (npc.knock) continue;
+      const dx = npc.mesh.position.x - at.x;
+      const dz = npc.mesh.position.z - at.z;
+      if (dx * dx + dz * dz > reach * reach || Math.abs(npc.mesh.position.y - at.y) > 1.5) continue;
+      crowd.knockdown(npc, velocity.x + dx, velocity.z + dz, Math.min(9, speed * 0.5));
+      S.stats.knockdowns += 1;
+      degen.add(75, 'Pedestrian Bowling');
+      crime(0.8);
+      sfx.playBusted();
+    }
+  }
+  for (const k of props.hit(at, velocity, reach - 0.09, 3)) {
+    S.stats.propsSmashed += 1;
+    degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
+  }
+}
+
+/** A frame at the controls of a helicopter or a plane (src/realMap/flying.ts): the keys and the controller to it, and what came of them. False when that was the end of it: he is out. */
+function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
+  const live = started && !anyDialogOpen();
+  const held = (a: string, b: string): number => (live && (keys.has(a) || keys.has(b)) ? 1 : 0);
+  const one = (v: number): number => THREE.MathUtils.clamp(v, -1, 1);
+  jumpQueued = false;
+  const r = craft.step(
+    {
+      ahead: one(held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - stick.y),
+      turn: one(held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight') - stick.x - padDrive.steer),
+      lift: one(held('Space', 'Space') - held('ShiftLeft', 'ShiftRight') + padDrive.gas - padDrive.brake),
+    },
+    dt
+  );
+  if (r.low) runInto(r.low.at, r.low.velocity, r.low.velocity.length(), r.low.reach);
+  if (r.impact > 2 || r.landed > 5) {
+    sfx.playCrash();
+    if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.5, Math.max(r.impact * 0.03, r.landed * 0.03)));
+  }
+  if (!r.crashed) return true;
+  degen.add(500, 'Unscheduled Landing');
+  viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
+  crime(1);
+  exitRide();
+  startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
+  return false;
 }
 
 function startRagdoll(launch?: THREE.Vector3): void {
@@ -1941,7 +1991,15 @@ function toggleRide(): void {
   if (r.kind === 'deuce') S.stats.deuceRides += 1;
   if (r.kind === 'highroller') S.stats.highRollerRides += 1;
   if (r.kind === 'gondola') S.stats.gondolaRides += 1;
-  btnBus.innerHTML = 'Hop off <kbd>G</kbd>';
+  btnBus.innerHTML = r.fly ? 'Get out <kbd>G</kbd>' : 'Hop off <kbd>G</kbd>';
+  if (r.fly) {
+    jumpQueued = false;
+    crime(2.2);
+    degen.add(400, 'Grand Theft Aero');
+    showToast(r.boardMessage ?? `Lou took ${r.label}.`, 6000);
+    goals.check(S);
+    return;
+  }
   sfx.playBusBell();
   showToast(`Boarded ${r.label}!`);
   goals.check(S);
@@ -2506,6 +2564,7 @@ new Hud({
     seated: !!riding?.casual,
     skip: !!riding?.skipTo?.(),
     driving: driving.active,
+    flying: !!riding?.fly,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
     mod: S.hasVapeMod,
@@ -3144,24 +3203,8 @@ function step(now: number, render = true): void {
     sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
-    if (Math.abs(driving.speed) > 4) {
-      for (const npc of crowd.allPeople()) {
-        if (npc.knock) continue;
-        const dx = npc.mesh.position.x - carPos.x;
-        const dz = npc.mesh.position.z - carPos.z;
-        if (dx * dx + dz * dz > 3.2 || Math.abs(npc.mesh.position.y - carPos.y) > 1.5) continue;
-        crowd.knockdown(npc, driving.velocity.x + dx, driving.velocity.z + dz, Math.min(9, Math.abs(driving.speed) * 0.5));
-        S.stats.knockdowns += 1;
-        degen.add(75, 'Pedestrian Bowling');
-        crime(0.8);
-        sfx.playBusted();
-      }
-    }
-    for (const k of props.hit(carPos, driving.velocity, 1.7, 3)) {
-      S.stats.propsSmashed += 1;
-      degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
-    }
-  } else if (riding) {
+    runInto(carPos, driving.velocity, Math.abs(driving.speed), 1.79);
+  } else if (riding && (!riding.fly || flyOn(riding.fly, dt))) {
     if (riding.controls?.taken()) {
       // Lou has the tram: W/S are its throttle
       const thr = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
@@ -3264,7 +3307,7 @@ function step(now: number, render = true): void {
   }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
-    inCar: driving.active,
+    inCar: driving.active || !!riding?.fly,
     indoors: viewer.indoors,
     dark: world.getNight(),
   });
@@ -3773,6 +3816,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
+    /** Every aircraft that can be taken now, and the one he flies put somewhere else, standing. */
+    aircraft: () => [...parkedAircraft].map(({ kind, x, z, yaw, scale, paint }) => ({ kind, x, z, yaw, scale, paint })),
+    flyTo: (x: number, z: number, yaw: number, y?: number) => (riding as { place?(x: number, z: number, yaw: number, y?: number): void } | null)?.place?.(x, z, yaw, y),
     tp: (x: number, y: number, z: number) => {
       catHolder.position.set(x, y, z);
       camTarget.set(x, y + 0.75, z);

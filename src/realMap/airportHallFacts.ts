@@ -13,3 +13,6 @@ export const FLIGHT_GATE = { x: 21.9, y: 4.6, z: 5.3 } as const;
 
 /** The terminal's real wall there runs askew (way/543168097, from 2116.29, 3350.11 to 2112.29, 3341.05): its x in the hall's numbers at `z`. */
 export const baggageWall = (z: number): number => 2112.29 + ((z + BAGGAGE_AT[1] - 3341.05) * (2116.29 - 2112.29)) / (3350.11 - 3341.05) - BAGGAGE_AT[0];
+
+/** Maverick's pad for the helicopter tour, beside the private terminal, and which way it stands there: at the front of the base (heliTour.ts). */
+export const TOUR_PAD = { x: 124, z: 3991, yaw: -Math.PI / 2 } as const;

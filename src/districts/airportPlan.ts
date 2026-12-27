@@ -293,6 +293,11 @@ export interface Parked {
   paint: number;
 }
 
+/** The pads of `box` that a helicopter stands on (this share of them), all much the same way round. */
+export function helisOn(pads: readonly Pt[], box: Box, share: number): Parked[] {
+  return pads.filter(([x, z]) => inBox(box, x, z) && chance(x, z, 7) < share).map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 + (chance(x, z, 8) - 0.5) * 0.5, scale: 1, paint: 0 }));
+}
+
 /** Business jets in rows on the ramp: on the apron, clear of every building by a wing's length, and not every spot taken. */
 export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly (readonly Pt[])[]): Parked[] {
   const out: Parked[] = [];
@@ -371,11 +376,22 @@ export interface Airliner {
   z: number;
   dx: number;
   dz: number;
-  /** 0 is Southwest's blue, 1 to 4 the others. */
+  /** Whose it is (airliner.ts `LIVERIES`): 0 is Southwest. */
   paint: number;
 }
 
 const nearRings = (x: number, z: number, rings: readonly (readonly Pt[])[]): number => Math.min(...rings.map((r) => (inRing(x, z, r) ? 0 : Math.min(...r.map((p, i) => nearSeg(x, z, p, r[(i + 1) % r.length]))))));
+
+/** Who flies from this gate: Southwest from C and most of B, Allegiant and Spirit from A, Delta, American and United from D, and Terminal 3's four from E. */
+function airlineAt(ref: string, u: number): number {
+  const one = (list: readonly number[]): number => list[Math.floor(u * list.length)];
+  if (/^C/.test(ref)) return 0;
+  if (/^B/.test(ref)) return one([0, 0, 0, 5]);
+  if (/^A/.test(ref)) return one([5, 4, 0, 4, 5]);
+  if (/^D/.test(ref)) return one([1, 2, 3, 1, 2, 3, 4]);
+  if (/^E/.test(ref)) return one([6, 7, 8, 9, 6]);
+  return one([3, 1, 2, 6, 8, 7]);
+}
 
 /** An airliner at the end of a gate's parking line, the end by the building; not one on top of another, and not every gate taken. */
 export function parkedAirliners(stands: AirportData['stands'], buildings: readonly (readonly Pt[])[]): Airliner[] {
@@ -389,7 +405,7 @@ export function parkedAirliners(stands: AirportData['stands'], buildings: readon
     const back = atLast ? s.pts[s.pts.length - 2] : s.pts[1];
     const len = Math.hypot(nose[0] - back[0], nose[1] - back[1]) || 1;
     const u = chance(nose[0], nose[1]);
-    const p: Airliner = { x: nose[0], z: nose[1], dx: (nose[0] - back[0]) / len, dz: (nose[1] - back[1]) / len, paint: /^C/.test(s.ref) || (/^B/.test(s.ref) && u < 0.4) ? 0 : 1 + Math.floor(chance(nose[0], nose[1], 2) * 4) };
+    const p: Airliner = { x: nose[0], z: nose[1], dx: (nose[0] - back[0]) / len, dz: (nose[1] - back[1]) / len, paint: airlineAt(s.ref, u) };
     if (chance(nose[0], nose[1], 1) < 0.2) continue;
     const [mx, mz] = middle(p);
     if ([0, 12, 24, 34].some((d) => nearRings(p.x - p.dx * d, p.z - p.dz * d, buildings) < 4)) continue;

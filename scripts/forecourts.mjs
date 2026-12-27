@@ -54,6 +54,10 @@ for (const a of [...areas.values(), ...ADDED_LOTS, ...ADDED_LAWNS, ...DOWNTOWN_D
   const r = a.k === 'building' || a.k === 'part' ? (HERO_IDS.has(a.id) || BY_HAND_LATER.has(a.id) ? 24 : APRON) : 2.6;
   for (const p of a.polys) ring(p.o, r);
 }
+// the airfield's own concrete, its helicopter pads among it
+const field = JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8'));
+for (const o of field.aprons) ring(o, 2.6);
+for (const [x, z] of field.helipads) line(x, z, x + 0.1, z, 9);
 const read = (d) => fs.readdirSync(`data/osm/chunks/${d}`).filter((f) => /^e.*json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join('data/osm/chunks', d, f), 'utf8')));
 const chunks = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
 const sets = [{ id: 'south', chunks }];
