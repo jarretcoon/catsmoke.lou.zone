@@ -115,10 +115,10 @@ function* house(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   yield 'roofs';
   // copper along Paradise Road: a low slope over the galleries, the tall front in the middle with the name on it
-  for (const [a, c] of [side(13), side(17), side(11), side(0)].slice(0, 2)) leanTo(ribs, plain, a, c, { y0: EAVES + 0.25, y1: 11.5, out: 0.55, lean: 1.7, back: 2, tile: 4 });
+  for (const [a, c] of [side(13), side(17)]) leanTo(ribs, plain, a, c, { y0: EAVES + 0.25, y1: 11.5, out: 0.55, lean: 1.7, back: 2, tile: 4 });
   const [fa, fc] = side(15);
   leanTo(ribs, plain, [fa[0], fa[1] - 0.3], [fc[0], fc[1] + 0.3], { ...FRONT, tile: 4 });
-  words(sheet, O, 'MARDI GRAS HOTEL', [FRONT.out * -1 + 1630.75, 8.1, (fa[1] + fc[1]) / 2], 0, 1, 1.75, { font: SLAB, color: '#ffffff', px: 60 });
+  words(sheet, O, 'MARDI GRAS HOTEL', [FRONT.out * -1 + 1630.75, 8.1, (fa[1] + fc[1]) / 2], 0, 1, 1.3, { font: SLAB, color: '#ffffff', px: 60 });
   yield 'copper';
   court.mesh(b, rooms(b, 'mg court wall', ['#dcb75e', '#5c4722'], ['#4f1d1c', '#2a1011'], '#5a1a1c'));
   lot.mesh(b, rooms(b, 'mg street wall', ['#cdb392', '#4a3d30'], ['#8a5f4a', '#3a261e'], '#5a1a1c'));
@@ -189,7 +189,7 @@ function* canopy(b: DistrictBuilder, glow: Glow): Generator<string> {
     type(g, '3500', w / 2, h / 2, w * 0.8, h * 0.7, { font: SANS });
   }), [west, 4.98, -1166.4], 0, 1, 2.2, 1.04);
   fascia.mesh(b, beige(b));
-  tint(b, under, 'soffit');
+  tint(b, under, 0xa98c66);
   tint(b, top, 0xb39a78);
   tint(b, iron, 0x17181a);
   tint(b, lamps, 'lamp');

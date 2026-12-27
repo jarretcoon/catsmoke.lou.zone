@@ -9,6 +9,8 @@ const drink = (id: string, name: string, desc: string, price: number, buzz: numb
 const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
 const keep = (id: string, name: string, desc: string, price: number, degen?: [number, string]) => item(id, 'Souvenirs', name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) });
 
+const bet = (id: string, name: string, desc: string, price: number, chance: number, win: number, winMsg: string, loseMsg: string): AbcItem => item(id, 'Games', name, desc, price, { gamble: { chance, win, winMsg, loseMsg } });
+
 Object.assign(CATALOGS, {
   'oyo-bar': {
     title: 'The Casino Bar',
@@ -124,6 +126,31 @@ Object.assign(CATALOGS, {
       drink('gsb-slush', 'Backyard Slush', 'Blue. Very blue. 🍹 for 2 min.', 11, 120),
       drink('gsb-kombucha', 'Kombucha (no booze)', 'It is alive, and so is he. 🍹 for 30 s.', 6, 30),
       food('gsb-pizza', 'A Slice, Folded', 'From the oven by the bar. Tips ×1.2 for 3 min.', 6, 1.2, 1, 180, '🍕'),
+    ],
+  },
+  'gs-games': {
+    title: 'Games at the Lounge',
+    sub: 'Where the slot machines were • a quarter and up',
+    greeting: 'Winner stays on. Cats play winners.',
+    bye: 'Rematch any time',
+    items: [
+      bet('gsg-pool', 'One Game of Pool', '$5 on the rail. He plays with his paw and it is legal.', 5, 0.45, 12, 'He sinks the eight with his chin. +$12!', 'He sat on the cue ball. That is a scratch.'),
+      bet('gsg-foos', 'Foosball, First to Five', '$3 a side.', 3, 0.5, 7, 'One long shot from the goalkeeper. +$7!', 'He bit the ball. Five to nothing.'),
+      bet('gsg-arcade', 'Three Lives on the Dragon Game', '$1. The high score pays, somebody said.', 1, 0.25, 5, 'NEW HIGH SCORE: L O U. +$5!', 'The dragon had a second head. GAME OVER.'),
+      keep('gsg-token', 'Brass Token', 'GOOD FOR ONE PLAY, 1983.', 2),
+    ],
+  },
+  'gs-yard': {
+    title: 'Yard Games',
+    sub: 'Behind the Gold Spike • everything is too big',
+    greeting: 'Rules are on the wall. The wall is over there.',
+    bye: 'Mind the snake',
+    items: [
+      bet('gsy-pong', 'Giant Beer Pong', '$5. The ball is a basketball.', 5, 0.4, 13, 'He rides the ball into the last cup. +$13!', 'He is in the cup. The ball is not.'),
+      bet('gsy-ping', 'Ping-Pong to Eleven', '$2. He is the net.', 2, 0.5, 5, 'Eleven to four, no hands. +$5!', 'He ran off with the ball.'),
+      bet('gsy-shuffle', 'Shuffleboard', '$3. Ten is the small triangle.', 3, 0.4, 8, 'A ten, and he is lying on it. +$8!', 'TEN OFF.'),
+      bet('gsy-chess', 'Garden Chess Against a Stranger', '$4. The stranger has a hat.', 4, 0.35, 12, 'He tips the king over with one paw. Mate. +$12!', 'Mate in six. The hat was a warning.'),
+      bet('gsy-tower', 'Pull One From the Tower', '$1. Everybody goes quiet.', 1, 0.55, 2, 'It sways. It stands. +$2!', 'It comes down slowly, and then all at once.'),
     ],
   },
   'gs-vend': {

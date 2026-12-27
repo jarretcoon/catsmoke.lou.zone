@@ -22,6 +22,8 @@ import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DOOR as MG_DOOR } from '../realMap/mardiGrasFacts.ts';
+import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../realMap/dottysFacts.ts';
+import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
 import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
 import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
@@ -748,14 +750,15 @@ export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0]
 
 /**
  * Boxes along a door that stands askew, a stair of thin ones from `s0` to `s1` metres along it (to the right of whoever comes in): from `n0` metres out of
- * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south than east or west.
+ * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south or north than east or west.
  */
 const askew = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
   const n = Math.round((s1 - s0) / step);
   return Array.from({ length: n }, (_, i): OldRoom => {
     const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
     const mid = d.z - (d.out[0] * (a + e)) / 2;
-    return [d.x + d.out[1] * a, d.x + d.out[1] * e, to ?? mid + n0 / d.out[1], mid + n1 / d.out[1], y0, y1, solids];
+    const [xs, zs] = [[d.x + d.out[1] * a, d.x + d.out[1] * e], [to ?? mid + n0 / d.out[1], mid + n1 / d.out[1]]].map((q) => q.sort((p, r) => p - r));
+    return [xs[0], xs[1], zs[0], zs[1], y0, y1, solids];
   });
 };
 
@@ -819,6 +822,21 @@ export const STAGE_DOOR = row('inside-stage-door', HERE, [
   ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
   ...straight(SD_LIQUOR_DOOR, SD_LIQUOR.x0 - SD_LIQUOR_DOOR.x + 0.1),
 ]);
+
+/** The Gold Spike downtown: the Lounge between the doors on Ogden Avenue and the ones to the yard; the house stands askew round it (goldSpikeFacts.ts). */
+export const GOLD_SPIKE = row('inside-gold-spike', HERE, [
+  inFull(GS_LOUNGE, 0.05, 0.4),
+  ...([[GS_DOOR, GS_PASSAGE.h, GS_LOUNGE.z1, 3.6], [GS_YARD_DOOR, GS_YARD_PASSAGE.h, GS_LOUNGE.z0, 5.4]] as const).flatMap(([d, h, z, deep]) => [
+    ...askew(d, -d.half, d.half, 0, -0.2, -0.3, h + 0.1, 0.42, undefined, z), // the passage
+    ...askew(d, -d.half, d.half, -0.25, 0.06, 0.02, d.h - 0.02, 0.34), // the shut leaves
+    ...askew(d, -d.half, d.half, -deep, 1.6, 0.02, d.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+  ]),
+]);
+
+/** The two Dotty's, on West Sahara and on South Eastern Avenue: one room each behind a door that looks east (dottysFacts.ts). */
+const dottys = ({ door, room }: Tavern) => [inFull(room, 0.05, 0.85), ...straight(door, door.x - room.x1 + 0.1)];
+export const DOTTYS_WEST = row('inside-dottys-west', HERE, dottys(DT_SAHARA));
+export const DOTTYS_EAST = row('inside-dottys-east', HERE, dottys(DT_EASTERN));
 
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
@@ -902,4 +920,7 @@ export const INSIDES: readonly InsideRow[] = [
   OYO,
   MARDI_GRAS,
   STAGE_DOOR,
+  GOLD_SPIKE,
+  DOTTYS_WEST,
+  DOTTYS_EAST,
 ];

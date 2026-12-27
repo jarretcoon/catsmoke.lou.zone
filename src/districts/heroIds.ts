@@ -288,4 +288,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/33962963', 'way/1421907606', 'way/33963206',
   // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
   'way/1423439012', 'way/1423439013', 'way/1423439015',
+  // The Gold Spike downtown: the house, the stage and the bar's hut in its yard, the yard (heroGoldSpikePlan)
+  'way/204714499', 'way/1264221437', 'way/1264221438', 'way/1264221436',
+  // The two Dotty's, on West Sahara and on South Eastern Avenue (heroDottysWestPlan, heroDottysEastPlan)
+  'way/943068964', 'way/1001527858',
 ]);
