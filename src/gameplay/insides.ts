@@ -9,6 +9,7 @@
 import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/airportHallFacts.ts';
+import { T3_AT, T3_DOOR, T3_DOORS, T3_HALL, t3Front } from '../realMap/terminal3Facts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
@@ -698,6 +699,15 @@ export const TERMINAL_ONE = row('inside-t1-baggage', makeTurn({ from: [0, 0], to
   ...curbBoxes(BAGGAGE_DOOR.z0, BAGGAGE_DOOR.z1, 1.6, 1.6, BAGGAGE_DOOR.h, 0.43, 'solids'),
 ]);
 
+/** Harry Reid, Terminal 3: Level Zero behind the curb doors and the ticketing hall over it. New, in metres from its own middle (terminal3Facts.ts). */
+export const TERMINAL_THREE = row('inside-t3', makeTurn({ from: [0, 0], to: T3_AT }), [
+  [T3_HALL.x0 - 0.4, T3_HALL.x1 + 0.5, T3_HALL.z0 - 0.5, T3_HALL.z1 + 0.5, -0.3, T3_HALL.h + 0.8],
+  ...T3_DOORS.flatMap((x): OldRoom[] => [
+    [x - T3_DOOR.half, x + T3_DOOR.half, t3Front(x) - 0.4, T3_HALL.z0 - 0.4, 0.02, T3_DOOR.h],
+    [x - T3_DOOR.half, x + T3_DOOR.half, t3Front(x) - 1.6, T3_HALL.z0 - 0.4, 0.02, T3_DOOR.h, 'solids'],
+  ]),
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -710,6 +720,7 @@ export const INSIDES: readonly InsideRow[] = [
   FOUR_QUEENS,
   CIRCA,
   TERMINAL_ONE,
+  TERMINAL_THREE,
   ABC_FREMONT,
   GOLDEN_NUGGET,
   BINIONS,

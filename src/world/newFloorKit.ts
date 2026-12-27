@@ -106,19 +106,19 @@ export class Fitout {
     });
   }
 
-  /** A counter or shop in the wall that answers F, `w` wide, looking out along `rot`. */
-  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number, show?: (k: Kit, x: number, z: number, i: number) => void): void {
+  /** A counter or shop in the wall that answers F, `w` wide, looking out along `rot`. `y`: the floor it stands on, for one upstairs. */
+  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number, show?: (k: Kit, x: number, z: number, i: number) => void, y = 0): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     const out = 1.2;
-    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, 0, z + Math.cos(rot) * out), radius: 2.1, label, hint });
-    this.draws.push((k, _ppl, sheet) => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show));
+    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, y, z + Math.cos(rot) * out), radius: 2.1, label, hint });
+    this.draws.push((k, _ppl, sheet) => k.at(0, y, 0, 0, () => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show)));
   }
 
   /**
    * A food counter in the wall that answers F, `w` wide, looking out along `rot`: the menu in lights behind a clerk, cups, and a glass case of what it sells.
-   * Its name hangs over all that, so nothing stands in front of it.
+   * Its name hangs over all that, so nothing stands in front of it. `y`: the floor it stands on, for one upstairs.
    */
-  food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }): void {
+  food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }, y = 0): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     // what the counter really sells, with its prices, half on each board
     const { items } = CATALOGS[catalog];
@@ -131,11 +131,11 @@ export class Fitout {
         ctx.font = '600 18px Georgia, serif';
         ctx.textBaseline = 'middle';
         mine.forEach((d, i) => {
-          const y = ((i + 0.5) * mh) / mine.length;
+          const line = ((i + 0.5) * mh) / mine.length;
           ctx.textAlign = 'left';
-          ctx.fillText(d.name, 12, y, mw - 76);
+          ctx.fillText(d.name, 12, line, mw - 76);
           ctx.textAlign = 'right';
-          ctx.fillText(`$${d.price}`, mw - 12, y);
+          ctx.fillText(`$${d.price}`, mw - 12, line);
         });
       }),
     );
@@ -143,11 +143,11 @@ export class Fitout {
     const at = (u: number, n: number): [number, number] => [x + sx * n + sz * u, z + sz * n - sx * u];
     const [ax, az] = at(-w / 2, 0.5);
     const [cx, cz] = at(w / 2, 1.1);
-    this.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), 0, 1.35, true);
+    this.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), y, y + 1.35, true);
     const [px0, pz0] = at(0, 1.6);
-    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(px0, 0, pz0), radius: 2, label, hint });
+    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(px0, y, pz0), radius: 2, label, hint });
     this.draws.push((k, ppl, sheet) => {
-      k.at(x, 0, z, rot, () => {
+      k.at(x, y, z, rot, () => {
         k.box(vcMat(0.7), 0x2a2018, 0, h / 2, 0.05, w, h, 0.1);
         for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.12), h / 2, 0.55, 0.24, h, 1.1);
         k.box(vcMat(0.4, 0.5), frame, 0, h - 0.1, 0.55, w, 0.2, 1.1);
@@ -183,7 +183,7 @@ export class Fitout {
         k.box(glowMat(), 0x9ad0e8, w * 0.24, 1.33, 0.72, 0.3, 0.2, 0.03, Math.PI);
       });
       const [qx, qz] = at(w * 0.24, 0.3);
-      ppl.standing.push({ x: qx, z: qz, rot, shirt: clerk.shirt, vest: clerk.vest });
+      ppl.standing.push({ x: qx, y, z: qz, rot, shirt: clerk.shirt, vest: clerk.vest });
     });
   }
 
