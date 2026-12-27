@@ -16,6 +16,7 @@ import { clear, raised, shade } from './civicKit.ts';
 import { Frame, Kit, box, hangCell, solid, solidRing, wall } from './heroChapelKit.ts';
 import { Faces } from './heroFaces.ts';
 import type { P3 } from './heroFaces.ts';
+import { paint } from './heroLinqKit.ts';
 import { std } from './heroParisKit.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { fill, type } from './placeKit.ts';
@@ -58,7 +59,9 @@ function* ground(b: DistrictBuilder): Generator<string> {
   plazaFloors(b, [[[x0, 5181.6], [-405, 5181.6], [-394, 5190], [-390, 5203.6], [-397, 5210.6], [x0, 5210.6]]], { base: '#c08468', joint: '#a56c54', along: [0.9, 0.44], slabs: 4, metres: 5.2 }, 0.018);
   yield 'park red floor';
   const k = Kit.of(b, 'block');
-  const lawn = new THREE.Mesh(b.res.geometry(flat(ring(T.LAWN), 0.024, 2.6)), lawnMat());
+  const turf = b.res.geometry(flat(ring(T.LAWN), 0.024, 2.6));
+  turf.setAttribute('color', new THREE.BufferAttribute(new Float32Array(turf.getAttribute('position').count * 3).fill(1), 3));
+  const lawn = new THREE.Mesh(turf, lawnMat());
   lawn.receiveShadow = true;
   b.add(lawn);
   const edge = [...T.LAWN, T.LAWN[0]];
@@ -515,7 +518,8 @@ function* play(b: DistrictBuilder): Generator<string> {
     sail(cloth, near, s.color);
     near.forEach((p, i) => k.metal.bar(p, pts[i], 0.035, 0x8f9498));
   }
-  cloth.mesh(b, std(b, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), true);
+  const canvas = paint(b, { roughness: 0.9, side: THREE.DoubleSide }, 0.34, 0.03, 1);
+  cloth.mesh(b, canvas, true);
   yield 'park sails';
   // the stone one sits on along the walk, the green slats round the south, the gates with holes in them
   const low = (line: readonly T.Pt[], h: number): void => {

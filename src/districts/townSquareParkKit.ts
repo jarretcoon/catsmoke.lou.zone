@@ -79,7 +79,7 @@ export function umbrella(k: Kit, F: Frame, u: number, v: number, r = 1.32, high 
     f.tri(d, m, td, c);
     f.tri(m, a, ta, c);
     f.tri(m, ta, td, c);
-    const under = shade(c, 0.6);
+    const under = shade(c, 1.25);
     f.tri(m, d, td, under);
     f.tri(a, m, ta, under);
     f.tri(ta, m, td, under);
