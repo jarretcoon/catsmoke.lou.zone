@@ -226,7 +226,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   }
   // show boards along the front and down the Tropicana side
   const [lx, lz] = at(-24.5, 0.9);
-  board(b, 10, 13, lx, y0 + 12, lz, ry, 10, poster('#0d3b33', '#04110f', 'MGM GRAND', 'BOX OFFICE CLOSED', GOLD), 1);
+  board(b, 10, 13, lx, y0 + 12, lz, ry, 10, poster('#0d3b33', '#04110f', 'MGM GRAND', 'HOTEL AND CASINO', GOLD), 1);
   const [rx, rz] = at(24, 0.9);
   led(b, {
     w: 7, h: 15, px: 24, hold: 8,

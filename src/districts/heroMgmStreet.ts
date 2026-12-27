@@ -139,7 +139,8 @@ export function* mgmStreet(b: DistrictBuilder, y0: number): Generator<string, vo
     ['level', 1405.5, 1413.5, show('#6a1f9a', '#0c0a2a', [['LEVEL UP', 0.3, '#ff8ac8'], ['PLAY', 0.62, '#ffffff'], ['ALL NIGHT', 0.8, '#37d2ff']])],
     ['arena', 1417.5, 1425.5, show('#8a1f1a', '#1c0606', [['GARDEN', 0.3, '#ffffff'], ['ARENA', 0.46, '#ffffff'], ['THIS WAY', 0.8, '#ffc93a']])],
     ['ka', 1430.5, 1438.5, show('#b0581c', '#1f0a2a', [['KÀ', 0.4, '#ffe2a0'], ['CIRQUE', 0.7, '#ffffff'], ['DU SOLEIL', 0.84, '#ffffff']])],
-    ['hotel', 1453, 1461, show('#0f5c52', '#042422', [['MGM', 0.32, '#f2cf63'], ['GRAND', 0.48, '#f2cf63'], ['LAS VEGAS', 0.8, '#ffffff']])],
+    // (the round entrance stands before the lower half of this one, seen from the street)
+    ['hotel', 1453, 1461, show('#0f5c52', '#042422', [['MGM', 0.17, '#f2cf63'], ['GRAND', 0.32, '#f2cf63'], ['LAS VEGAS', 0.47, '#ffffff']])],
   ].map(([id, z0, z1, paint]) => {
     const [tl, tr, br, bl] = west(WALL - 0.92, z0 as number, z1 as number, y0 + 9, y0 + 20.5);
     slab(b, WALL - 0.86, WALL + 0.1, y0 + 8.7, y0 + 20.8, (z0 as number) - 0.3, (z1 as number) + 0.3, dark);

@@ -1022,6 +1022,8 @@ export function addPadCanopy(parts: Parts, ring: Ring, H: number, streets: reado
 const STONE_TONES = [0x9a6a4b, 0xb5805a, 0x7b5640, 0xc4915f, 0x8a6f5c, 0xa8785a] as const;
 /** The black aluminium of a pad's shop-front frames (photo S2/tommy-bahamas/08). */
 const PAD_FRAME = 0x1a1a1c;
+/** Along a clothing shop, window by window: the trade (0 clothes, 1 shoes), which of its two rooms, and whether it is seen the other way round. */
+const CLOTHES_ROW: ReadonlyArray<readonly [number, 0 | 1, boolean]> = [[0, 0, false], [1, 0, false], [0, 1, true], [0, 0, true], [1, 1, true], [0, 1, false], [1, 0, true]];
 /** The brass marlin on Tommy Bahama's wall, as an outline in metres from its nose (u along the wall, y up), fanned from its middle. */
 const MARLIN: readonly [number, number][] = [[0, 0.4], [0.3, 0.52], [0.55, 0.62], [0.8, 0.95], [1.05, 0.7], [1.25, 0.62], [1.55, 0.8], [1.45, 0.5], [1.6, 0.2], [1.3, 0.3], [1.1, 0.25], [0.9, 0.05], [0.7, 0.22], [0.4, 0.3]];
 
@@ -1081,8 +1083,10 @@ export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: reado
       const u0 = gu0 + bw * k;
       const u1 = u0 + bw;
       const fr = 0.1;
-      // clothes in every window: these are clothing shops
-      const w: Pane = { cell: roomCell(0, (k & 1) as 0 | 1), u0: u0 + fr, u1: u1 - fr, y0: 0.45, y1: yTop };
+      // clothing shops: clothes and shoes by turns, some of the rooms the other way round, so that no window is like the one beside it
+      const [trade, room, turned] = CLOTHES_ROW[k % CLOTHES_ROW.length];
+      const c = roomCell(trade, room);
+      const w: Pane = { cell: turned ? [c[2], c[1], c[0], c[3]] : c, u0: u0 + fr, u1: u1 - fr, y0: 0.45, y1: yTop };
       pane(parts, e, (u, y) => at(u, 0.05, y), [[w.u0, w.y0], [w.u1, w.y0], [w.u1, w.y1], [w.u0, w.y1]], w);
       n++;
       // the black frame: stallriser, head, two jambs, a transom
