@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { sideCatalog } from '../world/sideShopCatalogs.ts';
 import { Garden, LANTANA, ROSES } from './heroChapelGarden.ts';
-import { FLOOR_Y, Frame, Kit, arc, box, bulbs, fence, hangCell, house, local, paced, plate, solid, solidRing, spire, urn } from './heroChapelKit.ts';
+import { FLOOR_Y, Frame, Kit, arc, box, bulbs, fence, grown, hangCell, house, local, paced, plate, solid, solidRing, spire, urn } from './heroChapelKit.ts';
 import * as A from './heroChapelArt.ts';
 import * as C from './heroChapelsPlan.ts';
 import { Faces } from './heroFaces.ts';
@@ -158,23 +158,6 @@ function lantern(k: Kit, X: Frame, y: number): void {
   box(k.plain, X, -0.02, 0.02, y + 0.3, y + 0.34, -0.16, 0, 0xffffff);
   box(k.lamp, X, -0.07, 0.07, y, y + 0.24, -0.07, 0.07, 0xffe6b0);
   spire(k.plain, X, 0, 0, 0.11, y + 0.24, y + 0.38, 0xffffff);
-}
-
-/** An outline a little wider all round (its corners pushed out). */
-function grown(r: readonly P2[], d: number): P2[] {
-  let area = 0;
-  r.forEach((p, i) => (area += p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1]));
-  const s = area > 0 ? 1 : -1;
-  return r.map((p, i) => {
-    const [a, c] = [r[(i + r.length - 1) % r.length], r[(i + 1) % r.length]];
-    const n = (u: P2, v: P2): P2 => {
-      const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1;
-      return [((v[1] - u[1]) / l) * s, (-(v[0] - u[0]) / l) * s];
-    };
-    const [m, q] = [n(a, p), n(p, c)];
-    const t = d / (1 + m[0] * q[0] + m[1] * q[1]);
-    return [p[0] + (m[0] + q[0]) * t, p[1] + (m[1] + q[1]) * t] as const;
-  });
 }
 
 /** Over the side street: two white floors with blue glass, the corner tower with its tiled cap, and the pylon with the singer. */

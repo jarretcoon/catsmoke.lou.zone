@@ -215,4 +215,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // Graceland; A Little White Wedding Chapel with its tunnel; Bliss; the Chapel of the Flowers (heroChapelsPlan)
   'way/810514599', 'way/364846587', 'way/364846586', 'way/364846588', 'way/364845197',
   'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
+  // Hilton Grand Vacations Club on the Boulevard; Sky Las Vegas (heroNorthTowersPlan)
+  'relation/6138877', 'way/543641002', 'way/134068316',
 ]);

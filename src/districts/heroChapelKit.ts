@@ -294,6 +294,23 @@ export function hangCell(s: Sheet, c: Cell, F: Frame, u: number, y: number, w: n
   s.quad(c, F.p(l, y + h, v), F.p(r, y + h, v), F.p(r, y, v), F.p(l, y, v));
 }
 
+/** An outline a little wider all round (its corners pushed out). */
+export function grown(r: readonly P2[], d: number): P2[] {
+  let area = 0;
+  r.forEach((p, i) => (area += p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1]));
+  const s = area > 0 ? 1 : -1;
+  return r.map((p, i) => {
+    const [a, c] = [r[(i + r.length - 1) % r.length], r[(i + 1) % r.length]];
+    const n = (u: P2, v: P2): P2 => {
+      const l = Math.hypot(v[0] - u[0], v[1] - u[1]) || 1;
+      return [((v[1] - u[1]) / l) * s, (-(v[0] - u[0]) / l) * s];
+    };
+    const [m, q] = [n(a, p), n(p, c)];
+    const t = d / (1 + m[0] * q[0] + m[1] * q[1]);
+    return [p[0] + (m[0] + q[0]) * t, p[1] + (m[1] + q[1]) * t] as const;
+  });
+}
+
 // ---- the paints
 
 /** Everything one chapel is made of, gathered while it is built, one mesh to a paint at the end. */
@@ -331,7 +348,7 @@ export class Kit {
     if (this.boards.corners) this.boards.mesh(b, washed(b, { map: repeating(b, 1 / 3.2, 1, lapBoards), roughness: 0.8 }, 0.42));
     if (this.stone.corners) this.stone.mesh(b, washed(b, { map: this.rock === 'river' ? repeating(b, 0.5, 0.5, riverStone) : repeating(b, 1 / 1.6, 1 / 1.2, blocks), roughness: 0.92 }, 0.3));
     yield 'chapel walls';
-    this.roof.mesh(b, washed(b, { map: repeating(b, 0.5, 1 / 1.2, shingles), roughness: 0.92 }, 0.1));
+    if (this.roof.corners) this.roof.mesh(b, washed(b, { map: repeating(b, 0.5, 1 / 1.2, shingles), roughness: 0.92 }, 0.1));
     this.plain.mesh(b, washed(b, { roughness: 0.75 }, 0.34));
     if (this.metal.corners) this.metal.mesh(b, washed(b, { roughness: 0.4, metalness: 0.5 }, 0.12));
     yield 'chapel roofs';
