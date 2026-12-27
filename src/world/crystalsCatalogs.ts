@@ -3,9 +3,9 @@ import { CATALOGS } from '../shopCatalogs';
 
 /*
  * The two tenant directories in front of The Shops at Crystals (midStripCosmo.ts, `directory()`). The shops they name
- * (Alexander McQueen ... Zegna) open off the mall's own atrium, not onto the Strip, and the game does not model the
- * mall inside, so the board itself is how you get to them: F at a board opens the tenant list, one tab per shop, with a
- * few things each shop really sells. Address, 3720 S Las Vegas Blvd (Simon's tenant directory, 12-05-2026: all ten are
+ * (Alexander McQueen ... Zegna) open off the mall's own atrium, not onto the Strip: F at a board opens the tenant list,
+ * one tab per shop, with a few things each shop really sells. (On the true-size map the mall is there to walk into,
+ * districts/crystalsMall.ts, and its own counters take their shelves from here: world/crystalsMallCatalogs.ts.) Address, 3720 S Las Vegas Blvd (Simon's tenant directory, 12-05-2026: all ten are
  * open; Richard Mille is on Level 1). Prices are rounded to what the shop asks; the effects are cat logic.
  */
 
@@ -18,7 +18,7 @@ Object.assign(CATALOGS, {
   'crystals-board-a': {
     title: 'The Shops at Crystals',
     sub: 'Tenant directory • 3720 S Las Vegas Blvd • the shops open off the mall atrium, not the Strip',
-    greeting: 'Welcome to Crystals. The shops are inside, off the atrium, and each tab here is one of them. Lou goes in through the board.',
+    greeting: 'Welcome to Crystals. The shops are inside, off the atrium, and each tab here is one of them. This is the short way, for a cat in a hurry.',
     bye: 'Enjoy Crystals',
     items: [
       gear('cry-mcq-sneaker', 'Alexander McQueen', 'Oversized Sneaker', 'The chunky white sole with the little heel tab. Lou sleeps in one. Collectible.', 750, [6, 'Oversized Lou']),
@@ -42,7 +42,7 @@ Object.assign(CATALOGS, {
   'crystals-board-b': {
     title: 'The Shops at Crystals',
     sub: 'Tenant directory • 3720 S Las Vegas Blvd • the shops open off the mall atrium, not the Strip',
-    greeting: 'Welcome to Crystals. The shops are inside, off the atrium, and each tab here is one of them. Lou goes in through the board.',
+    greeting: 'Welcome to Crystals. The shops are inside, off the atrium, and each tab here is one of them. This is the short way, for a cat in a hurry.',
     bye: 'Enjoy Crystals',
     items: [
       gear('cry-mon-maya', 'Moncler', 'Maya Down Jacket', 'Short, shiny, quilted and very warm. It is 105 outside. Lou wears it anyway. Collectible.', 1990, [8, 'Puffy Lou']),
