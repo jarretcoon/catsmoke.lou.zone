@@ -31,8 +31,9 @@ interface Marked {
 const isSignal = (n: Chunk['nodes'][number]): boolean => n.tags?.highway === 'traffic_signals' || n.tags?.crossing === 'traffic_signals';
 
 /** The crossings the map marks (signalled, marked, zebra or uncontrolled ones) inside the tile `box`, [x0, z0, x1, z1]. */
-function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number): Marked[] {
-  const onCar = roadGrid(d, carriageway);
+function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Marked[] {
+  const own = roadGrid(d, carriageway);
+  const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
   const ways = chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road');
   const marked = /traffic_signals|marked$|zebra|uncontrolled/;
   const out: Marked[] = [];
@@ -70,16 +71,44 @@ function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [n
   return out;
 }
 
+/** Two crossings this parallel and this near along the road are one row of bars: each half of a divided road has its own node, a step apart. */
+const SAME_WAY = 0.8;
+const ONE_ROW_M = 3.2;
+
+/** Whether the paint of crossing `a` at a point is another crossing's to do: the nearer half's in one row, the wider road's where two rows run into each other. */
+function othersPaint(a: Marked, all: readonly Marked[], x: number, z: number): boolean {
+  const mine = Math.abs((x - a.x) * a.nx + (z - a.z) * a.nz);
+  return all.some((b) => {
+    if (b === a) return false;
+    const [dx, dz] = [x - b.x, z - b.z];
+    const across = dx * b.nx + dz * b.nz;
+    const along = Math.abs(dx * b.ux + dz * b.uz);
+    if (across < -b.left - 0.3 || across > b.right + 0.3) return false;
+    if (Math.abs(a.ux * b.ux + a.uz * b.uz) > SAME_WAY) {
+      const step = Math.abs((b.x - a.x) * a.ux + (b.z - a.z) * a.uz);
+      return step < ONE_ROW_M && (Math.abs(across) < mine - 0.01 || (Math.abs(Math.abs(across) - mine) <= 0.01 && b.id < a.id));
+    }
+    const [wa, wb] = [a.left + a.right, b.left + b.right];
+    return along < 1.9 && (wb > wa || (wb === wa && b.id < a.id));
+  });
+}
+
+/** How far past a tile's edge its crossings are looked for: the one next door paints there, and this one leaves it to it. */
+const PAST_M = 40;
+
 /**
  * Paint at the crossings the map marks: bars across the carriageway the crossing's node is on, and, where a traffic signal lies ahead of the traffic, a
  * stop line 2.4 m before them.
  */
-export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number): Stripe[] {
+export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
   const signals = chunks.flatMap((c) => c.nodes).filter(isSignal);
   const out: Stripe[] = [];
-  for (const { x, z, ux, uz, nx, nz, left, right, way } of markedCrossings(d, chunks, box, ox, oz)) {
+  const all = markedCrossings(d, chunks, [box[0] - PAST_M, box[1] - PAST_M, box[2] + PAST_M, box[3] + PAST_M], ox, oz, nextDoor);
+  for (const mark of all) {
+    const { x, z, ux, uz, nx, nz, left, right, way } = mark;
     const n = { x: x + ox, z: z + oz };
-    for (let s = -left + 0.5; s <= right - 0.3; s += 1.2) out.push({ x: x + nx * s, z: z + nz * s, yaw: Math.atan2(nx, nz), w: 3 });
+    if (n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
+    for (let s = -left + 0.5; s <= right - 0.3; s += 1.2) if (!othersPaint(mark, all, x + nx * s, z + nz * s)) out.push({ x: x + nx * s, z: z + nz * s, yaw: Math.atan2(nx, nz), w: 3 });
     // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
     const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
     for (const dir of oneway ? [1] : [1, -1]) {
@@ -89,8 +118,17 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
       });
       if (!ahead) continue;
       const [lo, hi] = oneway ? [-left, right] : dir > 0 ? [0.1, right] : [-left, -0.1];
-      const mid = (lo + hi) / 2;
-      out.push({ x: x + nx * mid - ux * dir * 2.4, z: z + nz * mid - uz * dir * 2.4, yaw: Math.atan2(ux, uz), w: hi - lo - 0.3, len: 0.45 });
+      // the longest part of it that no other crossing's paint takes
+      let [from, to] = [0, 0];
+      for (let s = lo, since = lo; s <= hi + 0.01; s += 0.4) {
+        // (asked at the bars for the crossing's own row, and where the line itself is for one it would run through)
+        if (othersPaint(mark, all, x + nx * s, z + nz * s) || othersPaint(mark, all, x + nx * s - ux * dir * 2.4, z + nz * s - uz * dir * 2.4)) since = s + 0.4;
+        else if (s - since > to - from) [from, to] = [since, s];
+      }
+      if (to - from < 1.5) continue;
+      if (hi - to < 0.5) to = hi;
+      const mid = (from + to) / 2;
+      out.push({ x: x + nx * mid - ux * dir * 2.4, z: z + nz * mid - uz * dir * 2.4, yaw: Math.atan2(ux, uz), w: to - from - 0.3, len: 0.45 });
     }
   }
   return out;

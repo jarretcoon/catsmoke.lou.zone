@@ -28,13 +28,14 @@ const YELLOW = '#e2b523';
 
 interface RoadKey {
   prim: string;
-  kind: 'one' | 'two' | 'two-turn';
+  /** `plain`: no lines at all, the inside of a junction (openJunctions.ts). */
+  kind: 'one' | 'two' | 'two-turn' | 'plain';
   lanes: number;
 }
 
 /** `road/P9/one/3` to its parts. */
 export function parseRoadKey(name: string): RoadKey | null {
-  const m = /^road\/(P\d+)\/(one|two|two-turn)\/(\d+)$/.exec(name);
+  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)$/.exec(name);
   return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
 }
 
@@ -44,7 +45,7 @@ export function linesOf(k: RoadKey): Line[] {
   const a = (k.lanes * C.LANE_M) / 2;
   const freeway = k.prim === 'P1' || k.prim === 'P2' || k.prim === 'P4' || k.prim === 'P5' || k.prim === 'P6' || k.prim === 'P7' || k.prim === 'P8';
   const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
-  if (!marked || k.prim === 'P13' || k.prim === 'P14') return out;
+  if (k.kind === 'plain' || !marked || k.prim === 'P13' || k.prim === 'P14') return out;
   if (k.kind === 'one') {
     for (let i = 1; i < k.lanes; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });
     if (freeway) {

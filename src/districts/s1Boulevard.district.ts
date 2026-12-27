@@ -25,6 +25,8 @@ import { withAddedLots } from './addedLots.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
+import { openJunctions } from './openJunctions.ts';
+import { streetLines } from '../world/roadgen/build.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
@@ -151,8 +153,11 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'road network';
   const plan = planOf(index, data.roads);
   yield 'road plan';
-  const generated = yield* clipSteps(plan);
+  const border = (x: number, z: number): boolean => Math.abs(x) > w / 2 - 26 || Math.abs(z) > d / 2 - 26;
+  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25));
   yield 'road clip';
+  const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
+  yield 'streets';
   // the median's lamp row runs straight through the sign's walk: those poles are left out (the sign file lights it itself)
   const walked = signHere ? withoutPolesIn(generated, signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0), { x: cx0, z: cz0 }) : generated;
   // no lamp post or signal mast standing in a driving lane, or anywhere on the pavement (district-local; a post's middle 0.3 m off it)
@@ -171,7 +176,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'roads';
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
-  for (const m of roadMeshes(roads, kit, b.res)) {
+  const drawn = yield* openJunctions(roads, lines, [], cx0, cz0);
+  for (const m of roadMeshes(drawn, kit, b.res)) {
     m.userData.road = true; // laneOpenings.ts leaves the road itself alone
     b.add(m);
   }

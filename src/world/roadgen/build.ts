@@ -108,6 +108,23 @@ export function pavedLines(sets: BuildInput['sets'], cut: [number, number, numbe
   return out;
 }
 
+/**
+ * The streets a road's lane lines stop for, a straight piece at a time: [ax, az, bx, bz, half width, way, height above the ground] in world metres. A drive
+ * or an alley is not one: the street's lines go on past its mouth.
+ */
+export function streetLines(sets: BuildInput['sets'], cut: [number, number, number, number]): Array<[number, number, number, number, number, number, number]> {
+  const net = netOf(sets);
+  const half = halfWidth(net);
+  const lines = drawnLines(net);
+  const out: Array<[number, number, number, number, number, number, number]> = [];
+  for (const w of net.ways) {
+    if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w) || w.cls.startsWith('service')) continue;
+    const hs = heightsOf(net, w);
+    for (const p of lines(w, cut)) for (let i = 0; i + 1 < p.pts.length; i++) out.push([...p.pts[i], ...p.pts[i + 1], half(w), w.id, (atT(hs, p.t[i]) + atT(hs, p.t[i + 1])) / 2]);
+  }
+  return out;
+}
+
 export function buildDistrict(input: BuildInput): District {
   const net = netOf(input.sets);
   const seed = input.seed ?? 0;

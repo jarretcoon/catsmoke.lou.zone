@@ -72,14 +72,17 @@ const QUAD = [0, 2, 1, 1, 2, 3];
 
 /** The district as it is drawn: a street's raised walks, curbs and medians stop where they reach another carriageway, instead of lying across the
  *  Boulevard at every crossing. The generator sweeps each of them as a strip (two vertices a section), so it is cut into pieces
- *  along and across. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. */
-export const clipAcross = (d: District): District => allAtOnce(clipSteps(d));
+ *  along and across. Only the drawing: the palms, shrubs and curb posts are placed from the uncut parts. `nextDoor`: asphalt that other districts draw
+ *  (district-local points): at a border the median of the one lay over the lanes of the other. */
+export const clipAcross = (d: District, nextDoor?: OnRoad): District => allAtOnce(clipSteps(d, nextDoor));
+type OnRoad = (x: number, z: number) => boolean;
 
 /** The same, a part of the street a step. */
-export function* clipSteps(d: District): Generator<string, District, void> {
+export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, District, void> {
   const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
     on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
-  const car = roadGrid(d, carriageway);
+  const own = roadGrid(d, carriageway);
+  const car: OnRoad = nextDoor ? (x, z) => own(x, z) || nextDoor(x, z) : own;
   const median = roadGrid(d, (m) => m === 'median');
   const onCar = inside(car);
   const onCarOrMedian = inside((x, z) => car(x, z) || median(x, z)); // a walk stops at a median too
