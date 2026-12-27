@@ -15,6 +15,7 @@ import { buildWheel } from './heroLinqWheel.ts';
 import { buildZip } from './heroLinqZip.ts';
 import type { Pt } from './mandalayHeroKit.ts';
 import { lanes } from './laneClear.ts';
+import { finishLeds } from './ledBoards.ts';
 import { sitters } from './sitters.ts';
 
 const ID = 'hero-linq';
@@ -46,6 +47,7 @@ function* buildLinq(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   yield 'high roller';
   settle(q);
   onePaint(b.root);
+  yield* finishLeds(b);
   yield 'linq whole';
 }
 

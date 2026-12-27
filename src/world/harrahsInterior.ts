@@ -388,8 +388,8 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       // subway-tile back wall and menu boards
       for (let i = 0; i < 3; i++) {
         const x = a + 1 + i * ((c - a - 2) / 2);
-        k.box(vcMat(0.4), 0x0a0a0e, x, 2.6, iz1 - 0.1, 1.5, 0.9, 0.04);
-        k.box(glowMat(), [0xffd23a, 0xff8a3a, 0xf4f4ee][i], x, 2.6, iz1 - 0.13, 1.4, 0.8, 0.02);
+        k.box(vcMat(0.4), 0x0a0a0e, x, 2.6, iz1 - 0.5, 1.5, 0.9, 0.04);
+        k.box(glowMat(), [0xffd23a, 0xff8a3a, 0xf4f4ee][i], x, 2.6, iz1 - 0.53, 1.4, 0.8, 0.02);
       }
       sheet.quad(k, sFulton, (a + c) / 2, 3.9, iz1 - 0.55, 4.4, 0.95, Math.PI);
       for (let x = a + 0.8; x < c - 0.6; x += 1.6) ppl.standing.push({ x, z: iz1 - 0.6, rot: Math.PI, shirt: 0xf4f4f0, vest: 0x3a2a1a });

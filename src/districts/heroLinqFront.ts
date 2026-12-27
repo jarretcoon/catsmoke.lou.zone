@@ -6,6 +6,7 @@ import { block, finish, paint, pic, washed, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { shape } from './heroLinqArt.ts';
 import { FLY, PYLON } from './heroLinqPlan.ts';
+import { porte } from './heroLinqPorte.ts';
 
 const WHITE = 0xe9ebee;
 const FIN = 0xf2f3f5;
@@ -253,6 +254,7 @@ export function* buildFront(q: LinqKit): Generator<string, void, void> {
   strip.emissive.setRGB(1 / strip.color.r, 1 / strip.color.g, 1 / strip.color.b, THREE.LinearSRGBColorSpace);
   strips.set(q, strip);
   casinoFront(q);
+  porte(q);
   rematch(q);
   yield 'linq front';
   flyTower(q);
