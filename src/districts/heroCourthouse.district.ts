@@ -485,7 +485,7 @@ function* plaza(b: DistrictBuilder): Generator<string> {
 }
 
 const JUROR = ['A juror: “Nine hours. A man says he won the car. The other man says he won it back. We have to decide who is lying. Both, I think.”', 'A juror: “They pay fifty dollars a day. Lunch is six. I am up forty-four dollars, the best run I have had in this town.”', 'A juror: “I am not allowed to say anything about the case. It is about a parrot.”'];
-const MARSHAL = ['The marshal: “No phones, no knives, no cats.” He looks again. “It does say cats.”', 'The marshal: “This place was the first federal building in the country built to stand up to a blast after Oklahoma City. You are not getting in with that lighter.”', 'The marshal: “The roof up there does nothing about rain. It is for shade. In this town that is the bigger mercy.”'];
+const MARSHAL = ['The marshal: “No phones, no knives, no cats.” He looks again. “It does say cats.”', 'The marshal: “That glass is thicker than it looks, and so is the line. You are not getting in with that lighter.”', 'The marshal: “The roof up there does nothing about rain. It is for shade. In this town that is the bigger mercy.”'];
 
 function* life(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const q = court(b);

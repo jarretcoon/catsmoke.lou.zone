@@ -773,6 +773,7 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
     return { ok: true, msg: equipped.includes(cid) ? `Wearing the ${def.name}. Swag ${swag()}.` : `Took off the ${def.name}.` };
   }
   if (COLLECTIBLES.has(id)) {
+    if (item.price === 0 && S.collectibles.includes(id)) return { ok: false, msg: 'Free, but one each. He already has his.' };
     S.collectibles.push(id);
     degen.add(10, 'Souvenir Hoarder');
     return { ok: true, msg: `${item.name} added to the collection (${S.collectibles.length} souvenirs).` };

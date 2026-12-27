@@ -1,4 +1,0 @@
-import fs from 'node:fs';
-const edit = (f, list) => { let t = fs.readFileSync(f, 'utf8'); for (const [a, b, n = 1] of list) { const c = t.split(a).length - 1; if (c !== n) throw new Error(`${f}: ${c} of ${n}: ${a.slice(0, 70)}`); t = t.split(a).join(b); } fs.writeFileSync(f, t); };
-edit('src/main.ts', [["  if (COLLECTIBLES.has(id)) {\n    S.collectibles.push(id);", "  if (COLLECTIBLES.has(id)) {\n    if (item.price === 0 && S.collectibles.includes(id)) return { ok: false, msg: 'Free, but one each. He already has his.' };\n    S.collectibles.push(id);"]]);
-edit('src/districts/heroCourthouse.district.ts', [["“This place was the first federal building in the country built to stand up to a blast after Oklahoma City. You are not getting in with that lighter.”", "“That glass is thicker than it looks, and so is the line. You are not getting in with that lighter.”"]]);
