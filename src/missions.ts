@@ -46,15 +46,17 @@ export class MissionManager {
     this.refreshMarkers();
   }
 
-  private makeBeacon(color: number): THREE.Group {
+  /** `low`: it stands before something to be looked at (MissionDef.markerY), and its light ends under that. */
+  private makeBeacon(color: number, low = false): THREE.Group {
     const g = new THREE.Group();
     // Soft light shaft (bright core, fading upward) rather than a solid tube.
     // Fades out once the camera is within ~6 m of the shaft: a new game starts right at the first marker, and from
     // inside the cylinder its walls covered the whole screen in a yellow haze.
     const beamMat = beamMaterial(color, 1.1, 6);
     beamMat.uniforms.opacity.value = 0.42;
-    g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.05, 40, 16, 1, true), beamMat));
-    g.children[0].position.y = 20;
+    const high = low ? 2.1 : 40;
+    g.add(new THREE.Mesh(new THREE.CylinderGeometry(low ? 1 : 0.75, 1.05, high, 16, 1, true), beamMat));
+    g.children[0].position.y = high / 2;
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.12, 8, 32), new THREE.MeshBasicMaterial({ color }));
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.15;
@@ -72,7 +74,7 @@ export class MissionManager {
     this.markers.clear();
     if (this.active) return;
     for (const m of this.available()) {
-      const g = this.makeBeacon(0xffd24d);
+      const g = this.makeBeacon(0xffd24d, m.markerY !== undefined);
       g.position.set(m.at[0], 0, m.at[1]);
       const bang = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0xffd24d }));
       bang.position.y = m.markerY ?? 3.2;
