@@ -37,6 +37,7 @@ import type { BridgeSet } from './stripBridges.ts';
 import { clipSteps, curbSpots, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import { lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
+import { layTurf } from './medianTurf.ts';
 import { movePosts, nearestSpot } from './verge.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import type { Lanes } from './laneClear.ts';
@@ -56,8 +57,6 @@ import { netOf } from '../world/roadgen/build.ts';
 /** A post's middle stays this far from the pavement (half its width and a curb's), and a palm's this far (it needs soil). */
 const POST_ROOM = 0.3;
 const PALM_ROOM = 0.75;
-/** A lawn mound's half width. */
-const LAWN_HALF = 1.3;
 
 /** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -199,15 +198,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
       else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
-    const turf = b.res.material(new THREE.MeshStandardMaterial({ color: 0x627a3b, roughness: 1, flatShading: true }));
-    // no wedge of turf out over the asphalt
-    for (const l of medianLawns(palms).filter((l) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => !paved(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, LAWN_HALF)))) {
-      const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-      g.scale(l.len / 2, 0.2, 0.95 + (l.seed % 5) * 0.08);
-      g.rotateY(-Math.atan2(l.tz, l.tx));
-      g.translate(l.x, 0.1, l.z);
-      mg.add(g, turf, false);
-    }
+    layTurf(b, mg, medianLawns(palms), 0.2, (x, z, reach) => !paved(x, z, reach));
     adopt(b, mg.flush(b));
   }
   yield 'palms';

@@ -5,7 +5,7 @@ import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
 import { carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
-import { box, Out, panel, post, sweep, type Band } from './mesh.ts';
+import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
@@ -462,11 +462,30 @@ function buildSignals(out: Out, net: Net, seed: number, inCut: (x: number, z: nu
   }
 }
 
-/** A level crossing (P20): a gate and a signal on each side of the track, at the node where a road and a rail way meet. */
+/**
+ * What stands beside a road at a railroad: a mast with the white crossbuck, a pair of red lamps on black plates under it, and the striped arm, up. `face` is the way the drivers
+ * who see it come from, `road` the way from the mast to the lanes.
+ */
+function crossingMast(gate: Mesh, red: Mesh, black: Mesh, x: number, y: number, z: number, face: XZ, road: XZ): void {
+  const p = (across: number, up: number, ahead: number): [number, number, number] => [x + road[0] * across + face[0] * ahead, y + up, z + road[1] * across + face[1] * ahead];
+  post(gate, x, y, z, 0.07, 0.06, 4.1);
+  for (const s of [-1, 1]) bar(gate, p(-0.43 * s, 3.27, 0.1), p(0.43 * s, 4.13, 0.1), 0.23, 0.03);
+  bar(black, p(-0.42, 2.6, 0.07), p(0.42, 2.6, 0.07), 0.07);
+  for (const s of [-1, 1]) {
+    bar(black, p(0.38 * s, 2.36, 0.12), p(0.38 * s, 2.84, 0.12), 0.48, 0.04);
+    bar(red, p(0.38 * s, 2.49, 0.15), p(0.38 * s, 2.71, 0.15), 0.22, 0.05);
+  }
+  // the arm's machine and the arm itself, raised almost upright and leaning over the road
+  bar(black, p(0, 0.85, -0.22), p(0, 1.45, -0.22), 0.36, 0.3);
+  const [lean, tall, n] = [0.7, 5.4, 9];
+  for (let i = 0; i < n; i++) bar(i % 2 ? red : gate, p((lean * i) / n, 1.2 + (tall * i) / n, -0.24), p((lean * (i + 1)) / n, 1.2 + (tall * (i + 1)) / n, -0.24), 0.12, 0.05);
+}
+
+/** A level crossing (P20): a gate and its lamps on each side of the road, at the node where a road and a rail way meet. */
 function buildCrossings(out: Out, net: Net, seed: number, inCut: (x: number, z: number) => boolean): void {
   void seed;
   for (const f of [...net.feats.values()].sort((a, b) => a.id - b.id)) {
-    if (f.tags.railway !== 'level_crossing' || !inCut(f.x, f.z)) continue;
+    if (!inCut(f.x, f.z) || !net.level.some((c) => c.node === f.id)) continue;
     const ws = (net.nodeWays.get(f.id) ?? []).map((i) => net.byId.get(i)!);
     const rail = ws.find((w) => w.k === 'rail');
     const road = ws.find((w) => w.k === 'road');
@@ -478,24 +497,25 @@ function buildCrossings(out: Out, net: Net, seed: number, inCut: (x: number, z: 
     const half = (specsOf(road, primOf(road, net), net)[0]?.width ?? 7) / 2 + 1.0;
     const cid = `node/${f.id}`;
     out.entity({ id: cid, kind: 'level-crossing', prim: 'P20', role: 'decor', rail: rail.id, road: road.id, at: [f.x, out.ground.y(f.x, f.z), f.z] });
+    const l = left(od);
+    const oneWay = road.tags.oneway === 'yes';
+    const turned = od[0] * rd[1] - od[1] * rd[0]; // how squarely the two meet
     for (const side of [0, 1]) {
+      // drivers see a gate before the track: on a one-way road one on either side of the lanes, on a two-way road each way's on its own right
       const sgn = side === 0 ? 1 : -1;
-      const l = left(od);
-      const x = f.x + rd[0] * CROSSING_GATE_OFFSET_M * sgn + l[0] * half * sgn;
-      const z = f.z + rd[1] * CROSSING_GATE_OFFSET_M * sgn + l[1] * half * sgn;
+      const before = oneWay ? -1 : sgn;
+      // so far along the road that the mast is clear of the track however slanted that crosses
+      const skew = (l[0] * rd[1] - l[1] * rd[0]) * half * sgn;
+      const far = Math.min(20, Math.max(CROSSING_GATE_OFFSET_M, (CROSSING_GATE_OFFSET_M - before * Math.sign(turned) * skew) / Math.max(0.3, Math.abs(turned))));
+      const x = f.x + od[0] * far * before + l[0] * half * sgn;
+      const z = f.z + od[1] * far * before + l[1] * half * sgn;
       const y = out.ground.y(x, z);
-      const yaw = Math.atan2(rd[1], rd[0]);
       const gid = `node/${f.id}/gate#${side}`;
-      const gm = out.mesh(gid, 'gate');
-      box(gm, x, y, z, 0.3, 2.6, 0.3, yaw);
-      box(gm, x, y + 2.6, z, 0.7, 0.7, 0.35, yaw);
-      out.entity({ id: gid, kind: 'gate', prim: 'P20', role: 'solid', arm: 'up', at: [x, y, z] });
-      out.collide(gid, 'gate', 0, 'box', [x - out.ox, y, z - out.oz, 0.3, 2.6, 0.3]);
       const sid = `node/${f.id}/signal#${side}`;
-      const sm = out.mesh(sid, 'signal');
-      box(sm, x + od[0] * 1.0, y, z + od[1] * 1.0, 0.25, 3.4, 0.25, yaw);
-      out.entity({ id: sid, kind: 'crossing-signal', prim: 'P20', role: 'solid', at: [x + od[0], y, z + od[1]] });
-      out.collide(sid, 'signal', 0, 'box', [x + od[0] - out.ox, y, z + od[1] - out.oz, 0.25, 3.4, 0.25]);
+      crossingMast(out.mesh(gid, 'gate'), out.mesh(gid, 'gate-red'), out.mesh(sid, 'signal'), x, y, z, [od[0] * before, od[1] * before], [-l[0] * sgn, -l[1] * sgn]);
+      out.entity({ id: gid, kind: 'gate', prim: 'P20', role: 'solid', arm: 'up', at: [x, y, z] });
+      out.collide(gid, 'gate', 0, 'box', [x - out.ox, y, z - out.oz, 0.35, 2.6, 0.35]);
+      out.entity({ id: sid, kind: 'crossing-signal', prim: 'P20', role: 'decor', at: [x, y, z] });
     }
   }
 }

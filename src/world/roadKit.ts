@@ -89,6 +89,7 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   pole: { color: 0xa4a8ab, rough: 0.55, metal: 0.12 },
   signal: { color: 0x26272a, rough: 0.7 },
   gate: { color: 0xf0f0f0, rough: 0.7 },
+  'gate-red': { color: 0xb3171b, rough: 0.6 }, // the stripes and lamps of a railroad crossing
   steel: { color: 0x7d8791, rough: 0.55, metal: 0.6 },
   sign: { color: 0x0f7a49, rough: 0.6 },
   wall: { color: 0x968c82, rough: 0.95 },

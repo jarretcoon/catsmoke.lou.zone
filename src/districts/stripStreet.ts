@@ -184,6 +184,21 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
+/** The medians' planting: shrubs, agaves and bunch grass, all in one mesh. */
+export function plantBeds(b: DistrictBuilder, shrubs: readonly Shrub[]): void {
+  const beds: Parts = new Map();
+  for (const s of shrubs) addDesertPlant(beds, 'plants', s.x, s.y, s.z, s.r * 1.25, s.seed);
+  desertLeaves(b, shrubs.map((s) => ({ ...s, r: s.r * 1.25 })));
+  const bed = beds.get('plants');
+  if (!bed) return;
+  const g = b.res.geometry(new THREE.BufferGeometry());
+  for (const [name, list, size] of [['position', bed.pos, 3], ['normal', bed.nrm, 3], ['uv', bed.uv, 2], ['color', bed.col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(bed.idx);
+  const m = new THREE.Mesh(g, b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
+  m.receiveShadow = true;
+  b.add(m);
+}
+
 /** Builds the lot into `b`, a kind of thing a step. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
 export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): Generator<string, void, void> {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
@@ -276,19 +291,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
 
   yield 'street names';
 
-  // the medians' planting: shrubs, agaves and bunch grass, all in one mesh
-  const beds: Parts = new Map();
-  for (const s of shrubs) addDesertPlant(beds, 'plants', s.x, s.y, s.z, s.r * 1.25, s.seed);
-  desertLeaves(b, shrubs.map((s) => ({ ...s, r: s.r * 1.25 })));
-  const bed = beds.get('plants');
-  if (bed) {
-    const g = b.res.geometry(new THREE.BufferGeometry());
-    for (const [name, list, size] of [['position', bed.pos, 3], ['normal', bed.nrm, 3], ['uv', bed.uv, 2], ['color', bed.col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-    g.setIndex(bed.idx);
-    const m = new THREE.Mesh(g, std({ vertexColors: true, roughness: 0.95 }));
-    m.receiveShadow = true;
-    b.add(m);
-  }
+  plantBeds(b, shrubs);
   yield 'street shrubs';
 
   const meshes = mg.flush(b);

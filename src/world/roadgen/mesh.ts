@@ -182,6 +182,31 @@ export function post(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1
   for (let i = 1; i < N - 1; i++) m.tri(hi[0], hi[i + 1], hi[i]); // the cap shares the ring's vertices: 16 vertices a post, not 24
 }
 
+/** A square bar of thickness `t` from one point to another, at any slant (a gate arm, a board of a crossbuck), `t2` thick the other way: level and square to the bar. */
+export function bar(m: Mesh, a: readonly [number, number, number], b: readonly [number, number, number], t: number, t2 = t): void {
+  const [dx, dy, dz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const flat = Math.hypot(dx, dz);
+  const n: [number, number, number] = flat > 1e-6 ? [-dz / flat, 0, dx / flat] : [1, 0, 0];
+  const d = [dx / len, dy / len, dz / len];
+  const u = [d[1] * n[2] - d[2] * n[1], d[2] * n[0] - d[0] * n[2], d[0] * n[1] - d[1] * n[0]];
+  const at = (p: readonly number[], i: number, j: number): [number, number, number] => [0, 1, 2].map((k) => p[k] + (u[k] * i * t + n[k] * j * t2) / 2) as [number, number, number];
+  const face = (q: Array<[number, number, number]>, out: readonly number[]): void => {
+    const [e, f] = [q[1].map((v, k) => v - q[0][k]), q[2].map((v, k) => v - q[0][k])];
+    const c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    if (c[0] * out[0] + c[1] * out[1] + c[2] * out[2] < 0) q.reverse();
+    const [i0, i1, i2, i3] = q.map((p) => m.v(p[0], p[1], p[2], 0, 0));
+    m.quad(i0, i1, i2, i3);
+  };
+  const ring = [[1, 1], [1, -1], [-1, -1], [-1, 1]];
+  ring.forEach(([i, j], k) => {
+    const [i2, j2] = ring[(k + 1) % 4];
+    face([at(a, i, j), at(b, i, j), at(b, i2, j2), at(a, i2, j2)], [0, 1, 2].map((c) => u[c] * (i + i2) + n[c] * (j + j2)));
+  });
+  face(ring.map(([i, j]) => at(a, i, j)), d.map((v) => -v));
+  face(ring.map(([i, j]) => at(b, i, j)), d);
+}
+
 /** A flat panel facing +normal side, centred at (cx, cy, cz), width along the panel's own x, height along y, with a UV rectangle. */
 export function panel(m: Mesh, cx: number, cy: number, cz: number, w: number, h: number, yaw: number, uv: [number, number, number, number], flip = false): void {
   const c = Math.cos(yaw);
