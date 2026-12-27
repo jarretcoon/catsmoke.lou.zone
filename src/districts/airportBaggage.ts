@@ -717,8 +717,8 @@ export function buildBaggageClaim(b: WorldBuilder): void {
   b.pickup(20, 0.2, 9.5, 2, 'Under the mezzanine', true);
   b.pickup(20.5, up + 0.2, 36.5, 5, 'Quiet end of the mezzanine', true);
   for (const [x, z] of [[-9, -29], [-9, 26], [-18.6, -2.2], [3, -4]]) b.light(0xf4f6ff, 30, 30, x, h - 1.4, z, 0.95);
-  b.light(0xffe2bc, 22, 20, 16, 3.6, 26, 0.95);
-  b.light(0xffe2bc, 22, 20, 16, 3.6, -25, 0.95);
+  b.light(0xffe2bc, 13, 20, 16, 3.6, 26, 0.95);
+  b.light(0xffe2bc, 13, 20, 16, 3.6, -25, 0.95);
   b.zone('Terminal 1 • Baggage Claim', x0, x1, z0, z1);
 
   // ---- the way in: two pairs of glass doors in the slanted front, and the lobby behind them

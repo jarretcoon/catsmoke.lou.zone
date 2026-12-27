@@ -242,6 +242,7 @@ export class DistrictBuilder extends WorldBuilder {
       // a district with two sizes is counted at its far one: the near one's small parts are there only while somebody is near
       const g = lods.get(o)?.far ?? ((o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined);
       if (!g || seen.has(g) || o.userData.farBatch || o.userData.small) return; // (a far batch is a second copy: it does not count against the loader's cap)
+      if (this.res.isShared(g)) return; // one shape for the whole map: a hundred districts with it cost what one does
       seen.add(g);
       vertices += g.attributes.position?.count ?? 0;
       for (const k in g.attributes) bytes += (g.attributes[k] as THREE.BufferAttribute).array.byteLength;

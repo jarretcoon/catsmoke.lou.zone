@@ -407,7 +407,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       origin: { x: 200, z: 1760 },
       version: 1,
       near: PLANTING_NEAR,
-      estimate: { vertices: 120000, geometryMB: 6, canvasMB: 6 },
+      estimate: { vertices: 180000, geometryMB: 8, canvasMB: 6 },
       build: (b) => yard(b, road),
     });
   }
