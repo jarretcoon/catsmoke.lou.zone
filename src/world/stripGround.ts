@@ -367,6 +367,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     } else if (a.k === 'water') {
       const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
       if (deck) for (const poly of a.polys) {
+        // round a good-sized pool a strip of lawn, where its palms stand (poolPalms.district.ts)
+        if (polyArea(poly) > 40 && deck > 5) addBorder(flat, 'lawn', local(poly.o, origin), deck + 3.4, y, 0xffffff);
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
@@ -397,8 +399,9 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const slabs = lampLit(cover(res, apronTexture(res)));
-  const grass = flat.has('grass') ? lampLit(cover(res, picture(res, GRASS))) : null;
+  const grass = flat.has('grass') || flat.has('lawn') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
+    grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
