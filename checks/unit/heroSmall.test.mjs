@@ -27,5 +27,5 @@ test('waldorf: both doors are on the walk before the podium, off the lanes', () 
 });
 
 test('no building has both a landmark and a plain street front', () => {
-  for (const id of ['way/160585815', 'way/52134170', 'way/564120640', 'way/1468590525']) assert.ok(!STREET_SHOPS.some((s) => s.id === id), id);
+  for (const id of ['way/160585815', 'way/52134170', 'way/564120640', 'way/1468590525', 'way/316303726']) assert.ok(!STREET_SHOPS.some((s) => s.id === id), id);
 });

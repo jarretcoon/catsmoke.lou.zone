@@ -61,7 +61,6 @@ export const STREET_SHOPS: readonly StreetShop[] = [
   s('way/364846568', 'Tacos Mexico', 'cafe', ['#0f6a3a', '#ffffff'], 'cv-tacos-el-pastor', 'tacos till late'),
   s('way/364845142', 'Oasis Motel', 'gifts', ['#0f7a6a', '#fff0d0']),
   s('way/316303724', 'Native American Jewelry', 'display', ['#1d6a7a', '#ffe9b0'], 'street-jewelry', 'silver and turquoise'),
-  s('way/316303726', 'Chapel of the Flowers', 'gifts', ['#f4eef0', '#8a3a5a']),
   s('way/316303727', '7-Eleven', 'display', ['#f4f2ee', '#0f7a4a'], 'street-seven', 'a cold cup the size of Lou'),
   s('way/364845149', 'Luv-It Frozen Custard', 'cafe', ['#1a5aa8', '#ffffff'], 'street-luvit', 'a Western sundae, since 1973'),
   s('way/316303728', 'ampm', 'display', ['#1d3f9a', '#ffffff'], 'street-corner', 'cold drinks, chips and lottery talk'),
