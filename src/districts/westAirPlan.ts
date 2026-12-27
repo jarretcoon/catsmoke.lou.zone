@@ -42,8 +42,8 @@ export const BUILDINGS: readonly Block[] = [SIGNATURE, SIGNATURE_HIGH, EJM, EJM_
 const ring = ({ x0, x1, z0, z1 }: Block): P[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 /** The way through from the drive to the ramp, between the hangar and the terminal: its gate stands open. */
 export const GATE: Block = { x0: 178, x1: 190, z0: 3443, z1: 3451, h: 0 };
-/** Where the parked jets of the ramp leave room: the buildings, and what the hangar's own jet needs to roll out. */
-export const KEEP_CLEAR: readonly (readonly P[])[] = [...BUILDINGS.map(ring), ring({ x0: 221, x1: 262, z0: 3488, z1: 3519, h: 0 }), ring({ x0: 200, x1: 212, z0: 3452, z1: 3472, h: 0 })];
+/** Where the parked jets of the ramp leave room: the buildings, and the lane from the hangar to the taxiway. */
+export const KEEP_CLEAR: readonly (readonly P[])[] = [...BUILDINGS.map(ring), ring({ x0: 221, x1: 440, z0: 3488, z1: 3519, h: 0 }), ring({ x0: 200, x1: 212, z0: 3452, z1: 3472, h: 0 })];
 export const FENCED_OUT: readonly (readonly P[])[] = [...BUILDINGS.map(ring), ring(GATE)];
 /** The jet in the hangar, its nose to the ramp. */
 export const JET = { x: 199, z: 3503.5, yaw: Math.PI / 2, scale: 1, paint: 3 } as const;

@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { fenceRuns, inRing, rampJets } from '../../src/districts/airportPlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { boxesAt } from '../../src/districts/parkedBoxes.ts';
 import * as S from '../../src/districts/westAirPlan.ts';
+import { clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, roadsIn } from './lib/paved.mjs';
 
@@ -86,4 +88,22 @@ test('WA4 the fence of the field goes round behind them, and the ramp keeps its 
   const jets = rampJets(data.aprons, [...houses.map((h) => h.o), ...S.KEEP_CLEAR]);
   assert.ok(jets.length > 12, `${jets.length} jets`);
   for (const j of jets) assert.ok(!S.BUILDINGS.some((q) => within(q, j.x, j.z, 11)), `a jet in the wall at ${j.x}, ${j.z}`);
+});
+
+test('WA5 the jet rolls out of the hangar and up without touching the doors, the posts or the jets on the ramp', () => {
+  const c = newCraft('jet', S.JET.x, 0, S.JET.z, S.JET.yaw, S.JET.scale);
+  const parked = rampJets(data.aprons, [...houses.map((h) => h.o), ...S.KEEP_CLEAR]).flatMap((j) => boxesAt('jet', j.x, j.z, j.yaw, j.scale)).map(([minX, maxX, minZ, maxZ, minY, topY]) => ({ minX, maxX, minZ, maxZ, minY, topY }));
+  // (its own boxes go when he takes it)
+  const own = (s) => s.minX > S.JET.x - 13 && s.maxX < S.JET.x + 13 && s.minZ > S.JET.z - 13 && s.maxZ < S.JET.z + 13;
+  const all = [...solids.filter((s) => !own(s)).map((s) => ({ ...s, minY: s.minY ?? 0 })), ...parked];
+  clearOf(c, all);
+  let [hard, out] = [0, 0];
+  for (let t = 0; t < 30 && !out; t += 1 / 60) {
+    const r = stepCraft(c, { ahead: 1, turn: 0, lift: 0 }, 1 / 60, all, () => 0, true);
+    hard = Math.max(hard, r.impact);
+    assert.ok(!r.crashed, `it broke at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`);
+    if (c.x > 400 || c.y > 8) out = t;
+  }
+  assert.ok(out > 0, `it stands at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}, held by ${c.way}`);
+  assert.equal(hard, 0, 'it touched something');
 });
