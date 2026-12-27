@@ -543,14 +543,15 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
     k.box(vcMat(0.5), look.front, cx, 0.53, cz, cw, 1.05, cd);
     k.box(vcMat(0.2, 0.3), look.top, cx, 1.1, cz, cw + 0.2, 0.06, cd + 0.2);
   }
-  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, Math.max(0.5, d - 2.6));
+  const deep = Math.max(0.5, d - 2.6); // (of a narrow bar too, so its bottles stand on the shelf and not in it)
+  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, deep);
   for (const y of [1.3, 1.8]) {
     for (let i = 0; i < Math.floor((w - 2.6) / 0.18); i++) {
       const bx = x - (w - 2.6) / 2 + 0.1 + i * 0.18;
       const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][Math.floor(rnd() * 6)];
-      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * ((d - 2.6) / 2 + 0.05), 0.31);
+      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * (deep / 2 + 0.05), 0.31);
     }
-    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, d - 2.5);
+    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, deep + 0.1);
   }
   for (let sx = x - w / 2 + 0.6; sx < x + w / 2 - 0.3; sx += 0.85) {
     for (const s of [-1, 1]) {

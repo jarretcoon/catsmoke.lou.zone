@@ -296,4 +296,16 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/397861154', 'way/397861155', 'way/1460752143', 'way/1460752144',
   // Silver Sevens on Paradise Road: the casino, the car park house, the motel round the pool (heroSilverSevensPlan)
   'way/308291918', 'way/381396726', 'way/381396727',
+  // The OYO Las Vegas on Tropicana Avenue: the casino's house, its two towers, the roof over the drive (heroOyoPlan)
+  'way/118361200', 'way/118376294', 'way/118376296', 'way/118353929',
+  // The Mardi Gras on Paradise Road: the house round its court, the roof over the drive, the low house in the court (heroMardiGrasPlan)
+  'way/33962963', 'way/1421907606', 'way/33963206',
+  // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
+  'way/1423439012', 'way/1423439013', 'way/1423439015',
+  // The Gold Spike downtown: the house, the stage and the bar's hut in its yard, the yard (heroGoldSpikePlan)
+  'way/204714499', 'way/1264221437', 'way/1264221438', 'way/1264221436',
+  // The Cabana Bar & Casino in the Wynn's pool garden (heroCabanaPlan)
+  'way/205501267',
+  // The two Dotty's, on West Sahara and on South Eastern Avenue (heroDottysWestPlan, heroDottysEastPlan)
+  'way/943068964', 'way/1001527858',
 ]);
