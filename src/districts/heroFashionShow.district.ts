@@ -10,7 +10,8 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
-import { finishWindow, weather } from './facadePaint.ts';
+import { weather } from './facadePaint.ts';
+import { ROW_H, ROW_M, paintDisplays } from './windowDisplays.ts';
 import { lanes } from './laneClear.ts';
 import { plazaFloor } from './plazaFloor.ts';
 import { finishLeds, led as ledSign } from './ledBoards.ts';
@@ -37,7 +38,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   const painted = (w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, glow: number, rough = 0.8, sharp = 2) =>
     mat(b, { map: picture(b, w, h, paint(false), sharp), emissiveMap: picture(b, w, h, paint(true), sharp / 2), emissive: 0xffffff, roughness: rough }, glow);
 
-  // ---- the mall: pale stone with shop glass at the foot, and the curved front in a grid of dark glass lit from inside
+  // ---- the mall: pale stone over a row of show windows, and the curved front in a grid of dark glass lit from inside
   const stone = painted(128, 256, (night) => (g) => {
     g.fillStyle = night ? '#2c2218' : '#cfc4ae';
     g.fillRect(0, 0, 128, 256);
@@ -53,40 +54,8 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
         for (let x = (y % 60 ? 21 : 0); x < 128; x += 42) g.fillRect(x, y, 0.5, 30);
       }
     }
-    for (let x = 6; x < 128; x += 42) {
-      g.fillStyle = night ? '#ffcf8a' : '#3c4650';
-      g.fillRect(x, 190, 34, 66);
-      if (!night) {
-        // what stands in the window: a pale floor, a lit back wall, and three figures in season colours
-        g.fillStyle = 'rgba(236,222,196,0.42)';
-        g.fillRect(x + 1, 200, 32, 50);
-        g.fillStyle = 'rgba(250,244,230,0.5)';
-        g.fillRect(x + 1, 248, 32, 6);
-        const wear = ['#a8322e', '#2f5d86', '#d8a93a', '#3d6b4f', '#8a4a7c', '#22252b'];
-        for (let i = 0; i < 3; i++) {
-          const m = x + 7 + i * 10;
-          g.fillStyle = '#d9c3a8';
-          g.beginPath();
-          g.arc(m, 212, 1.7, 0, Math.PI * 2);
-          g.fill();
-          g.fillStyle = wear[(Math.round(x / 42) * 3 + i * 2) % 6];
-          g.fillRect(m - 2.8, 214.4, 5.6, 13);
-          g.fillStyle = '#3a3630';
-          g.fillRect(m - 2, 227.4, 1.7, 21);
-          g.fillRect(m + 0.3, 227.4, 1.7, 21);
-        }
-      }
-      finishWindow(g, night, x, 190, 34, 66, { frame: '#3a3d40', up: 1, rail: 0.14 });
-      g.fillStyle = night ? '#9a6a3a' : '#6a4a3a';
-      g.fillRect(x, 180, 34, 9);
-      if (!night) {
-        g.fillStyle = 'rgba(255,255,255,0.2)';
-        g.fillRect(x, 180, 34, 0.7);
-        g.fillStyle = 'rgba(0,0,0,0.35)';
-        g.fillRect(x, 189, 34, 1.4);
-      }
-    }
   }, 0.7, 0.8, 4);
+  const windows = painted(4096, 512, (night) => (g) => paintDisplays(g, 4096, 512, night, '#cfc4ae', '#6a4a3a'), 0.8, 0.5, 1);
   const glass = painted(256, 256, (night) => (g) => {
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
@@ -109,7 +78,11 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
       if (standing.some((s) => onOutline((e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2, s))) continue;
       // the Strip is north-east of the front
       const showing = id === FRONT_ID && e.n[0] > 0.3;
-      c.put(wall(e.p, e.q, 0, height, e.n, e.at / (showing ? 26 : 14), (e.at + e.len) / (showing ? 26 : 14), 0, 1), showing ? glass : stone);
+      if (showing) c.put(wall(e.p, e.q, 0, height, e.n, e.at / 26, (e.at + e.len) / 26, 0, 1), glass);
+      else {
+        c.put(wall(e.p, e.q, 0, ROW_H, e.n, e.at / ROW_M, (e.at + e.len) / ROW_M, 0, 1), windows);
+        c.put(wall(e.p, e.q, ROW_H, height, e.n, e.at / 14, (e.at + e.len) / 14, ROW_H / height, 1), stone);
+      }
       if (showing) {
         const out = (p: Pt): Pt => [p[0] + e.n[0] * 1.2, p[1] + e.n[1] * 1.2];
         c.put(wall(out(e.p), out(e.q), height - 0.4, height + 0.1, e.n, 0, 1, 0, 1), led, false);
