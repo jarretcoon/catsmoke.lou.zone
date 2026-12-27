@@ -12,8 +12,8 @@ export const TOWER_M = 350;
 export const HOTEL_M = 80;
 export const PODIUM_M = 14;
 
-/** The three legs, as angles in the (x, z) plane: one towards the Boulevard (east), the others north-west and south-west. */
-export const LEG_ANGLES = [0, (2 * Math.PI) / 3, (-2 * Math.PI) / 3] as const;
+/** The three legs, as angles in the (x, z) plane (a quarter turn is south): one stands by the Boulevard's sidewalk south-east of the tower, one west, one north. */
+export const LEG_ANGLES = [1.1, 1.1 + (2 * Math.PI) / 3, 1.1 - (2 * Math.PI) / 3] as const;
 /** A leg by height: how far from the axis its outer and inner edges stand, and how thick it is. An inner edge past the shaft leaves an opening. */
 export const LEG: readonly { y: number; out: number; in: number; thick: number }[] = [
   { y: 0, out: 30, in: 20, thick: 9 },
@@ -33,6 +33,3 @@ export const LATTICE: readonly [number, number][] = [[12.5, 241], [15.5, 244], [
 export const GLASS: readonly [number, number][] = [[20.5, 255.5], [26, 268], [26, 270.5], [24.5, 271]];
 export const ROOF: readonly [number, number][] = [[24.5, 271], [17, 271.5], [16, 277], [12, 277.5], [8, 283], [2.5, 284]];
 export const MAST = { from: 283, to: TOWER_M, base: 2.6, top: 0.7 } as const;
-
-/** The round glass entrance at the tower's foot, and the red ring over it. */
-export const DRUM = { r: 21, high: 24, ring: 25, ringTop: 29 } as const;
