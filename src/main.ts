@@ -2645,6 +2645,8 @@ function keepDry(pos: THREE.Vector3): void {
   const falling = isGrounded ? catWasInAir : catVelocity.y < 0 && pos.y < 0.4;
   catWasInAir = !isGrounded;
   if (!realWater || (!isGrounded && !falling)) return;
+  // the map's water is under the sky: the pool on the roof of Paris is not in the casino under it
+  if (world.isIndoors(pos)) return;
   if (falling) {
     const body = realWater.at(pos.x, pos.y, pos.z);
     if (body) {
