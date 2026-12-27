@@ -11,6 +11,8 @@ export const WALL_W = 2048;
 export const WALL_H = 512;
 /** Metres of wall in a picture. A wall takes whole bays of it (buildingGen.ts FACADE_BAYS), so no window is cut at a corner. */
 export const WALL_M = 24;
+/** A row of shops is twice as long, twelve windows that all differ, on a canvas twice as wide. */
+export const SHOPS_M = 48;
 
 export const hash = (a: number, b: number, c: number): number => {
   let h = (Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 1, 0x85ebca6b) ^ Math.imul(c + 1, 0xc2b2ae35)) >>> 0;
@@ -144,7 +146,8 @@ export function figure(p: Pen, x: number, y: number, tall: number, top: string, 
   if (hair) p.dot(x, y + 7.08 * u, 0.55 * u, 0.42 * u, hair);
 }
 
-/** What is in the six windows of a row of shops: clothes, a diner, bottles, an office, souvenirs, a papered-over window. Each fits 3.28 by 2.28 metres. */
+/** What is in the twelve windows of a row of shops: clothes, a diner, bottles, an office, souvenirs, a papered-over window; a laundry, a barber, a pizza counter, a florist, a
+ * pawnbroker, a gym. Each fits 3.28 by 2.28 metres. */
 export const ROOMS: ReadonlyArray<(b: Bay) => void> = [
   // clothes: three dummies on a step before a rail of shirts
   (b) => {
@@ -176,9 +179,9 @@ export const ROOMS: ReadonlyArray<(b: Bay) => void> = [
       both(b, 0.28, (p, c) => p.rect(b.x + 0.1, b.y + 0.42 + r * 0.52, 2.1, 0.03, c('#efe9da')));
       for (let i = 0; i < 17; i++) both(b, 0.22, (p, c) => p.rect(b.x + 0.14 + i * 0.12, b.y + 0.45 + r * 0.52, 0.085, 0.2 + hash(i, r, b.seed) * 0.2, c(CLOTH[Math.floor(hash(r, i, b.seed + 3) * CLOTH.length)])));
     }
-    both(b, 0.12, (p, c) => { p.rect(b.x + 2.35, b.y, 1.05, 2.4, c('#dfe9ee')); p.rect(b.x + 2.35, b.y + 2.1, 1.05, 0.3, c('#c22a2a')); });
+    both(b, 0.12, (p, c) => { p.rect(b.x + 2.35, b.y, 1.05, 2.4, c('#dfe9ee')); p.rect(b.x + 2.35, b.y + 1.98, 1.05, 0.3, c('#c22a2a')); });
     for (let r = 0; r < 4; r++) for (let i = 0; i < 8; i++) both(b, 0.15, (p, c) => p.rect(b.x + 2.42 + i * 0.12, b.y + 0.2 + r * 0.46, 0.085, 0.3, c(['#2f7f4f', '#c8342c', '#e0a52c', '#2f5fa8'][(i + r) % 4])));
-    both(b, 0.12, (p, c) => p.text('COLD DRINKS', b.x + 2.875, b.y + 2.25, 0.17, 0.95, c('#ffffff')));
+    both(b, 0.12, (p, c) => p.text('COLD DRINKS', b.x + 2.8, b.y + 2.12, 0.17, 0.85, c('#ffffff')));
   },
   // an office to the street: blinds half down, a plant, a desk
   (b) => {
@@ -212,6 +215,108 @@ export const ROOMS: ReadonlyArray<(b: Bay) => void> = [
       }
     }
   },
+  // a laundry: two rows of round doors, the wash going round behind them, a bench
+  (b) => {
+    room(b, '#bcd3d6', '#8d8f90');
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const [x, y] = [b.x + 0.12 + i * 0.78, b.y + 0.02 + r * 0.92];
+      both(b, 0.16, (p, c) => {
+        p.rect(x, y, 0.72, 0.87, c('#e9ecec'));
+        p.rect(x, y + 0.74, 0.72, 0.13, c('#4a6f9a'));
+        p.dot(x + 0.36, y + 0.4, 0.29, 0.29, c('#9aa2a6'));
+        p.dot(x + 0.36, y + 0.4, 0.23, 0.23, c('#2a3a44'));
+        p.dot(x + 0.36 + (hash(i, r, 5) - 0.5) * 0.16, y + 0.32, 0.17, 0.11, c(CLOTH[(i * 3 + r * 5 + b.seed) % CLOTH.length]));
+      });
+    }
+    both(b, 0.08, (p, c) => { p.rect(b.x + 0.5, b.y + 1.9, b.w - 1, 0.26, c('#1f4e8c')); p.text('COIN LAUNDRY', b.x + b.w / 2, b.y + 2.03, 0.19, 1.9, c('#ffffff')); });
+  },
+  // a barber: a mirror and a lamp for each chair, somebody in one of them
+  (b) => {
+    room(b, '#d8cdb8', '#4a4642');
+    for (let i = 0; i < 3; i++) {
+      const x = b.x + 0.28 + i * 1.02;
+      both(b, 0.2, (p, c) => {
+        p.rect(x, b.y + 1.0, 0.72, 0.95, c('#5a3a24'));
+        p.rect(x + 0.05, b.y + 1.05, 0.62, 0.85, c('#b7c9d0'));
+        p.rect(x + 0.1, b.y + 1.98, 0.52, 0.06, c('#fff2cc'));
+        p.rect(x - 0.05, b.y + 0.86, 0.82, 0.07, c('#7a5232'));
+        p.rect(x + 0.3, b.y + 0.05, 0.1, 0.35, c('#a8adb0'));
+        p.rect(x + 0.08, b.y + 0.02, 0.54, 0.05, c('#a8adb0'));
+        p.rect(x + 0.06, b.y + 0.38, 0.58, 0.16, c('#8f2a2a'));
+        p.rect(x + 0.02, b.y + 0.5, 0.16, 0.66, c('#a53232'));
+        if (i === 1) { p.poly([[x + 0.12, b.y + 0.5], [x + 0.62, b.y + 0.5], [x + 0.5, b.y + 1.12], [x + 0.24, b.y + 1.12]], c('#f2f2ee')); p.dot(x + 0.36, b.y + 1.27, 0.1, 0.13, c(SKIN[1])); p.dot(x + 0.36, b.y + 1.35, 0.11, 0.08, c('#20160f')); }
+      });
+    }
+    both(b, 0.1, (p, c) => { for (let k = 0; k < 7; k++) p.poly([[b.x + 0.05, b.y + 1.0 + k * 0.13], [b.x + 0.19, b.y + 1.06 + k * 0.13], [b.x + 0.19, b.y + 1.12 + k * 0.13], [b.x + 0.05, b.y + 1.06 + k * 0.13]], c(['#c8342c', '#ffffff', '#2f5fa8'][k % 3])); });
+  },
+  // a pizza counter: the menu over it in three boards, pies under glass, the cook
+  (b) => {
+    room(b, '#8f3a2c', '#5b4a3c');
+    for (let i = 0; i < 3; i++) both(b, 0.1, (p, c) => {
+      const x = b.x + 0.12 + i * 1.04;
+      p.rect(x, b.y + 1.5, 0.96, 0.62, c('#1d1a18'));
+      p.rect(x + 0.06, b.y + 1.98, 0.5, 0.07, c('#f0b83c'));
+      for (let r = 0; r < 5; r++) { p.rect(x + 0.06, b.y + 1.58 + r * 0.075, 0.3 + hash(i, r, 9) * 0.28, 0.028, c('#efe6d2')); p.rect(x + 0.78, b.y + 1.58 + r * 0.075, 0.1, 0.028, c('#f0b83c')); }
+    });
+    both(b, 0.2, (p, c) => { figure(p, b.x + 2.35, b.y - 0.15, 1.7, c('#f4f2ec'), c('#303338'), c(SKIN[0]), null, 0.4); p.dot(b.x + 2.35, b.y + 1.5, 0.15, 0.12, c('#ffffff')); });
+    both(b, 0.16, (p, c) => {
+      p.rect(b.x, b.y, b.w, 0.62, c('#c8b08a'));
+      p.rect(b.x, b.y + 0.62, 2.0, 0.42, c('#d9e4e6'));
+      for (let i = 0; i < 4; i++) { p.dot(b.x + 0.28 + i * 0.48, b.y + 0.76, 0.2, 0.07, c('#d89a3c')); p.dot(b.x + 0.28 + i * 0.48, b.y + 0.775, 0.16, 0.05, c(i % 2 ? '#c8442c' : '#e8c860')); }
+      p.rect(b.x, b.y + 1.02, 2.0, 0.035, c('#b9bdc0'));
+      for (let i = 0; i < 9; i++) p.rect(b.x + i * 0.38, b.y + 0.1, 0.19, 0.2, c('#a5322a'));
+    });
+  },
+  // a florist: buckets on steps, every colour, a wreath at the back
+  (b) => {
+    room(b, '#dfe6d2', '#6b6a5c');
+    both(b, 0.24, (p, c) => { p.dot(b.x + 2.62, b.y + 1.72, 0.36, 0.36, c('#3f6b38')); p.dot(b.x + 2.62, b.y + 1.72, 0.19, 0.19, c('#cfd6c2')); for (let k = 0; k < 9; k++) p.dot(b.x + 2.62 + Math.cos(k * 0.7) * 0.28, b.y + 1.72 + Math.sin(k * 0.7) * 0.28, 0.055, 0.055, c(k % 2 ? '#e8e0f0' : '#d8486a')); });
+    for (let r = 2; r >= 0; r--) {
+      both(b, 0.26, (p, c) => p.rect(b.x, b.y, b.w, 0.14 + r * 0.4, c(['#8a6a48', '#7b5d3e', '#6d5136'][r])));
+      for (let i = 0; i < 7; i++) both(b, 0.14, (p, c) => {
+        const [x, y] = [b.x + 0.26 + i * 0.46, b.y + 0.14 + r * 0.4];
+        p.poly([[x - 0.1, y], [x + 0.1, y], [x + 0.14, y + 0.24], [x - 0.14, y + 0.24]], c('#c5cbce'));
+        const bloom = ['#e0455e', '#f2c23c', '#f4eef6', '#c85ab8', '#f08a3c', '#7a5ac8', '#f7a8bc'][(i * 3 + r * 2) % 7];
+        for (let k = 0; k < 7; k++) p.dot(x + (hash(k, i, r) - 0.5) * 0.34, y + 0.24 + hash(i, k, r + 7) * 0.12, 0.07, 0.06, c('#4c7a3c'));
+        for (let k = 0; k < 10; k++) p.dot(x + (hash(k, i, r + 20) - 0.5) * 0.36, y + 0.32 + hash(i, k, r + 27) * 0.2, 0.052, 0.05, c(bloom));
+      });
+    }
+  },
+  // a pawnbroker: guitars on the wall, a shelf of screens, watches on a tray
+  (b) => {
+    room(b, '#7f7568', '#4d443a');
+    for (let i = 0; i < 5; i++) both(b, 0.16, (p, c) => {
+      const x = b.x + 0.32 + i * 0.44;
+      const wood = c(['#c8742c', '#1e1e22', '#a3202a', '#e0c07a', '#2f5f8f'][i]);
+      p.rect(x - 0.025, b.y + 1.45, 0.05, 0.62, c('#4a2e1c'));
+      p.rect(x - 0.05, b.y + 2.04, 0.1, 0.14, c('#2a1c12'));
+      p.dot(x, b.y + 1.2, 0.17, 0.2, wood);
+      p.dot(x, b.y + 1.42, 0.12, 0.13, wood);
+      p.dot(x, b.y + 1.27, 0.045, 0.05, c('#17110c'));
+    });
+    for (let r = 0; r < 3; r++) both(b, 0.12, (p, c) => { p.rect(b.x + 2.45, b.y + 0.72 + r * 0.5, 0.74, 0.44, c('#141518')); p.rect(b.x + 2.49, b.y + 0.77 + r * 0.5, 0.66, 0.35, c(['#4aa0d8', '#58b878', '#d8a04a'][r])); });
+    both(b, 0.18, (p, c) => {
+      p.rect(b.x, b.y, b.w, 0.55, c('#5c3f28'));
+      p.rect(b.x, b.y + 0.55, 2.3, 0.1, c('#16305a'));
+      for (let i = 0; i < 14; i++) p.dot(b.x + 0.12 + i * 0.16, b.y + 0.6, 0.045, 0.04, c(i % 3 ? '#e8c860' : '#dfe4e8'));
+    });
+    both(b, 0.06, (p, c) => p.text('CASH FOR GOLD', b.x + 1.3, b.y + 0.28, 0.26, 2.3, c('#f7d23c')));
+  },
+  // a gym: people on the machines along the window, a mirror behind
+  (b) => {
+    room(b, '#8fa0ac', '#33363a');
+    both(b, 0.3, (p, c) => { p.rect(b.x + 0.1, b.y + 1.0, b.w - 0.2, 1.05, c('#b5c4cc')); p.rect(b.x, b.y + 2.06, b.w, 0.07, c('#e0382c')); });
+    for (let i = 0; i < 3; i++) {
+      const x = b.x + 0.25 + i * 1.05;
+      both(b, 0.16, (p, c) => {
+        p.poly([[x - 0.1, b.y + 0.1], [x + 0.72, b.y + 0.1], [x + 0.72, b.y + 0.24], [x - 0.1, b.y + 0.18]], c('#1b1d20'));
+        p.rect(x + 0.66, b.y + 0.2, 0.06, 1.0, c('#54595e'));
+        p.rect(x + 0.44, b.y + 1.02, 0.3, 0.05, c('#54595e'));
+        p.rect(x + 0.56, b.y + 1.16, 0.2, 0.16, c('#35c0e0'));
+        if (i !== 1) figure(p, x + 0.26, b.y + 0.2, 1.62, c(CLOTH[i ? 7 : 4]), c(i ? '#20242c' : '#5a2f6a'), c(SKIN[i]), c(i ? '#2a1c12' : '#8a5a2c'), 0.7);
+      });
+    }
+  },
 ];
 
 /** The sky in a pane: paler to the top, with a slanting streak. */
@@ -225,7 +330,7 @@ export function shine(p: Pen, x: number, y: number, w: number, h: number, k = 1)
 
 function shop(d: Pen, l: Pen): void {
   grain(d.g, '#ecebe6', 26, 11);
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < ROOMS.length; i++) {
     const x = i * 4 + 0.42;
     const w = 3.42;
     // the pier: a base, a joint, its shaded side
@@ -248,12 +353,12 @@ function shop(d: Pen, l: Pen): void {
     d.rect(x, 3.5, w, 0.05, '#5f5c55');
   }
   // the board over the shops: joints, a drip edge, the shadow under the cornice
-  d.rect(0, 3.72, WALL_M, 1.75, '#dedad0');
-  d.fade(0, 3.72, WALL_M, 0.16, '#a29d92', '#dedad0');
-  for (let k = 0; k < 12; k++) d.rect(k * 2, 3.86, 0.018, 1.5, '#bfbab0');
-  d.rect(0, 5.42, WALL_M, 0.1, '#8b877e');
-  d.fade(0, 5.52, WALL_M, 0.28, '#f6f4ee', '#d3cfc5');
-  for (let k = 0; k < 12; k++) l.fade(k * 2 + 0.6, 3.76, 0.8, 1.2, '#6a5632', '#0a0804');
+  d.rect(0, 3.72, SHOPS_M, 1.75, '#dedad0');
+  d.fade(0, 3.72, SHOPS_M, 0.16, '#a29d92', '#dedad0');
+  for (let k = 0; k < 24; k++) d.rect(k * 2, 3.86, 0.018, 1.5, '#bfbab0');
+  d.rect(0, 5.42, SHOPS_M, 0.1, '#8b877e');
+  d.fade(0, 5.52, SHOPS_M, 0.28, '#f6f4ee', '#d3cfc5');
+  for (let k = 0; k < 24; k++) l.fade(k * 2 + 0.6, 3.76, 0.8, 1.2, '#6a5632', '#0a0804');
 }
 
 function pane(d: Pen, l: Pen, x: number, y: number, w: number, h: number, seed: number, light: number): void {
@@ -425,11 +530,11 @@ function garage(d: Pen, l: Pen): void {
   }
 }
 
-/** Paints one kind on two canvases, `map` WALL_W by WALL_H and `glow` (on black) any size of the same shape. `tall`: the metres of wall they show. */
+/** Paints one kind on two canvases, `map` WALL_W by WALL_H (a row of shops twice as wide) and `glow` (on black) any size of the same shape. `tall`: the metres of wall they show. */
 export function paintWall(kind: WallKind, map: Paint2D, glow: Paint2D, tall: number): void {
   glow.fillStyle = '#000';
   glow.fillRect(0, 0, glow.canvas.width, glow.canvas.height);
-  const [d, l] = [map, glow].map(({ canvas: c }, i) => new Pen(i ? glow : map, c.width / WALL_M, c.height / tall, 0, c.height, true));
+  const [d, l] = [map, glow].map(({ canvas: c }, i) => new Pen(i ? glow : map, c.width / (kind === 'shop' ? SHOPS_M : WALL_M), c.height / tall, 0, c.height, true));
   if (kind === 'shop') shop(d, l);
   else if (kind === 'glass') glass(d, l);
   else if (kind === 'panel') panel(d, l);

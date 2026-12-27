@@ -65,7 +65,7 @@ export const lin = (hex: number): [number, number, number] => [lin1(((hex >> 16)
 
 export type FacadeKind = 'shop' | 'glass' | 'stucco' | 'med' | 'panel' | 'garage' | 'board';
 /** The facade pictures repeat every [width, height] metres (u = metres along the wall, v = metres up; never world position). */
-export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [24, 8], glass: [24, 6.8], stucco: [24, 6.8], med: [12, 6.8], panel: [24, 8], garage: [24, 6.8], board: [2.4, 3.4] };
+export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [48, 8], glass: [24, 6.8], stucco: [24, 6.8], med: [12, 6.8], panel: [24, 8], garage: [24, 6.8], board: [2.4, 3.4] };
 /** Kinds whose picture is made of bays this wide (wallPictures.ts): a wall gets whole ones. `plain`: a stretch of the picture without a window, for a wall too short for one. */
 interface Bays {
   bay: number;
@@ -439,7 +439,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     const H = look.height;
     const bays = FACADE_BAYS[look.facade];
-    const uOff = Math.floor(rnd() * 8) * (bays?.bay ?? 1.5); // a different window pattern per building
+    const uOff = Math.floor(rnd() * 12) * (bays?.bay ?? 1.5); // a different window pattern per building
     if (look.canopy) {
       const slab = 0.7;
       const w = part(parts, 'roof');
