@@ -320,6 +320,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/172591730',
   // Town Square Park: its lawn, ponds, stands, bandstand and children's park (townSquareParkPlan)
   'way/206891151', 'way/1254246718', 'way/1254246717', 'relation/18042613', 'way/1254246713', 'way/1254246719', 'way/1254246716', 'way/206895115',
+  // The Ogden, Newport Lofts, Soho Lofts downtown (downtownTowersPlan)
+  'way/204144588', 'way/226572663', 'way/364846591',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);

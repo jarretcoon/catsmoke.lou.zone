@@ -191,6 +191,12 @@ const MENUS = {
     run('hoop', 'Play', 'Hoop Lessons', 'Through it, not in it.', 1, 20, 120, '⭕'),
     keep('beanbag', 'Keep', 'One Bean Bag', 'Nobody saw.', 4),
   ] },
+  desk: { hint: 'residents upstairs, a jar of mints down here', sub: 'Parcels, mints and gossip', greeting: 'Which floor? You do not have a floor.', bye: 'Mind the revolving door', items: [
+    run('mints', 'On the Desk', 'A Whole Jar of Mints', 'He is minty now. It will not last.', 2, 15, 150, '🍬', 'LOU’S PICK'),
+    charm('parcel', 'On the Desk', 'Somebody’s Parcel', 'It was a cat bed. He signed for it.', 9, 1.3, 240, '📦'),
+    charm('gossip', 'On the Desk', 'Gossip About the Penthouse', 'He now knows about the penthouse.', 5, 1.2, 180, '👂'),
+    keep('keyfob', 'On the Desk', 'A Key Fob for the Pool', 'It opens nothing he can reach.', 7),
+  ] },
   washroom: { hint: 'a sink, a mirror, cool tile', sub: 'Please wash your paws', greeting: 'All four, please.', bye: 'Much better', items: [
     run('tap', 'Free, Nearly', 'A Drink from the Tap', 'The bowl is right there. He wants the tap.', 1, 12, 120, '🚰', 'LOU’S PICK'),
     charm('dryer', 'Free, Nearly', 'Under the Hand Dryer', 'He came out twice the size.', 1, 1.25, 180, '💨'),
@@ -206,7 +212,7 @@ const MENU_OF: Readonly<Record<string, MallKind | `side:${SideKind}` | 'bar'>> =
   watches: 'watches', optician: 'optician', bag: 'bag', cosmetics: 'beauty', electronics: 'electronics', mobile_phone: 'phone', musical_instrument: 'music',
   cafe: 'side:coffee', pastry: 'side:sweets', bakery: 'side:sweets', ice_cream: 'side:sweets', restaurant: 'grill', nightclub: 'bar', theatre: 'comedy', cinema: 'cinema',
   supermarket: 'market', alcohol: 'side:liquor', department_store: 'bargains', bed: 'bed', museum: 'raiders', miniature_golf: 'putt', hotel: 'side:motel',
-  fries: 'fries', games: 'games', toilets: 'washroom',
+  fries: 'fries', games: 'games', toilets: 'washroom', lobby: 'desk',
 };
 /** The places whose name says more than the map's word does. */
 const BY_NAME: readonly (readonly [RegExp, MallKind | `side:${SideKind}` | 'bar'])[] = [
