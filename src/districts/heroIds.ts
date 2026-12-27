@@ -269,4 +269,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27858551',
   // the Las Vegas South Premium Outlets: the long mall and the three houses before it (southOutletsPlan)
   'way/38358961', 'way/1340539511', 'way/1340539512', 'way/1340539513',
+  // the Las Vegas North Premium Outlets: its eighteen houses, the coffee kiosk and the sail (northOutletsPlan)
+  'way/180250461', 'way/180250473', 'way/180250499', 'way/180250503', 'way/555272425', 'way/180250457', 'way/180250501',
+  'way/180250459', 'way/143104890', 'way/180250456', 'way/180250504', 'way/180250471', 'way/586125650', 'way/586125854',
+  'way/586125648', 'way/586125649', 'way/586125855', 'way/586125856', 'way/1426547774', 'relation/19585595',
 ]);
