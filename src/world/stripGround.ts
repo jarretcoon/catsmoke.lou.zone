@@ -326,7 +326,7 @@ export interface GroundCover {
 }
 
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
-const isLawn = (a: Area): boolean => a.k === 'grass' && a.tags.amenity !== 'festival_grounds';
+const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null);
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
 export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 

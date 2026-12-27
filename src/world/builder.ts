@@ -47,7 +47,7 @@ export interface CigPickup {
   stolenCooldown: number;
 }
 
-export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling' | 'talk';
+export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling' | 'golf' | 'talk';
 export interface ShopSpot {
   kind: ShopKind;
   position: THREE.Vector3;
