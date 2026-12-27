@@ -329,6 +329,8 @@ export interface GroundCover {
 const HARD_COURTS = new Set(['tennis', 'pickleball', 'basketball', 'four_square', 'chess', 'volleyball', 'boules', 'equestrian']);
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
 const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null) || (a.k === 'pitch' && !HARD_COURTS.has(a.tags.sport ?? ''));
+/** A planted island in a parking lot or beside a walk: in Las Vegas that is stones and desert shrubs, not grass. */
+const isPlanter = (a: Area): boolean => a.k === 'grass' && a.cls === 'garden' && (a.tags.surface === 'dirt' || (a.tags.surface === undefined && a.polys.reduce((s, p) => s + polyArea(p), 0) < 400));
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
 export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 
@@ -376,6 +378,19 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       continue; // golf.district.ts lays it
     } else if (isLawn(a)) {
       if (lawnsElsewhere?.(cx, cz)) continue;
+      if (isPlanter(a)) {
+        for (const poly of a.polys) {
+          addFlat(part(flat, 'bed'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(GRAVEL.bed), () => [0, 0]);
+          const [xs, zs] = [poly.o.map((q) => q[0]), poly.o.map((q) => q[1])], [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+          for (let i = 0; x0 + i * 2.6 < Math.max(...xs); i++) for (let j = 0; z0 + j * 2.6 < Math.max(...zs); j++) {
+            const seed = hash32(`island@${Math.round(x0)},${Math.round(z0)},${i},${j}`);
+            const wx = x0 + (i + 0.2 + (seed % 61) / 100) * 2.6, wz = z0 + (j + 0.2 + ((seed >>> 7) % 61) / 100) * 2.6, r = 0.36 + ((seed >>> 13) % 30) / 100;
+            if (++planted % 24 === 0) yield 'plants round the lots';
+            if (seed % 3 && inRing([wx, wz], poly.o) && !poly.h.some((h) => inRing([wx, wz], h)) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+          }
+        }
+        continue;
+      }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
