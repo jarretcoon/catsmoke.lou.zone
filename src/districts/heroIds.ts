@@ -264,4 +264,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/130585560', 'way/206147648',
   // the Metro station south of Mandalay Bay (metroStationPlan)
   'way/364846560',
+  // Allegiant Stadium: the shell with its roof and the letters on it, the roofs over its north gates, its VIP and south entries, the ticket house and its porch (heroStadium)
+  'way/691478555', 'way/1249542290', 'relation/17146031', 'relation/17149239', 'relation/17177156', 'relation/17177157', 'way/1246172350', 'way/1245945508', 'way/1245945509',
 ]);
