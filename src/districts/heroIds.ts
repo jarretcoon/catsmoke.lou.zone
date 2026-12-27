@@ -212,4 +212,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // the Downtown Las Vegas Events Center: its stage, the sheds behind it, its bars, and the tent that is up on other nights (heroEventsCenter)
   'way/1509389720', 'way/1509389721', 'way/1509389722', 'way/1509389723', 'way/1509389724', 'way/1509389725', 'way/1509389726',
   'way/983804135',
+  // the convention center's West Hall, its wave of a roof, the ribbon over Paradise Road and the roofs of the Loop's West Station (heroWestHall)
+  'relation/19515850', 'way/948545269', 'way/948545266', 'way/948544685', 'way/948544686',
+  // its North, Central and South Halls, the covered walk that made room for the new front, and the Loop's Central Station (heroConvention, heroConventionSouth)
+  'way/27925846', 'way/565876959', 'way/948550322',
+  // the Westgate: its podium, its tower, the roof over its drive and the Paradise Event Center (heroWestgate)
+  'way/134691921', 'way/85402000', 'way/1183910831', 'way/134687304', 'way/134687305',
 ]);
