@@ -29,6 +29,24 @@ function side(ring: readonly P2[], i: number): [Frame, number] {
   const [p, q] = [ring[i], ring[(i + 1) % ring.length]];
   return [new Frame((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(q[1] - p[1], -(q[0] - p[0]))), Math.hypot(q[0] - p[0], q[1] - p[1])];
 }
+/** A court of poured slabs: a warm grey ground with a joint every `step` metres both ways, cut to its outline. */
+function slabs(f: Faces, ring: readonly P2[], step: number, color: number, joint: number): void {
+  f.flat(ring, 0.05, true, color);
+  for (const axis of [0, 1] as const) {
+    const across = ring.map((p) => p[axis]);
+    for (let s = Math.ceil(Math.min(...across) / step) * step; s < Math.max(...across); s += step) {
+      const cuts: number[] = [];
+      ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; if (p[axis] > s !== q[axis] > s) cuts.push(p[1 - axis] + ((q[1 - axis] - p[1 - axis]) * (s - p[axis])) / (q[axis] - p[axis])); });
+      cuts.sort((a, c) => a - c);
+      for (let i = 0; i + 1 < cuts.length; i += 2) {
+        const [a, c] = [cuts[i], cuts[i + 1]];
+        const at = (t: number, w: number): P3 => (axis === 0 ? [s + w, 0.056, t] : [t, 0.056, s + w]);
+        if (axis === 0) f.quad(at(c, -0.03), at(c, 0.03), at(a, 0.03), at(a, -0.03), joint);
+        else f.quad(at(a, 0.03), at(c, 0.03), at(c, -0.03), at(a, -0.03), joint);
+      }
+    }
+  }
+}
 /** Window glass in thin frames, and what it shows after dark: rooms with their lamps on. */
 const windows = (b: DistrictBuilder, day: string, frame: string, lit: number, lamp: string): THREE.Material => curtain(b, {
   day: { cols: 8, rows: 4, w: 512, h: 512, paint(g, pw, ph) {
@@ -69,7 +87,7 @@ function* library(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const k = Kit.of(b, 'block');
   const [O, L] = [LIED.origin, LIED];
   const [N, S, B] = [L.north, L.south, L.back].map((r) => local(r, O));
-  k.plain.flat(local(L.court, O), 0.05, true, 0xc9c1b2);
+  slabs(k.plain, local(L.court, O), 3, 0x9b9182, 0x6f675b);
   // the tall house: tan blocks with thin beds, grey metal at its street end
   k.plain.prism(N, 0, L.northTop, TAN);
   roof(b, clockwise(N), L.northTop - 0.5, std(b, { color: 0xcfcabf, roughness: 0.95 }));
@@ -208,7 +226,7 @@ function* library(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   yield 'library court';
   const green: number[] = [];
   for (const [i, [x, z]] of L.palms.entries()) green.push(DATE, x, z, 7.4 + (i % 3) * 0.6);
-  for (const [x, z, s] of [[2763, 859.6, 3.6], [2768.4, 859.8, 3.9], [2774, 859.8, 3.5], [2785, 872, 4.4], [2781, 884, 4.8]]) green.push(LEAF, x, z, s);
+  for (const [x, z, s] of [[2763, 859.6, 3.6], [2768.4, 859.8, 3.9], [2774, 859.8, 3.5], [2781, 884, 4.8]]) green.push(LEAF, x, z, s);
   for (const [x, z] of [[2771.8, 880], [2767.6, 888], [2757.4, 901]]) green.push(SHRUB, x, z, 0.8);
   yield* plant(b, green, O, blocked);
   yield* k.finish();
@@ -220,9 +238,7 @@ function* arts(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const k = Kit.of(b, 'block');
   const [O, A] = [ARTS.origin, ARTS];
   const CREAM = 0xd9cfba;
-  k.plain.flat(local(A.plaza, O), 0.05, true, 0xb9b4aa);
-  for (let z = 511; z < 549; z += 6.2) k.plain.box(3007 - O.x, 0.055, z - O.z, 21, 0.012, 0.05, 0, 0x8f8b82, false);
-  for (const x of [3001, 3007.4, 3013.6]) k.plain.box(x - O.x, 0.055, 529.5 - O.z, 0.05, 0.012, 42, 0, 0x8f8b82, false);
+  slabs(k.plain, local(A.plaza, O), 3.1, 0x969084, 0x6b665c);
   // Artemus Ham Hall: a low house of pale ribs, its whole plaza side bronze glass under a thin gold edge, the stage's box behind
   const ham = local(A.ham.ring, O);
   k.plain.prism(ham, 0, A.ham.top, CREAM, false, 0xc9c2b4);
