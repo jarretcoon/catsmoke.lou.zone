@@ -30,6 +30,7 @@ import { paveStrip, reachesStrip } from './stripPaving.ts';
 import { desertLeaves } from './desertLeaves.ts';
 import { garageTops } from './garageTops.ts';
 import { plantLotCars } from './s2LotCars.ts';
+import { layCourts } from './courts.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -230,6 +231,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const laid = yield* stripGroundSteps(parts, b.res, d.all, inTile, origin, GROUND_Y, open, inS1Box);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
+  layCourts(b, cover.map((c) => c.a), origin, GROUND_Y);
   desertLeaves(b, laid.plants);
   yield 'ground cover';
 

@@ -617,6 +617,9 @@ export function groundLook(a: Area): GroundLook | null {
     case 'dirt':
       return { layer: 1, color: 0xad916c, textured: 'gravel' };
     case 'pitch':
+      // (a court's own paint goes on top: districts/courts.ts; what is left is sand, a riding ring, or a schoolyard's squares)
+      if (['volleyball', 'boules', 'equestrian'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0xcdb58a };
+      if (['tennis', 'pickleball', 'basketball', 'four_square', 'chess'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0x5f7a6a };
       return { layer: 2, color: 0x6fa24f };
     case 'water':
       return c === 'swimming_pool' || c === 'hot_tub' ? { layer: 3, color: 0x4fc0dc, textured: 'pool' } : { layer: 3, color: 0x3f7488, textured: 'lake' };
