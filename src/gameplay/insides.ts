@@ -813,16 +813,16 @@ export const OYO = row('inside-oyo', HERE, [
 export const MARDI_GRAS = row('inside-mardi-gras', HERE, [
   inFull(MG_CASINO, 0.62, 0.9),
   inFull(MG_ALLEY, 0.1, 0.4),
-  ...straight(MG_DOOR, MG_CASINO.x0 - MG_DOOR.x),
   ...straight(MG_COURT_DOOR, MG_COURT_DOOR.x - MG_CASINO.x1),
+  ...straight(MG_DOOR, MG_CASINO.x0 - MG_DOOR.x),
 ]);
 
 /** The Stage Door on Linq Lane: the bar with the machines, and the liquor store behind it. */
 export const STAGE_DOOR = row('inside-stage-door', HERE, [
   inFull(SD_CASINO, 0.62, 0.9),
   inFull(SD_LIQUOR, 0.05, 0.4),
-  ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
   ...straight(SD_LIQUOR_DOOR, SD_LIQUOR.x0 - SD_LIQUOR_DOOR.x + 0.1),
+  ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
 ]);
 
 /** The Gold Spike downtown: the Lounge between the doors on Ogden Avenue and the ones to the yard; the house stands askew round it (goldSpikeFacts.ts). */

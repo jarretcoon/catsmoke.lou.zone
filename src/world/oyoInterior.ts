@@ -111,8 +111,8 @@ export function buildOyoLobby(b: WorldBuilder): void {
       k.box(glowMat(), 0xffc860, 447.8 + s * 3.06, h - 0.07, 1621.4, 0.09, 0.06, 13.2);
       k.box(glowMat(), 0xffc860, 447.8, h - 0.07, 1621.4 + s * 6.56, 6.2, 0.06, 0.09);
     }
-    flags(k, 447.8, 1618, h - 0.07);
-    flags(k, 447.8, 1624.8, h - 0.07);
+    flags(k, 445.6, 1618, h - 0.07); // (beside the way in, so that nothing hangs before the word over it)
+    flags(k, 450, 1624.8, h - 0.07);
     // pictures of the building's four names
     for (const [i, c] of [0x4a6a8a, 0x8a3a5a, 0xd8742c, RED].entries()) {
       k.box(vcMat(0.5), INK, 452.4 + i * 1.7, 1.9, z0 + 0.43, 1.2, 0.9, 0.05);

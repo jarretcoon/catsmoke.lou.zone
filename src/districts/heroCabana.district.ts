@@ -125,7 +125,7 @@ function* pavilion(b: DistrictBuilder, glow: Glow): Generator<string> {
     b.collider(X(c[0]) - 0.2, X(c[0]) + 0.2, Z(c[1]) - 0.2, Z(c[1]) + 0.2, 0, y, true);
     glow.point(X(c[0]), y - 0.7, Z(c[1]), WARM);
   }
-  for (const f of [LONG, HIGH]) b.collider(...(([a, c, d, e]: readonly number[]): [number, number, number, number] => [a, c, d, e])([Math.min(...f.ring.map((q) => X(q[0]))) + 1.5, Math.max(...f.ring.map((q) => X(q[0]))) - 1.5, Math.min(...f.ring.map((q) => Z(q[1]))) + 1.5, Math.max(...f.ring.map((q) => Z(q[1]))) - 1.5]), f.y + 0.1, f.y + 1.6);
+  for (const f of [LONG, HIGH]) solidRing(b, local(f.ring, O), f.y + 0.1, f.y + 1.2);
   yield 'posts';
   // the valance, five metres at a time, the name over the middle of both fronts
   const plain = sheet.cell(300, 60, points(8));
