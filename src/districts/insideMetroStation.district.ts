@@ -7,5 +7,5 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { buildMetroStation } from './metroStationRoom';
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, METRO_STATION, [buildMetroStation], { vertices: 60000, geometryMB: 4, canvasMB: 4 });
+  return insideDistrict(registry, METRO_STATION, [buildMetroStation], { vertices: 40000, geometryMB: 3, canvasMB: 4 });
 }

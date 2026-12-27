@@ -443,6 +443,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-metro-station": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 59145
+    },
     "hero-mgm": {
       "shops": 1,
       "games": 0,
@@ -2363,6 +2380,23 @@
       "usable": 214,
       "dead": 0,
       "vertices": 230838
+    },
+    "inside-metro-station": {
+      "shops": 9,
+      "games": 0,
+      "seats": 16,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 4,
+      "dead": 0,
+      "vertices": 18303
     },
     "inside-mgm": {
       "shops": 8,

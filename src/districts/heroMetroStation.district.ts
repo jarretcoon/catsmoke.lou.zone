@@ -359,7 +359,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     site: ME.site,
     seenFrom: 340, near: LOW_NEAR,
     paving: null,
-    estimate: { vertices: 60000, geometryMB: 4, canvasMB: 12 },
+    estimate: { vertices: 66000, geometryMB: 4, canvasMB: 12 },
     pieces: [walls, grounds],
   });
 }

@@ -218,7 +218,7 @@ test('M7 the door is on the maps, the room is last of the insides, and everythin
     return [desk.say(), desk.say(), desk.say()].join(' ');
   };
   assert.match(hears(0, 0), /Clean record/);
-  assert.match(hears(4, 2), /Brought in 4 times.* 2 stars on him/);
+  assert.match(hears(4, 2), /Written up 4 times.* 2 stars on him/);
   assert.ok(room.seats.length >= 14, `${room.seats.length} seats`);
   assert.ok(room.cigPickups.length === 1);
 });

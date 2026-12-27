@@ -142,7 +142,7 @@ export function buildMetroStation(b: WorldBuilder): void {
         const now = stars > 0 ? ` And ${stars} star${stars > 1 ? 's' : ''} on him right now. The window next to this one takes cash.` : ' Nothing open on him today.';
         const past = busts === 0
           ? '“Lou. Cat. Clean record.” They look at him for a while. “So far.”'
-          : busts === 1 ? '“Lou. Cat. Brought in once.”' : `“Lou. Cat. Brought in ${busts} times. We kept the bowl.”`;
+          : busts === 1 ? '“Lou. Cat. Written up once.”' : `“Lou. Cat. Written up ${busts} times. We kept the bowl.”`;
         return asked++ % 3 === 2 ? '“You can go through and look around. Do not touch the evidence. I said that to the last cat too.”' : past + now;
       },
     },
