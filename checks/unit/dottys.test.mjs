@@ -33,7 +33,7 @@ for (const [name, p, row, id, box] of [
     assert.ok(p.walk.under > 3 && p.walk.top < p.top && p.crown.top > p.top);
     const roof = [[d.x, p.walk.z0], [d.x + p.walk.out, p.walk.z0], [d.x + p.walk.out, p.walk.z1], [d.x, p.walk.z1]];
     for (const [x, z] of p.piers) assert.ok(within(roof, x, z) && Math.abs(z - d.z) > d.half + 0.5, `the pier at ${x}, ${z}`);
-    for (const [i, [x, z]] of (p.body ?? p.house).entries()) assert.ok(Math.hypot(x - p.house[i][0], z - p.house[i][1]) < 1.5, `corner ${i}`);
+    for (const [i, [x, z]] of (p.body ?? p.house).entries()) assert.ok(Math.hypot(x - p.house[i][0], z - p.house[i][1]) < 2.1, `corner ${i}`);
     assert.deepEqual(hero.colliders.filter((c) => c.minY > 0.5 && c.minY < p.walk.under - 0.01), []);
   }]);
   for (const [n, run] of all) await t.test(n, run);

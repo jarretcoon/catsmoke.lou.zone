@@ -22,6 +22,7 @@ import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DOOR as MG_DOOR } from '../realMap/mardiGrasFacts.ts';
+import { POOL_DOOR, POOL_WAY, MIDDLE as CABANA_AT } from '../realMap/cabanaFacts.ts';
 import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../realMap/dottysFacts.ts';
 import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
 import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
@@ -44,7 +45,7 @@ const HOUSE: Readonly<Record<string, number>> = {
   'inside-area15': 0.12, 'inside-stadium': 0.9,
 };
 /** The ones under the open sky: he is not indoors there. */
-const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
+const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar', 'inside-cabana']);
 
 function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   const rooms: Space[] = old.map(([x0, x1, z0, z1, y0, y1, solids]) => {
@@ -277,6 +278,7 @@ export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569
   [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
   [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+  [92.7, 100.35, -389.65, -382.95, -0.3, 5.4], // the first steps of the way to the pools (WYNN_POOLS, realMap/cabanaFacts.ts)
 ]);
 
 /**
@@ -802,9 +804,9 @@ export const OYO = row('inside-oyo', HERE, [
   inFull(OYO_LOBBY, 0.1, 0.4),
   inFull(OYO_STEAK, 0.1, 0.4),
   inFull(OYO_TAJ, 0.05, 0.4),
-  ...straight(OYO_DOOR, OYO_LOBBY.z0 - OYO_DOOR.z + 0.1),
   ...straight(OYO_STEAK_DOOR, OYO_STEAK.z0 - OYO_STEAK_DOOR.z + 0.1),
   ...straight(OYO_TAJ_DOOR, OYO_TAJ_DOOR.x - OYO_TAJ.x1 + 0.1),
+  ...straight(OYO_DOOR, OYO_LOBBY.z0 - OYO_DOOR.z + 0.1),
 ]);
 
 /** The Mardi Gras on Paradise Road: the casino floor with the front desk behind the copper front, Hurricane Alley south of it, a door to the court. */
@@ -837,6 +839,12 @@ export const GOLD_SPIKE = row('inside-gold-spike', HERE, [
 const dottys = ({ door, room }: Tavern) => [inFull(room, 0.05, 0.85), ...straight(door, door.x - room.x1 + 0.1)];
 export const DOTTYS_WEST = row('inside-dottys-west', HERE, dottys(DT_SAHARA));
 export const DOTTYS_EAST = row('inside-dottys-east', HERE, dottys(DT_EASTERN));
+
+/** The Wynn's way to the pools: from the hall to the lake (WYNN) through the hotel's foot to the porch in the garden (cabanaFacts.ts). */
+export const WYNN_POOLS = row('inside-wynn-pools', HERE, [inFull(POOL_WAY, 0.05, 0.4), ...straight(POOL_DOOR, POOL_DOOR.x - POOL_WAY.x1 + 0.1)]);
+
+/** The Cabana Bar & Casino in that garden: a tent without walls (heroCabana.district.ts), so its room takes nothing out; the bar and the tables come when he is near. */
+export const CABANA = row('inside-cabana', HERE, [[CABANA_AT[0] - 3.4, CABANA_AT[0] + 3.4, CABANA_AT[1] - 3.4, CABANA_AT[1] + 3.4, 0.1, 2.9]]);
 
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
@@ -923,4 +931,6 @@ export const INSIDES: readonly InsideRow[] = [
   GOLD_SPIKE,
   DOTTYS_WEST,
   DOTTYS_EAST,
+  WYNN_POOLS,
+  CABANA,
 ];

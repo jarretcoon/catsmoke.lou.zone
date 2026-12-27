@@ -90,8 +90,8 @@ export const liquor = (metres: number, posters: readonly (readonly [string, stri
 
 /** A white letter board: black letters slid in by hand, now and then a red line; lit from behind at night. */
 export const letters = (black: string, red?: string) => (g: Ctx, w: number, h: number, dark: boolean): void => {
-  fill(g, dark ? '#fff8e6' : '#f1efe8', 0, 0, w, h);
-  for (let i = 1; i < 3; i++) fill(g, dark ? '#e8dcc0' : '#d4d0c6', 0, (i * h) / 3, w, 2);
+  fill(g, dark ? '#b8ae96' : '#f1efe8', 0, 0, w, h);
+  for (let i = 1; i < 3; i++) fill(g, dark ? '#988e78' : '#d4d0c6', 0, (i * h) / 3, w, 2);
   fill(g, '#1a1a1c', 0, 0, w, h * 0.05);
   fill(g, '#1a1a1c', 0, h * 0.95, w, h * 0.05);
   const split = red ? 0.66 : 1;
@@ -123,7 +123,7 @@ export const mast = (g: Ctx, w: number, h: number, dark: boolean): void => {
   type(g, 'Stage Door', w / 2, h * 0.36, w * 0.88, h * 0.2, { font: SCRIPT, color: '#c4211a' });
   fill(g, '#c4211a', w * 0.08, h * 0.475, w * 0.84, h * 0.165);
   type(g, 'CASINO', w / 2, h * 0.558, w * 0.74, h * 0.13, { font: SLAB, color: '#fff2c0' });
-  fill(g, dark ? '#fff8e6' : '#f1efe8', w * 0.04, h * 0.71, w * 0.92, h * 0.29);
+  fill(g, dark ? '#b8ae96' : '#f1efe8', w * 0.04, h * 0.71, w * 0.92, h * 0.29);
   type(g, 'OPEN 24 HOURS', w / 2, h * 0.79, w * 0.8, h * 0.08, { font: SANS, color: '#141416' });
   type(g, '$2 BEER', w / 2, h * 0.91, w * 0.8, h * 0.12, { font: HEAVY, color: '#c4211a' });
 };

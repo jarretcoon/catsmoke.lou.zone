@@ -64,10 +64,10 @@ export const base = (g: Ctx, w: number, h: number, dark: boolean): void => {
 
 /** The letter board: black letters on a lit white ground between red lines. */
 export const letters = (text: string, red = '') => (g: Ctx, w: number, h: number, dark: boolean): void => {
-  fill(g, dark ? '#fff6de' : '#f2f0e8', 0, 0, w, h);
+  fill(g, dark ? '#bcb196' : '#f2f0e8', 0, 0, w, h);
   fill(g, dark ? '#ff3a28' : '#c42a1e', 0, 0, w, h * 0.09);
   fill(g, dark ? '#ff3a28' : '#c42a1e', 0, h * 0.91, w, h * 0.09);
-  fill(g, dark ? '#e0d4b4' : '#d0ccc0', 0, h * 0.49, w, 2);
+  fill(g, dark ? '#9c9278' : '#d0ccc0', 0, h * 0.49, w, 2);
   type(g, text, w / 2, h * (red ? 0.3 : 0.5), w * 0.95, h * (red ? 0.34 : 0.56), { font: SANS, color: '#16161a' });
   if (red) type(g, red, w / 2, h * 0.7, w * 0.95, h * 0.34, { font: SANS, color: '#b0241a' });
 };

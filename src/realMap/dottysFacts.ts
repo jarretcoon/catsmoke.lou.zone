@@ -9,7 +9,7 @@ export interface Tavern {
 }
 
 /** One plan for both: the door looks east, the room lies behind it, longer to the north of it than to the south. */
-const tavern = (x: number, z: number): Tavern => ({ door: { x, z, out: [1, 0], half: 1.15, h: 2.4 }, room: { x0: x - 13.7, x1: x - 1.12, z0: z - 10.9, z1: z + 8.1, h: 4.7 } });
+const tavern = (x: number, z: number): Tavern => ({ door: { x, z, out: [1, 0], half: 1.15, h: 2.4 }, room: { x0: x - 13.2, x1: x - 1.12, z0: z - 10.9, z1: z + 8.1, h: 4.7 } });
 
 export const SAHARA = tavern(-779.98, -3209.9);
 export const EASTERN = tavern(4802.11, 1441.1);

@@ -179,6 +179,19 @@ Object.assign(CATALOGS, {
       food('dtb-pie', 'Slice of Pie', 'On a plate with a doily. Tips ×1.15 for 3 min.', 4, 1.15, 1, 180, '🥧'),
     ],
   },
+  'wp-shop': {
+    title: 'The Pool Shop',
+    sub: 'On the way to the pools • Wynn Las Vegas',
+    greeting: 'Towels are free. Everything else is not.',
+    bye: 'Mind the wet floor',
+    items: [
+      keep('wps-hat', 'Very Wide Straw Hat', 'He is entirely under it.', 48, [90, 'In the Shade']),
+      keep('wps-goggles', 'Swimming Goggles', 'For looking at the water from the side.', 22),
+      keep('wps-duck', 'A Rubber Duck in Sunglasses', 'It stares back.', 15),
+      drink('wps-water', 'Cold Water', 'In a bottle too good to throw away. 🍹 for 20 s.', 9, 20),
+      food('wps-pop', 'Mango Ice Pop', 'He holds it with both paws. Tips ×1.1 and +5% speed for 60 s.', 8, 1.1, 1.05, 60, '🥭'),
+    ],
+  },
   'cb-bar': {
     title: 'Cabana Bar',
     sub: 'Between the pools • Wynn Las Vegas',

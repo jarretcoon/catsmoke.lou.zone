@@ -176,8 +176,8 @@ function* canopy(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'canopy';
   // the banner and the number on its edge
   const west = c[3][0] - 0.05;
-  hang(sheet, O, sheet.cell(420, 90, (g, w, h) => {
-    fill(g, '#efe9dc', 0, 0, w, h);
+  hang(sheet, O, sheet.cell(420, 90, (g, w, h, dark) => {
+    fill(g, dark ? '#aba38f' : '#efe9dc', 0, 0, w, h);
     fill(g, '#5a1a6a', 0, 0, w * 0.03, h);
     fill(g, '#2f8a3a', w * 0.97, 0, w * 0.03, h);
     type(g, 'HURRICANE ALLEY', w * 0.36, h * 0.34, w * 0.56, h * 0.44, { font: SLAB, color: '#5a1a6a' });

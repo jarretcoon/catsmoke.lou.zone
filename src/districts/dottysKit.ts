@@ -91,7 +91,7 @@ export const tavernPieces = (p: Plan): ((b: DistrictBuilder, glow: Glow) => Gene
     const c = p.crown;
     box(plain, face - 0.5, face + 0.16, c.z0, c.z1, p.top - 0.5, c.top, 8);
     box(edge, face - 0.6, face + 0.26, c.z0 - 0.12, c.z1 + 0.12, c.top, c.top + 0.28);
-    const cz = (c.z0 + c.z1) / 2;
+    const cz = (c.z0 + c.z1) / 2 + 0.7;
     const w = Math.min(9, (c.z1 - c.z0) * 0.8);
     hang(sheet, O, sheet.cell(620, 190, script), [face + 0.2, p.walk.top + (c.top - p.walk.top) * 0.5, cz], 0, -1, w, (w * 190) / 620);
     hang(sheet, O, sheet.cell(120, 120, quilt), [face + 0.2, p.walk.top + (c.top - p.walk.top) * 0.52, c.z0 + 0.95], 0, -1, 1.2, 1.2);
@@ -137,7 +137,7 @@ export const tavernPieces = (p: Plan): ((b: DistrictBuilder, glow: Glow) => Gene
     }
     board.bar(s.x, s.z, ux, uz, half, thick, s.top - 1.9, s.top, 4);
     const cell = sheet.cell(360, 190, (g, w, h, dark) => {
-      g.fillStyle = dark ? '#fff2d0' : '#f4ecd8';
+      g.fillStyle = dark ? '#c8b88c' : '#f4ecd8';
       g.fillRect(0, 0, w, h);
       g.strokeStyle = '#c8281e';
       g.lineWidth = 9;
