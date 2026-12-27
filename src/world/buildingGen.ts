@@ -656,10 +656,21 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
       }
       const c = Math.cos(ang);
       const s = Math.sin(ang);
-      uvOf = (x, z) => [(x * c + z * s) / PARKING_TILE[0], (-x * s + z * c) / PARKING_TILE[1]];
+      const [u0, v0] = rowStart(a, origin, c, s);
+      uvOf = (x, z) => [(x * c + z * s - u0) / PARKING_TILE[0], (-x * s + z * c - v0) / PARKING_TILE[1]];
     }
     addFlat(part(parts, key), o, holes, y, col, uvOf);
   }
+}
+
+/**
+ * Where a lot's rows are counted from, along them and across (district-local, for rows that run at the angle of cosine `c` and sine `s`). The map's own lots
+ * take them as they fall; one drawn to fit has a corner to start from (`tags.row`, forecourts.ts), so that no row is cut along its length.
+ */
+export function rowStart(a: Area, origin: readonly [number, number], c: number, s: number): [number, number] {
+  if (!a.tags?.row) return [0, 0];
+  const [x, z] = a.tags.row.split(',').map(Number);
+  return [(x - origin[0]) * c + (z - origin[1]) * s, -(x - origin[0]) * s + (z - origin[1]) * c];
 }
 
 /** One repeat of the picture of stones on bare ground (stripGround.ts). */
