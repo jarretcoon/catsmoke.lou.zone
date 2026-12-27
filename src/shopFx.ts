@@ -12,6 +12,8 @@ export interface ShopFxContext {
   loseHeat: (stars: number) => number;
   refillJuice: () => boolean;
   addCash: (n: number) => void;
+  /** Takes the newest souvenir off his shelf; false when there is none to sell. */
+  pawn: () => boolean;
 }
 
 /**
@@ -30,6 +32,11 @@ export function applyShopFx(item: AbcItem, ctx: ShopFxContext): { ok: boolean; m
     if (won) ctx.addCash(fx.gamble.win);
     if (fx.degen) ctx.degen(fx.degen[0], fx.degen[1]);
     return { ok: true, msg: won ? fx.gamble.winMsg : fx.gamble.loseMsg };
+  }
+  if (fx.pawn) {
+    if (!ctx.pawn()) return { ok: false, msg: 'Nothing on your shelf to sell. Come back with a souvenir.' };
+    ctx.addCash(fx.pawn);
+    return { ok: true, msg: `“Best I can do is ${fx.pawn} dollars.” One souvenir gone, $${fx.pawn} in the paw.` };
   }
   if (fx.secs && (fx.tip || fx.speed)) {
     const b = ctx.buff;

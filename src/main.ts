@@ -693,6 +693,12 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
       addCash: (n) => {
         S.cash += n;
       },
+      // (the photo of the welcome sign was free, and he may have only one)
+      pawn: () => {
+        const i = S.collectibles.map((c) => c !== 'welcome-photo').lastIndexOf(true);
+        if (i >= 0) S.collectibles.splice(i, 1);
+        return i >= 0;
+      },
     });
   const id = item.id;
   if (id === 'pack' || id === 'carton' || id === 'cigarillo') {

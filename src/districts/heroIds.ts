@@ -239,4 +239,14 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27925846', 'way/565876959', 'way/948550322',
   // the Westgate: its podium, its tower, the roof over its drive and the Paradise Event Center (heroWestgate)
   'way/134691921', 'way/85402000', 'way/1183910831', 'way/134687304', 'way/134687305',
+  // the Neon Museum: the La Concha's shell and the house behind it (neonMuseumPlan)
+  'way/543178410', 'way/543178405',
+  // the Mob Museum and the bar in its court (mobMuseumPlan)
+  'way/206128504', 'way/1380168247',
+  // the Gold & Silver Pawn Shop and Pawn Plaza (pawnShopPlan)
+  'way/228527745', 'way/1380168235', 'way/1380483073', 'way/1380483074',
+  // the Historic Fifth Street School, the roof over its gymnasium's porch (fifthStreetPlan)
+  'relation/19562016', 'way/1561244774',
+  // the Lloyd D. George Courthouse, which the map calls the Foley building (courthousePlan)
+  'way/130585560', 'way/206147648',
 ]);

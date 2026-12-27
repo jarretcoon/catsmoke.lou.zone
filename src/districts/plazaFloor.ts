@@ -21,11 +21,16 @@ export interface PlazaLook {
  * roads and the walks, and over the block's own ground from any distance.
  */
 export function plazaFloor(b: DistrictBuilder, ring: ReadonlyArray<readonly [number, number]>, look: PlazaLook, y = 0): void {
+  plazaFloors(b, [ring], look, y);
+}
+
+/** The same slabs over several outlines that do not overlap: one picture, one draw. */
+export function plazaFloors(b: DistrictBuilder, rings: ReadonlyArray<ReadonlyArray<readonly [number, number]>>, look: PlazaLook, y = 0): void {
   const { base, joint, along, slabs = 8, metres = 7.2, pattern = 'grid' } = look;
   const o = b.mount.position; // (a district is built round its own origin)
   const map = b.res.texture(makePaverTexture(base, joint, slabs, 512, pattern));
   const m = b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...SITE_PAVING }));
-  const g = b.res.geometry(new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z)))).rotateX(-Math.PI / 2));
+  const g = b.res.geometry(new THREE.ShapeGeometry(rings.map((ring) => new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z))))).rotateX(-Math.PI / 2));
   const at = g.attributes.position;
   const uv = g.attributes.uv;
   const len = Math.hypot(along[0], along[1]) * metres;
