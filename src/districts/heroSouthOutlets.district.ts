@@ -392,12 +392,13 @@ function* grounds(b: DistrictBuilder): Generator<string> {
     b.collider(x - 0.2, x + 0.2, z - 0.2, z + 0.2, 0, 4.6, true);
   }
   // benches in the first court
-  for (const [wx, wz] of [[281, 6599], [294, 6599], [276, 6711], [296, 6711]] as const) {
+  for (const [wx, wz] of S.BENCHES) {
     const F = new Frame(wx - O.x, wz - O.z, 0);
     for (const v of [-0.18, 0, 0.18]) box(k.plain, F, -0.95, 0.95, 0.42, 0.47, v - 0.07, v + 0.07, 0x7a5232);
     for (const u of [-0.75, 0.75]) box(k.metal, F, u - 0.04, u + 0.04, 0, 0.42, -0.22, 0.22, 0x33363a);
     solid(b, F, -0.95, 0.95, -0.24, 0.24, 0, 0.47, false);
   }
+  for (const s of S.SHOPPERS) b.crowd.tourists.push({ pts: s.pts.map(([x, z]): [number, number] => [x, z]), prop: s.prop, y: FLOOR_Y });
   yield 'outlet lamps';
   yield* plant(b, S.PALMS.flatMap(([x, z], i) => [DATE, x, z, 7.6 + ((i * 5) % 7) * 0.35]), O);
   yield 'outlet palms';
