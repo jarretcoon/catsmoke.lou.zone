@@ -32,7 +32,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-wynn-pools', x: 685.6, z: -1278.1, glyph: '🏖️', color: '#ffb066', name: 'Wynn pools door' },
   { inside: 'inside-cabana', x: 703, z: -1139.1, glyph: '🍹', color: '#ff7a5a', name: 'Cabana Bar & Casino' },
   { inside: 'inside-dottys-west', x: -779.3, z: -3209.9, glyph: '☕', color: '#e8c274', name: 'Dotty’s door (Sahara)' },
-  { inside: 'inside-dottys-east', x: 4802.8, z: 1441.1, glyph: '☕', color: '#e8c274', name: 'Dotty’s door (South Eastern)' },
+  { inside: 'inside-dottys-east', x: 4802.8, z: 1441.1, glyph: '☕', color: '#e8c274', name: 'Dotty’s door (Eastern)' },
   { inside: 'inside-t3', x: 2997, z: 3145.7, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 3, Door 55' },
   { inside: 'inside-abc-fremont', x: 2431, z: -6257, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-golden-nugget', x: 2530, z: -6203, glyph: '🎰', color: '#ffd24d', name: 'Golden Nugget door' },
