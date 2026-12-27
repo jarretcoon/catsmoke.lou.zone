@@ -194,20 +194,29 @@ export class SignSheet {
       } else fitText(ctx, s, pw / 2, ph / 2, ph * 0.62, pw * 0.88, family, 'bold');
     });
   }
-  texture(): THREE.CanvasTexture {
-    if (this.tex) return this.tex;
-    this.tex = canvasTex(this.size[0], this.size[1], (ctx) => {
-      for (const [r, draw] of this.jobs) {
-        ctx.save();
-        ctx.translate(r[0], r[1]);
-        ctx.beginPath();
-        ctx.rect(0, 0, r[2], r[3]);
-        ctx.clip();
-        draw(ctx, r[2], r[3]);
-        ctx.restore();
-      }
-    });
-    return this.tex;
+  private sign(ctx: CanvasRenderingContext2D, [r, draw]: SignSheet['jobs'][number]): void {
+    ctx.save();
+    ctx.translate(r[0], r[1]);
+    ctx.beginPath();
+    ctx.rect(0, 0, r[2], r[3]);
+    ctx.clip();
+    draw(ctx, r[2], r[3]);
+    ctx.restore();
+  }
+  texture(painted?: HTMLCanvasElement): THREE.CanvasTexture {
+    return (this.tex ??= canvasTex(this.size[0], this.size[1], (ctx) => this.jobs.forEach((j) => this.sign(ctx, j)), false, painted));
+  }
+  /** Paints the sheet one sign a step (the first text in a font takes the browser a while). Nothing may be added after it. */
+  *painting(): Generator<string> {
+    if (this.tex || !this.jobs.length) return;
+    const c = document.createElement('canvas');
+    [c.width, c.height] = this.size;
+    const ctx = c.getContext('2d')!;
+    for (const j of this.jobs) {
+      this.sign(ctx, j);
+      yield 'sign';
+    }
+    this.texture(c);
   }
   glow(): THREE.MeshBasicMaterial {
     return mapGlow(this.texture());

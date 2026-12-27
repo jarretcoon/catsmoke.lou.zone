@@ -3,7 +3,7 @@ import { CATALOGS } from '../shopCatalogs';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, glassMat, type GateBox, type PeopleLists } from './interiorKit';
 import { sofaSeats } from './seats';
-import { canvasTex, lazyInterior, mapLit } from './themedKit';
+import { canvasTex, lazyParts, mapLit } from './themedKit';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { SignSheet, islandBar, pile, storefront, wrapDraw } from './walkinKit';
@@ -240,12 +240,18 @@ export class Fitout {
   /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. */
   finish(id: string, gate: GateBox): void {
     const { draws, sheet } = this;
-    lazyInterior(this.b, `interior:${id}-look`, gate, (group) => {
+    lazyParts(this.b, `interior:${id}-look`, gate, function* (group) {
       const k = new Kit();
       const ppl: PeopleLists = { seated: [], standing: [] };
-      for (const d of draws) d(k, ppl, sheet);
-      k.flush(group);
+      let n = 0;
+      yield* sheet.painting();
+      for (const d of draws) {
+        d(k, ppl, sheet);
+        yield `look ${++n}`;
+      }
+      yield* k.flushing(group);
       buildPeople(group, 'sit', ppl.seated);
+      yield 'seated';
       buildPeople(group, 'stand', ppl.standing);
       return [];
     });
@@ -253,8 +259,11 @@ export class Fitout {
 }
 
 const carpets = new Map<string, THREE.MeshStandardMaterial>();
-/** A property's own carpet: a seamless tile painted once. `wrap` draws a motif at a spot and again over the edges it crosses. */
-export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingContext2D, S: number, wrap: (x: number, y: number, r: number, fn: (x: number, y: number) => void) => void) => void): THREE.MeshStandardMaterial {
+/**
+ * A property's own carpet: a seamless tile painted once. `wrap` draws a motif at a spot and again over the edges it crosses. A `gloss` (0 to 1) makes it a
+ * floor of stone: smooth, without a pile.
+ */
+export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingContext2D, S: number, wrap: (x: number, y: number, r: number, fn: (x: number, y: number) => void) => void) => void, gloss = 0): THREE.MeshStandardMaterial {
   let m = carpets.get(id);
   if (!m) {
     m = mapLit(
@@ -267,11 +276,11 @@ export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingCon
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           paint(ctx, w, (x, y, r, fn) => wrapDraw(w, h, x, y, r, fn));
-          pile(ctx, w, h, 11, 7000);
+          if (!gloss) pile(ctx, w, h, 11, 7000);
         },
         true,
       ),
-      0.94,
+      gloss ? 1 - gloss : 0.94,
     );
     carpets.set(id, m);
   }
