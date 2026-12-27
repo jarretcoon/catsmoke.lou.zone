@@ -442,7 +442,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       seenFrom: 340,
       near: LOW_NEAR,
       paving: null,
-      estimate: { vertices: half === 'south' ? 90000 : 150000, geometryMB: 9, canvasMB: 50 },
+      estimate: { vertices: half === 'south' ? 100000 : 205000, geometryMB: half === 'south' ? 7 : 14, canvasMB: 50 },
       pieces: [(b) => houses(b, half), (b) => walks(b, half)],
     }));
   }
