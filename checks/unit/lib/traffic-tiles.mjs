@@ -9,7 +9,7 @@ import * as R from '../../../src/world/realScale.ts';
 import { atResortFronts, offLanes, plantSolids, steerClear } from '../../../src/world/resortFronts.ts';
 import { crossingWalks, crosswalks, junctionPaint } from '../../../src/districts/stripCrossings.ts';
 import { PLANTING } from '../../../src/districts/plantingPlan.ts';
-import { LANDMARK_SOLIDS } from '../../../src/districts/landmarkSolids.ts';
+import { standing } from '../../../src/districts/landmarkSolids.ts';
 import { ROAD_TILES, flatRoads } from '../../../src/districts/airportPlan.ts';
 import { drivenPart, edgeChunks, goneAt, innerWays, onClosed, portalsOf } from '../../../src/districts/edgePlan.ts';
 import { EDGE_TILES } from '../../../src/districts/edgeTiles.ts';
@@ -58,7 +58,7 @@ export function graphOf(t) {
 
 const solids = [
   ...PLANTING.flatMap(([, plan]) => plantSolids(plan)),
-  ...Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 })),
+  ...standing(),
 ];
 /** The walks of one of the Strip's tiles as stripRoads.district.ts hands them to the crowd (the footbridges aside). */
 export function walksOf(t) {

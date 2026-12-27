@@ -7,6 +7,7 @@
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s1` registers them. They are far from the compressed Strip, so a
 // normal visit loads nothing and no existing view changes.
 import { offLanes, steerSteps } from '../world/resortFronts.ts';
+import { standingIn } from './landmarkSolids.ts';
 import * as THREE from 'three';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -332,10 +333,13 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const over = yield* steerSteps(crossingWalks(generated, near, cut, cx0, cz0, (x, z) => R.y(x, z) + CURB_H), posts, life.lanes);
+  // (nor through what is built along the street)
+  const solid = [...posts, ...standingIn(S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1])];
+  const past = yield* steerSteps(beside, solid, life.lanes);
+  const over = yield* steerSteps(crossingWalks(generated, near, cut, cx0, cz0, (x, z) => R.y(x, z) + CURB_H), solid, life.lanes);
   yield 'walks over';
   const crossings = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx0, z: s.z + cz0, w: s.w }));
-  plantLife(b, { walkways: offLanes([...beside, ...over], life.lanes, crossings), traffic });
+  plantLife(b, { walkways: offLanes([...past, ...over], life.lanes, crossings), traffic });
   yield 'life';
 
   if (hasSign) {

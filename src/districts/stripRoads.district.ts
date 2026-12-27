@@ -23,7 +23,7 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { atResortFronts, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
-import { LANDMARK_SOLIDS } from './landmarkSolids.ts';
+import { standingIn } from './landmarkSolids.ts';
 import { DECK, ROOF_ROUNDS } from './heroBlvdPlan.ts';
 import { PROMENADE_ROUNDS } from './heroLinqPlan.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
@@ -109,9 +109,6 @@ export function lifeOf(tile: StripTile, sets: Chunk[]): LifePaths {
   paths.walkways = atResortFronts(paths); // the Boulevard's walks, thick at the resort fronts and thin between them
   return paths;
 }
-
-/** Where a hand-built landmark stands in a walking path: one circle for each noted 0.8 m cell. */
-const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 }));
 
 /** How near the border the tile next door's roads are asked for: its widest median and walk reach over by less. */
 const BORDER_M = 26;
@@ -258,7 +255,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...landmarks];
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...standingIn(tile.x0, tile.z0, tile.x1, tile.z1)];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const driven = [...life.lanes, ...life.gaps].filter((l) => !onClosed(l.id, closed));

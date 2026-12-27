@@ -7,7 +7,7 @@ import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 import { EAST_BLOCKS, GROUND_TILES, ROAD_TILES as AIRPORT_TILES, flatRoads, inBox } from '../src/districts/airportPlan.ts';
 import { BUILDING_TILES, ROAD_TILES as DOWNTOWN_TILES } from '../src/districts/downtownPlan.ts';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
-import { LANDMARK_SOLIDS } from '../src/districts/landmarkSolids.ts';
+import { byHand } from '../src/districts/landmarkSolids.ts';
 import { FAR_WEST_X, localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 
 /** Metres to a square, and the picture's corners. */
@@ -122,6 +122,6 @@ export function drawMap({ room = 4.6, yard = 4 } = {}) {
   }
   for (const a of AREAS) for (const p of a.polys) g.ring(p.o, a.k === 'building' ? (HERO_IDS.has(a.id) ? 20 : yard) : 2);
   g.ring(AIRFIELD, 5);
-  for (let i = 0; i < LANDMARK_SOLIDS.length; i += 2) g.line(LANDMARK_SOLIDS[i], LANDMARK_SOLIDS[i + 1], LANDMARK_SOLIDS[i], LANDMARK_SOLIDS[i + 1], 5);
+  for (const s of byHand()) g.line(s.x, s.z, s.x, s.z, 5);
   return { grid: g, lines };
 }

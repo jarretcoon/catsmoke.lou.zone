@@ -9,6 +9,14 @@
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s2` registers them.
 import { offLanes, steerSteps } from '../world/resortFronts.ts';
+import { standingIn } from './landmarkSolids.ts';
+import { openJunctions } from './openJunctions.ts';
+import { streetLines } from '../world/roadgen/build.ts';
+import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
+import { paintStripes } from './stripStreet.ts';
+import { adopt } from './s1Welcome.ts';
+import { Merger } from '../world/southKit.ts';
+import { CURB_H } from '../world/roadgen/consts.ts';
 import * as THREE from 'three';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -88,18 +96,20 @@ function chunks(): Promise<S2Data> {
  */
 export function roadsOf(sets: Chunk[]): District {
   const t = tileOf(0);
-  const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+  const kept = streetsOf(sets);
   const cx = (t.x0 + t.x1) / 2;
   const cz = (t.z0 + t.z1) / 2;
   return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
 }
 
+const streetsOf = (sets: Chunk[]): Chunk[] => sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+
 /** The walkways and lanes of the strip west of S1 (district 1 only): the same ways and the same cut as `roadsOf`. */
 export function lifeOf(sets: Chunk[]): LifePaths {
   const t = tileOf(0);
-  const kept = sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+  const kept = streetsOf(sets);
   const paths = pathsOf({ sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y } });
-  return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
+  return paths;
 }
 
 function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road: Lanes): Generator<string, void, void> {
@@ -138,7 +148,23 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     }, moved);
     yield 'roads';
     const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
-    for (const m of roadMeshes(roads, kit, b.res)) {
+    // the crossings the map marks with their stop lines, and the side roads' mouths the walkers cross where it marks none (as in s1Boulevard.district.ts)
+    const life = lifeOf(data.roads);
+    yield 'paths';
+    const cut: [number, number, number, number] = [t.x0, t.z0, S2_WEST_EDGE, t.z1];
+    const near = streetsOf(data.roads);
+    const marked = junctionPaint(generated, near, cut, cx, cz);
+    const stripes = [...marked, ...crosswalks(generated, life.walkways, life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6))];
+    yield 'crossings';
+    const drawn = yield* openJunctions(roads, streetLines([{ id: 'south', chunks: near }], [cut[0] - 26, cut[1] - 26, cut[2] + 26, cut[3] + 26]), stripes, cx, cz);
+    const paint = new Merger();
+    paintStripes(b, paint, stripes, cx, cz);
+    for (const m of paint.flush(b)) {
+      m.castShadow = false;
+      m.userData.road = true;
+      adopt(b, [m]);
+    }
+    for (const m of roadMeshes(drawn, kit, b.res)) {
       m.userData.road = true; // laneOpenings.ts leaves the road itself alone
       b.add(m);
     }
@@ -163,10 +189,12 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     onRoad = onRoadSurface(roads);
     yield 'colliders';
     // people on its sidewalks (world/districtLife.ts), cars in its lanes (world/realTraffic.ts)
-    const life = lifeOf(data.roads);
     const traffic = yield* trafficSteps({ id: b.def.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [t.x0, t.z0, S2_WEST_EDGE, t.z1] });
     yield 'life';
-    onWest = { walkways: life.walkways, traffic };
+    const over = crossingWalks(generated, near, cut, cx, cz, (x, z) => R.y(x, z) + CURB_H);
+    const past = yield* steerSteps([...life.walkways, ...over], standingIn(...cut), life.lanes);
+    const painted = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
+    onWest = { walkways: offLanes(past, life.lanes, painted), traffic };
   }
 
   const streets = frontStreets(data.roads, { x: cx, z: cz });
@@ -248,7 +276,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const inTheWay = [...trees.map(solid(0.3)), ...lanterns.map(solid(0.4)), ...pieces.benches.map(solid(0.9)), ...pieces.bins.map(solid(0.35)), ...pieces.planters.map(solid(0.5))];
   const walks = shopperWalks(t, data.areas, data.roads, (x, z) => road.blocks(x, z, 0.3) || road.paved(x, z, 0.5));
   yield 'shopper walks';
-  const shoppers = yield* steerSteps(walks, inTheWay);
+  const shoppers = yield* steerSteps(walks, [...inTheWay, ...standingIn(t.x0, t.z0, t.x1, t.z1)]);
   yield 'shoppers steered';
   if (shoppers.length || onWest.walkways.length) plantLife(b, { ...onWest, walkways: [...onWest.walkways, ...shoppers] });
   yield 'shoppers';
