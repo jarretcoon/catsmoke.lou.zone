@@ -234,6 +234,11 @@ export class PartCull {
   /** Changes whenever a district comes or goes. */
   version = 0;
 
+  /** The districts that stand within `r` metres of (x, z). */
+  around(x: number, z: number, r: number): Array<{ mount: THREE.Object3D; box: THREE.Box3 }> {
+    return [...this.parts.values()].filter(({ box }) => box.min.x < x + r && box.max.x > x - r && box.min.z < z + r && box.max.z > z - r);
+  }
+
   delete(mount: THREE.Object3D): void {
     if (this.parts.delete(mount)) delete (mount as { updateMatrixWorld?: unknown }).updateMatrixWorld; // three's own again
     this.version++;

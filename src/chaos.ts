@@ -427,16 +427,17 @@ export class WantedSystem {
 
   private spawnHeli(cat: THREE.Vector3): void {
     const g = new THREE.Group();
-    const body = mat(0x1b2433, 0.4, 0.5);
-    const bodyMesh = mesh(new THREE.CapsuleGeometry(1.3, 2.6, 6, 12), body, 0, 0, 0);
-    bodyMesh.rotation.x = Math.PI / 2;
-    g.add(bodyMesh);
-    g.add(mesh(new THREE.BoxGeometry(0.3, 0.4, 5), body, 0, 0.3, -4));
-    g.add(mesh(new THREE.BoxGeometry(0.1, 1.4, 0.8), body, 0, 0.9, -6.3));
-    for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.12, 0.12, 3.4), mat(0x222222, 0.5), s * 1.1, -1.6, 0));
-    this.heliRotor = mesh(new THREE.BoxGeometry(11, 0.06, 0.35), mat(0x111111, 0.5), 0, 1.6, 0);
-    g.add(this.heliRotor);
-    g.add(mesh(new THREE.SphereGeometry(0.25, 8, 6), basic(0xff2020), 0, 1.4, -6.7));
+    // the helicopter itself is the one that stands at the airport, in the police's paint (fetched now: hardly anybody gets this far)
+    this.heliRotor = null;
+    void import('./realMap/aircraftShapes.ts').then(({ aircraftShape, heliPilot }) => {
+      const shape = aircraftShape('heli', 2);
+      shape.group.position.y = -2; // (the lamp hangs under its nose)
+      (shape.disc!.material as THREE.MeshBasicMaterial).opacity = 0.18;
+      shape.group.add(heliPilot(911, 0x1c2a44));
+      g.add(shape.group);
+      this.heliRotor = shape.rotor as THREE.Mesh;
+    });
+    g.add(mesh(new THREE.SphereGeometry(0.16, 8, 6), basic(0xff2020), 0, 2.1, -7.9));
     this.beamMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, fog: false });
     // the shaft: seen near the lamp and gone before it is down where the camera is (it was a pale disc over half the picture, with a hard edge)
     const beamGeo = new THREE.ConeGeometry(4, 1, 28, 8, true);

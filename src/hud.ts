@@ -22,6 +22,8 @@ export interface HudContext {
   /** What [F] does here (null: nothing). */
   use: UseKind | null;
   riding: boolean;
+  /** At the controls of a helicopter or a plane. */
+  flying?: boolean;
   /** Sitting on a bench, lounger or pool edge (a casual seat): the [G] button says "Get up", not "Hop off". */
   seated?: boolean;
   /** On a ride [C] can cut short. */
@@ -165,6 +167,7 @@ export class Hud {
     new PadControls({
       started: () => this.hooks.started(),
       driving: () => this.hooks.context().driving,
+      flying: () => !!this.hooks.context().flying,
       orbit: (y, p) => this.hooks.orbit(y, p),
       openMenu: () => this.openMenu(),
       onActive: (on, layout) => {

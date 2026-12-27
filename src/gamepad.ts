@@ -27,6 +27,8 @@ export { detectLayout, type PadLayout };
 export interface PadHooks {
   started(): boolean;
   driving(): boolean;
+  /** Lou is at the controls of a helicopter or a plane. */
+  flying?(): boolean;
   orbit(dYaw: number, dPitch: number): void;
   openMenu(): void;
   /** The pad was used (true) or the keyboard / mouse took over again (false): swap the hints. */
@@ -230,6 +232,7 @@ export class PadControls {
       return;
     }
     const car = this.hooks.driving();
+    const fly = !car && !!this.hooks.flying?.(); // the stick flies it, half a push is half; the triggers go up and down
     const map = car ? carMap() : foot();
     const want = new Set<string>();
     const chord = !car && pressed[B.R3] && !this.consumed.has(B.R3);
@@ -242,14 +245,15 @@ export class PadControls {
     if (car) {
       const sy = shapeStick(ly, 0.35);
       setPadDrive(shapeStick(lx), Math.max(rt, Math.max(0, -sy)), Math.max(lt, Math.max(0, sy)));
-    } else setPadDrive(0, 0, 0);
+    } else if (fly) setPadDrive(shapeStick(lx), rt, lt);
+    else setPadDrive(0, 0, 0);
     // On foot the left stick is four keys (the game normalizes the diagonal); all the way out sprints.
     const dead = 0.38;
-    if (!car && lx < -dead) want.add('KeyA');
-    if (!car && lx > dead) want.add('KeyD');
+    if (!car && !fly && lx < -dead) want.add('KeyA');
+    if (!car && !fly && lx > dead) want.add('KeyD');
     if (!car && ly < -dead) want.add('KeyW');
     if (!car && ly > dead) want.add('KeyS');
-    if (!car && Math.hypot(lx, ly) > 0.92) want.add('ShiftLeft');
+    if (!car && !fly && Math.hypot(lx, ly) > 0.92) want.add('ShiftLeft');
     if (pressed[B.L3]) want.add('ShiftLeft');
     for (const c of [...this.held]) if (!want.has(c)) this.hold(c, false);
     for (const c of want) this.hold(c, true);

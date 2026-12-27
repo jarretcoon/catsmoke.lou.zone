@@ -19,6 +19,10 @@ export const CAT_STEP = 0.56;
 const FLOOR_SNAP = 0.58;
 /** On real ground (a slope, not a flat floor) he stays on it down a descent of up to this much a step (m), instead of dropping off it in small hops. */
 const GROUND_STICK = 0.3;
+/** A closed building's box is no floor for him, but what is this broad and this high (m) he can only have come down on from the air (realMap/flying.ts): that is a roof. */
+const ROOF_BROAD_M = 2.5;
+const ROOF_HIGH_M = 4;
+const isRoof = (y: number, b: PlatformBox): boolean => y >= b.topY - 0.05 && b.topY > ROOF_HIGH_M && b.maxX - b.minX > ROOF_BROAD_M && b.maxZ - b.minZ > ROOF_BROAD_M;
 
 export interface Vec3 {
   x: number;
@@ -67,7 +71,7 @@ export function moveCat(pos: Vec3, vel: Vec3, dt: number, cols: readonly Platfor
   const gy = ground ? ground(pos.x, pos.z) : undefined;
   let floorY = gy ?? 0;
   for (const box of cols) {
-    if (box.isWall) continue;
+    if (box.isWall && !isRoof(pos.y, box)) continue;
     if (overlapsXZ(pos.x, pos.z, radius * 0.85, box) && pos.y >= box.topY - FLOOR_SNAP && box.topY > floorY) floorY = box.topY;
   }
   if (gy !== undefined && floorY === gy && vel.y <= 0 && pos.y > gy && pos.y - gy < GROUND_STICK) pos.y = gy;

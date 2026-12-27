@@ -3,7 +3,7 @@ import { reduceMotion } from './access';
 import { damp } from './gameCamera';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 
-export type RideKind = 'deuce' | 'highroller' | 'gondola' | 'elevator' | 'tram' | 'monorail' | 'coaster' | 'seat' | 'rideshare';
+export type RideKind = 'deuce' | 'highroller' | 'gondola' | 'elevator' | 'tram' | 'monorail' | 'coaster' | 'seat' | 'rideshare' | 'aircraft';
 
 /** Anything the cat can hop on with [G]. */
 export interface Rideable {
@@ -31,6 +31,8 @@ export interface Rideable {
   ridingPrompt: string;
   /** A ride that can be driven (the tram): [F] takes the controls (and says what to do), W/S work the throttle each frame until [F] lets go (and says what happens). */
   controls?: { taken(): boolean; take(): string; release(): string; step(throttle: number, dt: number): void };
+  /** A helicopter or a plane Lou flies himself (src/realMap/flying.ts): the keys each frame, from -1 to 1, and what came of them. */
+  fly?: { step(keys: { ahead: number; turn: number; lift: number }, dt: number): FlyStep };
   /**
    * A ride that is also a real vehicle (the airport shuttle): [F] while riding lets go of the ride and puts Lou at the wheel of the
    * car this returns (null = not now). The Deuce has its own path in main.ts.
@@ -72,6 +74,15 @@ export interface Rideable {
    * Mouse-drag still overrides it while the button is held.
    */
   view?(): RideView | null;
+}
+
+/** One frame of flying: the hardest knock and landing (m/s), whether that was the end of it, and what is near enough to the ground to run over. */
+export interface FlyStep {
+  impact: number;
+  landed: number;
+  crashed: boolean;
+  /** Where its nose is, how it moves and how far to the side it reaches, while it is down among the people; else null. */
+  low: { at: THREE.Vector3; velocity: THREE.Vector3; reach: number } | null;
 }
 
 export interface RideView {
