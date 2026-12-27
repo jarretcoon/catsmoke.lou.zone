@@ -163,6 +163,7 @@ function* ogden(b: DistrictBuilder, blocked: Blocked): Generator<string> {
       if (i !== 2) hangCell(k.art, shops[j % 3], F, u, 0.55, w * 0.76, 4.4, 0.04);
       // the pier between two windows: a dark blade on it, a lamp that lights the wall
       const p = u - w / 2;
+      if (Math.abs(p - mid) < 7) continue; // (the doors' own pillars stand there)
       box(k.plain, F, p - 0.55, p + 0.55, 0, 6.1, 0, 0.34, 0xe3dccd, false);
       box(k.plain, F, p - 0.16, p + 0.16, 3.6, 6.4, 0.34, 0.62, DARK);
       box(k.lamp, F, p - 0.12, p + 0.12, 6.7, 6.95, 0, 0.3, 0xffd48a, false);

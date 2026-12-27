@@ -324,6 +324,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/204144588', 'way/226572663', 'way/364846591',
   // Turnberry Place: its four towers, the Stirling Club, the pool house, the garage deck (turnberryPlan)
   'way/134677416', 'way/134677417', 'way/134677425', 'way/134677429', 'way/134678078', 'way/134678384', 'way/1265036420',
+  // Elara (its outline and the two parts of it), Marriott's Grand Chateau, Polo Towers (harmonTowersPlan)
+  'relation/5342155', 'way/1582512320', 'way/1582512321', 'way/276427203', 'way/27897911',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
