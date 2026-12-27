@@ -25,8 +25,15 @@ export interface Hall {
   /** Columns down both long sides, this far apart. */
   columns?: number;
   lamp?: number;
-  /** A doorway in one of its walls, to a room beside it or to the street: its middle along that wall. */
-  gap?: { side: Side; at: number; width: number; h: number };
+  /** A doorway in one of its walls (one a side), to a room beside it or to the street: its middle along that wall. */
+  gap?: Gap | readonly Gap[];
+}
+
+export interface Gap {
+  side: Side;
+  at: number;
+  width: number;
+  h: number;
 }
 
 /** A plain fine hall: floor, walls, ceiling, a gilt cornice, columns, lamps in the ceiling. */
@@ -39,6 +46,7 @@ export function hall(b: WorldBuilder, o: Hall): void {
   const T = 0.4;
   const wall = mat(o.wall, 0.7);
   const gilt = gold();
+  const gaps = o.gap ? [o.gap].flat() as Gap[] : [];
   if ((o.floor as THREE.MeshStandardMaterial).vertexColors) {
     // a woven carpet (newFloorKit's): it takes its colour from the corners and repeats every few metres
     const c = new ColorKit();
@@ -49,8 +57,9 @@ export function hall(b: WorldBuilder, o: Hall): void {
   const k = new Kit();
   const side = (s: Side, x: number, z: number, ww: number, dd: number, nx: number, nz: number): void => {
     if (o.open.includes(s)) return;
-    if (o.gap?.side === s) {
-      const [a, e] = [o.gap.at - o.gap.width / 2, o.gap.at + o.gap.width / 2];
+    const gap = gaps.find((g) => g.side === s);
+    if (gap) {
+      const [a, e] = [gap.at - gap.width / 2, gap.at + gap.width / 2];
       const across = s === 'north' || s === 'south';
       const put = (p: number, q: number, y0: number, y1: number): void => {
         if (across) b.box((p + q) / 2, y0, z, q - p, y1 - y0, dd, wall, true);
@@ -58,7 +67,7 @@ export function hall(b: WorldBuilder, o: Hall): void {
       };
       put(across ? x0 : z0, a, 0, h);
       put(e, across ? x1 : z1, 0, h);
-      put(a, e, o.gap.h, h);
+      put(a, e, gap.h, h);
       return;
     }
     b.box(x, 0, z, ww, h, dd, wall, true);

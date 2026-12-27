@@ -22,6 +22,7 @@ import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DOOR as MG_DOOR } from '../realMap/mardiGrasFacts.ts';
+import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
 import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
 
@@ -811,6 +812,14 @@ export const MARDI_GRAS = row('inside-mardi-gras', HERE, [
   ...straight(MG_COURT_DOOR, MG_COURT_DOOR.x - MG_CASINO.x1),
 ]);
 
+/** The Stage Door on Linq Lane: the bar with the machines, and the liquor store behind it. */
+export const STAGE_DOOR = row('inside-stage-door', HERE, [
+  inFull(SD_CASINO, 0.62, 0.9),
+  inFull(SD_LIQUOR, 0.05, 0.4),
+  ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
+  ...straight(SD_LIQUOR_DOOR, SD_LIQUOR.x0 - SD_LIQUOR_DOOR.x + 0.1),
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -892,4 +901,5 @@ export const INSIDES: readonly InsideRow[] = [
   STADIUM,
   OYO,
   MARDI_GRAS,
+  STAGE_DOOR,
 ];

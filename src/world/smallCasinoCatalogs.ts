@@ -86,7 +86,18 @@ Object.assign(CATALOGS, {
       drink('sdb-modelo', '$3 Modelo', 'A lime, if he asks nicely. 🍹 for 60 s.', 3, 60),
       drink('sdb-vodka', 'Vodka Soda', 'Mostly not soda. 🍹 for 2 min.', 5, 120),
       drink('sdb-purple', 'The Purple Drink', 'Nobody will tell him what is in it. 🍹 for 3 min.', 7, 180, {}, 'HOUSE'),
-      food('sdb-dog', 'Quarter-Pound Beef Hot Dog', 'The kitchen has one dish and this is it. Tips ×1.2 for 3 min.', 4, 1.2, 1, 180, '🌭', 'NEW'),
+      drink('sdb-water', 'Tap Water', 'She sighs, then pours it. 🍹 for 15 s.', 1, 15),
+    ],
+  },
+  'sd-dog': {
+    title: 'Hot Dogs',
+    sub: 'A quarter pound • all beef • all night',
+    greeting: 'Mustard is on the counter. So is your elbow.',
+    bye: 'Eat it over the paper',
+    items: [
+      food('sdd-dog', 'Quarter-Pound Beef Hot Dog', 'He eats the dog and leaves the bun. Tips ×1.2 for 3 min.', 4, 1.2, 1, 180, '🌭', 'LOU’S PICK'),
+      food('sdd-all', 'The Same, With Everything', 'Onions go to somebody else. Tips ×1.25 for 3 min.', 5, 1.25, 1, 180, '🌭'),
+      food('sdd-chips', 'Bag of Chips', 'He only wants the bag. Tips ×1.1 for 2 min.', 2, 1.1, 1, 120, '🍟'),
     ],
   },
   'sd-liquor': {

@@ -286,4 +286,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/118361200', 'way/118376294', 'way/118376296', 'way/118353929',
   // The Mardi Gras on Paradise Road: the house round its court, the roof over the drive, the low house in the court (heroMardiGrasPlan)
   'way/33962963', 'way/1421907606', 'way/33963206',
+  // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
+  'way/1423439012', 'way/1423439013', 'way/1423439015',
 ]);
