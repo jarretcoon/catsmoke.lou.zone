@@ -18,8 +18,11 @@ export interface StraightDoor {
   readonly h: number;
 }
 
-/** The lining of a doorway from the outer face of a wall to `deep` metres behind it: floor, two jambs, a lit lintel. */
-export function lining(b: WorldBuilder, d: StraightDoor, deep: number, wall: number, floor: number): void {
+/**
+ * The lining of a doorway from the outer face of a wall to `deep` metres behind it: floor, two jambs, a lit lintel. `over`: filled above the lintel up to that
+ * height for the last 1.2 metres, where the casino floor's own wall has a taller opening.
+ */
+export function lining(b: WorldBuilder, d: StraightDoor, deep: number, wall: number, floor: number, over = 0): void {
   const [ox, oz] = d.out;
   const [cx, cz] = [d.x - (ox * deep) / 2, d.z - (oz * deep) / 2];
   const alongX = oz !== 0;
@@ -33,6 +36,10 @@ export function lining(b: WorldBuilder, d: StraightDoor, deep: number, wall: num
   }
   const [w, t] = size(d.half * 2, deep);
   b.box(cx, d.h, cz, w, 0.12, t, mat(0xfff0d8, 0.8, 0, { emissive: 0xffe4b8, emissiveIntensity: 0.5 }));
+  if (over > d.h + 0.12) {
+    const [ow, ot] = size(d.half * 2 + 0.02, 1.22);
+    b.box(d.x - ox * (deep - 0.6), d.h + 0.12, d.z - oz * (deep - 0.6), ow, over - d.h - 0.12, ot, m, true);
+  }
 }
 
 /** Wooden boards, four across a metre, in a run of near colours. */

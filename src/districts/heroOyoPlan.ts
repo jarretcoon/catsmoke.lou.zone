@@ -37,7 +37,7 @@ export const WAITING: readonly (readonly [number, number, number])[] = [[441.6, 
 /** Palms: x, z, how tall. None on a road, a walk or in the way of a door (checks/unit/oyo.test.mjs). */
 export const PALMS: readonly (readonly [number, number, number])[] = [
   [424.6, 1585.6, 11], [429.6, 1587.4, 9], [434.2, 1585.4, 12], [424.4, 1591.6, 10], [433.4, 1592.2, 8], [461.2, 1585.8, 11], [462.2, 1592.4, 9], [389.4, 1581, 12], [396.4, 1581.6, 10], [411.4, 1580.6, 11],
-  [425.6, 1605.6, 9], [462, 1604.8, 8], [468.4, 1613.6, 10], [482.4, 1613.4, 9], [489.6, 1613.6, 11],
+  [425.6, 1605.6, 9], [462, 1604.8, 8], [468.4, 1613.6, 10], [489.2, 1613.6, 11],
 ];
 /** Beds of gravel and desert plants: the middle, half the length east and north. */
 export const BEDS: readonly (readonly [number, number, number, number])[] = [[429.6, 1588.8, 6.4, 4.2], [461.2, 1589, 1.7, 4.4], [397, 1581.3, 9.4, 1.7], [426.2, 1605.4, 3, 2.6], [472, 1613.6, 5, 0.9], [486, 1613.6, 5, 0.9]];
@@ -46,8 +46,8 @@ export const MAST = { x: 408, z: 1581, wide: 4, thick: 1.1, top: 18 } as const;
 /** The pools the map lays, and the deck round them in strips: x0, x1, z0, z1. */
 export const DECK: readonly (readonly [number, number, number, number])[] = [[449, 459.9, 1724.4, 1757.4], [453.6, 487.2, 1714.4, 1726.6], [482.6, 487.6, 1726.6, 1757.4], [459.9, 482.6, 1741.4, 1742.3], [478.6, 482.6, 1726.6, 1741.4], [459.9, 460.6, 1726.6, 1741.4]];
 export const LOUNGERS: readonly (readonly [number, number, number, number])[] = [
-  ...[1728.4, 1730.6, 1732.8, 1736.4, 1738.6].map((z) => [451.6, z, -1, 0] as const), ...[1744.6, 1746.8, 1750.4, 1752.6].map((z) => [451.6, z, -1, 0] as const),
-  ...[1744.6, 1746.8, 1750.4, 1752.6].map((z) => [485.6, z, 1, 0] as const), ...[463, 465.4, 469, 471.4, 475, 477.4].map((x) => [x, 1723.4, 0, -1] as const),
+  ...[1728.4, 1730.6, 1732.8, 1738.6, 1744.6, 1746.8, 1750.4].map((z) => [451.6, z, -1, 0] as const),
+  ...[1744.6, 1746.8, 1750.4, 1752.6].map((z) => [485.6, z, 1, 0] as const),
 ];
 /** Yellow cabanas along the north wall of the court: their middles. */
 export const CABANAS = { z: 1716.4, xs: [457.4, 462.2, 467, 471.8, 476.6, 481.4], wide: 3.9, deep: 2.9, h: 2.8 } as const;

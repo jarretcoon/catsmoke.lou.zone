@@ -39,7 +39,14 @@ const loops = (): THREE.MeshStandardMaterial =>
       ctx.stroke();
     });
   });
-const whiteBoards = (): THREE.MeshStandardMaterial => planks('oyo-boards', '#a8a6ac', ['#efeef2', '#e6e5ea', '#f4f3f6', '#e9e8ee']);
+const whiteBoards = (): THREE.MeshStandardMaterial => {
+  const m = planks('oyo-boards', '#a8a6ac', ['#efeef2', '#e6e5ea', '#f4f3f6', '#e9e8ee']);
+  // (nothing on the floor lights a ceiling: it has a little of its own)
+  m.emissiveMap = m.map;
+  m.emissive.set(0xb8b4bc);
+  m.emissiveIntensity = 0.45;
+  return m;
+};
 const terrazzo = (): THREE.MeshStandardMaterial =>
   carpet('oyo-terrazzo', '#c9ccd2', (ctx, S) => {
     for (let i = 0; i < 1500; i++) {

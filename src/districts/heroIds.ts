@@ -284,4 +284,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/691478555', 'way/1249542290', 'relation/17146031', 'relation/17149239', 'relation/17177156', 'relation/17177157', 'way/1246172350', 'way/1245945508', 'way/1245945509',
   // The OYO Las Vegas on Tropicana Avenue: the casino's house, its two towers, the roof over the drive (heroOyoPlan)
   'way/118361200', 'way/118376294', 'way/118376296', 'way/118353929',
+  // The Mardi Gras on Paradise Road: the house round its court, the roof over the drive, the low house in the court (heroMardiGrasPlan)
+  'way/33962963', 'way/1421907606', 'way/33963206',
 ]);

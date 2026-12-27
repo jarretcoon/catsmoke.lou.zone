@@ -8,15 +8,16 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { DOOR, PAVILION, STEAK_DOOR, TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
 import { Faces, desertBeds, dress, forecourt, outward, tint, words } from './hallKit.ts';
-import type { P, V } from './hallKit.ts';
+import type { P } from './hallKit.ts';
 import { archSign, badge, frontRooms, mastBoards, palmWall, sideRooms, steakFront } from './heroOyoArt.ts';
 import { BEDS, CABANAS, DECK, FRONT, FRONT_Z, LOUNGERS, MAST, NORTH, NORTH_Y, ORIGIN, PALMS, PODIUM, PODIUM_Y, PORCH, PORCH_Y, SITE, SOUTH, SOUTH_Y, WAITING } from './heroOyoPlan.ts';
+import { local, solidRing } from './heroChapelKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { Pile } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
 import { HEAVY, SANS, fill, glass, type } from './placeKit.ts';
-import { boards, box, by, doorOf, hang, inset, leaves, lounger, mansard, seam, stucco, umbrella, wall } from './roadsideKit.ts';
-import { clearSolid, raiseDistrict } from './rowKit.ts';
+import { boards, box, doorOf, hang, inset, leaves, lounger, mansard, seam, stucco, umbrella, wall } from './roadsideKit.ts';
+import { raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
 
 const O = ORIGIN;
@@ -95,9 +96,9 @@ function* towers(b: DistrictBuilder, glow: Glow): Generator<string> {
   }), [430.6, 47.4, 1697.4], -1, 0, 4.6, 13.8);
   for (const x of [433.4, 427.8]) for (let y = 41; y < 55; y += 1.6) glow.point(X(x), y, Z(1697.2), RED);
   for (let x = shaftW[0] + 3; x < shaftE[1]; x += 5.48) glow.point(X(x), PODIUM_Y + 0.6, Z(FRONT_Z - 1), RED);
-  clearSolid(b, NORTH, O, 0, NORTH_Y.roof - 1, [], 6);
+  solidRing(b, local(NORTH, O), 0, NORTH_Y.roof - 1);
   yield 'solid ten';
-  clearSolid(b, SOUTH, O, 0, SOUTH_Y.roof - 1, [], 6);
+  solidRing(b, local(SOUTH, O), 0, SOUTH_Y.roof - 1);
   yield 'solid nineteen';
 }
 
@@ -151,7 +152,9 @@ function* house(b: DistrictBuilder): Generator<string> {
   doorOf(STEAK_DOOR, glassy, trim);
   wall(plain, [sx1, sz], [sx0, sz], 5, PODIUM_Y - 0.5, 8, 8);
   box(trim, mid - 13.4, mid + 13.4, sz - 1.5, sz - 0.02, 4.95, 5.6);
-  words(sheet, O, 'STEAK N SHAKE', [mid, 5.62, sz - 1.3], -1, 0, 1.35, { font: SANS, color: '#ffffff' });
+  // (a dark screen behind the letters: white on the white parapet nobody would read them)
+  box(trim, mid - 8.2, mid + 8.2, sz - 1.1, sz - 0.9, 5.6, 7.3);
+  words(sheet, O, 'STEAK N SHAKE', [mid, 5.72, sz - 1.3], -1, 0, 1.35, { font: SANS, color: '#ffffff' });
   for (const [x0, x1, top] of [[492.7, 496, 9], [464.2, 465.6, 8.4]] as const) {
     box(red, x0, x1, sz - 1.3, sz + 0.7, 0, top);
     b.collider(X(x0), X(x1), Z(sz - 1.3), Z(sz + 0.7), 0, top, true);
@@ -165,7 +168,7 @@ function* house(b: DistrictBuilder): Generator<string> {
   tint(b, stone, 0x8c775d);
   glassy.mesh(b, leaves(b, 'oyo doors', '#2a1d16', '#ffd9a0'), false);
   yield 'steak n shake';
-  clearSolid(b, PODIUM, O, 0, PODIUM_Y - 0.1, [], 3);
+  solidRing(b, local(PODIUM, O), 0, PODIUM_Y - 0.1);
   b.building(X(466), Z(1650), 74, 78, '#e6e8e8', 'OYO Las Vegas');
   yield 'solid house';
 }

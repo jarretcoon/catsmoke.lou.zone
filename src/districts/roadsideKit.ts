@@ -221,3 +221,38 @@ export function palmShape(g: Ctx, x: number, y: number, h: number, lean: number,
     g.fill();
   }
 }
+
+/** An outline with a hole in it as one ring, so that a deck can be cut from it (a pool in its terrace). */
+export function keyhole(outer: readonly P[], hole: readonly P[]): P[] {
+  const area = (r: readonly P[]): number => r.reduce((s, p, i) => s + p[0] * r[(i + 1) % r.length][1] - r[(i + 1) % r.length][0] * p[1], 0);
+  const h = Math.sign(area(outer)) === Math.sign(area(hole)) ? [...hole].reverse() : [...hole];
+  let [i0, j0, best] = [0, 0, Infinity];
+  outer.forEach((p, i) => h.forEach((q, j) => {
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (d < best) [i0, j0, best] = [i, j, d];
+  }));
+  return [...outer.slice(0, i0 + 1), ...h.slice(j0), ...h.slice(0, j0 + 1), ...outer.slice(i0)];
+}
+
+/** A ring of `n` points about a middle, its radius going from `r` to `r2` and back (a star when they differ). */
+export const round = (x: number, z: number, r: number, n = 20, r2 = r): P[] => Array.from({ length: n }, (_, i): P => {
+  const [a, d] = [(i / n) * Math.PI * 2, i % 2 ? r2 : r];
+  return [x + Math.cos(a) * d, z + Math.sin(a) * d];
+});
+
+/** A garden table under an umbrella with four plastic chairs anybody can sit on; the table itself is solid. */
+export function gardenTable(b: DistrictBuilder, O: Place, x: number, z: number, one: Faces, two: Faces, plastic: Faces, poles: Pile, turn = 0.4): void {
+  umbrella(O, x, z, 0, 1.5, one, two, poles);
+  plastic.deck(round(x, z, 0.55, 14), 0.72, 4);
+  plastic.band(round(x, z, 0.55, 14), 0.67, 0.72, 4, 4, { closed: true });
+  b.collider(x - O.x - 0.42, x - O.x + 0.42, z - O.z - 0.42, z - O.z + 0.42, 0, 0.72, true);
+  for (let i = 0; i < 4; i++) {
+    const a = turn + (i * Math.PI) / 2;
+    const [ux, uz] = [Math.cos(a), Math.sin(a)];
+    const [cx, cz] = [x + ux * 1.05, z + uz * 1.05];
+    plastic.bar(cx, cz, ux, uz, 0.23, 0.23, 0.4, 0.45, 4);
+    plastic.bar(cx + ux * 0.23, cz + uz * 0.23, ux, uz, 0.03, 0.23, 0.45, 0.86, 4);
+    for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) poles.bar(new THREE.Vector3(cx - O.x + (ux * s - uz * t) * 0.2, 0, cz - O.z + (uz * s + ux * t) * 0.2), new THREE.Vector3(cx - O.x + (ux * s - uz * t) * 0.19, 0.42, cz - O.z + (uz * s + ux * t) * 0.19), 0.02, 4);
+    b.seat({ kind: 'chair', x: cx - O.x, y: 0, z: cz - O.z, h: 0.46, yaw: Math.atan2(-ux, -uz), furniture: true, reach: 1.4 });
+  }
+}
