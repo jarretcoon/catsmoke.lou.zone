@@ -15,10 +15,13 @@ export interface Door {
   readonly color: string;
   /** What the place text calls it. */
   readonly name: string;
+  /** From how far away the place text leads to it, yards (a quarter of a mile, when not set). */
+  readonly tells?: number;
 }
 
 export const DOORS: readonly Door[] = [
   { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
+  { inside: 'inside-metro-station', x: -96, z: 3374.5, glyph: '🚓', color: '#7fa8ff', name: 'Metro station door', tells: 200 },
   { inside: 'inside-t3', x: 2997, z: 3145.7, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 3, Door 55' },
   { inside: 'inside-abc-fremont', x: 2431, z: -6257, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-golden-nugget', x: 2530, z: -6203, glyph: '🎰', color: '#ffd24d', name: 'Golden Nugget door' },
@@ -121,7 +124,7 @@ export function isDoorOf(d: Door, zone: string): boolean {
  * of the way, or 30 yards), or it would flip to and fro half way between two. Null when none is within a quarter of a mile.
  */
 export function chooseDoor(x: number, z: number, zone: string, now: Door | null): Door | null {
-  const near = DOORS.filter((d) => yardsTo(d, x, z) <= TELLS);
+  const near = DOORS.filter((d) => yardsTo(d, x, z) <= (d.tells ?? TELLS));
   const named = near.filter((d) => isDoorOf(d, zone));
   const from = named.length ? named : near;
   if (!from.length) return null;
@@ -138,6 +141,6 @@ export const doorPin = (d: Door): MapMarker => ({ x: d.x, z: d.z, color: d.color
 export function doorHint(x: number, z: number, d: Door | null = nearest(DOORS, x, z)): string {
   if (!d) return '';
   const yards = Math.round(yardsTo(d, x, z) / 10) * 10;
-  if (yards < 20 || yards > TELLS) return '';
+  if (yards < 20 || yards > (d.tells ?? TELLS)) return '';
   return `${d.name} ${yards} yd ${WAYS[(Math.round(Math.atan2(d.z - z, d.x - x) / (Math.PI / 4)) + 8) % 8]}`;
 }

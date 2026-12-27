@@ -19,6 +19,8 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('drive-in', ...box(9, 2697, 142, 2777)),
   lot('motel-court', ...box(32, 3058, 85, 3070)),
   lot('link-pad', [-150, 3215], [-60, 3215], [-49, 3226], [-46, 3258], [-105, 3258], [-105, 3262], [-150, 3262]),
+  // behind the police station: the yard its two drives run into
+  lot('metro-yard', [-164, 3341], [-122, 3341], [-122, 3372], [-131, 3372], [-131, 3392.5], [-164, 3392.5]),
   lot('hall-front', ...box(28, 3476, 64, 3578)),
   lot('hall-back', ...box(136, 3478, 160, 3586)),
   // north of Sahara Avenue
