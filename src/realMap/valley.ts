@@ -35,7 +35,9 @@ const CITY = /* glsl */ `
   float vaUp = max(smoothstep(45.0, 150.0, cameraPosition.y), smoothstep(9.0, 26.0, cameraPosition.y) * smoothstep(230.0, 360.0, length(vGdWorld.xz - cameraPosition.xz)));
   if (vaUp > 0.0) {
     vec2 g = vGdWorld.xz - uValleyAt;
-    vec2 w = fwidth(g) + 0.02;
+    vec2 perX = dFdx(g);
+    vec2 perY = dFdy(g);
+    vec2 w = abs(perX) + abs(perY) + 0.02;
     float px = max(w.x, w.y);
     const float HALF = 804.67;
     vec2 q = g / HALF;
@@ -167,6 +169,21 @@ const CITY = /* glsl */ `
       lane += vaLamps(vec2(in0.x, edge.y - 13.0 + 9.0), vec2(52.0, 18.0), 2.2, w, 1.0) * step(edge.y, 22.0);
       vec3 night = glow * mix(litFar, lit, 1.0 - smoothstep(6.0, 26.0, px)) * 1.7;
       night += vec3(1.0, 0.66, 0.32) * (lane * 4.0 + road * 0.07);
+      // where the lamps are smaller than a pixel their average is next to black; what is seen from up here is points of light, each a pixel or two wide
+      float dots = smoothstep(6.0, 22.0, px) * (1.0 - low);
+      float area = perX.x * perY.y - perX.y * perY.x;
+      if (dots > 0.0 && abs(area) > 0.001) {
+        float size = exp2(ceil(log2(px * 1.4)));
+        for (int k = 0; k < 4; k++) {
+          vec2 at = g / size + float(k) * vec2(0.37, 0.61);
+          vec2 cell = floor(at) + float(k) * 131.0;
+          vec2 off = (fract(at) - 0.25 - 0.5 * gdHash2(cell + 5.0)) * size;
+          vec2 pixels = vec2(off.x * perY.y - off.y * perY.x, off.y * perX.x - off.x * perX.y) / area;
+          float on = step(kind < 0.74 ? 0.35 : kind < 0.9 ? 0.1 : 0.93, gdHash(cell + 41.0));
+          night += mix(vec3(1.0, 0.6, 0.28), vec3(1.0, 0.9, 0.76), gdHash(cell + 77.0)) * on * exp(-1.3 * dot(pixels, pixels)) * (0.3 + 1.1 * pow(gdHash(cell + 63.0), 3.0)) * dots;
+        }
+        night += vec3(1.0, 0.66, 0.32) * road * 0.1 * dots;
+      }
       totalEmissiveRadiance += night * uValleyNight * show;
     }
   }
