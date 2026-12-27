@@ -3,11 +3,13 @@
 // Map data © OpenStreetMap contributors, ODbL (public/credits.html).
 
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { centroid } from '../src/world/buildingGen.ts';
+import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
+// what the game lays where (a building or a road drawn that is not laid would be a map of something that is not there)
+import { WAYS, onGround, onRoadTile } from './edge-map.mjs';
 
-/** The ground the map shows, metres in the frame of src/realScale.ts: downtown in the north down past Town Square. */
+/** What the whole-Strip view shows, metres in the frame of src/realScale.ts: downtown in the north down past Town Square. The drawing itself, and the maps that follow Lou, go as far as the game does. */
 const BOX = { minX: -1700, maxX: 3840, minZ: -7000, maxZ: 6200 };
-/** East of that lies the airport: drawn too, and the maps follow Lou out there; the whole-Strip view keeps to BOX. */
-const EAST = 4900;
 
 /** Added after the first drawing: read last, so that what was drawn before keeps its place (a pool deck is named after its water's place). */
 const LATER = ['downtown'];
@@ -36,47 +38,26 @@ function thin(pts, tol) {
   return far <= tol ? [pts[0], pts[pts.length - 1]] : [...thin(pts.slice(0, at + 1), tol).slice(0, -1), ...thin(pts.slice(at), tol)];
 }
 
-const inBox = (pts) => pts.some(([x, z]) => x > BOX.minX && x < EAST && z > BOX.minZ && z < BOX.maxZ);
 const flat = (pts) => pts.flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
 const size = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
 
-/**
- * The ground the game builds things on (the boxes of the downtown, strip, s1Boulevard and s2TownSquare districts): a building or lot drawn outside it would
- * be a map of something that is not there.
- */
-function built(ring) {
-  let a = 0;
-  let cx = 0;
-  let cz = 0;
-  ring.forEach(([x, z], i) => {
-    const [u, v] = ring[(i + 1) % ring.length];
-    const c = x * v - u * z;
-    a += c;
-    cx += (x + u) * c;
-    cz += (z + v) * c;
-  });
-  const [x, z] = [cx / (3 * a), cz / (3 * a)];
-  const within = (x0, x1, z0, z1) => x >= x0 && x < x1 && z >= z0 && z < z1;
-  return within(1000, 3840, -7000, -4500) || within(1300, 2200, -900, 1450) || within(2200, 3150, 660, 1450) || within(1950, 3840, -4500, -3700) || within(-1700, 1950, -4500, -900) || within(z < 660 ? -1700 : -1650, 1300, -900, 3150) || within(-1650, -460, 3150, 4860) || within(-1650, -690, 4860, 5700) || within(-460, 440, 3150, 4860) || within(-690, 100, 4860, 5760);
-}
-
-/** The ground the airport districts cover east of those (airport.district.ts): water, grass and lots there, no buildings yet. */
-const onAirport = (ring) => ring.every(([x, z]) => x >= 440 && x < 4820 && z >= 425 && z < 6200);
-
 const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8, residential: 7, unclassified: 7 };
-const roads = read('chunks', 'ways')
-  .filter((w) => w.k === 'road' && inBox(w.pts))
+// the roads past the border (edgePlan.ts) are drawn as they are laid, the map's own where a tile lays them
+const edge = JSON.parse(readFileSync('data/street/edge-roads.json', 'utf8'));
+const laid = new Map([...WAYS.filter((w) => w.pts.some(([x, z]) => onRoadTile(x, z))), ...edge.ways].map((w) => [w.id, w]));
+const roads = [...laid.values()]
+  .filter((w) => w.k === 'road')
   .map((w) => [w.cls.replace(/_link$/, ''), w])
   .filter(([cls]) => cls in WIDTH)
   .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2))]);
 
 // (the harbour round New York-New York's statue is a lawn since 2013; the map still has it as water)
 const areas = read('areas', 'areas').filter((a) => a.id !== 'way/115544403');
-function rings(kinds, least, on = built) {
-  return areas
+function rings(kinds, least) {
+  return [...areas, ...ADDED_LOTS, ...ADDED_LAWNS]
     .filter((a) => kinds.includes(a.k))
     .flatMap((a) => a.polys.map((p) => p.o))
-    .filter((r) => size(r) >= least && on(r))
+    .filter((r) => size(r) >= least && onGround(...centroid(r)))
     .map((r) => flat(thin([...r, r[0]], 2).slice(0, -1)))
     .filter((r) => r.length >= 6);
 }
@@ -89,9 +70,15 @@ const strip = ({ a, b, width }) => {
   return [[a[0] + px, a[1] + pz], [b[0] + px, b[1] + pz], [b[0] - px, b[1] - pz], [a[0] - px, a[1] - pz]];
 };
 const airfield = [...airport.runways.map(strip), ...airport.aprons.map((a) => a.ring ?? a)].map(flat);
-const either = (ring) => built(ring) || onAirport(ring);
 
-const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], east: EAST, roads, water: rings(['water'], 150, either), green: rings(['grass', 'golf'], 2500, either), lots: [...airfield, ...rings(['parking'], 2500, either)], buildings: rings(['building'], 400) };
+const drawn = { roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: [...airfield, ...rings(['parking'], 2500)], buildings: rings(['building'], 400) };
+/** How far the drawing goes: [minX, minZ, maxX, maxZ], to the next hundred metres. */
+const reach = [Infinity, Infinity, -Infinity, -Infinity];
+for (const pts of [...roads.map(([, p]) => p), ...drawn.buildings]) pts.forEach((v, i) => {
+  reach[i % 2] = Math.min(reach[i % 2], Math.floor(v / 100) * 100);
+  reach[2 + (i % 2)] = Math.max(reach[2 + (i % 2)], Math.ceil(v / 100) * 100);
+});
+const data = { box: [BOX.minX, BOX.minZ, BOX.maxX, BOX.maxZ], reach, ...drawn };
 writeFileSync('public/realmap.json', JSON.stringify(data));
 console.log(Object.entries(data).slice(2).map(([k, v]) => `${k} ${v.length}`).join(', '), `| ${Math.round(JSON.stringify(data).length / 1024)} KB`);
 

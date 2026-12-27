@@ -105,7 +105,8 @@ export class Minimap {
       g.fillRect(0, 0, canvas.width, canvas.height);
       const f = k * this.dpr;
       g.setTransform(f, 0, 0, f, canvas.width / 2 - sx * f, canvas.height / 2 - sz * f);
-      base.paint(g, k);
+      const [rx, rz] = [(w / 2 + margin) / k, (h / 2 + margin) / k];
+      base.paint(g, k, { minX: sx - rx, maxX: sx + rx, minZ: sz - rz, maxZ: sz + rz });
       this.sheet = { canvas, key };
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -356,7 +357,8 @@ export class Minimap {
     if (this.base) {
       ctx.save();
       ctx.transform(scale, 0, 0, scale, W / 2 - cx * scale, H / 2 - cz * scale);
-      this.base.paint(ctx, scale);
+      const [rx, rz] = [W / 2 / scale, H / 2 / scale];
+      this.base.paint(ctx, scale, { minX: cx - rx, maxX: cx + rx, minZ: cz - rz, maxZ: cz + rz });
       ctx.restore();
     } else {
       const sx = (cx - span / 2 - b.minX) * ppm;

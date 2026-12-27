@@ -2,10 +2,10 @@
 // Erasable TypeScript only (Node imports this file as it is).
 
 export interface RealMapData {
-  /** The ground the map shows: [minX, minZ, maxX, maxZ], world metres. */
+  /** The ground the whole-Strip view shows: [minX, minZ, maxX, maxZ], world metres. */
   box: number[];
-  /** How far east the drawing goes past the box (the airport). */
-  east?: number;
+  /** How far the drawing goes, the same way: to the edge of the city. */
+  reach: number[];
   /** [width in metres, x0, z0, x1, z1, ...] */
   roads: [number, number[]][];
   /** Closed rings, [x0, z0, x1, z1, ...] */
@@ -23,17 +23,25 @@ export interface MapName {
   side?: 'w' | 'e';
 }
 
+/** The ground a map shows, world metres. */
+export interface MapView {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
 /** What a map view needs from the drawing: how far it reaches, its names, and a painter that works in world metres. */
 export interface MapBase {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
-  /** What the whole-Strip view frames: the bounds without the airport. */
+  /** What the whole-Strip view frames: downtown to Town Square. */
   readonly frame: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Most important first: a map that has no room for all of them draws the first ones. */
   readonly labels: ReadonlyArray<MapName>;
   /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
   readonly streets: ReadonlyArray<MapName>;
-  /** Paint the ground, roads and buildings. The context's transform is already world metres; `k` is canvas pixels per metre. */
-  paint(g: CanvasRenderingContext2D, k: number): void;
+  /** Paint the ground, roads and buildings that touch `view` (all of them without one). The context's transform is already world metres; `k` is canvas pixels per metre. */
+  paint(g: CanvasRenderingContext2D, k: number, view?: MapView): void;
 }
 
 /** Floor plans of insides that are loaded, painted over the drawing in world metres: a district adds its own and takes it away again. */
@@ -135,7 +143,7 @@ export function spread(want: readonly number[], gap: number): number[] {
 }
 
 /** Draw order and colour of the filled layers. */
-const FILLS: [Exclude<keyof RealMapData, 'box' | 'east' | 'roads'>, string][] = [
+const FILLS: [Exclude<keyof RealMapData, 'box' | 'reach' | 'roads'>, string][] = [
   ['lots', '#413a2f'],
   ['green', '#34492b'],
   ['water', '#2d5f7d'],
@@ -148,44 +156,74 @@ const GROUND = 'rgba(255,236,200,0.12)';
 /** Roads this wide or wider are the ones to steer by. */
 const MAIN_M = 11;
 
-export function mapBase(data: RealMapData): MapBase {
-  const trace = (path: Path2D, pts: number[], from = 0): void => {
-    path.moveTo(pts[from], pts[from + 1]);
-    for (let i = from + 2; i < pts.length; i += 2) path.lineTo(pts[i], pts[i + 1]);
-  };
-  const fills = FILLS.map(([layer, color]) => {
-    const path = new Path2D();
-    for (const ring of data[layer]) {
-      trace(path, ring);
-      path.closePath();
+/** The drawing is kept in squares this wide (m): a map paints those it can see, and the radar sees one or two of the hundreds. */
+const SQUARE_M = 500;
+
+/** One layer's lines or rings, a path for each square; a shape goes with the square its middle is in, and that square knows how far its shapes reach. */
+export class Squares {
+  private readonly all = new Map<string, MapView & { path: Path2D }>();
+
+  add(pts: readonly number[], closed: boolean): void {
+    let [minX, maxX, minZ, maxZ] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < pts.length; i += 2) {
+      minX = Math.min(minX, pts[i]);
+      maxX = Math.max(maxX, pts[i]);
+      minZ = Math.min(minZ, pts[i + 1]);
+      maxZ = Math.max(maxZ, pts[i + 1]);
     }
-    return { path, color };
+    const key = `${Math.floor((minX + maxX) / 2 / SQUARE_M)} ${Math.floor((minZ + maxZ) / 2 / SQUARE_M)}`;
+    let s = this.all.get(key);
+    if (!s) this.all.set(key, (s = { minX, maxX, minZ, maxZ, path: new Path2D() }));
+    s.minX = Math.min(s.minX, minX);
+    s.maxX = Math.max(s.maxX, maxX);
+    s.minZ = Math.min(s.minZ, minZ);
+    s.maxZ = Math.max(s.maxZ, maxZ);
+    s.path.moveTo(pts[0], pts[1]);
+    for (let i = 2; i < pts.length; i += 2) s.path.lineTo(pts[i], pts[i + 1]);
+    if (closed) s.path.closePath();
+  }
+
+  /** The paths a map of `view` needs; `past` metres round it count too (a road is wider than its line). */
+  *seen(view: MapView | undefined, past = 0): Generator<Path2D> {
+    for (const s of this.all.values()) {
+      if (view && (s.maxX + past < view.minX || s.minX - past > view.maxX || s.maxZ + past < view.minZ || s.minZ - past > view.maxZ)) continue;
+      yield s.path;
+    }
+  }
+}
+
+export function mapBase(data: RealMapData): MapBase {
+  const fills = FILLS.map(([layer, color]) => {
+    const squares = new Squares();
+    for (const ring of data[layer]) squares.add(ring, true);
+    return { squares, color };
   });
-  const roads = new Map<number, Path2D>();
-  const [minX, minZ, maxX, maxZ] = data.box; // (a road that leaves the box is drawn on, but the map does not zoom out to follow it)
+  const roads = new Map<number, Squares>();
+  const [minX, minZ, maxX, maxZ] = data.box;
+  const [x0, z0, x1, z1] = data.reach;
   for (const [width, pts] of data.roads) {
-    let path = roads.get(width);
-    if (!path) roads.set(width, (path = new Path2D()));
-    trace(path, pts);
+    let squares = roads.get(width);
+    if (!squares) roads.set(width, (squares = new Squares()));
+    squares.add(pts, false);
   }
   return {
-    bounds: { minX, maxX: data.east ?? maxX, minZ, maxZ },
+    bounds: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 },
     frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
-    paint(g, k) {
+    paint(g, k, view) {
       g.fillStyle = GROUND;
-      g.fillRect(minX, minZ, (data.east ?? maxX) - minX, maxZ - minZ);
-      for (const { path, color } of fills) {
+      g.fillRect(x0, z0, x1 - x0, z1 - z0);
+      for (const { squares, color } of fills) {
         g.fillStyle = color;
-        g.fill(path);
+        for (const path of squares.seen(view)) g.fill(path);
       }
       g.lineCap = 'round';
       g.lineJoin = 'round';
-      for (const [width, path] of roads) {
+      for (const [width, squares] of roads) {
         g.strokeStyle = width >= MAIN_M ? '#b9ad94' : '#6a6255'; // the Boulevard and the other big roads stand out of the side streets
         g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out
-        g.stroke(path);
+        for (const path of squares.seen(view, width)) g.stroke(path);
       }
       for (const plan of roomPlans) plan(g);
     },
