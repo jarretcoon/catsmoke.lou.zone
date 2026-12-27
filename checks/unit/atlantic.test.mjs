@@ -59,3 +59,32 @@ test('AA3 the way under the name is open, both desks are within reach, and nobod
     for (let q = 0; q <= 1; q += 0.1) assert.ok(!hit(u + (x - u) * q, v + (z - v) * q, 0.2), `somebody in a wall by ${x}, ${z}`);
   }
 });
+
+test('AA4 every side of the house has its wall, from the ground to the roof: nobody sees the desert through it', () => {
+  const T = out.THREE;
+  b.mount.updateMatrixWorld(true);
+  const walls = [];
+  b.mount.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry.attributes.position) return;
+    for (const m of [o.material].flat()) m.side = T.DoubleSide;
+    walls.push(o);
+  });
+  const ray = new T.Raycaster();
+  ray.far = 1.8;
+  const open = [];
+  // (the low wing's side toward the house is inside it)
+  for (const [ring, tall, shared] of [[S.MAIN, [1, 4.8, 8], 12], [S.WING, [1, 4.8], 4]]) for (const [i, a] of ring.entries()) {
+    const c = ring[(i + 1) % ring.length];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    if (i === shared) continue;
+    for (const y of tall) for (const q of [0.12, 0.5, 0.88]) {
+      const [x, z, nx, nz] = [a[0] + (c[0] - a[0]) * q, a[1] + (c[1] - a[1]) * q, (c[1] - a[1]) / len, -(c[0] - a[0]) / len];
+      const seen = [1, -1].some((s) => (ray.set(new T.Vector3(x + nx * s * 1.4, y, z + nz * s * 1.4), new T.Vector3(-nx * s, 0, -nz * s)), ray.intersectObjects(walls, false).length > 0));
+      if (!seen) open.push(`${x.toFixed(0)}, ${z.toFixed(0)} at ${y} m`);
+    }
+  }
+  // (the way through under the name is open on purpose)
+  const [[ax, az], [cx, cz]] = S.NAME_WALL;
+  const through = open.filter((s) => { const [x, z] = s.split(',').map((q) => parseFloat(q)); return Math.abs((x - ax) * (cz - az) - (z - az) * (cx - ax)) / Math.hypot(cx - ax, cz - az) > 1.5 || !s.endsWith('at 1 m'); });
+  assert.deepEqual(through, []);
+});

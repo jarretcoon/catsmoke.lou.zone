@@ -124,6 +124,11 @@ function* house(b: DistrictBuilder): Generator<string> {
       box(k.plain, F, len / 2 - 2.3, len / 2 + 2.3, 2.95, 3.15, 0, 1.6, WHITE);
     }
   }
+  // (and the straight piece from the glass to the tower)
+  const [T0, t0] = side(S.LOBBY[0], t[0]);
+  wall(k.plain, T0, 0, 0, t0, 0, lobby - 0.9, main + 0.5, WHITE);
+  hang(k, k.art.cell(Math.round(t0 * 34), 230, panes(5, 5, '#efcb92', '#dfe3e5')), T0, t0 / 2, (lobby - 0.9) / 2, t0, lobby - 0.9, 0.01);
+  box(k.plain, T0, 0, t0 + 0.12, lobby - 0.9, lobby - 0.4, 0, 0.9, WHITE);
   yield 'atlantic lobby';
   // the ramp side: the long wall, dark glass at its end, the block with the eagle, the doors
   const [R, rw] = side(...S.RAMP_WALL);
@@ -155,6 +160,9 @@ function* house(b: DistrictBuilder): Generator<string> {
     const [F, len] = side(S.WING[i], S.WING[i - 1]);
     wall(k.plain, F, 0, 0, len, 0, 0, wing + 0.4, i === 1 ? FOOT : TAN);
   }
+  // (the side it shares with the offices next door)
+  const [K, kw] = side(S.NAME_WALL[1], S.RAMP_WALL[0]);
+  wall(k.plain, K, 0, 0, kw, 0, 0, main + 0.5, shade(TAN, 0.92));
   // (the two-storey house looks over it)
   const [J, jw] = side(S.MAIN[0], S.LOBBY[S.LOBBY.length - 1]);
   wall(k.plain, J, 0, 0, jw, 0, wing, main + 0.5, TAN);
