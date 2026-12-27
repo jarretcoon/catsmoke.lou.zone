@@ -31,6 +31,7 @@ export const BUILDING_TILES: readonly StripTile[] = [
 /** The roads, from where the Strip's road tiles end. The first one fills the corner east of the Strip's last row. */
 export const ROAD_TILES: readonly StripTile[] = [
   { id: 'downtown-roads-southeast', x0: 2200, x1: 3200, z0: ROADS_Z, z1: DOWNTOWN_BOX.z1 },
+  { id: 'downtown-roads-southeast-2', x0: 3200, x1: DOWNTOWN_BOX.x1, z0: ROADS_Z, z1: DOWNTOWN_BOX.z1 }, // (its houses stood without their streets)
   ...[ROADS_Z, -4900, -5600, -6300].flatMap((z1, row) => COLUMN.map((name, i) => ({ id: `downtown-roads-${name}-${row + 1}`, x0: COLUMNS[i], x1: COLUMNS[i + 1], z0: z1 - 700, z1 }))),
 ];
 

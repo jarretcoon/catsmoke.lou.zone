@@ -41,6 +41,8 @@ import { layTurf } from './medianTurf.ts';
 import { movePosts, nearestSpot } from './verge.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import type { Lanes } from './laneClear.ts';
+import { innerWays, onClosed } from './edgePlan.ts';
+import type { EdgeRoads } from './edgePlan.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
@@ -67,9 +69,13 @@ const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 
 
 export const STRIP_TILES: readonly StripTile[] = stripTiles(S1_Z[0]);
 
+/** What leaves the map: the streets that go on past its edge, and the freeway's link to downtown (scripts/edge-of-town.mjs). */
+const EDGE = import.meta.glob('../../data/street/edge-roads.json', { import: 'default' }) as Record<string, () => Promise<EdgeRoads>>;
+export const edgeRoads = (): Promise<EdgeRoads> => Object.values(EDGE)[0]();
+
 let loaded: Promise<Chunk[]> | null = null;
 const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => Promise.all(Object.keys(files).sort().map((k) => files[k]()));
-const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT)]).then(([south, north, strat]) => oneOwner(oneOwner(south, north), strat)));
+const chunks = (): Promise<Chunk[]> => (loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), edgeRoads()]).then(([south, north, strat, edge]) => [...oneOwner(oneOwner(south, north), strat), ...innerWays(edge)]));
 
 export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   const origin = { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 };
@@ -107,8 +113,15 @@ const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => (
 /** How near the border the tile next door's roads are asked for: its widest median and walk reach over by less. */
 const BORDER_M = 26;
 
-/** (airportRoads.district.ts lays the airport's tiles with it too) */
-export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
+/** What is different about a tile past the map's edge. */
+export interface RoadsPastTheEdge {
+  /** Where each lane is driven, when that is not all of it. */
+  driven(lanes: LifePaths['lanes']): LifePaths['lanes'];
+  exit(x: number, z: number): boolean;
+}
+
+/** (airportRoads.district.ts lays the airport's tiles with it too, and cityEdgeRoads.district.ts what lies past the edge.) `closed`: the streets that end at a closure, where nobody drives or walks. */
+export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes, closed: ReadonlySet<number>, past?: RoadsPastTheEdge): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
@@ -243,14 +256,15 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...landmarks];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
-  const traffic = yield* trafficSteps({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1] });
+  const driven = [...life.lanes, ...life.gaps].filter((l) => !onClosed(l.id, closed));
+  const traffic = yield* trafficSteps({ id: tile.id, lanes: past ? past.driven(driven) : driven, ...laneMap(near), box: [tile.x0, tile.z0, tile.x1, tile.z1], ...(past ? { exit: past.exit } : {}) });
   // and the people on the LINQ Promenade and on BLVD's roof
   const rounds = [...PROMENADE_ROUNDS.map((r) => ({ ...r, y: 0 })), ...ROOF_ROUNDS.map((points) => ({ points, width: 1.1, y: DECK, density: 17 }))]
     .map((r, i) => ({ ...r, id: `${tile.id}/round#${i}`, kind: 'plaza' as const, points: [...r.points], flow: 0 as const }))
     .filter(({ points: [x, z] }) => x >= tile.x0 && x < tile.x1 && z >= tile.z0 && z < tile.z1);
   const over = crossingWalks(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, (x, z) => R.y(x, z) + CURB_H);
   yield 'walks over';
-  const beside = yield* onSidewalkSteps(life.walkways, drawn, cx, cz);
+  const beside = yield* onSidewalkSteps(closed.size ? life.walkways.filter((w) => !onClosed(w.id, closed)) : life.walkways, drawn, cx, cz);
   const steered = yield* steerSteps([...beside, ...over], solids, life.lanes);
   yield 'walks steered';
   const walkways = offLanes(steered, life.lanes, crossings);
@@ -266,6 +280,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   await ensureTerrain({ minX: Math.min(...STRIP_TILES.map((t) => t.x0)), minZ: Math.min(...STRIP_TILES.map((t) => t.z0)), maxX: Math.max(...STRIP_TILES.map((t) => t.x1)), maxZ: Math.max(...STRIP_TILES.map((t) => t.z1)) });
   const sets = await chunks();
   const shared = await lanes();
+  const closed = new Set((await edgeRoads()).closed);
   for (const tile of STRIP_TILES) {
     registry.add({
       id: tile.id,
@@ -275,7 +290,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       ground: true,
       near: ROADS_NEAR,
       estimate: { vertices: 30000, geometryMB: 2, canvasMB: 1 },
-      build: (b) => buildRoads(b, tile, sets, shared),
+      build: (b) => buildRoads(b, tile, sets, shared, closed),
     });
   }
   return [...south, ...ids];

@@ -46,6 +46,9 @@ export const ROAD_TILES: readonly Tile[] = [
   ...grid('town-roads-ne', [3150, 4100, 4850], [0, 600, 1450]),
   ...grid('town-roads-e', [4100, 4850], [1450, 2300, 3165, 4030, 4900]),
   ...grid('town-roads-se', [3150, 4100, 4850], [4900, 5700]),
+  // and round the Rent-A-Car Center: its houses and warehouses go on for a few blocks more
+  ...grid('town-roads-s', [1300, 1700], [5700, 6600]),
+  ...grid('town-roads-sw', [440, 1300, 1700], [6600, 6900]),
   // Paradise Road and what crosses it, from Tropicana Avenue up past the convention center: Harmon, Flamingo, Twain, Sands, Desert Inn, and UNLV's streets
   ...grid('east-roads', [1300, 2200, 3150], [600, 1450]),
   ...grid('east-roads-n', [1300, 2200], [-2200, -1420, -500, 600]),
