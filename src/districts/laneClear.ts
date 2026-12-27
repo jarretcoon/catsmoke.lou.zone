@@ -42,6 +42,8 @@ const onTiles = (x0: number, z0: number): boolean => {
 const BLOCK = 4 * SQUARE;
 
 export interface Lanes {
+  /** Works out the lanes and the pavement under a box (world metres) now, an area a step: for a district that will ask for them all through its build. */
+  ready(x0: number, x1: number, z0: number, z1: number): Generator<string, void, void>;
   /** The last step of a district's build: whatever it drew or made solid in a lane is cut back to the lane's edge, up to a truck's height. */
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
@@ -115,13 +117,23 @@ function lanesFrom(sets: Chunk[]): Lanes {
     }
     return out;
   };
+  const lay = (area: StripTile, over: number): boolean => {
+    if (laid.has(area.id)) return false;
+    laid.add(area.id);
+    asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+    return true;
+  };
   return {
-    paved(x, z, reach = 0.3) {
-      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) {
-        if (laid.has(area.id)) continue;
-        laid.add(area.id);
-        asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+    *ready(x0, x1, z0, z1) {
+      for (const [area, over] of under(x0, x1, z0, z1)) {
+        near(area, over); // (the first square of a block sorts out the whole block's streets)
+        yield 'streets round it';
+        if (work(area, over)) yield 'lanes round it';
+        if (lay(area, over)) yield 'pavement round it';
       }
+    },
+    paved(x, z, reach = 0.3) {
+      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
       return asphalt.near(x, z, reach);
     },
     *keepClear(b) {

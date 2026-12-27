@@ -130,6 +130,8 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
   netOf([{ id: 'south', chunks: localChunks(tile, sets) }]); // (kept: the lanes, the plan and the paving all start from it)
   yield 'road network';
+  // past the edge every street is next to a tile nobody has built yet, so what they share is worked out here and not in the middle of another step
+  if (past) yield* shared.ready(tile.x0, tile.x1, tile.z0, tile.z1);
   const life = lifeOf(tile, sets);
   yield 'road lanes'; // (each job here is 20 to 100 ms: a build step runs without a break, so they take one each)
   // a lane of the tile next door comes right up to the border, so what stands here is checked against the shared lanes too (laneClear.ts)
