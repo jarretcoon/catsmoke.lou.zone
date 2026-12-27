@@ -134,8 +134,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       if (id === 'airport-t1') flyAirliners(b, data.runways, origin);
     });
   }
-  // (what stands inside the fence and is none of those: hangars, cargo sheds, the fire station)
-  const sheds = built.filter((a) => !LANDMARKS[a.id] && inField(a) && clearOfRoads(a, pass));
+  // (what stands inside the fence and is none of those: hangars, cargo sheds, the fire station; the ones along Tropicana and behind the Boulevard are the city's)
+  const sheds = built.filter((a) => !LANDMARKS[a.id] && inField(a) && !ownedByOthers(...centroid(a.polys[0].o)) && clearOfRoads(a, pass));
   for (const [key, list, box] of squares(sheds, 800, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-sheds-${key}`, box, COVER_NEAR, 8000, function* (b, origin) {
       const f = facades(b);

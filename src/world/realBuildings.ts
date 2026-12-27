@@ -3,6 +3,7 @@
 //
 // Heights: the `height` tag ("122", "110 m", "360 ft"), else `building:levels` at 3.3 m a floor; `min_height` / `building:min_level` for parts. A named
 // resort with neither takes a height from the table below. Everything else is left to buildingGen's archetype (generic buildings, `plan().generic`).
+import { inset } from './buildingTrim.ts';
 import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea } from './buildingGen.ts';
 import type { Area, AreaPoly, Parts, Ring } from './buildingGen.ts';
 import { deckColor, layDeck, rooftopPlant } from './stripGround.ts';
@@ -258,6 +259,22 @@ export function genericTower(a: Area): Resort {
  * Sorts the areas this builder owns (`mine`, asked with the first ring's centroid) into resort groups and generic buildings. An outline in `heroes` is
  * skipped with its parts. A part belongs to the smallest outline that holds its centroid; parts of generic outlines are dropped (the outline is drawn).
  */
+/** Drawn once already: the map has these a second time under another outline. */
+const TWICE = new Set(['way/180250475', 'way/1427873608', 'way/1427873609', 'way/1427873610', 'way/1427873611', 'way/1427873612', 'way/1427873613']);
+/** Buildings with a wall in the same plane as a neighbour's or their podium's: this much smaller all round, metres, or the two flicker through each other. */
+const TUCKED: Readonly<Record<string, number>> = {
+  'way/116876230': 0.4, 'way/134938481': 0.3, 'way/27998223': 0.2, 'way/134938477': 0.1, // the Rio and the shapes its tower is made of
+  'way/372750765': 0.15, 'way/502624676': 0.15, 'way/52134608': 0.15, 'way/134696134': 0.12, 'way/134696138': 0.12, 'way/1470126526': 0.12, 'way/544016659': 0.15, 'way/463856739': 0.12,
+};
+/** Stair towers and upper storeys the map puts at the very height of the roof they stand on: their real, higher tops. */
+const HIGHER: Readonly<Record<string, string>> = { 'way/115767967': '8.4', 'way/205742409': '18.6', 'way/205742410': '18.6' };
+/** An area as it is drawn, with those three put right (checks/unit/sharedwalls.test.mjs finds any other). */
+function untangled(a: Area): Area {
+  const [by, top] = [TUCKED[a.id], HIGHER[a.id]];
+  if (!by && !top) return a;
+  return { ...a, tags: top ? { ...a.tags, height: top } : a.tags, polys: by ? a.polys.map((p) => ({ ...p, o: inset(p.o, ringArea(p.o) > 0 ? by : -by) })) : a.polys };
+}
+
 /** A part's height: its own `height`, else its floors at the resort's floor height. */
 function partHeight(p: Area, r: Resort): number | null {
   const lv = Number.parseFloat(p.tags['building:levels'] ?? '');
@@ -266,7 +283,7 @@ function partHeight(p: Area, r: Resort): number | null {
 
 export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => boolean, heroes: ReadonlySet<string>): Plan {
   const all = new Map<string, Area>();
-  for (const a of areas) if (a.k === 'building' || a.k === 'part') all.set(a.id, a);
+  for (const a of areas) if ((a.k === 'building' || a.k === 'part') && !TWICE.has(a.id)) all.set(a.id, untangled(a));
   const sorted = [...all.values()].sort(byId);
   const outlines = sorted.filter((a) => a.k === 'building');
   const size = new Map(outlines.map((a) => [a.id, polyArea(a.polys[0])]));
