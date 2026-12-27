@@ -125,6 +125,8 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /** What Lou won or heard at a place that keeps its own score (a touchdown): main empties this to pay him, say it and let the crowd be heard. */
+  wins: [] as Array<{ text: string; cash?: number; degen?: [number, string]; cheer?: number }>,
   /** Is there something solid (a wall, a post, a parked car) where somebody standing at this spot would be? main answers it. */
   solid: (_x: number, _y: number, _z: number): boolean => false,
   /**

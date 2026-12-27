@@ -18,6 +18,7 @@ import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
@@ -35,7 +36,7 @@ export interface InsideRow extends Inside {
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
-  'inside-area15': 0.12,
+  'inside-area15': 0.12, 'inside-stadium': 0.9,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
@@ -775,6 +776,9 @@ export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0
   ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -5, 1.6, 0.02, A15_DOOR.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
 ]);
 
+/** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
+export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -853,4 +857,5 @@ export const INSIDES: readonly InsideRow[] = [
   METRO_STATION,
   VIRGIN,
   AREA_FIFTEEN,
+  STADIUM,
 ];
