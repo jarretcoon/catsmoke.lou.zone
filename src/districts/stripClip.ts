@@ -3,7 +3,7 @@
 import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
 import { allAtOnce } from '../world/steps.ts';
-import { CURB_TOP_M } from '../world/roadgen/consts.ts';
+import { CURB_H, CURB_TOP_M } from '../world/roadgen/consts.ts';
 import { ontoSidewalks } from '../world/resortFronts.ts';
 import type { CrowdWalk } from '../world/resortFronts.ts';
 
@@ -303,7 +303,7 @@ export interface CurbSpot {
   /** Unit vector away from the road. */
   nx: number;
   nz: number;
-  /** How far the paving reaches behind this point before another road. */
+  /** How far the paving reaches behind this point before another road (none where the generator's own raised sidewalk is). */
   w: number;
   /** A post or a rail stands here (not under a stair, where only the paving goes on). */
   post: boolean;
@@ -327,6 +327,7 @@ const CROSS = /(tropicana|harmon|flamingo|spring mountain|sands|desert inn|d\.i\
 export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]): CurbSpot[] {
   const ways = new Map(sets.flatMap((c) => c.ways).map((w) => [w.id, w]));
   const onRoad = roadGrid(d, (m) => m === 'median' || carriageway(m));
+  let onWalk: ((x: number, z: number) => boolean) | null = null;
   const out: CurbSpot[] = [];
   for (const p of d.parts) {
     if (!p.material.startsWith('road/')) continue;
@@ -365,9 +366,11 @@ export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]):
           if (clear) {
             const nx = a.nx + (c.nx - a.nx) * f;
             const nz = a.nz + (c.nz - a.nz) * f;
-            const w = PAVE.find((q) => !onRoad(x + nx * (q - OUT), z + nz * (q - OUT)) && !onRoad(x + nx * (q / 2), z + nz * (q / 2))) ?? 0.6;
+            // a cross street has its raised sidewalk from the map: the posts stand on that, and no second one is laid over it
+            const raised = !BOULEVARD.test(name) && (onWalk ??= roadGrid(d, (m) => m === 'sidewalk'))(x, z);
+            const w = raised ? 0 : PAVE.find((q) => !onRoad(x + nx * (q - OUT), z + nz * (q - OUT)) && !onRoad(x + nx * (q / 2), z + nz * (q / 2))) ?? 0.6;
             const post = !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
-            out.push({ x, y: a.y + (c.y - a.y) * f, z, ux, uz, nx, nz, w, post, run: `${p.id}|${side}`, k });
+            out.push({ x, y: a.y + (c.y - a.y) * f + (raised ? CURB_H : 0), z, ux, uz, nx, nz, w, post, run: `${p.id}|${side}`, k });
           }
           k++;
         }

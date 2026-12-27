@@ -71,14 +71,23 @@ function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
   }
 }
 
+/**
+ * Which sides have a sidewalk. `separate` on the map: there is one, drawn as a way of its own, which the chunks do not carry, so it is built beside the road
+ * like the others (Flamingo Road, Tropicana and Sahara Avenue had none until 12-27). Only the Boulevard's own are made elsewhere, wider: resortFronts.ts.
+ */
 function sidewalks(w: ChunkWay, prim: Prim): [boolean, boolean] {
   if (prim !== 'P3' && prim !== 'P9' && prim !== 'P10' && prim !== 'P11' && prim !== 'P12' && prim !== 'P14') return [false, false];
   const s = w.tags.sidewalk;
-  if (s === 'no' || s === 'none' || s === 'separate') return [false, false];
+  const apart = w.tags.name !== 'South Las Vegas Boulevard';
+  if (s === 'no' || s === 'none') return [false, false];
+  if (s === 'separate') return [apart, apart];
   if (s === 'left') return [true, false];
   if (s === 'right') return [false, true];
   if (s === 'both' || s === 'yes') return [true, true];
-  if (w.tags['sidewalk:left'] || w.tags['sidewalk:right']) return [w.tags['sidewalk:left'] === 'yes', w.tags['sidewalk:right'] === 'yes'];
+  if (w.tags['sidewalk:left'] || w.tags['sidewalk:right']) {
+    const has = (v: string | undefined): boolean => v === 'yes' || (v === 'separate' && apart);
+    return [has(w.tags['sidewalk:left']), has(w.tags['sidewalk:right'])];
+  }
   if (w.cls === 'service') return [false, false];
   return [true, true];
 }
