@@ -6,7 +6,7 @@
 //
 // Lab entry until the real-map flag lands (streaming PR 5b): `?district=s1` registers them. They are far from the compressed Strip, so a
 // normal visit loads nothing and no existing view changes.
-import { offLanes } from '../world/resortFronts.ts';
+import { offLanes, steerSteps } from '../world/resortFronts.ts';
 import * as THREE from 'three';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -35,7 +35,9 @@ import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
 import { layTurf } from './medianTurf.ts';
 import { GAUGE_M } from '../world/roadgen/consts.ts';
-import { medianShrubs, plantBeds } from './stripStreet.ts';
+import { medianShrubs, paintStripes, plantBeds } from './stripStreet.ts';
+import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
+import { CURB_H } from '../world/roadgen/consts.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
@@ -108,10 +110,7 @@ function planOf(index: number, sets: Chunk[]): District {
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
-export function lifeOf(index: number, sets: Chunk[]): LifePaths {
-  const paths = pathsOf({ sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
-  return { ...paths, walkways: offLanes(paths.walkways, paths.lanes) }; // nobody in a traffic lane: no crossing is painted here
-}
+export const lifeOf = (index: number, sets: Chunk[]): LifePaths => pathsOf({ sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]], ground: { y: R.y } });
 
 /** Tan desert under the district until the terrain PR (streaming PR 11) brings the real ground: a flat quad, grain from a hash, not Math.random. */
 function desertTexture(b: DistrictBuilder): THREE.Texture {
@@ -176,10 +175,27 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'roads';
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
-  const drawn = yield* openJunctions(roads, lines, [], cx0, cz0);
+  // the paint: the crossings the map marks with their stop lines, and the side roads' mouths the walkers cross where it marks none
+  const life = lifeOf(index, data.roads);
+  yield 'paths';
+  const near = withWalks(data.roads);
+  const cut: [number, number, number, number] = [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]];
+  const marked = junctionPaint(generated, near, cut, cx0, cz0, (x, z) => border(x, z) && road.paved(x + cx0, z + cz0, -0.25));
+  yield 'junction paint';
+  const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  yield 'side crossings';
+  const stripes = [...marked, ...mouths];
+  const drawn = yield* openJunctions(roads, lines, stripes, cx0, cz0);
   for (const m of roadMeshes(drawn, kit, b.res)) {
     m.userData.road = true; // laneOpenings.ts leaves the road itself alone
     b.add(m);
+  }
+  const paint = new Merger();
+  paintStripes(b, paint, stripes, cx0, cz0);
+  for (const m of paint.flush(b)) {
+    m.castShadow = false;
+    m.userData.road = true;
+    adopt(b, [m]);
   }
   yield 'meshes';
 
@@ -309,11 +325,17 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield* parkLotCars(b, tile, { x: cx, z: cz }, data.areas, lotLamps, [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...standsNear(tile, { x: cx, z: cz })], (a, x, z) => !S1_EXCLUDE.some((e) => e.test(a, x, z)), free);
 
   // people on the sidewalks (world/districtLife.ts) and cars in the lanes (world/realTraffic.ts); `?life=off` leaves them out
-  const life = lifeOf(index, data.roads);
-  yield 'paths';
   const traffic = yield* trafficSteps({ id: S1_IDS[index], lanes: [...life.lanes, ...life.gaps], ...laneMap(data.roads), box: [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]] });
   const beside = yield* onSidewalkSteps(life.walkways, generated, cx0, cz0);
-  plantLife(b, { walkways: offLanes(beside, life.lanes), traffic }); // (moved, so looked at again)
+  // and over the crossings at the lights, clear of the posts; nobody is in a traffic lane except on that paint (a stop line, which has a length of its own, is not a crossing)
+  const posts = roads.entities.flatMap((e) => {
+    const at = e.at as [number, number, number] | undefined;
+    return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
+  });
+  const over = yield* steerSteps(crossingWalks(generated, near, cut, cx0, cz0, (x, z) => R.y(x, z) + CURB_H), posts, life.lanes);
+  yield 'walks over';
+  const crossings = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx0, z: s.z + cz0, w: s.w }));
+  plantLife(b, { walkways: offLanes([...beside, ...over], life.lanes, crossings), traffic });
   yield 'life';
 
   if (hasSign) {
