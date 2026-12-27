@@ -22,6 +22,7 @@ import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
+import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT_YARD as ELLIS_YARD, PUB as ELLIS_PUB, WINDOW_HALL as ELLIS_WINDOWS } from '../realMap/ellisFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -779,6 +780,15 @@ export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0
 /** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
 export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
 
+// Ellis Island on Koval Lane (ellisInterior.ts): the hall behind the doors, the beer hall, the hall behind the big window, the pub, the casino; then the two
+// shut leaves, and what is solid behind and before them.
+export const ELLIS_ISLAND = row('inside-ellis-island', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[ELLIS_ENTRY, ELLIS_YARD, ELLIS_WINDOWS, ELLIS_PUB].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  [ELLIS_CASINO.x0 - 0.7, ELLIS_CASINO.x1 + 0.7, ELLIS_CASINO.z0 - 0.7, ELLIS_CASINO.z1 + 0.7, -0.3, ELLIS_CASINO.h + 0.9],
+  [ELLIS_DOOR.x - 0.02, ELLIS_DOOR.x + 0.3, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02],
+  [ELLIS_DOOR.x - 1.5, ELLIS_DOOR.x + 1.6, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02, 'solids'],
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -858,4 +868,5 @@ export const INSIDES: readonly InsideRow[] = [
   VIRGIN,
   AREA_FIFTEEN,
   STADIUM,
+  ELLIS_ISLAND,
 ];
