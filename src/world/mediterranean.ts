@@ -428,7 +428,39 @@ function arcadeWidths(e: Edge, nb: number, span: number): number[] {
   return raw.map((v) => (v * span) / sum);
 }
 
-function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M, place: { wall?: number; dome?: boolean } = {}): void {
+/** One store of a street front: where its door is (district-local metres), which way it looks, and what its window shows. */
+export interface StoreDoor {
+  x: number;
+  z: number;
+  nx: number;
+  nz: number;
+  /** Index in TRADES. */
+  trade: number;
+}
+/** Who asks for doors: `trade` says what the store whose front runs `half` metres either side of a point sells, when somebody known lives there; `door` hears of every door drawn. */
+export interface Stores {
+  trade(x: number, z: number, nx: number, nz: number, half: number): number | undefined;
+  door(d: StoreDoor): void;
+}
+
+/** A pair of glass doors in a shop window: iron stiles and head, a kick plate, two brass pulls. The room of the shop picture is what is seen through them. */
+function shopDoors(parts: Parts, n: V3, P: (u: number, y: number, o: number) => V3, uc: number, o: number): void {
+  const steel = part(parts, 'steel');
+  const iron = lin(MED_IRON), brass = lin(0xc9a35a);
+  const bar = (u0: number, u1: number, y0: number, y1: number, d: number, c: [number, number, number]): void => quad(steel, [P(u0, y0, d), P(u1, y0, d), P(u1, y1, d), P(u0, y1, d)], n, c);
+  for (const s of [-1, 1]) {
+    const [a, c] = [uc + s * 0.03, uc + s * 0.92];
+    bar(Math.min(a, a + s * 0.07), Math.max(a, a + s * 0.07), 0.04, 2.3, o, iron);
+    bar(Math.min(c, c + s * 0.08), Math.max(c, c + s * 0.08), 0.04, 2.38, o, iron);
+    bar(Math.min(a, c), Math.max(a, c), 0.04, 0.36, o + 0.002, iron);
+    const h = uc + s * 0.17;
+    bar(h - 0.022, h + 0.022, 0.85, 1.45, o + 0.05, brass);
+    quad(steel, [P(h + s * 0.022, 0.85, o), P(h + s * 0.022, 0.85, o + 0.05), P(h + s * 0.022, 1.45, o + 0.05), P(h + s * 0.022, 1.45, o)], n, brass);
+  }
+  bar(uc - 1, uc + 1, 2.28, 2.42, o + 0.003, iron);
+}
+
+function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, number], rnd: () => number, minEdge = ARCADE_MIN_EDGE_M, place: { wall?: number; dome?: boolean; stores?: Stores } = {}): void {
   const glass = part(parts, 'shopglass');
   const paint = part(parts, 'paint');
   const dark = lin(SHOP_UPPER);
@@ -445,6 +477,13 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
     const front = hash01(e.ax, e.az);
     let signed = -1;
     let at0 = margin;
+    // a store is two arches wide: the window in the first, the door in the second
+    const from = (k: number): number => bws.slice(0, k).reduce((s, v) => s + v, margin);
+    const homes = place.stores ? Array.from({ length: Math.ceil(nb / 2) }, (_, i) => {
+      const [a, c] = [from(2 * i), from(Math.min(nb, 2 * i + 2))];
+      const [x, , z] = pt((a + c) / 2, 0, 0);
+      return place.stores!.trade(x, z, e.nx, e.nz, (c - a) / 2);
+    }) : [];
     for (let k = 0; k < nb; k++) {
       const bw = bws[k];
       const uc = at0 + bw / 2;
@@ -463,7 +502,12 @@ function arcade(parts: Parts, edges: Edge[], H: number, trim: [number, number, n
       // the shop behind the glass: a room of the shop picture over the whole opening (the Raiders centre keeps its dark glass)
       const rim: V3[] = [];
       for (let s = 0; s <= 8; s++) rim.push(arch(s, ow / 2, rise, off));
-      const trade = tradeOf(front, k);
+      const trade = homes[k >> 1] ?? tradeOf(front, k);
+      if (place.stores && (k & 1 || k === nb - 1) && (!place.dome || homes[k >> 1] !== undefined)) {
+        shopDoors(parts, n, pt, uc, off + 0.03);
+        const [x, , z] = pt(uc, 0, 0);
+        place.stores.door({ x, z, nx: e.nx, nz: e.nz, trade });
+      }
       if (place.dome) {
         quad(glass, [pt(u0, 0.15), pt(u1, 0.15), pt(u1, ARCH_SPRING_M), pt(u0, ARCH_SPRING_M)], n, dark);
         fan(glass, pt(uc, ARCH_SPRING_M), rim, n, dark);
@@ -1033,7 +1077,7 @@ const MARLIN: readonly [number, number][] = [[0, 0.4], [0.3, 0.52], [0.55, 0.62]
  * front). With `stone` (Tommy Bahama's only) the pylons at each end and the wall above the canopy are courses of stacked stone in six tones, and a brass marlin
  * hangs on the left pylon of each long wall. Flat colour on the existing parts, no picture. Returns the number of quads made.
  */
-export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: readonly Street[], stone: boolean): number {
+export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: readonly Street[], stone: boolean, stores?: Stores): number {
   const paint = part(parts, 'paint');
   const frame = lin(PAD_FRAME);
   const edges = edgesOf(ring, streets).filter((e) => e.len >= 8);
@@ -1085,6 +1129,11 @@ export function addPadFronts(parts: Parts, ring: Ring, H: number, streets: reado
       const fr = 0.1;
       // clothing shops: clothes and shoes by turns, some of the rooms the other way round, so that no window is like the one beside it
       const [trade, room, turned] = CLOTHES_ROW[k % CLOTHES_ROW.length];
+      const [sx, , sz] = at((u0 + u1) / 2, 0, 0);
+      if (stores && stores.trade(sx, sz, e.nx, e.nz, bw / 2) !== undefined) {
+        shopDoors(parts, nrm, (u, y, o) => at(u, o, y), (u0 + u1) / 2, 0.1);
+        stores.door({ x: sx, z: sz, nx: e.nx, nz: e.nz, trade });
+      }
       const c = roomCell(trade, room);
       const w: Pane = { cell: turned ? [c[2], c[1], c[0], c[3]] : c, u0: u0 + fr, u1: u1 - fr, y0: 0.45, y1: yTop };
       pane(parts, e, (u, y) => at(u, 0.05, y), [[w.u0, w.y0], [w.u1, w.y0], [w.u1, w.y1], [w.u0, w.y1]], w);
@@ -1415,7 +1464,7 @@ const PAD_SIGNS = [0x1c1c1e, 0x23395f, 0x6d2432, 0x2f5a3a, 0x4a3426] as const;
  * transom, mullions every 1.5 m, a cream surround), a sign board above it in one of five colours, an awning on some, and its roofline: a deep cornice cap, or a stepped parapet with a
  * half-round top and a round window. Flat colour and quads, no picture memory. Returns the number of bays drawn.
  */
-function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, placeWall?: number): number {
+function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, placeWall?: number, stores?: Stores): number {
   const paint = part(parts, 'paint');
   const glass = part(parts, 'shopglass');
   const steel = part(parts, 'steel');
@@ -1442,7 +1491,12 @@ function padFronts(parts: Parts, edges: Edge[], H: number, rnd: () => number, pl
       const g0 = u0 + 0.9;
       const g1 = u1 - 0.9;
       const gh = Math.min(H - 1.3, 3.4);
-      const trade = tradeOf(hash01(e.ax + e.tx * uc, e.az + e.tz * uc), 0);
+      const [sx, , sz] = P(uc, 0, 0);
+      const trade = stores?.trade(sx, sz, e.nx, e.nz, b.w / 2) ?? tradeOf(hash01(e.ax + e.tx * uc, e.az + e.tz * uc), 0);
+      if (stores) {
+        shopDoors(parts, n, P, uc, 0.09);
+        stores.door({ x: sx, z: sz, nx: e.nx, nz: e.nz, trade });
+      }
       shopRow(parts, e, (u, y) => P(u, y, 0.06), g0, g1, 0.15, gh, trade);
       const nm = Math.max(1, Math.round((g1 - g0) / 1.5));
       for (let k = 0; k <= nm; k++) {
@@ -1505,7 +1559,7 @@ function hipEdges(r: Ring, streets: readonly Street[]): Edge[] {
   return edgesOf(dropJogs(r), streets).map((e) => ({ ...e, front: true }));
 }
 
-export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean; hipAll?: boolean } = {}): MediterraneanStats {
+export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: number, streets: readonly Street[], rnd: () => number, opts: { bays?: boolean; domeAwnings?: boolean; hipAll?: boolean; stores?: Stores } = {}): MediterraneanStats {
   const r = ringArea(ring) < 0 ? [...ring].reverse() : ring;
   const edges = edgesOf(r, streets);
   const H = look.height;
@@ -1518,10 +1572,10 @@ export function addMediterranean(parts: Parts, ring: Ring, look: Look, area: num
   cornice(parts, edges, H, trim);
   // a place with a look of its own (Brio's peach, the Raiders centre's ochre) keeps its wall colour; the bays only change tint a little
   const placeWall = look.name.startsWith('s2-spanish') ? look.wall : undefined;
-  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M, { wall: placeWall, dome: opts.domeAwnings });
+  arcade(parts, edges, H, trim, rnd, opts.bays ? BAY_MIN_EDGE_M : ARCADE_MIN_EDGE_M, { wall: placeWall, dome: opts.domeAwnings, stores: opts.stores });
   let bays = 0;
   if (opts.bays && H >= 7) bays = bayFronts(parts, edges, H, rnd, placeWall);
-  else if (opts.bays && H < 7) bays = padFronts(parts, edges, H, rnd, placeWall);
+  else if (opts.bays && H < 7) bays = padFronts(parts, edges, H, rnd, placeWall, opts.stores);
   if (!bays) {
     units(parts, edges, H, lin(look.wall), trim, rnd);
     // two ways to dress an arcaded front (both in the photos): iron balconies on the upper floor, or a tile pent roof over the arches

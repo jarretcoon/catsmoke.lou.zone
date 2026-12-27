@@ -1,0 +1,2 @@
+import fs from 'node:fs';
+export const edit = (f, list) => { let t = fs.readFileSync(f, 'utf8'); const crlf = t.includes('\r\n'); if (crlf) t = t.replaceAll('\r\n', '\n'); for (const [a, b, n = 1] of list) { const c = t.split(a).length - 1; if (c !== n) throw new Error(`${f}: ${c} of ${n}: ${a.slice(0, 70)}`); t = t.split(a).join(b); } fs.writeFileSync(f, crlf ? t.replaceAll('\n', '\r\n') : t); };
