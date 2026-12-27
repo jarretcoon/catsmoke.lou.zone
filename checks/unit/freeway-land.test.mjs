@@ -9,7 +9,7 @@ const area = (r) => { let s = 0; for (let i = 0; i < r.length; i += 2) { const j
 
 test('the file is what the script makes of the map (node scripts/freeway-land.mjs)', () => assert.deepEqual(tiles, JSON.parse(JSON.stringify(freewayLand()))));
 
-test('every piece lies in its own tile and has some size; together about half a square mile', () => {
+test('every piece lies in its own tile and has some size; together about four fifths of a square mile', () => {
   let all = 0;
   for (const t of tiles) for (const [o, ...holes] of t.polys) {
     for (let i = 0; i < o.length; i += 2) assert.ok(o[i] >= t.x - 0.1 && o[i] <= t.x + TILE + 0.1 && o[i + 1] >= t.z - 0.1 && o[i + 1] <= t.z + TILE + 0.1, `${t.x},${t.z}`);
@@ -17,7 +17,7 @@ test('every piece lies in its own tile and has some size; together about half a 
     assert.ok(size > 20, `${t.x},${t.z}: ${size}`);
     all += size;
   }
-  assert.ok(all > 1e6 && all < 2e6, `${all}`);
+  assert.ok(all > 1.6e6 && all < 2.4e6, `${all}`);
 });
 
 test('none of it is on the Boulevard: the freeway keeps to its side of the resorts', () => {

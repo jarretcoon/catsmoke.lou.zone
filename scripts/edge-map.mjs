@@ -13,7 +13,7 @@ import { FAR_WEST_X, localChunks, oneOwner, stripTiles } from '../src/districts/
 
 /** Metres to a square, and the picture's corners. */
 export const CELL = 2;
-export const AREA = [-2700, -7700, 5700, 7400];
+export const AREA = [-2700, -7700, 5700, 7760];
 
 export class Grid {
   constructor([x0, z0, x1, z1] = AREA, cell = CELL) {

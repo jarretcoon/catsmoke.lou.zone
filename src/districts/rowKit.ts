@@ -387,7 +387,7 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   for (const [i, piece] of s.pieces.entries()) {
     yield* piece(b, glow);
     const g = new THREE.Group();
-    g.add(...b.root.children);
+    if (b.root.children.length) g.add(...b.root.children); // (a piece may only fill the lists a later one draws)
     bakeStatic(g, 256, new Set(b.nightMaterials.map((n) => n.mat as THREE.Material)));
     parts.push(g);
     yield `piece ${i} baked`;
@@ -400,7 +400,8 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
     if ((o as THREE.Mesh).isMesh) baked.push(o as THREE.Mesh);
   });
   adopt(b, baked);
-  b.root.add(...glow.build(b));
+  const lights = glow.build(b);
+  if (lights.length) b.root.add(...lights);
   yield* finishLeds(b);
 }
 

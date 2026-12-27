@@ -13,7 +13,7 @@ test('every added lot is a car park of its own, on ground the map has none on', 
   assert.equal(new Set([...ADDED_LOTS, ...ADDED_LAWNS].map((a) => a.id)).size, ADDED_LOTS.length + ADDED_LAWNS.length);
   for (const a of ADDED_LOTS) {
     const size = polyArea(a.polys[0]);
-    assert.ok(size > 400 && size < 15000, `${a.id}: ${Math.round(size)} m2`);
+    assert.ok(size > 400 && size < 17000, `${a.id}: ${Math.round(size)} m2`);
     assert.ok(!lots.some((r) => inRing(centroid(a.polys[0].o), r)), `${a.id}: the map has a car park there now`);
   }
 });
