@@ -354,7 +354,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       for (const pz of [stage[2] + 1.5, stage[3] - 1.5]) ppl.seated.push({ x: (stage[0] + stage[1]) / 2 + 1.0, y: 0.55, z: pz, rot: -Math.PI / 2, shirt: 0x1a1a1a });
       // purple velvet back wall with the sign
       k.box(vcMat(0.9), 0x3a0a5a, c - 0.05, 3.0, (d + e) / 2, 0.06, 5.6, e - d);
-      sheet.quad(k, sPiano, c - 0.1, 4.6, (stage[2] + stage[3]) / 2, 3.4, 0.74, -Math.PI / 2);
+      sheet.quad(k, sPiano, c - 0.52, 4.6, (stage[2] + stage[3]) / 2, 3.4, 0.74, -Math.PI / 2);
       // spotlights onto the pianos
       for (const pz of [stage[2] + 1.5, stage[3] - 1.5]) lightPool(k, (stage[0] + stage[1]) / 2, pz, 1.6, 0x3a2a4a, 0.42);
       // the bar counter along the south wall + bottles
@@ -391,7 +391,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
         k.box(vcMat(0.4), 0x0a0a0e, x, 2.6, iz1 - 0.1, 1.5, 0.9, 0.04);
         k.box(glowMat(), [0xffd23a, 0xff8a3a, 0xf4f4ee][i], x, 2.6, iz1 - 0.13, 1.4, 0.8, 0.02);
       }
-      sheet.quad(k, sFulton, (a + c) / 2, 3.9, iz1 - 0.12, 4.4, 0.95, Math.PI);
+      sheet.quad(k, sFulton, (a + c) / 2, 3.9, iz1 - 0.55, 4.4, 0.95, Math.PI);
       for (let x = a + 0.8; x < c - 0.6; x += 1.6) ppl.standing.push({ x, z: iz1 - 0.6, rot: Math.PI, shirt: 0xf4f4f0, vest: 0x3a2a1a });
     }
 
