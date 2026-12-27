@@ -6,6 +6,7 @@ import { buildDistrict } from '../../../src/world/roadGen.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
 import { carriageway, clipAcross } from '../../../src/districts/stripClip.ts';
 import { ROAD_TILES } from '../../../src/districts/downtownPlan.ts';
+import { ROAD_TILES as EAST_TILES } from '../../../src/districts/airportPlan.ts';
 
 const read = (area, keep = () => true) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f) && keep(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 /** S1's southern edge (the strip tiles start there) and its four districts, as s1Boulevard.district.ts cuts them. */
@@ -29,6 +30,14 @@ function roadDistricts() {
 export function roadsIn(x0, x1, z0, z1) {
   const sets = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
   return [...stripTiles(S1_Z[0]), ...ROAD_TILES].filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
+    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+}
+
+/** The road tiles east of the Strip's (Paradise Road, Harmon, Flamingo, UNLV and on: airportRoads.district.ts) that touch a box. `pavement()` alone knows nothing
+ * of them: a check of a place out there passes these to it. (Streets on the ground only: the airport's own roads and tunnels are not looked after here.) */
+export function eastRoadsIn(x0, x1, z0, z1) {
+  const sets = oneOwner(read('south'), read('strip'));
+  return EAST_TILES.filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
     .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
 }
 

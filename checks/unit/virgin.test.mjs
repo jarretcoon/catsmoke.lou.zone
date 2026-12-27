@@ -12,7 +12,7 @@ import { INSIDES, VIRGIN } from '../../src/gameplay/insides.ts';
 import { DOORS } from '../../src/realMap/doors.ts';
 import { BAY, CASINO, DOOR, FRONT, KITCHEN, LOBBY, RECESS, atDoor } from '../../src/realMap/virginFacts.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
-import { pavement } from './lib/paved.mjs';
+import { eastRoadsIn, pavement } from './lib/paved.mjs';
 import { reach } from './lib/reach.mjs';
 
 const dir = 'data/osm/areas/south';
@@ -23,7 +23,7 @@ const inside = (ring, x, z) => {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][1] > z !== ring[j][1] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) hit = !hit;
   return hit;
 };
-const at = pavement();
+const at = pavement(eastRoadsIn(1560, 1900, 480, 860));
 const street = (x, z, r) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => at(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r).length);
 
 test('V1 it stands on the map’s outlines, nobody draws them twice, and the towers are as tall as the map says', () => {
@@ -44,9 +44,14 @@ test('V2 nothing that stands on the ground is in a street, and a truck goes unde
     const a = (turn * Math.PI) / 180;
     for (let s = -half; s <= half + 0.01; s += half / 4) for (const t of [-thick, thick]) posts.push([n, x + Math.cos(a) * s - Math.sin(a) * t, z + Math.sin(a) * s + Math.cos(a) * t, 0.05]);
   }
+  assert.ok(street(1800, 720, 40), 'the streets are known here');
   assert.deepEqual(posts.filter(([, x, z, r]) => street(x, z, r)).map(([n, x, z]) => `${n} at ${x.toFixed(1)}, ${z.toFixed(1)}`), []);
   for (const [x, z, y] of Object.values(G.CANOPY)) assert.ok(y >= 5.6, `${y} m over ${x}, ${z}`);
-  for (const l of ADDED_LOTS.filter((a) => a.id.includes('virgin'))) for (const [x, z] of l.polys[0].o) assert.ok(!street(x, z, 0.5), `${l.id} reaches a street at ${x}, ${z}`);
+  for (const l of ADDED_LOTS.filter((a) => a.id.includes('virgin'))) {
+    const o = l.polys[0].o;
+    // (its edges too, a point a metre)
+    for (const [i, [x, z]] of o.entries()) for (let [k, [a, c]] = [0, o[(i + 1) % o.length]]; k <= 1; k += 1 / Math.hypot(a - x, c - z)) assert.ok(!street(x + (a - x) * k, z + (c - z) * k, 0.5), `${l.id} reaches a street at ${(x + (a - x) * k).toFixed(1)}, ${(z + (c - z) * k).toFixed(1)}`);
+  }
 });
 
 const built = await solidsOf(['heroVirgin', 'insideVirgin'], '?district=strip&map=real', ['shopCatalogs.ts']);
