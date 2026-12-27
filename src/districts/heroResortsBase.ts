@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Pile, Skin, board, canvasTexture, glowing, inside, solid, throughHaze, words, type Pt } from './heroNynyKit.ts';
+import './heroResortsMenu.ts';
 
 const HIGH = 22;
 /** One picture is three shop bays wide and the whole wall high. */
@@ -182,14 +183,61 @@ export function resortsBase(b: DistrictBuilder, ring: readonly Pt[], y0: number)
   bars.add(new THREE.BoxGeometry(1.5, 0.35, wide - 2.4), x + 0.75, y0 + 7.3, z);
   bars.mesh(b, solid(b, 0x2a2624, 0.5, 0.3));
 
-  // the house's mark over the glass bay
-  board(b, 4.6, 4.6, 661.4, y0 + 19.9, -1968.2, Math.PI / 2, 40, (g, w, h) => {
+  corner(b, y0);
+
+  // the house's mark on the round corner of the glass bay, silver, over the parapet
+  board(b, 6.2, 6.2, 658.7, y0 + 21.4, -1933.9, Math.atan2(0.66, 0.75), 40, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.strokeStyle = '#d5202a';
-    g.lineWidth = w * 0.05;
+    g.strokeStyle = '#b9c1ca';
+    g.lineWidth = w * 0.06;
     g.beginPath();
     g.arc(w / 2, h / 2, w * 0.44, 0, Math.PI * 2);
     g.stroke();
-    words(g, 'RW', w / 2, h * 0.53, w * 0.7, h * 0.5, 'italic 700 #px Georgia, serif', '#d5202a');
+    words(g, 'RW', w / 2, h * 0.53, w * 0.7, h * 0.5, 'italic 700 #px Georgia, serif', '#b9c1ca');
   }, 0.85, true);
+}
+
+/** Along the glass bay, round its corner and on beside the way in to the nightclub: where the red porch runs. */
+const PORCH: readonly Pt[] = [[659.95, -1946.5], [659.7, -1938.2], [657.9, -1935.8], [655.9, -1934.7], [654.5, -1934.1], [651.9, -1933.5], [643.6, -1933.7]];
+
+/** The red porch under the round corner: a deep glowing frame, lit doors of glass in it, and the nightclub's window for the line outside. */
+function corner(b: DistrictBuilder, y0: number): void {
+  const red = new Pile();
+  const lamp = new Pile();
+  const doors = new Skin({ wall: '#2a1114', glass: '#4a1a1c', trim: '#1a0d0e', pattern: 'curtain', bayW: 1.5, floorH: 2.8, lit: 0.85, light: '#ff9a5e', rough: 0.3 });
+  const high = 6.6;
+  PORCH.slice(1).forEach((c, i) => {
+    const a = PORCH[i];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    const n: Pt = [-(c[1] - a[1]) / len, (c[0] - a[0]) / len];
+    const side = n[0] + n[1] > 0 ? 1 : -1; // to the south-east, off the wall
+    const [nx, nz] = [n[0] * side, n[1] * side];
+    const turn = Math.atan2(nx, nz);
+    const at = (out: number): Pt => [(a[0] + c[0]) / 2 + nx * out, (a[1] + c[1]) / 2 + nz * out];
+    doors.wall([a[0] + nx * 0.2, a[1] + nz * 0.2], [c[0] + nx * 0.2, c[1] + nz * 0.2], nx, nz, y0, y0 + 5.6, undefined, y0);
+    red.add(new THREE.BoxGeometry(len + 0.7, 1.15, 1.5), at(0.75)[0], y0 + high - 0.55, at(0.75)[1], 0, turn);
+    // strips of light under the porch
+    for (const out of [0.45, 0.95]) lamp.add(new THREE.BoxGeometry(len, 0.05, 0.12), at(out)[0], y0 + high - 1.16, at(out)[1], 0, turn);
+  });
+  for (const [x, z] of [PORCH[0], PORCH[PORCH.length - 1]]) {
+    const east = x > 650;
+    const [px, pz] = east ? [x + 0.75, z] : [x, z + 0.75];
+    red.add(new THREE.BoxGeometry(east ? 1.5 : 1.3, high, east ? 1.3 : 1.5), px, y0 + high / 2, pz);
+    b.collider(px - 0.75, px + 0.75, pz - 0.75, pz + 0.75, y0, y0 + high, true);
+  }
+  // two shafts of white light either side of the way in
+  for (const [x, z] of [[661, -1940.4], [650, -1932.6]] as const) {
+    lamp.add(new THREE.CylinderGeometry(0.28, 0.28, high - 1.2, 10), x, y0 + (high - 1.2) / 2, z);
+    b.collider(x - 0.28, x + 0.28, z - 0.28, z + 0.28, y0, y0 + high, true);
+  }
+  red.mesh(b, glowing(b, 0xc01a24, 0xe0202a, 0.9, 0.05), true);
+  lamp.mesh(b, glowing(b, 0xfff4e4, 0xfff0dc, 1.1, 0.25));
+  doors.mesh(b);
+  const face = Math.atan2(0.66, 0.75);
+  board(b, 5.2, 0.85, 659.15, y0 + high - 0.55, -1934.05, face, 60, (g, w, h) => {
+    g.fillStyle = '#a5121c';
+    g.fillRect(0, 0, w, h);
+    words(g, 'ZOUK NIGHTCLUB', w / 2, h * 0.54, w * 0.9, h * 0.66, '700 #px Arial, Helvetica, sans-serif', '#ffffff');
+  }, 0.9);
+  b.shopSpots.push({ kind: 'store', catalog: 'rw-line', position: new THREE.Vector3(659.6, y0, -1933.4), radius: 2.6, label: 'Zouk Nightclub (the line)', hint: 'a wristband, a glow stick, a drink for the wait' });
 }

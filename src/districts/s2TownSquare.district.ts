@@ -34,6 +34,7 @@ import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { paintLawns } from '../world/stripGround.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
@@ -219,6 +220,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const shopFront = b.res.material(new THREE.MeshStandardMaterial({ map: shops, emissive: 0xffffff, emissiveMap: shops, emissiveIntensity: 0.12, roughness: 0.25, metalness: 0.1 }));
   b.nightGlow(shopFront, 0.12, 0.5);
   const mats = { glowing: kitMats.glowing, lamps: kitMats.lamps, forKey: (key: string) => (key === 'shopglass' ? shopGlass : key === 'shopfront' ? shopFront : kitMats.forKey(key)) };
+  yield* paintLawns();
   for (const m of frontageMeshes(front.parts, mats, b.res)) {
     b.add(m);
     yield 'frontage mesh';

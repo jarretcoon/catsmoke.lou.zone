@@ -32,6 +32,7 @@ import { streetLines } from '../world/roadgen/build.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { paintLawns } from '../world/stripGround.ts';
 import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
@@ -239,11 +240,13 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   }
   yield 'names';
   const mats = createFrontageMaterials(b.res);
+  yield* paintLawns();
   for (const m of frontageMeshes(front.parts, mats, b.res)) {
     b.add(m);
     yield 'frontage mesh'; // (a surface nobody has used yet paints its picture first)
   }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   const tile = { x0: S1_X[0], x1: S1_X[1], z0, z1 };
   const stops = stopsIn(tile, { x: cx, z: cz }, data.areas, data.roads);
   yield 'stop signs';

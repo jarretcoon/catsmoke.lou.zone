@@ -176,6 +176,7 @@ test('the shell leans out and stands on the mapped outline; the rooms stay insid
   const door = DOORS.find((d) => d.inside === 'inside-stadium');
   const [d, c] = inHall(HALLS[0], ...toLocal(door.x, door.z));
   assert.ok(Math.abs(c) < 2 && d > hallFront(HALLS[0]) && d < hallFront(HALLS[0]) + 6, 'the pin is before the north doors');
+  assert.equal(door.y, LEVEL.concourse, 'and at the top of the steps, where the doors are');
 });
 
 // ---- the hundred yards

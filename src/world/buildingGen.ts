@@ -588,7 +588,7 @@ export interface GroundLook {
   layer: Layer;
   color: number;
   /** 'asphalt' paints the stalls (UV along the lot's long side, metres). */
-  textured?: 'asphalt' | 'gravel' | 'pool' | 'lake';
+  textured?: 'asphalt' | 'gravel' | 'grass' | 'pool' | 'lake';
 }
 
 /** What a ground area looks like; null = not drawn (`part` and `building` are the buildings'). */
@@ -609,7 +609,7 @@ export function groundLook(a: Area): GroundLook | null {
     case 'grass':
       // (mapped as a recreation ground: 37 acres of worn asphalt that has never grown a blade; heroFestival.district.ts lays the wear and what stands on it)
       if (a.tags.amenity === 'festival_grounds') return { layer: 1, color: 0x4b4a48 };
-      return { layer: 1, color: 0x7a9a55 };
+      return { layer: 1, color: 0x7a9a55, textured: 'grass' };
     case 'sand':
       return { layer: 1, color: 0xd2bc92, textured: 'gravel' };
     case 'scrub':
@@ -620,7 +620,7 @@ export function groundLook(a: Area): GroundLook | null {
       // (a court's own paint goes on top: districts/courts.ts; what is left is sand, a riding ring, or a schoolyard's squares)
       if (['volleyball', 'boules', 'equestrian'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0xcdb58a };
       if (['tennis', 'pickleball', 'basketball', 'four_square', 'chess'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0x5f7a6a };
-      return { layer: 2, color: 0x6fa24f };
+      return { layer: 2, color: 0x6fa24f, textured: 'grass' };
     case 'water':
       return c === 'swimming_pool' || c === 'hot_tub' ? { layer: 3, color: 0x4fc0dc, textured: 'pool' } : { layer: 3, color: 0x3f7488, textured: 'lake' };
     default:
@@ -631,7 +631,7 @@ export function groundLook(a: Area): GroundLook | null {
 /** Ground cover of one area into `parts` as `ground/<layer>[/asphalt]`, flat at y. The painter's order inside a material is the emit order (see the district). */
 export function addGround(parts: Parts, a: Area, origin: [number, number], g: GroundLook, y: number): void {
   const key = g.textured ? `ground/${g.layer}/${g.textured}` : `ground/${g.layer}`;
-  const col = lin(g.color);
+  const col = lin(g.textured === 'grass' ? 0xffffff : g.color); // (the picture of grass is green itself)
   for (const poly of a.polys) {
     const o = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (o.length < 3) continue;
@@ -640,7 +640,7 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
     if (g.textured === 'pool' || g.textured === 'lake') {
       const [ox, oz] = origin.map((v) => ((v % WATER_REPEAT_M) + WATER_REPEAT_M) % WATER_REPEAT_M);
       uvOf = (x, z) => [(x + ox) / WATER_REPEAT_M, (z + oz) / WATER_REPEAT_M];
-    } else if (g.textured === 'gravel') {
+    } else if (g.textured === 'gravel' || g.textured === 'grass') {
       // in step with the squares round it, and in small numbers wherever the district stands
       const [ox, oz] = origin.map((v) => ((v % GRAVEL_REPEAT_M) + GRAVEL_REPEAT_M) % GRAVEL_REPEAT_M);
       uvOf = (x, z) => [(x + ox) / GRAVEL_REPEAT_M, (z + oz) / GRAVEL_REPEAT_M];
@@ -676,7 +676,7 @@ export function rowStart(a: Area, origin: readonly [number, number], c: number, 
   return [(x - origin[0]) * c + (z - origin[1]) * s, -(x - origin[0]) * s + (z - origin[1]) * c];
 }
 
-/** One repeat of the picture of stones on bare ground (stripGround.ts). */
+/** One repeat of the pictures of stones on bare ground and of mown grass (stripGround.ts). */
 export const GRAVEL_REPEAT_M = 8;
 /** Metres one picture of water covers (poolWater.ts). */
 export const WATER_REPEAT_M = 6;

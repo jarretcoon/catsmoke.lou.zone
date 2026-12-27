@@ -10,7 +10,7 @@ import { driftWater, waterMaterial } from './poolWater.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { gravelTexture } from './stripGround.ts';
+import { grassTexture, gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
 import { WALL_H, WALL_W, paintWall } from './wallPictures.ts';
 import { releaseAfterUpload } from './textureKeep.ts';
@@ -241,13 +241,14 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       const asphalt = key.endsWith('/asphalt');
       const brick = key.endsWith('/brick');
       const stones = key.endsWith('/gravel');
+      const lawn = key.endsWith('/grass');
       // Painter's order, not depth order: ground cover never writes depth, so polygons laid over one another (a bunker on a fairway on the rough) show
       // in the order they were emitted. Depth order only has to put the cover between the district's floor (y -0.04, pushed 3 units away: GROUND_FLOOR_OFFSET)
       // and the roads (y 0, no offset), so every layer is pushed one unit away.
       const m = res.material(
-        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : stones ? gravelTexture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : stones ? gravelTexture(res) : lawn ? grassTexture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
-      if (asphalt) lamps.push(lampLit(m));
+      if (asphalt || lawn) lamps.push(lampLit(m));
       if (brick) lamps.push(lampLit(m, 0x7e4433));
       if (stones) return addGroundDetail(m, { kind: 'dirt' });
       return asphalt || brick ? addGroundDetail(m, { kind: asphalt ? 'asphalt' : 'paver', wear: asphalt ? 1 : 0.7 }) : m;
@@ -312,7 +313,8 @@ export function* frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Reso
     g.setIndex(new THREE.BufferAttribute(p.pos.length / 3 > 65535 ? new Uint32Array(p.idx) : new Uint16Array(p.idx), 1));
     const mesh = new THREE.Mesh(g, m);
     mesh.name = key;
-    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]);
+    // (lawns lie on the paving of their layer, bricks among it, and stones on the lawns: as in stripGround.ts)
+    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]) + (key.endsWith('/grass') ? 0.6 : key.endsWith('/gravel') ? 0.7 : 0);
     if (key.endsWith('/pool') || key.endsWith('/lake')) mesh.onBeforeRender = driftWater;
     yield mesh;
   }

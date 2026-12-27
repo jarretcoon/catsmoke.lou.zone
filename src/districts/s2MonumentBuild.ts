@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
+import { mownStripe } from '../world/stripGround.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Monument } from './s2Monument.ts';
 import { TITLE_RISE_M, TOWER_HALF_M, WALL_H_M, WALL_T_M } from './s2Monument.ts';
@@ -17,8 +18,6 @@ export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], orig
   const bronze = mat(0x5a3326, 0.5, 0.5);
   const hedge = mat(0x2f5a2f, 1);
   const cactus = mat(0x8fa23a, 0.9);
-  const turfA = mat(0x3c6a33, 1);
-  const turfB = mat(0x447438, 1);
   const hole = mat(0x1d1712, 1);
   const lamp = b.res.material(new THREE.MeshStandardMaterial({ color: 0xf6e8c8, emissive: 0xffcf8a, emissiveIntensity: 0, roughness: 0.5 }));
   b.nightGlow(lamp, 0, 2.6);
@@ -62,6 +61,7 @@ export function plantMonuments(b: DistrictBuilder, ms: readonly Monument[], orig
     const [lx1, lz1] = L(m.x1, m.z1);
     const tx0 = wx + 3.0;
     const n = Math.max(2, Math.round((lz1 - lz0) / 2.5));
+    const [turfA, turfB] = [0xb4c4a4, 0xe2eed2].map((tint) => mownStripe(b.res, lx1 - tx0, (lz1 - lz0) / n, tint));
     for (let i = 0; i < n; i++) {
       const a = lz0 + ((lz1 - lz0) * i) / n;
       const c = lz0 + ((lz1 - lz0) * (i + 1)) / n;
