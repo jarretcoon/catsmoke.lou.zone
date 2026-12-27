@@ -284,4 +284,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/691478555', 'way/1249542290', 'relation/17146031', 'relation/17149239', 'relation/17177156', 'relation/17177157', 'way/1246172350', 'way/1245945508', 'way/1245945509',
   // Ellis Island on Koval Lane: the casino, the hotel, the garage, the roofs over the drive and before the hotel's door (heroEllisIslandPlan)
   'way/100519310', 'way/238675785', 'way/442766028', 'way/442766029', 'way/1230962135',
+  // The Tuscany on Flamingo Road: the casino with the hotel's lobby, the spa, the two canopies (heroTuscanyPlan)
+  'way/397861154', 'way/397861155', 'way/1460752143', 'way/1460752144',
 ]);

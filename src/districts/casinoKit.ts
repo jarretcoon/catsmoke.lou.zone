@@ -62,6 +62,29 @@ export const clay = (b: DistrictBuilder, name: string, tones: readonly string[])
   }
 }), roughness: 0.9 }));
 
+/** Planted ground: bark or gravel, dry to the light, with low green and a few flowers scattered on it. `beds`: the middle and half the width and depth of each. */
+export function beds(b: DistrictBuilder, o: Place, list: readonly (readonly [number, number, number, number])[], ground: string, flowers: readonly number[] = [0xb8323a, 0xf0ece0]): void {
+  const soil = new Faces(o);
+  const plants = [new Pile(), new Pile(), ...flowers.map(() => new Pile())];
+  for (const [x, z, hx, hz] of list) {
+    soil.deck([[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]], 0.05, 3);
+    const n = Math.max(3, Math.round(hx * hz * 1.7));
+    for (let i = 0; i < n; i++) {
+      const small = i % 5 >= 3;
+      const r = small ? 0.09 + b.rand() * 0.07 : 0.17 + b.rand() * 0.2;
+      const g = new THREE.IcosahedronGeometry(r, small ? 0 : 1);
+      if (!small) g.scale(1, 0.72, 1);
+      plants[small ? 2 + (i % flowers.length) : i % 2].add(g, x + (b.rand() * 2 - 1) * (hx - r) - o.x, r * 0.5 + 0.04, z + (b.rand() * 2 - 1) * (hz - r) - o.z, 0, b.rand() * 6);
+    }
+  }
+  soil.mesh(b, once(b, `soil ${ground}`, () => std(b, { map: picture(b, 256, 256, (g) => {
+    fill(g, ground, 0, 0, 256, 256);
+    const r = run(613);
+    for (let i = 0; i < 1500; i++) fill(g, i % 3 ? 'rgba(20,10,4,0.2)' : 'rgba(255,230,200,0.14)', r() * 256, r() * 256, 3 + r() * 6, 2 + r() * 2);
+  }), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), false);
+  for (const [i, c] of [0x4c6a34, 0x6d8048, ...flowers].entries()) tint(b, plants[i], c);
+}
+
 /** Brown shingles, or any small flat ones. */
 export const shingle = (b: DistrictBuilder, name: string, tones: readonly string[]) => once(b, `shingle ${name}`, () => std(b, { map: picture(b, 256, 256, (g) => {
   const r = run(4177);

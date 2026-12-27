@@ -275,7 +275,7 @@ export function buildEllisPub(b: WorldBuilder): void {
   roomShell(b, { name: 'Village Pub & Cafe • Ellis Island Casino', ...PUB, open: ['south'], floor: planks(), tile: 4, wall: 0x2e2622, base: WALNUT, baseH: 1.3, trim: 0x8a5c34, ceiling: 0x5a1a1c, cans: 2.6, can: 0xffdcb0, lamp: 0xffc890 });
   const f = new Fitout(b, NAME, [1024, 512]);
   f.food(x0 + 0.46, 183.6, Math.PI / 2, 8.4, 3.6, WALNUT, { text: 'VILLAGE PUB & CAFE', fg: '#f0c860', bg: '#1a1410', family: 'Georgia, serif', sub: 'BREAKFAST AT ANY HOUR' }, 'ei-pub', 'Village Pub & Cafe', 'the steak they never print, fish & chips, eggs', 0xffd9a0, [0xc8843c, 0xe8d8b0], { shirt: 0xf4efe6, vest: 0x3a1c14 });
-  f.bar(842.6, 184.4, 9, 2.2, { top: 0xe6ddd0, front: WALNUT, trim: BRASS, stool: 0x3a3a40, glow: 0xffc070, bartender: [0xf4efe6, 0x17181c] }, 'ei-1968', 'Bar 1968 (Village Pub)', 'an old fashioned, three olives to chase', 68);
+  f.bar(842.6, 184, 9, 3.4, { top: 0xe6ddd0, front: WALNUT, trim: BRASS, stool: 0x3a3a40, glow: 0xffc070, bartender: [0xf4efe6, 0x17181c] }, 'ei-1968', 'Bar 1968 (Village Pub)', 'an old fashioned, three olives to chase', 68);
   const px = screens(f, 4);
   const since = f.sheet.text(384, 80, 'BAR 1968', '#ffe2a8', '#2a0e10', 'Georgia, serif');
   for (const [i, x] of [825.6, 828.9, 832.2, 835.5].entries()) booth(f, x, z0 + 1.1, 0, i % 2 ? 0x8a2a2a : 0x3a5a4a, 0xece6dc, i % 2 === 0);
@@ -311,7 +311,7 @@ export function buildEllisYard(b: WorldBuilder): void {
   const f = new Fitout(b, NAME, [1024, 1024]);
   // the kitchen behind its hatch, and the bar under the gallery
   f.food(x1 - 0.46, 182, -Math.PI / 2, 5.6, 3.3, 0x2a2a2e, { text: 'ELLIS ISLAND BBQ', fg: '#ffd9a0', bg: '#7a1c14', sub: 'RIBS  •  CHICKEN  •  SMOKE' }, 'ei-bbq', 'Ellis Island BBQ', 'ribs, half a chicken, both', 0xffc080, [0x8a3a1c, 0xd8882a], { shirt: 0x2a2a2e, vest: 0x7a1c14 });
-  f.bar(801.4, 194.7, 5.4, 1.7, { top: 0x3a3a3e, front: 0xb07a3a, trim: STEEL, stool: 0x8a5a30, glow: 0xffc070, bartender: [0x2a2a2e, 0x7a1c14] }, 'ei-brew', 'The Front Yard Bar', 'a hefeweizen, an amber, four on a plank', 22);
+  f.bar(801.4, 194.7, 5.4, 3.2, { top: 0x3a3a3e, front: 0xb07a3a, trim: STEEL, stool: 0x8a5a30, glow: 0xffc070, bartender: [0x2a2a2e, 0x7a1c14] }, 'ei-brew', 'The Front Yard Bar', 'a hefeweizen, an amber, four on a plank', 22);
   b.shopSpots.push({ kind: 'bar', catalog: 'ei-brew', position: new THREE.Vector3(799.4, 0, 192.6), end: new THREE.Vector3(803.4, 0, 192.6), radius: 1.6, label: 'The Front Yard Bar', hint: 'a hefeweizen, an amber, four on a plank' });
   // the stage, and the sign-up sheet at its foot
   const px = screens(f, 4);

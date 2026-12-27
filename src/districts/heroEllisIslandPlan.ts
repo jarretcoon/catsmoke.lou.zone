@@ -24,7 +24,7 @@ export const BLOCK = { x0: 808.9, x1: 821.6, z0: 220.6, z1: 229.55, y: 11 } as c
 /** The big lit frame round the window: along x = 808.5, from north to south. */
 export const FRAME = { x: 808.45, z0: 207.5, z1: 229.62, y: 8.4, band: 5.75, column: 225.1 } as const;
 /** The smaller one with the doors in it. */
-export const GATE = { x: 797, z0: 197.6, z1: 206.3, y: 7.4, band: 4.95, panel: 201, column: 204.6 } as const;
+export const GATE = { x: 797, z0: 197.6, z1: 206, y: 7.4, band: 4.95, panel: 201, column: 204.6 } as const;
 /** The beer hall under its glass roof. */
 export const YARD = { x0: 796.95, x1: 818.85, z0: 177.75, z1: 197.9, sill: 0.95, glass: 6, eaves: 7.05, rise: 2.9 } as const;
 
