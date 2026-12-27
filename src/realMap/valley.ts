@@ -46,7 +46,8 @@ const CITY = /* glsl */ `
     // the airfield and the desert at the foot of the mountains are left as they are
     vec2 field = abs(vGdWorld.xz - vec2(1880.0, 3200.0)) - vec2(1720.0, 1560.0);
     float open = 1.0 - smoothstep(-60.0, 60.0, max(field.x, field.y));
-    open = max(open, smoothstep(9000.0, 12500.0, length(g) + 1800.0 * (texture2D(uGdNoise, g * 0.00007).r - 0.5)));
+    // (North Las Vegas goes on a good five miles past downtown, so that way the circle is drawn out)
+    open = max(open, smoothstep(9000.0, 12500.0, length(vec2(g.x, g.y < 0.0 ? g.y * 0.7 : g.y)) + 1800.0 * (texture2D(uGdNoise, g * 0.00007).r - 0.5)));
     float show = vaUp * (1.0 - open);
 
     vec3 sand = vec3(0.47, 0.40, 0.31);
