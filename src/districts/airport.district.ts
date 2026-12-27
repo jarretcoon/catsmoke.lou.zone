@@ -22,6 +22,9 @@ import type { AirportData, Box, Pt, Seg } from './airportPlan.ts';
 import { buildCover, buildFence, buildField, isCover } from './airportField.ts';
 import { buildRamp } from './airportRamp.ts';
 import { buildSignature } from './airportSignature.ts';
+import { plantLotLamps } from './s1LotLights.ts';
+import { lotLampsIn } from './s1LotSelect.ts';
+import { parkLotCars } from './stripLotCars.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
@@ -95,13 +98,31 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     add(kept, `airport-fence-${key}`, box, FENCE_NEAR, 20000, (b, origin) => buildFence(b, runs().filter((s) => inBox(box, ...midOf(s))), origin));
   }
 
+  /** Lamps and parked cars on the lots among `list`: half full or more, for people leave their cars here and fly away. */
+  const houses = areas.filter((a) => a.k === 'building');
+  function* fillLots(b: DistrictBuilder, list: readonly Area[], [ox, oz]: Pt): Generator<string, void, void> {
+    const lots = list.filter((a) => a.k === 'parking' && a.cls === 'surface').map((a) => ({ ...a, tags: { ...a.tags, full: '0.52' } }));
+    if (!lots.length) return;
+    const first = lots.flatMap((a) => a.polys.map((p) => p.o[0]));
+    const box: Box = { x0: Math.min(...first.map((p) => p[0])) - 1, x1: Math.max(...first.map((p) => p[0])) + 1, z0: Math.min(...first.map((p) => p[1])) - 1, z1: Math.max(...first.map((p) => p[1])) + 1 };
+    const chunks = [{ areas: [...lots, ...houses], trees: [] }];
+    const at = { x: ox, z: oz };
+    const lamps = lotLampsIn(box, at, chunks, () => true).filter((l) => open(l.x + ox, l.z + oz, 0.6));
+    plantLotLamps(b, lamps);
+    yield 'lot lamps';
+    yield* parkLotCars(b, box, at, chunks, lamps, [], () => true, (x, z) => open(x + ox, z + oz, 0.3));
+  }
+
   const cover = areas.filter((a) => {
     if (!isCover(a)) return false;
     const [x, z] = centroid(a.polys[0].o);
     return x >= 440 && !ownedByOthers(x, z);
   });
   for (const [key, list, box] of squares(cover, COVER_SQUARE, (a) => centroid(a.polys[0].o))) {
-    add(kept, `airport-cover-${key}`, box, COVER_NEAR, 6000, (b, origin) => buildCover(b, list, origin));
+    add(kept, `airport-cover-${key}`, box, COVER_NEAR, 40000, function* (b, origin) {
+      yield* buildCover(b, list, origin);
+      yield* fillLots(b, list, origin);
+    });
   }
 
   // ---- the terminals, the sheds inside the fence and the town outside it

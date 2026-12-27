@@ -29,6 +29,13 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/257307262', // In-N-Out, 4705 University Road (insideFood)
   'way/432534216', // the In-N-Out Company Store (innoutCompany)
   'way/432534217', // the roof over its patio (innoutCompany)
+  'way/616651647', // Las Vegas City Hall (heroCityHall)
+  'way/130585555', 'way/130585557', 'way/130585543', 'way/1204568211', // the World Market Center's three buildings and the Expo (heroMarket)
+  'relation/19293385', 'way/1410029920', 'way/1410029921', 'way/1410022596', // the Clark County Government Center and the roofed walks round its lawn (heroCounty)
+  'way/135294818', // the Smith Center for the Performing Arts (heroSmith)
+  'way/182464619', // its Boman Pavilion
+  'way/182464620', // the Discovery Children's Museum
+  'way/484153262', // the Cleveland Clinic Lou Ruvo Center for Brain Health (heroRuvo)
   'way/38618751', // the airport's Rent-A-Car Center (rentalCenter)
   'way/133773231', // its garage (rentalCenter)
   'way/133773219', // the lobby's roof (rentalCenter)
@@ -233,4 +240,26 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
   // Hilton Grand Vacations Club on the Boulevard; Sky Las Vegas (heroNorthTowersPlan)
   'relation/6138877', 'way/543641002', 'way/134068316',
+  // the convention center's West Hall, its wave of a roof, the ribbon over Paradise Road and the roofs of the Loop's West Station (heroWestHall)
+  'relation/19515850', 'way/948545269', 'way/948545266', 'way/948544685', 'way/948544686',
+  // its North, Central and South Halls, the covered walk that made room for the new front, and the Loop's Central Station (heroConvention, heroConventionSouth)
+  'way/27925846', 'way/565876959', 'way/948550322',
+  // the Westgate: its podium, its tower, the roof over its drive and the Paradise Event Center (heroWestgate)
+  'way/134691921', 'way/85402000', 'way/1183910831', 'way/134687304', 'way/134687305',
+  // the Trump International and the roof over its drive (heroTrumpPlan)
+  'way/111380666', 'way/1582509674',
+  // the Rio: its casino, both towers, the roof over its drive (heroRioPlan)
+  'way/116876230', 'way/27998223', 'way/134938481', 'way/134938477', 'way/134938479', 'way/27998220', 'way/133755305',
+  // Allure on Sahara Avenue, and the low house with its lobby (heroAllurePlan)
+  'way/134935559', 'way/977762386',
+  // the Neon Museum: the La Concha's shell and the house behind it (neonMuseumPlan)
+  'way/543178410', 'way/543178405',
+  // the Mob Museum and the bar in its court (mobMuseumPlan)
+  'way/206128504', 'way/1380168247',
+  // the Gold & Silver Pawn Shop and Pawn Plaza (pawnShopPlan)
+  'way/228527745', 'way/1380168235', 'way/1380483073', 'way/1380483074',
+  // the Historic Fifth Street School, the roof over its gymnasium's porch (fifthStreetPlan)
+  'relation/19562016', 'way/1561244774',
+  // the Lloyd D. George Courthouse, which the map calls the Foley building (courthousePlan)
+  'way/130585560', 'way/206147648',
 ]);

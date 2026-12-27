@@ -322,11 +322,15 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
 
 /** The district's floor is pushed this many depth units away so the ground cover (2 cm above it) wins at any distance. */
 export const GROUND_FLOOR_OFFSET = 3;
+/** The same straight down, where the ground has no slope for the offset above to count: a step of depth is 2 cm at 300 m, and a floor half a mile wide is off by
+ *  a few steps itself, so layers with less between them show through each other in stripes. From below: 60 (the valley's one floor, realMap/streets.ts), 20 (S1 and the airport), 15 (the Strip's asphalt),
+ *  10 (the airfield's desert), 5 (paving), 1 (cover). */
+export const GROUND_FLOOR_UNITS = 20;
 
 /** A landmark's own sheet of paving, laid over the district's floor and under the map's lots, lawns and roads: by its height close to, and by its depth
  *  offset from afar. (Above road level it covered the Boulevard at the Fontainebleau.) */
 export const SITE_PAVING_Y = -0.028;
-export const SITE_PAVING = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 } as const;
+export const SITE_PAVING = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 5 } as const;
 
 // ---------------------------------------------------------------- signs of the named places (namedPlaces.ts)
 //

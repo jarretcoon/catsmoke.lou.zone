@@ -24,7 +24,7 @@ import { laneMap, trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
-import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
@@ -115,7 +115,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   // under the whole site east of S1's edge, flat colour, no picture (S2-D3; mapped asphalt, lawns and pavement are drawn above it)
   const gx0 = west ? S2_WEST_EDGE : t.x0;
   const gd = Math.min(t.z1, BELTWAY_Z) - t.z0;
-  b.floor((gx0 + t.x1) / 2 - cx, (gd - d) / 2, t.x1 - gx0, gd, b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), -0.04);
+  b.floor((gx0 + t.x1) / 2 - cx, (gd - d) / 2, t.x1 - gx0, gd, b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), -0.04);
 
   let onRoad: ((x: number, z: number) => boolean) | undefined;
   let onWest: LifeWays = { walkways: [] };
@@ -123,7 +123,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     // plain colour desert under the strip (a flat colour costs no picture and matches S1's mean; the grain is the shader's)
     const fx = (t.x0 + S2_WEST_EDGE) / 2 - cx;
     const fw = S2_WEST_EDGE - t.x0;
-    b.floor(fx, 0, fw, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), { kind: 'dirt' }), -0.04);
+    b.floor(fx, 0, fw, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' }), -0.04);
     yield 'ground';
 
     const generated = roadsOf(data.roads);

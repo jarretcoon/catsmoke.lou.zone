@@ -138,6 +138,17 @@ test('copies that were put somewhere else after three had looked at them are dra
   assert.ok(wheel.visible);
 });
 
+test('copies keep the room that was given them by hand', () => {
+  const cull = new PartCull();
+  const jets = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.1, 1), plain(), 1);
+  jets.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, -80));
+  jets.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 30, -80), 60);
+  district(cull, [mesh(80, 30, 1, 0, 10, -50), jets]);
+  assert.equal(jets.boundingSphere.radius, 60);
+  cull.hideCovered(ahead());
+  assert.ok(jets.visible);
+});
+
 test('room given by hand to what a shader moves about counts, and so does a shape that is changed later', () => {
   const cull = new PartCull();
   const jets = mesh(4, 0.2, 4, 0, 0.1, -80);

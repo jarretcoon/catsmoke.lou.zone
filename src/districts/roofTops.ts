@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { ROOF_DECKS } from './roofPoolsPlan.ts';
+import { keptCanvas, sharedPicture } from '../world/sharedPicture.ts';
 
 type Pt = readonly [number, number];
 interface Roof {
@@ -17,6 +18,8 @@ interface Roof {
 
 const noted = new WeakMap<DistrictBuilder, Roof[]>();
 const membranes = new WeakMap<DistrictBuilder, { map: THREE.Texture; looks: Map<string, THREE.MeshStandardMaterial> }>();
+
+let membranePainted = false;
 
 /** Metres one tile of the membrane's picture covers. */
 const TILE = 32;
@@ -169,13 +172,18 @@ function paintMembrane(cv: HTMLCanvasElement): void {
 function covered(b: DistrictBuilder, old: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
   let own = membranes.get(b);
   if (!own) {
-    const cv = b.res.canvas(512, 512);
-    const map = b.res.texture(new THREE.CanvasTexture(cv));
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.anisotropy = 8;
+    const map = sharedPicture(b.res, 'roof membrane', () => {
+      const t = new THREE.CanvasTexture(keptCanvas(512, 512));
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.anisotropy = 8;
+      return t;
+    });
+    // (by the first district that is finished: one that is given up half way leaves it to the next)
     b.paints.push(() => {
-      paintMembrane(cv);
+      if (membranePainted) return;
+      membranePainted = true;
+      paintMembrane(map.image as HTMLCanvasElement);
       map.needsUpdate = true;
     });
     membranes.set(b, (own = { map, looks: new Map() }));

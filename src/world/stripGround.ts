@@ -9,6 +9,7 @@ import { courseOf } from './golfCourses.ts';
 import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
+import { keptCanvas, sharedPicture } from './sharedPicture.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
@@ -70,16 +71,18 @@ export function* paintGroundPictures(which: readonly Picture[] = [YARD, APRON, G
 }
 
 function picture(res: ResourceScope, p: Picture): THREE.CanvasTexture {
-  const canvas = res.canvas(p.size, p.size);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(p.size, p.size);
-  img.data.set(paint(p, p.size).data);
-  g.putImageData(img, 0, 0);
-  const t = res.texture(new THREE.CanvasTexture(canvas));
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  return sharedPicture(res, p, () => {
+    const canvas = keptCanvas(p.size, p.size);
+    const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const img = g.createImageData(p.size, p.size);
+    img.data.set(paint(p, p.size).data);
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  });
 }
 
 /** The noise's corner values, by name and size: a picture asks for each thousands of times. */
@@ -449,22 +452,23 @@ const RAMP: Picture = {
   },
 };
 const RAMP_TILE_M = 30;
-export type PavingKind = 'apron' | 'walk' | 'gravel';
-/** The paved ground round an airport's terminals: the jets' concrete, the walks' slabs and the beds' stones, all under the roads. `lit` is for `b.nightGlow`. */
+export type PavingKind = 'field' | 'apron' | 'walk' | 'gravel';
+/** The ground of an airport: the open field's desert, and on it the jets' concrete, the walks' slabs and the beds' stones, all under the roads. `lit` is for `b.nightGlow`. */
 export function* airfieldPaving(res: ResourceScope, pieces: readonly { kind: PavingKind; ring: Ring }[], origin: [number, number], y: Readonly<Record<PavingKind, number>>): Generator<string, { meshes: THREE.Mesh[]; lit: THREE.MeshStandardMaterial[] }, void> {
-  const of = { apron: [RAMP, RAMP_TILE_M, 0xffffff, 'concrete'], walk: [APRON, APRON_TILE_M, 0xfff6ea, 'concrete'], gravel: [GRAVEL_STONES, GRAVEL_TILE_M, 0xa8895f, 'dirt'] } as const;
+  const of = { field: [GRAVEL_STONES, GRAVEL_TILE_M, 0xb09a78, 'dirt'], apron: [RAMP, RAMP_TILE_M, 0xffffff, 'concrete'], walk: [APRON, APRON_TILE_M, 0xfff6ea, 'concrete'], gravel: [GRAVEL_STONES, GRAVEL_TILE_M, 0xa8895f, 'dirt'] } as const;
   const meshes: THREE.Mesh[] = [];
   const lit: THREE.MeshStandardMaterial[] = [];
   const flat: Parts = new Map();
   for (const { kind, ring } of pieces) addFlat(part(flat, kind), local(ring, origin), [], y[kind], lin(of[kind][2]), () => [0, 0]);
-  for (const kind of ['apron', 'walk', 'gravel'] as const) {
+  for (const kind of ['field', 'apron', 'walk', 'gravel'] as const) {
     if (!flat.has(kind)) continue;
     const [pic, tile, , detail] = of[kind];
     yield* paintGroundPictures([pic]);
     // (below the roads, and offset so that they stay on top from far off: buildingKit's SITE_PAVING)
-    const m = addGroundDetail(Object.assign(cover(res, picture(res, pic)), { depthWrite: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 }), { kind: detail, wear: 0.7 });
-    if (kind !== 'gravel') lit.push(lampLit(m));
-    const mesh = flatMesh(flat, kind, res, m, tile, origin, 0);
+    const m = addGroundDetail(Object.assign(cover(res, picture(res, pic)), { depthWrite: true, polygonOffsetFactor: kind === 'field' ? 1.8 : 1.5, polygonOffsetUnits: kind === 'field' ? 10 : 5 }), { kind: detail, wear: 0.7 });
+    if (kind === 'apron' || kind === 'walk') lit.push(lampLit(m));
+    // (after the floors: where the near picture ends all depths are one, and the last one drawn wins)
+    const mesh = flatMesh(flat, kind, res, m, tile, origin, kind === 'field' ? 0.2 : 0.3);
     if (mesh) meshes.push(mesh);
     yield 'ground pictures';
   }

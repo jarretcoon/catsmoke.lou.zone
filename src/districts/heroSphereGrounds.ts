@@ -3,14 +3,9 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Pile, board, canvasTexture, solid, words } from './heroNynyKit.ts';
+import { SPHERE_ASPHALT } from './heroSphereLot.ts';
 
 const TAU = Math.PI * 2;
-
-/** The ground inside the ring roads and the lots, which is laid as asphalt (the map has it as bare earth). */
-const ASPHALT: ReadonlyArray<readonly [number, number]> = [
-  [880, -502], [1010, -502], [1040, -492], [1084, -534], [1106, -590], [1110, -650], [1080, -684], [1076, -722], [1094, -770], [1096, -803], [838, -804], [839, -700],
-  [852, -682], [870, -676], [880, -640],
-];
 
 /** The islands: middle, turn, half length. */
 const ISLANDS: ReadonlyArray<readonly [number, number, number, number]> = [
@@ -49,7 +44,7 @@ export function* sphereGrounds(b: DistrictBuilder, y0: number, blocked: (x: numb
   tar.repeat.set(1 / 9, 1 / 9); // the shape's uv is in metres
   tar.anisotropy = 8;
   const mat = b.res.material(new THREE.MeshStandardMaterial({ map: tar, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
-  const asphalt = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(ASPHALT.map(([x, z]) => new THREE.Vector2(x, -z)))), mat);
+  const asphalt = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(SPHERE_ASPHALT.map(([x, z]) => new THREE.Vector2(x, -z)))), mat);
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.position.y = y0 + 0.004;
   asphalt.receiveShadow = true;

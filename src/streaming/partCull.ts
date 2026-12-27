@@ -61,7 +61,7 @@ interface Loose {
  * a roulette table, made at the middle of the world and then set on its table, was not drawn from most sides. `more`: how far (m) they may go until next time.
  */
 function roundCopies(m: THREE.InstancedMesh, more = 0): number {
-  const old = m.boundingSphere;
+  const old = m.boundingSphere?.clone() ?? null; // (three writes the new one into the same sphere)
   m.computeBoundingSphere();
   const now = m.boundingSphere!;
   if (now.radius < 0) m.boundingSphere = old; // there are none yet

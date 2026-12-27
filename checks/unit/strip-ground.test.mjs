@@ -26,7 +26,7 @@ function pictures() {
   yardTexture(res);
   stripGround(new Map(), res, [], () => true, [0, 0], 0);
   deckTexture(res);
-  return res.canvases();
+  return [...res.textures()].map((t) => t.image);
 }
 
 const AS_THEY_WERE = '0cc083757f1adfca 24a2eb4fbb9c4d83 4d7b8317a104c992 cd170ab75c4996d9';
@@ -41,6 +41,20 @@ test('the ground pictures are pixel for pixel what they were, and painting them 
   assert.equal(first.map(digest).join(' '), AS_THEY_WERE);
   assert.equal(second.map(digest).join(' '), AS_THEY_WERE);
   assert.ok(again < painted / 5, `painted in ${painted.toFixed(0)} ms, again in ${again.toFixed(0)} ms`);
+});
+
+test('two districts hold one canvas between them, each with a texture of its own, and one leaving takes nothing from the other', () => {
+  const [a, b] = [createResourceScope(), createResourceScope()];
+  const [ta, tb] = [yardTexture(a), yardTexture(b)];
+  assert.notEqual(ta, tb);
+  assert.equal(ta.source, tb.source);
+  ta.repeat.set(3, 4);
+  assert.deepEqual(tb.repeat.toArray(), [1, 1]);
+  assert.equal(tb.wrapS, ta.wrapS);
+  assert.ok(tb.version > 0, 'it is sent to the graphics card');
+  a.dispose();
+  assert.equal(digest(tb.image), AS_THEY_WERE.split(' ')[0]);
+  assert.equal(b.stats().canvasMB, 0);
 });
 
 test('ringsAt answers what a walk over every outline would', () => {
@@ -73,7 +87,7 @@ test('painted a band at a time the pictures are the same, and one asked for half
   for (let i = 0; i < 5; i++) assert.equal(steps.next().done, false);
   const early = createResourceScope();
   G.yardTexture(early);
-  assert.equal(digest(early.canvases()[0]), AS_THEY_WERE.split(' ')[0], 'the yard, asked for after five bands');
+  assert.equal(digest(early.textures()[0].image), AS_THEY_WERE.split(' ')[0], 'the yard, asked for after five bands');
   let left = 0;
   while (!steps.next().done) left++;
   assert.ok(left >= 10, `${left} more steps for the other three pictures`);
@@ -81,6 +95,6 @@ test('painted a band at a time the pictures are the same, and one asked for half
   G.yardTexture(res);
   G.stripGround(new Map(), res, [], () => true, [0, 0], 0);
   G.deckTexture(res);
-  assert.equal(res.canvases().map(digest).join(' '), AS_THEY_WERE);
+  assert.equal(res.textures().map((t) => digest(t.image)).join(' '), AS_THEY_WERE);
   assert.equal(G.paintGroundPictures().next().done, true, 'nothing left to paint');
 });

@@ -218,6 +218,8 @@ export function lotCarsIn(
     const lotSeed = hashString(a.id);
     // how full this lot is: a lot of its own, between a third and nearly all of the busy fill
     const lotFill = 0.45 + 0.55 * makeRng(lotSeed)();
+    /** `tags.full`: this share of its stalls, near a building or not (where people leave their cars and fly away). */
+    const full = Number(a.tags?.full ?? 0);
     for (const p of a.polys) {
       const [fx, fz] = p.o[0];
       if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
@@ -301,10 +303,8 @@ export function lotCarsIn(
             const wx = lx + origin.x;
             const wz = lz + origin.z;
             // thickest by a shop, thinning to the far corner of the lot
-            if (draw >= FILL_NEAR * lotFill || !inside(wx, wz)) continue;
-            const d = buildingDistance(wx, wz);
-            const fill = FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - d / FILL_FAR_M));
-            if (draw >= fill) continue;
+            if (draw >= (full || FILL_NEAR * lotFill) || !inside(wx, wz)) continue;
+            if (!full && draw >= FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - buildingDistance(wx, wz) / FILL_FAR_M))) continue;
             // the nose points at the back-to-back line (pulled in nose first) or away from it (backed in)
             // (the line is at -side along the row frame's v axis, (-s, c) in x, z: its heading is atan2(x, z) = atan2(side * s, -side * c))
             const heading = Math.atan2(side * s, -side * c) + (noseIn ? 0 : Math.PI) + jitterYaw;

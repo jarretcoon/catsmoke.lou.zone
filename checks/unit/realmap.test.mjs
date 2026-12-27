@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
 import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
-import { boulevardX, spread } from '../../src/realMap/mapDrawing.ts';
+import { Squares, boulevardX, spread } from '../../src/realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
 import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
@@ -131,11 +131,12 @@ test('the doors on the map stand at insides that exist, and the place text leads
 
 test('the map drawing covers every starting place and is drawn from built ground', () => {
   const map = JSON.parse(readFileSync(new URL('../../public/realmap.json', import.meta.url), 'utf8'));
-  const [minX, minZ, maxX, maxZ] = map.box;
-  for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < (map.east ?? maxX) && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
+  const [minX, minZ, maxX, maxZ] = map.reach;
+  for (const p of REAL_PLACES) assert.ok(p.lou[0] > minX && p.lou[0] < maxX && p.lou[1] > minZ && p.lou[1] < maxZ, `${p.id} is off the map`);
+  assert.ok(map.reach[0] <= map.box[0] && map.reach[1] <= map.box[1] && map.reach[2] >= map.box[2] && map.reach[3] >= map.box[3], 'the whole-Strip view shows more than there is');
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
-  // the districts build nothing north of z -4500 or south of z 5760: nor does the map draw a building there
-  for (const ring of map.buildings) assert.ok(ring[1] > -7100 && ring[1] < 6000, `a building at z ${ring[1]}`);
+  // all over the city, not only along the Boulevard: the west side, the streets behind the Strat, the blocks east of downtown and by the airport
+  for (const [x, z] of [[-1900, -700], [985, -4400], [3600, -6300], [4300, 5200]]) assert.ok(map.buildings.some((r) => Math.hypot(r[0] - x, r[1] - z) < 450), `no building drawn near ${x},${z}`);
   for (const d of DOORS) assert.ok(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ, `${d.name} is off the map`);
 });
 
@@ -149,4 +150,22 @@ test('the names beside the Boulevard never overlap and keep their order', () => 
   assert.ok(boulevardX(-3600) > 1550 && boulevardX(-3600) < 1650, 'past the Strat');
   assert.equal(boulevardX(-9000), 2889);
   assert.equal(boulevardX(9000), 34);
+});
+
+test('a map paints the squares it sees, and every shape that reaches into them', () => {
+  globalThis.Path2D ??= class {
+    n = 0;
+    moveTo() { this.n++; }
+    lineTo() {}
+    closePath() {}
+  };
+  const s = new Squares();
+  s.add([0, 0, 100, 0], false);
+  s.add([10, 10, 2000, 10], false); // its middle is two squares away
+  s.add([5000, 5000, 5010, 5000, 5010, 5010], true);
+  const n = (view, past) => [...s.seen(view, past)].length;
+  assert.equal(n(undefined), 3);
+  assert.equal(n({ minX: 40, maxX: 60, minZ: -5, maxZ: 20 }), 2, 'the long one passes through');
+  assert.equal(n({ minX: 4990, maxX: 4995, minZ: 4990, maxZ: 5020 }), 0);
+  assert.equal(n({ minX: 4990, maxX: 4995, minZ: 4990, maxZ: 5020 }, 6), 1, 'a line is as wide as its road');
 });

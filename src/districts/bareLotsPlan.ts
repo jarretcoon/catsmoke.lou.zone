@@ -12,6 +12,10 @@ export interface Lot {
   kind: string;
   acres: number;
   name: string;
+  /** Not on the Boulevard. */
+  off?: 1;
+  /** No other district lays its ground. */
+  lay?: 1;
   out: Pt[];
   /** What the map has on it or against it. */
   no: Pt[][];

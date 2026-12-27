@@ -10,16 +10,19 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
-import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { TALL_M, addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { desertLeaves } from './desertLeaves.ts';
+import FORECOURTS from '../../data/street/forecourts-downtown.json';
 import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
+import { forecourtArea } from './forecourts.ts';
+import type { Forecourt } from './forecourts.ts';
 import { garageTops } from './garageTops.ts';
 import { layCourts } from './courts.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -66,7 +69,8 @@ function data(): Promise<Data> {
     const theirTrees = new Set(strat.flatMap((c) => (c.trees ?? []).map(([x, z]) => `${x},${z}`)));
     const byId = new Map<string, Area>();
     const planted = new Set<string>();
-    const areas = chunks.map((c) => ({
+    // (with the car parks the map leaves blank: scripts/forecourts.mjs)
+    const areas = [...chunks, { areas: (FORECOURTS as unknown as Forecourt[]).map(forecourtArea), trees: [] }].map((c) => ({
       ...c,
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => {
@@ -124,7 +128,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const dz = box.z1 - box.z0;
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(box.x0 / YARD_TILE_M, -box.z1 / YARD_TILE_M);
-  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }))), 0, GROUND_NIGHT), -0.035);
+  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_UNITS - 5 }))), 0, GROUND_NIGHT), -0.035);
   b.zone('Downtown Las Vegas', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 

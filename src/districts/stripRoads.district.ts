@@ -14,7 +14,7 @@ import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
 import { CURB_H } from '../world/roadgen/consts.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
-import { GROUND_FLOOR_OFFSET, signMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, signMeshes } from '../world/buildingKit.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
@@ -55,6 +55,7 @@ import { underRail } from '../realMap/railLines.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
+import { onOwnGround } from './ownGround.ts';
 import { streetLines } from '../world/roadgen/build.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 import { netOf } from '../world/roadgen/build.ts';
@@ -173,7 +174,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
   const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
-  const sand = addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), { kind: 'dirt' });
+  const sand = addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' });
   const bed = b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, past ? addValley(sand) : sand, -0.08); // (past the edge the valley's painted city goes on over it, but for the ground under our own houses)
   openFloor(bed.geometry as THREE.PlaneGeometry, cx, cz); // (nothing but over the airport tunnel's ramps)
   yield 'roads';
@@ -221,7 +222,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   }
 
   // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM));
+  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz));
   if (palms.length) {
     const mg = new Merger();
     const fans = fanPalmMats(b);
@@ -236,7 +237,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'palms';
 
   const signs = blades(roads, near, cx, cz);
-  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H));
+  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
   const posted = lamps(roads, cx, cz);
   yield 'street plan';
   yield* plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);

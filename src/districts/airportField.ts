@@ -98,7 +98,7 @@ function numberPlate(b: DistrictBuilder, text: string, x: number, z: number, dx:
   b.add(mesh);
 }
 
-const PAVED_Y = { apron: -0.028, walk: -0.026, gravel: -0.023 } as const;
+const PAVED_Y = { field: -0.034, apron: -0.028, walk: -0.026, gravel: -0.023 } as const;
 
 /** One tile of the airfield: aprons, taxiways, runways, their paint, helipads and lamps. */
 export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, origin: Pt): Generator<string, void, void> {
@@ -112,7 +112,7 @@ export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, o
   };
 
   // concrete and gravel up to the walls, under the airfield's own surfaces and under every road
-  const laid = [...data.aprons.map((ring) => ({ kind: 'apron' as const, ring })), ...PAVED].map(({ kind, ring }) => ({ kind, ring: clipRing(ring, tile) })).filter((q) => q.ring.length >= 3);
+  const laid = [{ kind: 'field' as const, ring: data.boundary }, ...data.aprons.map((ring) => ({ kind: 'apron' as const, ring })), ...PAVED].map(({ kind, ring }) => ({ kind, ring: clipRing(ring, tile) })).filter((q) => q.ring.length >= 3);
   const paving = yield* airfieldPaving(b.res, laid, origin, PAVED_Y);
   for (const m of paving.meshes) {
     m.name = 'airport/paving';

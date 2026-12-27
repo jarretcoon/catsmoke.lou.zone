@@ -62,6 +62,7 @@ import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
+import { closePeople } from './world/closePeople';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { trafficCalls } from './world/trafficCalls';
@@ -218,6 +219,7 @@ envLighting.update(world.atmosphere);
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
 // `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
 const onRealMap = isRealMap(location.search);
+if (onRealMap) closePeople.start(scene); // before anybody is built
 const farRing = onRealMap
   ? new (await import('./realMap/farView')).FarView(scene, camera)
   : parseFarRingFlag(location.search)
@@ -693,6 +695,12 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
       addCash: (n) => {
         S.cash += n;
       },
+      // (the photo of the welcome sign was free, and he may have only one)
+      pawn: () => {
+        const i = S.collectibles.map((c) => c !== 'welcome-photo').lastIndexOf(true);
+        if (i >= 0) S.collectibles.splice(i, 1);
+        return i >= 0;
+      },
     });
   const id = item.id;
   if (id === 'pack' || id === 'carton' || id === 'cigarillo') {
@@ -767,6 +775,7 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
     return { ok: true, msg: equipped.includes(cid) ? `Wearing the ${def.name}. Swag ${swag()}.` : `Took off the ${def.name}.` };
   }
   if (COLLECTIBLES.has(id)) {
+    if (item.price === 0 && S.collectibles.includes(id)) return { ok: false, msg: 'Free, but one each. He already has his.' };
     S.collectibles.push(id);
     degen.add(10, 'Souvenir Hoarder');
     return { ok: true, msg: `${item.name} added to the collection (${S.collectibles.length} souvenirs).` };
@@ -3479,10 +3488,12 @@ function step(now: number, render = true): void {
       anisotropy.tick(dt);
       farRing?.update(world.atmosphere, scene.fog);
       nearCars.update(camera.position, farCars);
+      closePeople.update(camera);
       composer.render(dt);
     } else {
       farRing?.update(world.atmosphere, scene.fog);
       nearCars.update(camera.position, farCars);
+      closePeople.update(camera);
       drawScene();
     }
   }
@@ -3635,6 +3646,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check and dev builds: what drawing the pictures again cost (by where they were opted in), and a way to start counting from now. */
     keepRevives: reviveReport,
     keepResetStats: resetReviveStats,
+    /** Check and dev builds: the people drawn in full beside the camera (closePeople.ts). */
+    closePeople,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**

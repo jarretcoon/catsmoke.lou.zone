@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { soft } from './leafBlob.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { keptCanvas, sharedPicture } from '../world/sharedPicture.ts';
 
 const W = 512;
 const H = 256;
@@ -22,8 +23,8 @@ function run(seed: number): () => number {
   };
 }
 
-function paint(b: DistrictBuilder): THREE.Texture {
-  const canvas = b.res.canvas(W, H);
+function paint(): THREE.CanvasTexture {
+  const canvas = keptCanvas(W, H);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
   g.clearRect(0, 0, W, H);
   // a breath of green everywhere, so the cut edges do not go black when the picture is shrunk
@@ -74,7 +75,7 @@ function paint(b: DistrictBuilder): THREE.Texture {
   g.beginPath();
   g.ellipse(DOT[0] * W, DOT[1] * H, 9.5, 5, 0.6, 0, Math.PI * 2);
   g.fill();
-  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
@@ -250,7 +251,7 @@ const made = new WeakMap<object, THREE.Material>();
 export function foliageMaterial(b: DistrictBuilder): THREE.Material {
   let m = made.get(b);
   if (!m) {
-    m = b.res.material(soft(new THREE.MeshStandardMaterial({ map: paint(b), vertexColors: true, alphaTest: 0.38, roughness: 1 })));
+    m = b.res.material(soft(new THREE.MeshStandardMaterial({ map: sharedPicture(b.res, 'leaves', paint), vertexColors: true, alphaTest: 0.38, roughness: 1 })));
     made.set(b, m);
   }
   return m;

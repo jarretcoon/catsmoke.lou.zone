@@ -1,6 +1,23 @@
 {
   "note": "What the true-size map has so far, per place (src/gameplay/parity.ts). The check fails when the whole map has less of anything Lou can use, or more that looks usable and is not. Written by node scripts/real-map-counts.mjs --write.",
   "places": {
+    "hero-allure": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-arena": {
       "shops": 1,
       "games": 0,
@@ -33,7 +50,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 155653
+      "vertices": 163435
     },
     "hero-bliss": {
       "shops": 1,
@@ -50,7 +67,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 17784
+      "vertices": 29978
     },
     "hero-blvd": {
       "shops": 1,
@@ -67,7 +84,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 87707
+      "vertices": 88897
     },
     "hero-cathedral": {
       "shops": 1,
@@ -86,6 +103,23 @@
       "dead": 0,
       "vertices": 11309
     },
+    "hero-city-hall": {
+      "shops": 2,
+      "games": 0,
+      "seats": 10,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-container-park": {
       "shops": 19,
       "games": 0,
@@ -101,12 +135,63 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 193396
+      "vertices": 202368
+    },
+    "hero-convention": {
+      "shops": 0,
+      "games": 0,
+      "seats": 8,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-convention-south": {
+      "shops": 0,
+      "games": 0,
+      "seats": 6,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-cosmo": {
       "shops": 2,
       "games": 0,
       "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-county": {
+      "shops": 2,
+      "games": 0,
+      "seats": 14,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
@@ -169,7 +254,24 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 85178
+      "vertices": 101932
+    },
+    "hero-federal-courthouse": {
+      "shops": 4,
+      "games": 0,
+      "seats": 3,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 52956
     },
     "hero-festival": {
       "shops": 5,
@@ -186,7 +288,24 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 78690
+      "vertices": 78875
+    },
+    "hero-fifth-street-school": {
+      "shops": 4,
+      "games": 0,
+      "seats": 3,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 42700
     },
     "hero-flamingo": {
       "shops": 1,
@@ -220,7 +339,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 29702
+      "vertices": 81204
     },
     "hero-graceland": {
       "shops": 1,
@@ -237,7 +356,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 30368
+      "vertices": 43758
     },
     "hero-hilton": {
       "shops": 1,
@@ -305,7 +424,24 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 57635
+      "vertices": 116329
+    },
+    "hero-market": {
+      "shops": 2,
+      "games": 0,
+      "seats": 6,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-mgm": {
       "shops": 1,
@@ -323,6 +459,40 @@
       "usable": 0,
       "dead": 0,
       "vertices": 0
+    },
+    "hero-mob-museum": {
+      "shops": 6,
+      "games": 0,
+      "seats": 2,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 44118
+    },
+    "hero-neon-museum": {
+      "shops": 14,
+      "games": 0,
+      "seats": 3,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 124457
     },
     "hero-nyny": {
       "shops": 0,
@@ -375,6 +545,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-pawn-shop": {
+      "shops": 8,
+      "games": 0,
+      "seats": 7,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 34262
+    },
     "hero-peppermill": {
       "shops": 1,
       "games": 0,
@@ -409,6 +596,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-rio": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-royale": {
       "shops": 8,
       "games": 0,
@@ -425,6 +629,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 29636
+    },
+    "hero-ruvo": {
+      "shops": 2,
+      "games": 0,
+      "seats": 21,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-shopfronts-bellagio": {
       "shops": 1,
@@ -919,6 +1140,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-smith": {
+      "shops": 4,
+      "games": 0,
+      "seats": 12,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-stand-arena-box": {
       "shops": 1,
       "games": 0,
@@ -1223,13 +1461,30 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 129203
+      "vertices": 127984
     },
     "hero-topgolf": {
       "shops": 12,
       "games": 0,
       "seats": 40,
       "stools": 9,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-trump": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
       "rides": 0,
       "restaurants": 0,
       "cigarettes": 0,
@@ -1261,6 +1516,40 @@
     },
     "hero-waldorf": {
       "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-west-hall": {
+      "shops": 1,
+      "games": 0,
+      "seats": 18,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-westgate": {
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -1393,7 +1682,7 @@
       "props": 0,
       "usable": 3,
       "dead": 0,
-      "vertices": 96170
+      "vertices": 96172
     },
     "inside-aria": {
       "shops": 11,
@@ -1410,7 +1699,7 @@
       "props": 0,
       "usable": 112,
       "dead": 0,
-      "vertices": 100786
+      "vertices": 103416
     },
     "inside-bellagio": {
       "shops": 5,
@@ -1427,7 +1716,7 @@
       "props": 0,
       "usable": 243,
       "dead": 0,
-      "vertices": 224475
+      "vertices": 226745
     },
     "inside-binions": {
       "shops": 0,
@@ -1444,7 +1733,7 @@
       "props": 0,
       "usable": 103,
       "dead": 0,
-      "vertices": 36997
+      "vertices": 39263
     },
     "inside-brooklyn-bowl": {
       "shops": 2,
@@ -1461,7 +1750,7 @@
       "props": 0,
       "usable": 4,
       "dead": 0,
-      "vertices": 70684
+      "vertices": 70686
     },
     "inside-caesars": {
       "shops": 4,
@@ -1478,7 +1767,7 @@
       "props": 0,
       "usable": 368,
       "dead": 0,
-      "vertices": 114902
+      "vertices": 117168
     },
     "inside-california": {
       "shops": 2,
@@ -1495,7 +1784,7 @@
       "props": 0,
       "usable": 79,
       "dead": 0,
-      "vertices": 47202
+      "vertices": 49468
     },
     "inside-casino-royale": {
       "shops": 6,
@@ -1512,7 +1801,7 @@
       "props": 0,
       "usable": 100,
       "dead": 0,
-      "vertices": 86423
+      "vertices": 88693
     },
     "inside-category10": {
       "shops": 2,
@@ -1529,7 +1818,7 @@
       "props": 0,
       "usable": 16,
       "dead": 0,
-      "vertices": 70846
+      "vertices": 70850
     },
     "inside-circa": {
       "shops": 2,
@@ -1546,7 +1835,7 @@
       "props": 0,
       "usable": 74,
       "dead": 0,
-      "vertices": 58448
+      "vertices": 60714
     },
     "inside-circus": {
       "shops": 17,
@@ -1563,7 +1852,7 @@
       "props": 0,
       "usable": 216,
       "dead": 0,
-      "vertices": 188798
+      "vertices": 191102
     },
     "inside-cosmo": {
       "shops": 7,
@@ -1580,7 +1869,7 @@
       "props": 0,
       "usable": 78,
       "dead": 0,
-      "vertices": 112718
+      "vertices": 114990
     },
     "inside-crystals": {
       "shops": 25,
@@ -1597,7 +1886,7 @@
       "props": 0,
       "usable": 20,
       "dead": 0,
-      "vertices": 203632
+      "vertices": 203420
     },
     "inside-downtown-grand": {
       "shops": 1,
@@ -1614,7 +1903,7 @@
       "props": 0,
       "usable": 85,
       "dead": 0,
-      "vertices": 65768
+      "vertices": 68034
     },
     "inside-el-cortez": {
       "shops": 1,
@@ -1631,7 +1920,7 @@
       "props": 0,
       "usable": 79,
       "dead": 0,
-      "vertices": 45867
+      "vertices": 48133
     },
     "inside-encore": {
       "shops": 7,
@@ -1648,7 +1937,7 @@
       "props": 0,
       "usable": 221,
       "dead": 0,
-      "vertices": 102314
+      "vertices": 104584
     },
     "inside-excalibur": {
       "shops": 4,
@@ -1665,7 +1954,7 @@
       "props": 0,
       "usable": 176,
       "dead": 0,
-      "vertices": 64567
+      "vertices": 66833
     },
     "inside-fashion": {
       "shops": 63,
@@ -1682,7 +1971,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 90618
+      "vertices": 90622
     },
     "inside-flamingo": {
       "shops": 6,
@@ -1699,7 +1988,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 97500
+      "vertices": 99768
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -1716,7 +2005,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 376161
+      "vertices": 376163
     },
     "inside-fontainebleau": {
       "shops": 6,
@@ -1733,7 +2022,7 @@
       "props": 0,
       "usable": 91,
       "dead": 0,
-      "vertices": 151270
+      "vertices": 153544
     },
     "inside-forum-shops": {
       "shops": 28,
@@ -1750,7 +2039,7 @@
       "props": 0,
       "usable": 29,
       "dead": 0,
-      "vertices": 284541
+      "vertices": 284415
     },
     "inside-four-queens": {
       "shops": 1,
@@ -1767,7 +2056,7 @@
       "props": 0,
       "usable": 55,
       "dead": 0,
-      "vertices": 60800
+      "vertices": 63066
     },
     "inside-fremont-casino": {
       "shops": 3,
@@ -1784,7 +2073,7 @@
       "props": 0,
       "usable": 85,
       "dead": 0,
-      "vertices": 46644
+      "vertices": 48910
     },
     "inside-golden-gate": {
       "shops": 2,
@@ -1801,7 +2090,7 @@
       "props": 0,
       "usable": 19,
       "dead": 0,
-      "vertices": 40246
+      "vertices": 40254
     },
     "inside-golden-nugget": {
       "shops": 2,
@@ -1818,7 +2107,7 @@
       "props": 0,
       "usable": 100,
       "dead": 0,
-      "vertices": 45874
+      "vertices": 48140
     },
     "inside-grand-bazaar": {
       "shops": 18,
@@ -1852,7 +2141,7 @@
       "props": 0,
       "usable": 34,
       "dead": 0,
-      "vertices": 56218
+      "vertices": 58488
     },
     "inside-hm-blvd": {
       "shops": 1,
@@ -1886,7 +2175,7 @@
       "props": 0,
       "usable": 261,
       "dead": 0,
-      "vertices": 65859
+      "vertices": 65867
     },
     "inside-howya-blvd": {
       "shops": 1,
@@ -2005,7 +2294,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 52038
+      "vertices": 54308
     },
     "inside-lululemon-blvd": {
       "shops": 1,
@@ -2039,7 +2328,7 @@
       "props": 0,
       "usable": 1069,
       "dead": 0,
-      "vertices": 623571
+      "vertices": 624663
     },
     "inside-main-street": {
       "shops": 1,
@@ -2056,7 +2345,7 @@
       "props": 0,
       "usable": 77,
       "dead": 0,
-      "vertices": 69143
+      "vertices": 71409
     },
     "inside-mandalay": {
       "shops": 16,
@@ -2073,7 +2362,7 @@
       "props": 0,
       "usable": 214,
       "dead": 0,
-      "vertices": 228564
+      "vertices": 230838
     },
     "inside-mgm": {
       "shops": 8,
@@ -2090,7 +2379,7 @@
       "props": 0,
       "usable": 178,
       "dead": 0,
-      "vertices": 143296
+      "vertices": 145568
     },
     "inside-miracle-mile-shops": {
       "shops": 15,
@@ -2107,7 +2396,7 @@
       "props": 0,
       "usable": 16,
       "dead": 0,
-      "vertices": 236692
+      "vertices": 236512
     },
     "inside-mms-world": {
       "shops": 1,
@@ -2124,7 +2413,7 @@
       "props": 0,
       "usable": 4,
       "dead": 0,
-      "vertices": 69408
+      "vertices": 69410
     },
     "inside-nyny": {
       "shops": 13,
@@ -2141,7 +2430,7 @@
       "props": 0,
       "usable": 60,
       "dead": 0,
-      "vertices": 95334
+      "vertices": 97604
     },
     "inside-palazzo": {
       "shops": 7,
@@ -2158,7 +2447,7 @@
       "props": 0,
       "usable": 145,
       "dead": 0,
-      "vertices": 113162
+      "vertices": 115434
     },
     "inside-pandora-blvd": {
       "shops": 1,
@@ -2192,7 +2481,7 @@
       "props": 0,
       "usable": 336,
       "dead": 0,
-      "vertices": 246232
+      "vertices": 248260
     },
     "inside-park-mgm": {
       "shops": 11,
@@ -2209,7 +2498,7 @@
       "props": 0,
       "usable": 40,
       "dead": 0,
-      "vertices": 53739
+      "vertices": 56009
     },
     "inside-peppermill": {
       "shops": 2,
@@ -2226,7 +2515,7 @@
       "props": 0,
       "usable": 15,
       "dead": 0,
-      "vertices": 143630
+      "vertices": 143360
     },
     "inside-planet-hollywood": {
       "shops": 8,
@@ -2243,7 +2532,7 @@
       "props": 0,
       "usable": 75,
       "dead": 0,
-      "vertices": 72264
+      "vertices": 74534
     },
     "inside-plaza": {
       "shops": 2,
@@ -2260,7 +2549,7 @@
       "props": 0,
       "usable": 85,
       "dead": 0,
-      "vertices": 43693
+      "vertices": 45959
     },
     "inside-puma-blvd": {
       "shops": 1,
@@ -2294,7 +2583,7 @@
       "props": 0,
       "usable": 150,
       "dead": 0,
-      "vertices": 117109
+      "vertices": 119379
     },
     "inside-sahara": {
       "shops": 7,
@@ -2311,7 +2600,7 @@
       "props": 0,
       "usable": 177,
       "dead": 0,
-      "vertices": 124360
+      "vertices": 126634
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -2328,7 +2617,7 @@
       "props": 0,
       "usable": 3,
       "dead": 0,
-      "vertices": 39343
+      "vertices": 39345
     },
     "inside-slots": {
       "shops": 1,
@@ -2345,7 +2634,7 @@
       "props": 0,
       "usable": 62,
       "dead": 0,
-      "vertices": 21476
+      "vertices": 21482
     },
     "inside-sphere": {
       "shops": 16,
@@ -2362,7 +2651,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 252092
+      "vertices": 252277
     },
     "inside-strat": {
       "shops": 10,
@@ -2379,7 +2668,7 @@
       "props": 0,
       "usable": 147,
       "dead": 0,
-      "vertices": 139278
+      "vertices": 141552
     },
     "inside-t1-baggage": {
       "shops": 9,
@@ -2396,7 +2685,7 @@
       "props": 0,
       "usable": 136,
       "dead": 0,
-      "vertices": 296618
+      "vertices": 296024
     },
     "inside-t3": {
       "shops": 28,
@@ -2413,7 +2702,7 @@
       "props": 0,
       "usable": 115,
       "dead": 0,
-      "vertices": 258310
+      "vertices": 258096
     },
     "inside-the-d": {
       "shops": 1,
@@ -2430,7 +2719,7 @@
       "props": 0,
       "usable": 77,
       "dead": 0,
-      "vertices": 59156
+      "vertices": 61422
     },
     "inside-ti": {
       "shops": 5,
@@ -2447,7 +2736,7 @@
       "props": 0,
       "usable": 47,
       "dead": 0,
-      "vertices": 109858
+      "vertices": 112132
     },
     "inside-vanderpump": {
       "shops": 6,
@@ -2464,7 +2753,7 @@
       "props": 0,
       "usable": 107,
       "dead": 0,
-      "vertices": 107743
+      "vertices": 110013
     },
     "inside-venetian": {
       "shops": 33,
@@ -2481,7 +2770,7 @@
       "props": 0,
       "usable": 90,
       "dead": 0,
-      "vertices": 150014
+      "vertices": 152284
     },
     "inside-via-bellagio": {
       "shops": 22,
@@ -2498,7 +2787,7 @@
       "props": 0,
       "usable": 23,
       "dead": 0,
-      "vertices": 147733
+      "vertices": 147739
     },
     "inside-whataburger": {
       "shops": 1,
@@ -2532,7 +2821,7 @@
       "props": 0,
       "usable": 240,
       "dead": 0,
-      "vertices": 172816
+      "vertices": 175268
     },
     "inside-wynn-lake": {
       "shops": 2,
@@ -2549,7 +2838,7 @@
       "props": 0,
       "usable": 13,
       "dead": 0,
-      "vertices": 102648
+      "vertices": 102652
     },
     "mandalay-tram-express-excalibur-north": {
       "shops": 0,
@@ -3467,7 +3756,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13128
+      "vertices": 15722
     },
     "store-innout-deanmartin": {
       "shops": 0,
@@ -4470,7 +4759,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-1": {
       "shops": 0,
@@ -4487,7 +4776,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-10": {
       "shops": 1,
@@ -4504,7 +4793,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-100": {
       "shops": 1,
@@ -4521,7 +4810,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-101": {
       "shops": 0,
@@ -4538,7 +4827,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-102": {
       "shops": 0,
@@ -4555,7 +4844,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-103": {
       "shops": 0,
@@ -4572,7 +4861,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-104": {
       "shops": 0,
@@ -4589,7 +4878,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6181
+      "vertices": 4777
     },
     "street-pool-105": {
       "shops": 0,
@@ -4606,7 +4895,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-106": {
       "shops": 0,
@@ -4623,7 +4912,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-107": {
       "shops": 0,
@@ -4640,7 +4929,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-108": {
       "shops": 0,
@@ -4657,7 +4946,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-112": {
       "shops": 0,
@@ -4674,7 +4963,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-117": {
       "shops": 0,
@@ -4691,7 +4980,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-119": {
       "shops": 0,
@@ -4708,7 +4997,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-121": {
       "shops": 0,
@@ -4725,7 +5014,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-127": {
       "shops": 0,
@@ -4742,7 +5031,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-130": {
       "shops": 0,
@@ -4759,7 +5048,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-131": {
       "shops": 0,
@@ -4776,7 +5065,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-139": {
       "shops": 0,
@@ -4793,7 +5082,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6794
+      "vertices": 5390
     },
     "street-pool-14": {
       "shops": 0,
@@ -4810,7 +5099,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-140": {
       "shops": 0,
@@ -4827,7 +5116,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-142": {
       "shops": 0,
@@ -4844,7 +5133,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-143": {
       "shops": 0,
@@ -4861,7 +5150,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-144": {
       "shops": 0,
@@ -4878,7 +5167,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-145": {
       "shops": 0,
@@ -4895,7 +5184,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-146": {
       "shops": 0,
@@ -4912,7 +5201,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-147": {
       "shops": 0,
@@ -4929,7 +5218,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-148": {
       "shops": 0,
@@ -4946,7 +5235,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-15": {
       "shops": 0,
@@ -4963,7 +5252,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-152": {
       "shops": 1,
@@ -4980,7 +5269,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-153": {
       "shops": 1,
@@ -4997,7 +5286,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-154": {
       "shops": 0,
@@ -5014,7 +5303,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-155": {
       "shops": 0,
@@ -5031,7 +5320,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-16": {
       "shops": 0,
@@ -5048,7 +5337,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-162": {
       "shops": 0,
@@ -5065,7 +5354,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-163": {
       "shops": 0,
@@ -5082,7 +5371,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-164": {
       "shops": 0,
@@ -5099,7 +5388,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-167": {
       "shops": 0,
@@ -5116,7 +5405,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-168": {
       "shops": 0,
@@ -5133,7 +5422,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-17": {
       "shops": 0,
@@ -5150,7 +5439,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-170": {
       "shops": 0,
@@ -5167,7 +5456,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-171": {
       "shops": 0,
@@ -5184,7 +5473,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-173": {
       "shops": 0,
@@ -5201,7 +5490,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-177": {
       "shops": 0,
@@ -5218,7 +5507,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-178": {
       "shops": 0,
@@ -5235,7 +5524,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-185": {
       "shops": 0,
@@ -5252,7 +5541,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-190": {
       "shops": 0,
@@ -5269,7 +5558,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-192": {
       "shops": 0,
@@ -5286,7 +5575,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-2": {
       "shops": 0,
@@ -5303,7 +5592,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-20": {
       "shops": 0,
@@ -5320,7 +5609,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-206": {
       "shops": 0,
@@ -5337,7 +5626,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-207": {
       "shops": 0,
@@ -5354,7 +5643,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-21": {
       "shops": 0,
@@ -5371,7 +5660,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-211": {
       "shops": 0,
@@ -5388,7 +5677,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-212": {
       "shops": 0,
@@ -5405,7 +5694,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-214": {
       "shops": 0,
@@ -5422,7 +5711,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-217": {
       "shops": 0,
@@ -5439,7 +5728,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-219": {
       "shops": 0,
@@ -5456,7 +5745,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-22": {
       "shops": 1,
@@ -5473,7 +5762,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-220": {
       "shops": 0,
@@ -5490,7 +5779,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-221": {
       "shops": 0,
@@ -5507,7 +5796,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-222": {
       "shops": 0,
@@ -5524,7 +5813,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-227": {
       "shops": 0,
@@ -5541,7 +5830,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-228": {
       "shops": 0,
@@ -5558,7 +5847,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-23": {
       "shops": 0,
@@ -5575,7 +5864,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-231": {
       "shops": 0,
@@ -5592,7 +5881,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-232": {
       "shops": 0,
@@ -5609,7 +5898,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-233": {
       "shops": 0,
@@ -5626,7 +5915,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-234": {
       "shops": 0,
@@ -5643,7 +5932,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-235": {
       "shops": 0,
@@ -5660,7 +5949,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-236": {
       "shops": 0,
@@ -5677,7 +5966,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-238": {
       "shops": 0,
@@ -5694,7 +5983,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-239": {
       "shops": 0,
@@ -5711,7 +6000,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-24": {
       "shops": 0,
@@ -5728,7 +6017,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-240": {
       "shops": 0,
@@ -5745,7 +6034,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-243": {
       "shops": 0,
@@ -5762,7 +6051,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-244": {
       "shops": 1,
@@ -5779,7 +6068,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-246": {
       "shops": 0,
@@ -5796,7 +6085,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-247": {
       "shops": 0,
@@ -5813,7 +6102,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-248": {
       "shops": 0,
@@ -5830,7 +6119,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6574
+      "vertices": 5170
     },
     "street-pool-25": {
       "shops": 0,
@@ -5847,7 +6136,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-250": {
       "shops": 0,
@@ -5864,7 +6153,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-252": {
       "shops": 0,
@@ -5881,7 +6170,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-253": {
       "shops": 0,
@@ -5898,7 +6187,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-255": {
       "shops": 0,
@@ -5915,7 +6204,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-256": {
       "shops": 0,
@@ -5932,7 +6221,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-257": {
       "shops": 0,
@@ -5949,7 +6238,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-258": {
       "shops": 0,
@@ -5966,7 +6255,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-259": {
       "shops": 0,
@@ -5983,7 +6272,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-26": {
       "shops": 1,
@@ -6000,7 +6289,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-260": {
       "shops": 0,
@@ -6017,7 +6306,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-261": {
       "shops": 0,
@@ -6034,7 +6323,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-262": {
       "shops": 0,
@@ -6051,7 +6340,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-263": {
       "shops": 0,
@@ -6068,7 +6357,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-264": {
       "shops": 0,
@@ -6085,7 +6374,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-268": {
       "shops": 0,
@@ -6102,7 +6391,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-269": {
       "shops": 0,
@@ -6119,7 +6408,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-27": {
       "shops": 0,
@@ -6136,7 +6425,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-273": {
       "shops": 0,
@@ -6153,7 +6442,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-274": {
       "shops": 1,
@@ -6170,7 +6459,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-275": {
       "shops": 1,
@@ -6187,7 +6476,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-276": {
       "shops": 0,
@@ -6204,7 +6493,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-277": {
       "shops": 1,
@@ -6221,7 +6510,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-278": {
       "shops": 0,
@@ -6238,7 +6527,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-279": {
       "shops": 0,
@@ -6255,7 +6544,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-28": {
       "shops": 0,
@@ -6272,7 +6561,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-280": {
       "shops": 0,
@@ -6289,7 +6578,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-282": {
       "shops": 1,
@@ -6306,7 +6595,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-283": {
       "shops": 1,
@@ -6323,7 +6612,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-284": {
       "shops": 1,
@@ -6340,7 +6629,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-285": {
       "shops": 0,
@@ -6357,7 +6646,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-286": {
       "shops": 0,
@@ -6374,7 +6663,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-288": {
       "shops": 0,
@@ -6391,7 +6680,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-29": {
       "shops": 0,
@@ -6408,7 +6697,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-292": {
       "shops": 0,
@@ -6425,7 +6714,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-294": {
       "shops": 0,
@@ -6442,7 +6731,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-296": {
       "shops": 0,
@@ -6459,7 +6748,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-297": {
       "shops": 0,
@@ -6476,7 +6765,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-298": {
       "shops": 0,
@@ -6493,7 +6782,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-299": {
       "shops": 0,
@@ -6510,7 +6799,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-3": {
       "shops": 0,
@@ -6527,7 +6816,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-30": {
       "shops": 0,
@@ -6544,7 +6833,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-300": {
       "shops": 0,
@@ -6561,7 +6850,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-301": {
       "shops": 0,
@@ -6578,7 +6867,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-302": {
       "shops": 0,
@@ -6595,7 +6884,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-303": {
       "shops": 0,
@@ -6612,7 +6901,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-306": {
       "shops": 0,
@@ -6629,7 +6918,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-307": {
       "shops": 0,
@@ -6646,7 +6935,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-308": {
       "shops": 0,
@@ -6663,7 +6952,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-309": {
       "shops": 0,
@@ -6680,7 +6969,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-31": {
       "shops": 0,
@@ -6697,7 +6986,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-310": {
       "shops": 0,
@@ -6714,7 +7003,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-311": {
       "shops": 0,
@@ -6731,7 +7020,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-312": {
       "shops": 0,
@@ -6748,7 +7037,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-313": {
       "shops": 0,
@@ -6765,7 +7054,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-314": {
       "shops": 0,
@@ -6782,7 +7071,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-315": {
       "shops": 0,
@@ -6799,7 +7088,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-316": {
       "shops": 0,
@@ -6816,7 +7105,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-317": {
       "shops": 0,
@@ -6833,7 +7122,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-318": {
       "shops": 0,
@@ -6850,7 +7139,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-319": {
       "shops": 0,
@@ -6867,7 +7156,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-32": {
       "shops": 0,
@@ -6884,7 +7173,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-320": {
       "shops": 0,
@@ -6901,7 +7190,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-321": {
       "shops": 0,
@@ -6918,7 +7207,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-322": {
       "shops": 0,
@@ -6935,7 +7224,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-323": {
       "shops": 0,
@@ -6952,7 +7241,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-324": {
       "shops": 0,
@@ -6969,7 +7258,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-325": {
       "shops": 0,
@@ -6986,7 +7275,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-326": {
       "shops": 0,
@@ -7003,7 +7292,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-328": {
       "shops": 0,
@@ -7020,7 +7309,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-329": {
       "shops": 0,
@@ -7037,7 +7326,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-33": {
       "shops": 0,
@@ -7054,7 +7343,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-330": {
       "shops": 0,
@@ -7071,7 +7360,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-331": {
       "shops": 0,
@@ -7088,7 +7377,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-332": {
       "shops": 0,
@@ -7105,7 +7394,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-333": {
       "shops": 0,
@@ -7122,7 +7411,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-334": {
       "shops": 0,
@@ -7139,7 +7428,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-335": {
       "shops": 0,
@@ -7156,7 +7445,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-336": {
       "shops": 1,
@@ -7173,7 +7462,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-338": {
       "shops": 0,
@@ -7190,7 +7479,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-339": {
       "shops": 0,
@@ -7207,7 +7496,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-340": {
       "shops": 0,
@@ -7224,7 +7513,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-341": {
       "shops": 0,
@@ -7241,7 +7530,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-343": {
       "shops": 0,
@@ -7258,7 +7547,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-346": {
       "shops": 0,
@@ -7275,7 +7564,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-347": {
       "shops": 0,
@@ -7292,7 +7581,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-348": {
       "shops": 0,
@@ -7309,7 +7598,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-38": {
       "shops": 1,
@@ -7326,7 +7615,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-4": {
       "shops": 1,
@@ -7343,7 +7632,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-42": {
       "shops": 0,
@@ -7360,7 +7649,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-43": {
       "shops": 0,
@@ -7377,7 +7666,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-45": {
       "shops": 0,
@@ -7394,7 +7683,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-46": {
       "shops": 0,
@@ -7411,7 +7700,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-47": {
       "shops": 0,
@@ -7428,7 +7717,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-49": {
       "shops": 0,
@@ -7445,7 +7734,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-50": {
       "shops": 0,
@@ -7462,7 +7751,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-51": {
       "shops": 0,
@@ -7479,7 +7768,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-52": {
       "shops": 1,
@@ -7496,7 +7785,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-54": {
       "shops": 0,
@@ -7513,7 +7802,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-55": {
       "shops": 0,
@@ -7530,7 +7819,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-56": {
       "shops": 0,
@@ -7547,7 +7836,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-58": {
       "shops": 1,
@@ -7564,7 +7853,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-6": {
       "shops": 0,
@@ -7581,7 +7870,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-60": {
       "shops": 0,
@@ -7598,7 +7887,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-61": {
       "shops": 0,
@@ -7615,7 +7904,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-64": {
       "shops": 0,
@@ -7632,7 +7921,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-65": {
       "shops": 0,
@@ -7649,7 +7938,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-66": {
       "shops": 0,
@@ -7666,7 +7955,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-68": {
       "shops": 1,
@@ -7683,7 +7972,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-7": {
       "shops": 0,
@@ -7700,7 +7989,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-71": {
       "shops": 0,
@@ -7717,7 +8006,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8524
+      "vertices": 7120
     },
     "street-pool-72": {
       "shops": 1,
@@ -7734,7 +8023,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-77": {
       "shops": 0,
@@ -7751,7 +8040,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-79": {
       "shops": 1,
@@ -7768,7 +8057,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-80": {
       "shops": 1,
@@ -7785,7 +8074,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-81": {
       "shops": 0,
@@ -7802,7 +8091,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-82": {
       "shops": 0,
@@ -7819,7 +8108,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-9": {
       "shops": 0,
@@ -7836,7 +8125,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-91": {
       "shops": 0,
@@ -7853,7 +8142,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-94": {
       "shops": 0,
@@ -7870,7 +8159,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-96": {
       "shops": 0,
@@ -7887,7 +8176,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 6962
+      "vertices": 5558
     },
     "street-pool-97": {
       "shops": 1,
@@ -7904,7 +8193,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-pool-98": {
       "shops": 1,
@@ -7921,7 +8210,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14835
+      "vertices": 13433
     },
     "street-sign": {
       "shops": 0,

@@ -5,12 +5,15 @@ import test from 'node:test';
 import { ADDED_LOTS, withAddedLots } from '../../src/districts/addedLots.ts';
 import { forecourtArea, DEPTHS } from '../../src/districts/forecourts.ts';
 import { lotCarsIn, STALL_MID_M } from '../../src/districts/s2LotCarSelect.ts';
+import { DOWNTOWN_DIRT } from '../../src/districts/downtownDirt.ts';
+import { downtownOwns } from '../../src/districts/downtownPlan.ts';
 import { oneOwner } from '../../src/districts/stripTiles.ts';
 import { inRing } from '../../src/world/buildingGen.ts';
 import { streetLines } from '../../src/world/roadgen/build.ts';
 
-const LOTS = JSON.parse(fs.readFileSync('data/street/forecourts.json', 'utf8'));
-const areas = ['south', 'strip', 'strat'].flatMap((d) => fs.readdirSync(`data/osm/areas/${d}`).flatMap((f) => JSON.parse(fs.readFileSync(`data/osm/areas/${d}/${f}`, 'utf8')).areas ?? []));
+const [STRIP, DOWNTOWN] = ['forecourts', 'forecourts-downtown'].map((f) => JSON.parse(fs.readFileSync(`data/street/${f}.json`, 'utf8')));
+const LOTS = [...STRIP, ...DOWNTOWN];
+const areas = ['south', 'strip', 'strat', 'downtown'].flatMap((d) => fs.readdirSync(`data/osm/areas/${d}`).flatMap((f) => JSON.parse(fs.readFileSync(`data/osm/areas/${d}/${f}`, 'utf8')).areas ?? []));
 const boxOf = (o) => [Math.min(...o.map((p) => p[0])), Math.max(...o.map((p) => p[0])), Math.min(...o.map((p) => p[1])), Math.max(...o.map((p) => p[1]))];
 const made = LOTS.map(forecourtArea);
 /** Points on a lot, corners and all, two metres apart. */
@@ -20,14 +23,15 @@ function* pointsOn([x, z, deg, long, deep]) {
 }
 
 test('there are hundreds, each with a name of its own and whole rows', () => {
-  assert.ok(LOTS.length > 600, `${LOTS.length}`);
+  assert.ok(STRIP.length > 600 && DOWNTOWN.length > 150, `${STRIP.length}, ${DOWNTOWN.length} downtown`);
+  for (const l of LOTS) assert.equal(downtownOwns(l[0], l[1], true), DOWNTOWN.includes(l), `${l.join()} is in the other's file`);
   assert.equal(new Set(made.map((a) => a.id)).size, made.length);
   for (const l of LOTS) assert.ok(DEPTHS.includes(l[4]) && l[3] > l[4], l.join());
-  assert.ok(withAddedLots([]).at(-1).areas.length >= ADDED_LOTS.length + LOTS.length);
+  assert.ok(withAddedLots([]).at(-1).areas.length >= ADDED_LOTS.length + STRIP.length);
 });
 
 test('none lies on a building, on mapped ground of another kind, or on another of them', () => {
-  const rings = [...areas.filter((a) => ['building', 'parking', 'water', 'golf', 'pitch', 'grass'].includes(a.k)), ...ADDED_LOTS].flatMap((a) => a.polys.map((p) => ({ id: a.id, o: p.o, box: boxOf(p.o) })));
+  const rings = [...areas.filter((a) => ['building', 'parking', 'water', 'golf', 'pitch', 'grass'].includes(a.k)), ...ADDED_LOTS, ...DOWNTOWN_DIRT].flatMap((a) => a.polys.map((p) => ({ id: a.id, o: p.o, box: boxOf(p.o) })));
   const mine = made.map((a) => ({ id: a.id, o: a.polys[0].o, box: boxOf(a.polys[0].o) }));
   const bad = [];
   LOTS.forEach((l, i) => {
@@ -40,7 +44,7 @@ test('none lies on a building, on mapped ground of another kind, or on another o
 
 test('none reaches a street or its sidewalk', () => {
   const read = (d) => fs.readdirSync(`data/osm/chunks/${d}`).filter((f) => /^e.*json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${d}/${f}`, 'utf8')));
-  const lines = streetLines([{ id: 'south', chunks: oneOwner(oneOwner(read('south'), read('strip')), read('strat')) }], [-1600, -4600, 2800, 5800]);
+  const lines = streetLines([{ id: 'south', chunks: oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown')) }], [-1700, -7050, 3900, 5800]);
   const cells = new Map();
   for (const l of lines) for (let i = Math.floor((Math.min(l[0], l[2]) - 20) / 50); i <= Math.floor((Math.max(l[0], l[2]) + 20) / 50); i++) for (let j = Math.floor((Math.min(l[1], l[3]) - 20) / 50); j <= Math.floor((Math.max(l[1], l[3]) + 20) / 50); j++) {
     const k = `${i},${j}`;

@@ -179,7 +179,7 @@ export class StripMap {
     if (this.base) {
       g.save();
       g.transform(k, 0, 0, k, ox, oz);
-      this.base.paint(g, k);
+      this.base.paint(g, k, { minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
       g.restore();
     }
     const outline = k > 1.2;

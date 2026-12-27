@@ -29,7 +29,7 @@ import { openJunctions } from './openJunctions.ts';
 import { streetLines } from '../world/roadgen/build.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
-import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
 import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
 import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
@@ -142,7 +142,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const d = S1_Z[index + 1] - S1_Z[index];
   const ground = desertTexture(b);
   ground.repeat.set(w / 12, d / 12);
-  b.floor(0, 0, w, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ map: ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET })), { kind: 'dirt' }), -0.04);
+  b.floor(0, 0, w, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ map: ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' }), -0.04);
   b.zone('Las Vegas Boulevard South', -w / 2, w / 2, -d / 2, d / 2);
   yield 'ground';
 

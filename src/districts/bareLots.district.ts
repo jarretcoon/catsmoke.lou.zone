@@ -1,4 +1,4 @@
-// The bare lots along the true-size Strip: vacant land and building sites, a third of the Boulevard's frontage in places, that were flat sand from edge to
+// The town's bare lots on the true-size map: vacant land and building sites, a third of the Boulevard's frontage in places, that were flat sand from edge to
 // edge. Each gets its chain-link fence (green cloth on it round a building site) with two gaps to walk or drive in by, ruts, scrub, dirt piles, stores, and on
 // land that is to be had the board that says so. Where everything stands: bareLotsPlan.ts. Lab entry: `?district=bareLots`.
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { hash32, lin } from '../world/buildingGen.ts';
 import type { Parts } from '../world/buildingGen.ts';
 import { addDesertPlant } from '../world/desertPlants.ts';
+import { buildCover } from './airportField.ts';
 import { desertLeaves } from './desertLeaves.ts';
 import { Kit, vcMat } from '../world/interiorKit';
 import LOTS from '../../data/street/lots.json';
@@ -190,7 +191,7 @@ function store(b: DistrictBuilder, k: Kit, s: LotPlan['stores'][number]): void {
 }
 
 /** "Available": a painted board on two posts, as they stand at every empty lot in town. */
-function board(b: DistrictBuilder, k: Kit, at: NonNullable<LotPlan['board']>, acres: number): void {
+function board(b: DistrictBuilder, k: Kit, at: NonNullable<LotPlan['board']>, { acres, off }: Lot): void {
   const [x, z] = [at.x - b.frame.x, at.z - b.frame.z];
   const wood = vcMat(0.85);
   k.at(x, 0, z, at.yaw, () => {
@@ -202,8 +203,8 @@ function board(b: DistrictBuilder, k: Kit, at: NonNullable<LotPlan['board']>, ac
     fill(g, '#9c2424', 0, 0, 512, 96);
     type(g, 'AVAILABLE', 256, 50, 440, 70, { font: SANS, color: '#ffffff' });
     type(g, `${acres < 10 ? acres.toFixed(1) : Math.round(acres)} ACRES`, 256, 140, 400, 62, { font: SANS, color: '#22262c' });
-    type(g, 'LAS VEGAS BLVD FRONTAGE', 256, 202, 430, 32, { font: SANS, color: '#22262c' });
-    type(g, 'ZONED FOR RESORT USE', 256, 242, 340, 22, { font: SANS, color: '#6a6e74' });
+    type(g, off ? 'WILL BUILD TO SUIT' : 'LAS VEGAS BLVD FRONTAGE', 256, 202, 430, 32, { font: SANS, color: '#22262c' });
+    type(g, off ? 'ZONED COMMERCIAL' : 'ZONED FOR RESORT USE', 256, 242, 340, 22, { font: SANS, color: '#6a6e74' });
   }, false);
   const face = new THREE.Mesh(b.res.geometry(new THREE.PlaneGeometry(4.5, 2.3)), b.res.material(new THREE.MeshStandardMaterial({ map: art, roughness: 0.75 })));
   face.position.set(x + Math.sin(at.yaw) * 0.02, 2.95, z + Math.cos(at.yaw) * 0.02);
@@ -222,7 +223,7 @@ export function* dressLot(b: DistrictBuilder, lot: Lot, road: Lanes): Generator<
   ruts(b, plan.tracks);
   yield 'ruts';
   for (const s of plan.stores) store(b, k, s);
-  if (plan.board) board(b, k, plan.board, lot.acres);
+  if (plan.board) board(b, k, plan.board, lot);
   const group = new THREE.Group();
   k.flush(group);
   b.add(group);
@@ -276,6 +277,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       near: PLANTING_NEAR,
       estimate: { vertices: Math.min(60000, 6000 + Math.round(lot.acres * 2200)), geometryMB: 2, canvasMB: 1 },
       build: function* (b) {
+        if (lot.lay) yield* buildCover(b, [{ id: lot.id, k: 'dirt', cls: 'brownfield', tags: {}, polys: [{ o: lot.out as Pt[], h: [] }] }], [b.frame.x, b.frame.z]);
         yield* dressLot(b, lot, road);
       },
     });

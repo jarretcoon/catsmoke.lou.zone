@@ -6,6 +6,7 @@ import { SIGHT_DITHER, SIGHT_SLOT, sightGlsl, sightLou } from '../sightLine';
 import { cameraRel } from './worldFrame';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
 import { addStool, occupyStools } from './seats';
+import { closePeople } from './closePeople';
 import { decor, looksUsable, type UsableKind } from './usable';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
@@ -840,6 +841,7 @@ export function buildPeople(group: THREE.Group, pose: Pose, list: Person[], lod 
   batch.mesh.computeBoundingSphere();
   batch.mesh.receiveShadow = false;
   group.add(batch.mesh);
+  closePeople.add(batch, lod);
   return batch.mesh;
 }
 
@@ -869,6 +871,7 @@ export class Walkers {
     this.total = Math.max(1, acc);
     this.mesh.frustumCulled = false;
     group.add(this.mesh);
+    closePeople.add(this.batch, 1, true);
   }
   update(t: number): void {
     this.people.forEach((p, i) => {
@@ -977,7 +980,62 @@ export function blackjack(k: Kit, x: number, z: number, rot: number, look: Table
   });
 }
 
-/** Roulette: layout along x, wheel at −x. Returns the wheel head's world position for spinning. */
+/** A brass and wood wheel head, its middle at the origin of the floor under it: [what is painted with the numbers, everything else]. */
+function wheelHead(): Kit {
+  const k = new Kit();
+  // the numbers, sloping down to the pockets
+  const ring = new THREE.RingGeometry(0.29, 0.492, 76, 2).rotateX(-Math.PI / 2);
+  const at = ring.attributes.position;
+  const uv = ring.attributes.uv;
+  for (let i = 0; i < at.count; i++) {
+    const [x, z] = [at.getX(i), at.getZ(i)];
+    at.setY(i, 0.958 + Math.max(0, Math.hypot(x, z) - 0.36) * 0.16);
+    uv.setXY(i, 0.5 + x * 0.92, 0.5 - z * 0.92); // (the picture's pockets end at 0.453 of its width)
+  }
+  ring.computeVertexNormals();
+  k.add(toRegion(ring, R.wheel), atlasLit(), 0xffffff);
+  // the cone in the middle, the frets between the pockets, and the turret
+  const wood = vcMat(0.3, 0.1);
+  const brass = vcMat(0.25, 0.85);
+  const cone = [[0.292, 0.956], [0.285, 0.972], [0.2, 0.985], [0.1, 1.008], [0.045, 1.02], [0, 1.02]].map(([r, y]) => new THREE.Vector2(r, y));
+  k.add(new THREE.LatheGeometry(cone, 32), wood, 0x6b3a1c);
+  for (let i = 0; i < 38; i++) {
+    const a = (i / 38) * Math.PI * 2;
+    k.box(brass, 0xd8b45a, Math.cos(a) * 0.325, 0.963, -Math.sin(a) * 0.325, 0.07, 0.014, 0.004, a);
+  }
+  const turret = [[0.05, 1.018], [0.034, 1.03], [0.02, 1.05], [0.02, 1.085], [0.034, 1.1], [0.03, 1.118], [0.012, 1.13], [0, 1.14]].map(([r, y]) => new THREE.Vector2(r, y));
+  k.add(new THREE.LatheGeometry(turret, 16), brass, 0xe6c266);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    k.box(brass, 0xe6c266, Math.cos(a) * 0.06, 1.07, -Math.sin(a) * 0.06, 0.09, 0.012, 0.012, a);
+    k.add(new THREE.SphereGeometry(0.013, 10, 8), brass, 0xe6c266, Math.cos(a) * 0.108, 1.07, -Math.sin(a) * 0.108);
+  }
+  // the ball has dropped
+  k.add(new THREE.SphereGeometry(0.0125, 12, 10), wood, 0xfaf8f2, Math.cos(0.083) * 0.34, 0.971, -Math.sin(0.083) * 0.34);
+  return k;
+}
+/** The heads of a room's roulette wheels, where `roulette` says they are. Call what it returns once a frame. */
+export function rouletteWheels(group: THREE.Group, wheels: ReadonlyArray<{ x: number; y: number; z: number }>): (t: number) => void {
+  const parts = (wheelHead().flush(new THREE.Group()) as THREE.Mesh[]).map((p) => {
+    const im = new THREE.InstancedMesh(p.geometry, p.material, wheels.length);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(im);
+    return im;
+  });
+  const m = new THREE.Matrix4();
+  const turn = (t: number): void => {
+    wheels.forEach((w, i) => {
+      m.makeRotationY(t * 1.1 + i).setPosition(w.x, w.y, w.z);
+      for (const im of parts) im.setMatrixAt(i, m);
+    });
+    for (const im of parts) im.instanceMatrix.needsUpdate = true;
+  };
+  turn(0); // where they are is known before the first frame asks whether they are in view
+  for (const im of parts) im.computeBoundingSphere();
+  return turn;
+}
+
+/** Roulette: layout along x, wheel at −x. Returns the spot on the floor under the wheel, for `rouletteWheels`. */
 export function roulette(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number, limit: Rect): { x: number; y: number; z: number } {
   usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed + 11);
@@ -992,8 +1050,10 @@ export function roulette(k: Kit, x: number, z: number, rot: number, look: TableL
     k.box(vcMat(0.55), look.rail, 1.78, 0.9, 0, 0.16, 0.1, 1.5);
     k.box(vcMat(0.5), look.wood, 0.45, 0.83, -0.7, 2.6, 0.06, 0.1);
     k.cyl(vcMat(0.4), look.wood, -1.25, 0.47, 0, 0.62, 0.55, 0.94, 24);
-    k.cyl(vcMat(0.35, 0.3), 0x3a2414, -1.25, 0.97, 0, 0.62, 0.62, 0.06, 24);
-    wheel = k.world(-1.25, 1.0, 0);
+    // the bowl: a rolled rim, the track the ball runs on, and the hollow the wheel turns in (rouletteWheels)
+    const bowl = [[0.62, 0.93], [0.64, 0.965], [0.632, 1.0], [0.605, 1.012], [0.58, 1.004], [0.545, 0.982], [0.505, 0.968], [0.5, 0.945]].map(([r, y]) => new THREE.Vector2(r, y));
+    k.add(new THREE.LatheGeometry(bowl, 40), vcMat(0.3, 0.1), 0x5a3018, -1.25, 0, 0);
+    wheel = k.world(-1.25, 0, 0);
     chipStacks(k, 0.2, 0.86, -0.55, 8, seed);
     k.cyl(vcMat(0.3, 0.8), look.trim, 1.6, 1.15, -0.5, 0.02, 0.02, 0.6, 6);
     k.sign(limit, 1.6, 1.55, -0.5, 0.32, 0.24, 0, 0x101010, 0xffffff, 0.04);
