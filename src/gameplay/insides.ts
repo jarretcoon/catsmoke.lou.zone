@@ -21,6 +21,7 @@ import type { Turn } from './turn.ts';
 import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
+import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
@@ -779,6 +780,28 @@ export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0
 /** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
 export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
 
+/** A door in a straight wall as a room needs it: the hole from a hand before the wall to `deep` metres behind it, and the solids taken from 1.8 m before it. */
+function straight(d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, deep: number): OldRoom[] {
+  const [ox, oz] = d.out;
+  const box = (near: number, far: number, h: number, solids?: 'solids'): OldRoom => {
+    const [a, c] = [oz ? d.z + oz * near : d.x + ox * near, oz ? d.z - oz * far : d.x - ox * far].sort((p, q) => p - q);
+    return oz ? [d.x - d.half, d.x + d.half, a, c, 0.02, h, solids] : [a, c, d.z - d.half, d.z + d.half, 0.02, h, solids];
+  };
+  return [box(0.16, deep, d.h), box(1.8, deep + 1.2, d.h, 'solids')];
+}
+const inFull = (h: { x0: number; x1: number; z0: number; z1: number; h: number }, grow: number, over: number): OldRoom => [h.x0 - grow, h.x1 + grow, h.z0 - grow, h.z1 + grow, -0.3, h.h + over];
+
+/** The OYO Las Vegas: the lobby, the casino floor and Steak 'n Shake in the casino's house, and the Indian kitchen in the glass pavilion before it. */
+export const OYO = row('inside-oyo', HERE, [
+  inFull(OYO_CASINO, 0.7, 0.9),
+  inFull(OYO_LOBBY, 0.1, 0.4),
+  inFull(OYO_STEAK, 0.1, 0.4),
+  inFull(OYO_TAJ, 0.05, 0.4),
+  ...straight(OYO_DOOR, OYO_LOBBY.z0 - OYO_DOOR.z + 0.1),
+  ...straight(OYO_STEAK_DOOR, OYO_STEAK.z0 - OYO_STEAK_DOOR.z + 0.1),
+  ...straight(OYO_TAJ_DOOR, OYO_TAJ_DOOR.x - OYO_TAJ.x1 + 0.1),
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -858,4 +881,5 @@ export const INSIDES: readonly InsideRow[] = [
   VIRGIN,
   AREA_FIFTEEN,
   STADIUM,
+  OYO,
 ];

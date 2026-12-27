@@ -25,8 +25,8 @@ export interface Hall {
   /** Columns down both long sides, this far apart. */
   columns?: number;
   lamp?: number;
-  /** A doorway in its north or south wall, to a room beside it. */
-  gap?: { side: 'north' | 'south'; at: number; width: number; h: number };
+  /** A doorway in one of its walls, to a room beside it or to the street: its middle along that wall. */
+  gap?: { side: Side; at: number; width: number; h: number };
 }
 
 /** A plain fine hall: floor, walls, ceiling, a gilt cornice, columns, lamps in the ceiling. */
@@ -51,8 +51,14 @@ export function hall(b: WorldBuilder, o: Hall): void {
     if (o.open.includes(s)) return;
     if (o.gap?.side === s) {
       const [a, e] = [o.gap.at - o.gap.width / 2, o.gap.at + o.gap.width / 2];
-      for (const [p, q] of [[x0, a], [e, x1]]) b.box((p + q) / 2, 0, z, q - p, h, dd, wall, true);
-      b.box(o.gap.at, o.gap.h, z, o.gap.width, h - o.gap.h, dd, wall, true);
+      const across = s === 'north' || s === 'south';
+      const put = (p: number, q: number, y0: number, y1: number): void => {
+        if (across) b.box((p + q) / 2, y0, z, q - p, y1 - y0, dd, wall, true);
+        else b.box(x, y0, (p + q) / 2, ww, y1 - y0, q - p, wall, true);
+      };
+      put(across ? x0 : z0, a, 0, h);
+      put(e, across ? x1 : z1, 0, h);
+      put(a, e, o.gap.h, h);
       return;
     }
     b.box(x, 0, z, ww, h, dd, wall, true);
