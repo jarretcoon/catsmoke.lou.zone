@@ -164,13 +164,29 @@ export function extent(bands: Band[]): [number, number] {
   return [lo, hi];
 }
 
-/** The faces and underside that turn a surface into a deck (outward faces, then the bottom facing down). */
+/** How far a deck's slab reaches out past the girder under it, at the slab and at the girder's foot, for a deck `wide` metres across. */
+export const overhang = (wide: number): readonly [number, number] => {
+  const out = Math.min(1.1, wide * 0.1);
+  return [out, out + Math.min(0.5, wide * 0.03)];
+};
+const SLAB_T = 0.32;
+/**
+ * What turns a surface into a deck: the edge of a thin slab, its underside out to the girder, the girder's leaning side, and the girder's bottom facing
+ * down; then the same up the other side. (The bridges of Interstate 15 at the Strip are concrete box girders like that.)
+ */
 export function deckBands(bands: Band[]): Band[] {
   const [lo, hi] = extent(bands);
+  const [slab, foot] = overhang(hi - lo);
+  const [top, low] = [-SLAB_T, -DECK_THICK_M];
+  const mat = 'deck';
   return [
-    { o0: hi, y0: 0, o1: hi, y1: -DECK_THICK_M, mat: 'deck', wall: true },
-    { o0: lo, y0: -DECK_THICK_M, o1: lo, y1: 0, mat: 'deck', wall: true },
-    { o0: hi, y0: -DECK_THICK_M, o1: lo, y1: -DECK_THICK_M, mat: 'deck' },
+    { o0: hi, y0: 0, o1: hi, y1: top, mat, wall: true },
+    { o0: hi, y0: top, o1: hi - slab, y1: top, mat },
+    { o0: hi - slab, y0: top, o1: hi - foot, y1: low, mat, wall: true },
+    { o0: hi - foot, y0: low, o1: lo + foot, y1: low, mat },
+    { o0: lo + foot, y0: low, o1: lo + slab, y1: top, mat, wall: true },
+    { o0: lo + slab, y0: top, o1: lo, y1: top, mat },
+    { o0: lo, y0: top, o1: lo, y1: 0, mat, wall: true },
   ];
 }
 

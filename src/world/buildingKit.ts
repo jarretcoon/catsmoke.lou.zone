@@ -117,9 +117,9 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
   const lit = (i: number, density: number): boolean => hashPx(i, 7, seed) < density;
   const [tw, th] = tile;
   if (kind !== 'med' && kind !== 'board') {
-    map.width = WALL_W;
+    map.width = kind === 'shop' ? WALL_W * 2 : WALL_W;
     map.height = WALL_H;
-    glow.width = WALL_W / 2;
+    glow.width = map.width / 2;
     glow.height = WALL_H / 2;
     paintWall(kind, g, e, tile[1]);
   } else if (kind === 'med') {

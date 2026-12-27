@@ -83,13 +83,12 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   sidewalk: { color: 0xaba79e, rough: 0.92 }, // weathered concrete: 0xd0ccc3 burned out to white in the afternoon sun
   curb: { color: 0xbcb8ae, rough: 0.9 },
   median: { color: 0xa3745a, rough: 1 }, // salmon-brown crushed rock (the Boulevard's planted median, references photo 01); 0xa0583c read as flat saturated terracotta
-  deck: { color: 0x8c8c8e, rough: 0.9 },
-  barrier: { color: 0xcfcfcc, rough: 0.9 },
-  parapet: { color: 0xd2d0ca, rough: 0.9 },
-  pier: { color: 0x9b958d, rough: 0.92 },
-  abutment: { color: 0x9b958d, rough: 0.92 },
-  ballast: { color: 0x8a7f72, rough: 1 },
-  tie: { color: 0x4a3b2e, rough: 0.95 },
+  deck: { color: 0xa7a6a4, rough: 0.9 },
+  barrier: { color: 0xdcdad3, rough: 0.9 },
+  parapet: { color: 0xdcd9d0, rough: 0.9 },
+  pier: { color: 0xb3ada3, rough: 0.92 },
+  abutment: { color: 0xb0a89b, rough: 0.92 },
+  ballast: { color: 0x8a8079, rough: 1 },
   rail: { color: 0xc9c9cd, rough: 0.5, metal: 0.8 },
   pole: { color: 0xa4a8ab, rough: 0.55, metal: 0.12 },
   signal: { color: 0x26272a, rough: 0.7 },
@@ -97,7 +96,7 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   'gate-red': { color: 0xb3171b, rough: 0.6 }, // the stripes and lamps of a railroad crossing
   steel: { color: 0x7d8791, rough: 0.55, metal: 0.6 },
   sign: { color: 0x0f7a49, rough: 0.6 },
-  wall: { color: 0x968c82, rough: 0.95 },
+  wall: { color: 0xab9d8d, rough: 0.95 },
   ceiling: { color: 0x5a5a60, rough: 0.95 },
 };
 
@@ -170,6 +169,93 @@ function paintSlabs(canvas: HTMLCanvasElement): void {
   }
 }
 
+/** A railroad's bed as a picture: broken grey stone with the wooden ties across it, which is all that is seen of them. It is TRACK_LONG_M along the track and
+ *  TRACK_WIDE_M across, the middle of the track in the middle of the picture. */
+const TRACK_LONG_M = C.TIE_SPACING_M * 4;
+const TRACK_WIDE_M = 5;
+const BED = ['#8b8580', '#a19b95', '#77716d', '#928377', '#b3ada6', '#675f5a'];
+
+function paintTrack(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const [w, h] = [canvas.width, canvas.height];
+  const [mx, my] = [w / TRACK_LONG_M, h / TRACK_WIDE_M];
+  g.fillStyle = '#5b5450';
+  g.fillRect(0, 0, w, h);
+  // the wood: weathered grey-brown, each tie its own shade, with cracks along the grain and the shade it stands in
+  for (let i = 0; i < 4; i++) {
+    const x = (i + 0.5) * (w / 4) - (C.TIE_W * mx) / 2 + (grain(43, i, 1) - 0.5) * 3;
+    const y = h / 2 - (C.TIE_L * my) / 2 + (grain(47, i, 2) - 0.5) * 8;
+    const [dx, dy] = [C.TIE_W * mx, C.TIE_L * my];
+    g.fillStyle = 'rgba(24,18,14,0.75)';
+    g.fillRect(x - 3, y - 3, dx + 6, dy + 6);
+    const v = Math.round((grain(53, i, 3) - 0.5) * 22);
+    g.fillStyle = `rgb(${94 + v}, ${78 + v}, ${64 + v})`;
+    g.fillRect(x, y, dx, dy);
+    for (let k = 0; k < 14; k++) {
+      g.fillStyle = grain(59, i, k) > 0.5 ? 'rgba(30,22,16,0.4)' : 'rgba(190,170,150,0.16)';
+      g.fillRect(x + grain(61, i, k) * (dx - 2), y + grain(67, i, k) * dy * 0.7, 1.5, dy * (0.12 + 0.3 * grain(71, i, k)));
+    }
+    // the steel plates the rails lie on
+    g.fillStyle = '#4e4038';
+    for (const s of [-1, 1]) g.fillRect(x + 2, h / 2 + s * (C.GAUGE_M / 2) * my - 8, dx - 4, 16);
+  }
+  // the stones: between the ties, and a few on their ends
+  const step = 8;
+  for (let j = 0; j * step < h; j++) {
+    for (let i = 0; i * step < w; i++) {
+      const [x, y] = [(i + grain(73, i, j)) * step, (j + grain(79, i, j)) * step];
+      const near = Math.abs((((x / (w / 4)) % 1) - 0.5) * (w / 4)) < (C.TIE_W * mx) / 2 + 3;
+      const off = Math.abs(y - h / 2) / my;
+      if (near && off < C.TIE_L / 2 && !(off > C.TIE_L / 2 - 0.3 && grain(83, i, j) > 0.6)) continue;
+      const r = 3.4 + grain(89, i, j) * 3.4;
+      const turn = grain(97, i, j) * 6.28;
+      for (const [o, fill, s] of [[1, 'rgba(24,18,16,0.5)', 1.1], [0, BED[Math.floor(grain(101, i, j) * BED.length)], 1]] as const) {
+        g.fillStyle = fill;
+        for (const dx of x < 8 ? [0, w] : x > w - 8 ? [0, -w] : [0]) {
+          g.beginPath();
+          for (let c = 0; c < 5; c++) {
+            const a = turn + (c / 5) * 6.28;
+            const q = r * s * (0.7 + 0.45 * grain(103 + c, i, j));
+            g.lineTo(x + dx + o + Math.cos(a) * q, y + o + Math.sin(a) * q);
+          }
+          g.fill();
+        }
+      }
+    }
+  }
+}
+
+/** The concrete of a bridge as a picture, to be coloured by its material: the grey is uneven and streaked by the rain, with the seams of the forms it was poured in. */
+const FORM_M = 4;
+const FORMED: ReadonlySet<string> = new Set(['deck', 'pier', 'abutment', 'wall', 'parapet', 'barrier']);
+
+function paintFormed(canvas: HTMLCanvasElement): void {
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const [w, h] = [canvas.width, canvas.height];
+  const img = g.createImageData(w, h);
+  // a patchwork of `nx` by `ny` soft spots that goes on over the rim
+  const soft = (seed: number, nx: number, ny: number, x: number, y: number): number => {
+    const [fx, fy] = [(x / w) * nx, (y / h) * ny];
+    const [i, j] = [Math.floor(fx), Math.floor(fy)];
+    const [u, v] = [fx - i, fy - j].map((t) => t * t * (3 - 2 * t));
+    const at = (a: number, b: number): number => grain(seed, a % nx, b % ny);
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      // (up and down is the long way of the streaks)
+      let c = 226 + (soft(31, 5, 4, x, y) - 0.5) * 30 + (soft(37, 40, 3, x, y) - 0.5) * 20 + (grain(41, x, y) - 0.5) * 14;
+      const seam = Math.min(x % (w / 2), w / 2 - (x % (w / 2)));
+      if (seam < 1.5) c -= 46;
+      else if (seam < 5) c -= 10;
+      if (y % (h / 3) < 1.2) c -= 18;
+      const k = (y * w + x) * 4;
+      [img.data[k], img.data[k + 1], img.data[k + 2], img.data[k + 3]] = [c, c, c - 3, 255];
+    }
+  }
+  g.putImageData(img, 0, 0);
+}
+
 /** Every road picture is the same wherever it is laid: painted once, kept for all districts. */
 const pictures = new Map<string, THREE.CanvasTexture>();
 function picture(res: ResourceScope, name: string, w: number, h: number, paint: (c: HTMLCanvasElement) => void): THREE.CanvasTexture {
@@ -208,6 +294,17 @@ export function createRoadKit(res: ResourceScope, glow?: (m: THREE.MeshStandardM
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(1 / (SLABS * SLAB_M), 1 / (SLABS * SLAB_M)); // u and v are metres
         m = addGroundDetail(new THREE.MeshStandardMaterial({ map: tex, roughness: FLAT.sidewalk.rough }), { kind: 'concrete', wear: 0.8 });
+      } else if (name === 'ballast') {
+        const tex = picture(res, name, 384, 768, paintTrack);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1 / TRACK_LONG_M, 1 / TRACK_WIDE_M); // u and v are metres, v from the middle of the track
+        tex.offset.set(0, 0.5);
+        m = new THREE.MeshStandardMaterial({ map: tex, color: 0xdcd8d4, roughness: FLAT.ballast.rough });
+      } else if (FORMED.has(name)) {
+        const tex = picture(res, 'formed', 256, 256, paintFormed);
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1 / FORM_M, 1 / FORM_M); // u and v are metres
+        m = new THREE.MeshStandardMaterial({ map: tex, color: FLAT[name].color, roughness: FLAT[name].rough });
       } else if (name === 'shoulder' || name === 'corner') {
         // (a ramp's shoulder lies across the lanes it joins, level with them: the lanes win)
         m = addGroundDetail(new THREE.MeshStandardMaterial({ color: FLAT[name].color, roughness: FLAT[name].rough, polygonOffset: true, polygonOffsetFactor: 0.5, polygonOffsetUnits: 0.5 }), { kind: 'asphalt', wear: 0.9 });

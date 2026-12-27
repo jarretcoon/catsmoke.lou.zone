@@ -288,11 +288,12 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
   assert.equal(zs.length, 4, `rail heads at ${zs}`);
   assert.ok(Math.abs(zs[2] - zs[1] - C.GAUGE_M) < 1e-3, `inner edges ${zs[2] - zs[1]} m apart`);
   const ballast = ownParts(d, 'way/1').find((p) => p.material === 'ballast');
-  const tie = ownParts(d, 'way/1').find((p) => p.material === 'tie');
   const [bz0, bz1] = range([...vertices(d, ballast)].map((v) => v[2]));
-  const [tz0, tz1] = range([...vertices(d, tie)].map((v) => v[2]));
-  assert.ok(bz1 - bz0 > tz1 - tz0 + 1, `ballast ${bz1 - bz0} m wide, ties ${tz1 - tz0} m`);
-  assert.ok(Math.abs(tz1 - tz0 - C.TIE_L) < 1e-3, 'ties are 8 ft 6 in');
+  assert.ok(bz1 - bz0 > C.TIE_L + 1, `ballast ${bz1 - bz0} m wide, ties ${C.TIE_L} m`);
+  assert.ok(Math.abs(C.TIE_L - 8.5 * 0.3048) < 1e-2, 'ties are 8 ft 6 in');
+  // the ties are in the ballast's picture (roadKit.ts), laid by metres from the middle of the track: v is how far across, u how far along
+  const across = [...ballast.uvs].filter((_, i) => i % 2);
+  assert.ok(Math.abs(Math.min(...across) + Math.max(...across)) < 1e-3 && Math.abs(Math.max(...across) - (bz1 - bz0) / 2) < 1e-3, `the picture runs from ${Math.min(...across)} to ${Math.max(...across)} m across`);
   // A level crossing: one rail entity through the node, no split, plus gate and signal entities with ids.
   const nodes = [{ id: 555, x: 60, z: 0, tags: { railway: 'level_crossing', 'crossing:barrier': 'double_half' } }];
   const lc = synth([
@@ -476,14 +477,57 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
   }
 });
 
+// ---------------------------------------------------------------- C11 bridges
+
+test('C11 a bridge: a slab that reaches out past its girder, round columns with a beam across them, every face turned outward, and no beam hung low over a road', () => {
+  const faces = (d, p) => {
+    const at = [...vertices(d, p)];
+    return Array.from({ length: p.indices.length / 3 }, (_, i) => {
+      const [a, b, c] = [0, 1, 2].map((k) => at[p.indices[i * 3 + k]]);
+      const [e, f] = [b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])];
+      const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      return { n, mid: a.map((v, k) => (v + b[k] + c[k]) / 3), area: Math.hypot(...n) / 2 };
+    }).filter((t) => t.area > 1e-4);
+  };
+  // 200 m of bridge from west to east, with a road under its middle
+  const d = synth([
+    way(1, [[0, 0], [100, 0], [200, 0]], { bridge: 'yes', layer: '1', lanes: '4' }, 'primary', 'road', [1, 2, 3]),
+    way(2, [[100, -80], [100, 80]], { lanes: '4' }, 'primary', 'road', [8, 9]),
+  ]);
+  const deck = d.parts.find((p) => p.entity === 'way/1' && p.material === 'deck');
+  const wide = range([...vertices(d, deck)].map((v) => v[2]));
+  const down = faces(d, deck).filter((t) => t.n[1] < -0.9 * t.area);
+  const foot = Math.min(...down.map((t) => t.mid[1]));
+  const girder = down.filter((t) => t.mid[1] < foot + 0.05).reduce((s, t) => s + t.area, 0) / 200;
+  assert.ok(girder > 0 && girder < wide[1] - wide[0] - 1.2, `the girder's foot is ${girder.toFixed(1)} m wide under a slab of ${(wide[1] - wide[0]).toFixed(1)} m`);
+  const piers = d.parts.filter((p) => p.material === 'pier');
+  assert.ok(piers.length >= 4, `${piers.length} piers`);
+  let beams = 0;
+  for (const p of piers) {
+    const all = faces(d, p);
+    const x = all.reduce((s, t) => s + t.mid[0] * t.area, 0) / all.reduce((s, t) => s + t.area, 0);
+    // a beam's long sides look away from the pier's middle, its bottom down
+    const beam = all.filter((t) => t.area > 0.9 && Math.abs(t.n[2]) < 0.05 * t.area && Math.abs(t.n[0]) > t.area);
+    for (const t of beam) assert.ok(t.n[0] * (t.mid[0] - x) > 0, `${p.entity}: a side of the beam is turned inward`);
+    if (!beam.length) continue;
+    beams++;
+    const low = all.filter((t) => t.n[1] < -t.area);
+    assert.ok(low.length >= 2, `${p.entity}: the beam has a bottom`);
+    if (Math.abs(x - 100) < 6) assert.ok(Math.min(...low.map((t) => t.mid[1])) > 4.8, `${p.entity}: the beam hangs ${Math.min(...low.map((t) => t.mid[1])).toFixed(1)} m over the road`);
+  }
+  assert.ok(beams >= 3, `${beams} beams`);
+});
+
 // ---------------------------------------------------------------- C10 budgets
 
 // Vertices per kilometre of centre line, by primitive: what the fixture costs today, plus 3 percent. A primitive that grows past
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
+// P20 lowered 12-27: a railroad's ties are in the picture of its ballast, not a face each.
+// P2 raised 12-27: a bridge is a slab over a girder with leaning sides, on round columns with a beam across them, not one flat box on square posts.
 // P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts).
 // P3, P9 and P12 raised 12-27: a road that climbs or bends into a wider one spreads to meet it, a row of points every 5 m (curve.ts).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 3780, P20: 7827, P3: 6100, P4: 960, P5: 1470, P6: 893, P7: 3910, P9: 2880 };
+const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 4830, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
 const CEILING_TOTAL_VERTS = 141000;
 

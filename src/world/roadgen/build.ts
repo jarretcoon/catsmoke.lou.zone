@@ -1,6 +1,6 @@
 // buildDistrict: chunks in, one pure district out (meshes, entities, colliders, dressing). No Math.random, no clock, no globals:
 // the result is a function of (chunks, cut, ground, origin, seed) and nothing else (rebuild rules 2 and 3).
-import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M, TIE_L, TIE_SPACING_M, TIE_W } from './consts.ts';
+import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M } from './consts.ts';
 import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
 import { DRIVE_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
@@ -13,7 +13,7 @@ import { splitsApart } from './splits.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
 import type { BuildInput, ChunkNode, ChunkWay, District, Entity, Prim, Rect, XZ } from './types.ts';
 import { pavedNear } from './paved.ts';
-import { GUARD_M, raise, slabsOf, standsInLane, support, type Course, type End, type Slabs } from './raised.ts';
+import { columnOf, GUARD_M, pier, raise, slabsOf, standsInLane, support, type Course, type End, type Slabs } from './raised.ts';
 
 export const LOOP_BANK = 0.04; // superelevation of loop ramps (estimate: 4 percent)
 
@@ -300,7 +300,6 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     out.collide(id, 'ceiling', 1);
   }
   if (slabs && climbs(net, w)) raise(out, id, courseOf(net, w, piece), slabs, out.raised);
-  if (w.k === 'rail') addTies(out, id, piece, hs, s);
   if (w.tags.lit === 'yes' && w.k === 'road' && !isUnderground(w)) addPoles(out, id, w, prim, piece, hs, s, segSpec, seed);
 }
 
@@ -365,39 +364,22 @@ function addSupports(out: Out, id: string, piece: Piece, hs: number[], lo: numbe
     const high = Math.max(0.5, underside);
     const wide = hi - lo + 0.6;
     // an abutment is one block across the whole bridge, a pier two columns: each a wall along its middle, half as thick as it is deep
-    const blocks = end ? [{ x: cx, z: cz, deep: 1.6, wide }] : [-0.3, 0.3].map((f) => ({ x: cx + lat[0] * (hi - lo) * f, z: cz + lat[1] * (hi - lo) * f, deep: PIER_W, wide: PIER_W }));
+    const blocks = end ? [{ x: cx, z: cz, deep: 1.6, wide, o: 0 }] : [-0.3, 0.3].map((f) => ({ x: cx + lat[0] * (hi - lo) * f, z: cz + lat[1] * (hi - lo) * f, deep: PIER_W, wide: PIER_W, o: (hi - lo) * f }));
     const clear = blocks.filter((q) => {
       const parts = Math.ceil(q.wide / 1.5);
       return !slabs || Array.from({ length: parts + 1 }, (_, i) => (i / parts - 0.5) * q.wide).every((o) => !standsInLane(slabs, own, q.x + lat[0] * o, q.z + lat[1] * o, high, q.deep / 2));
     });
     if (!clear.length) return;
     const m = out.mesh(eid, end ? 'abutment' : 'pier');
+    if (!end) pier(m, { x: cx, z: cz, lat, y: ground, top: high }, hi - lo, 0, clear.map((q) => q.o), (x, z, y) => !!slabs?.at(x, z, own).some((o) => o.deep > -0.5 && o.y > y && o.y < ground + high - 1));
     for (const q of clear) {
-      box(m, q.x, ground, q.z, q.deep, high, q.wide, yaw);
+      if (end) box(m, q.x, ground, q.z, q.deep, high, q.wide, yaw, true);
       const w = Math.max(0.1, (q.wide - q.deep) / 2);
-      if (slabs) out.raised.walls.push(q.x - lat[0] * w, q.z - lat[1] * w, q.x + lat[0] * w, q.z + lat[1] * w, q.deep / 2, ground, ground + high, ground, ground + high);
+      if (slabs) out.raised.walls.push(q.x - lat[0] * w, q.z - lat[1] * w, q.x + lat[0] * w, q.z + lat[1] * w, end ? q.deep / 2 : columnOf(hi - lo), ground, ground + high, ground, ground + high);
     }
     out.entity({ id: eid, kind: end ? 'abutment' : 'pier', prim: 'P2', role: 'solid', at: [p.p[0], ground, p.p[1]] });
     out.collide(eid, end ? 'abutment' : 'pier', 0);
   });
-}
-
-function addTies(out: Out, id: string, piece: Piece, hs: number[], s: number[]): void {
-  const m = out.mesh(id, 'tie');
-  const len = s[s.length - 1];
-  for (let at = TIE_SPACING_M / 2; at < len; at += TIE_SPACING_M) {
-    const p = pointAt(piece.pts, s, at);
-    const t = p.seg + (s[p.seg + 1] > s[p.seg] ? (at - s[p.seg]) / (s[p.seg + 1] - s[p.seg]) : 0);
-    const y = out.ground.y(p.p[0], p.p[1]) + atT(hs, t) + BALLAST_H + 0.02;
-    const l = left(p.d);
-    const hl = TIE_L / 2;
-    const hw = TIE_W / 2;
-    const a = m.v(p.p[0] - p.d[0] * hw + l[0] * hl, y, p.p[1] - p.d[1] * hw + l[1] * hl, 0, 0);
-    const b = m.v(p.p[0] + p.d[0] * hw + l[0] * hl, y, p.p[1] + p.d[1] * hw + l[1] * hl, 1, 0);
-    const c = m.v(p.p[0] + p.d[0] * hw - l[0] * hl, y, p.p[1] + p.d[1] * hw - l[1] * hl, 1, 1);
-    const d = m.v(p.p[0] - p.d[0] * hw - l[0] * hl, y, p.p[1] - p.d[1] * hw - l[1] * hl, 0, 1);
-    m.quad(a, b, c, d);
-  }
 }
 
 function addPoles(out: Out, id: string, w: ChunkWay, prim: Prim, piece: Piece, hs: number[], s: number[], segSpec: (j: number) => SegSpec, seed: number): void {

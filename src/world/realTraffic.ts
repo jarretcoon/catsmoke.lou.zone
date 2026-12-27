@@ -19,8 +19,10 @@ import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from
 import type { FarCar, FarSource } from './carPool';
 import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
+import { lampMeshOf, lampSpots as bakedLamps } from './vehicles';
 import { busyOf, lampStretch, lifeMode, placeLamp, poseMatrix, stretchZ, TRAFFIC_R, TRAFFIC_R_NEAR, type LampSpot } from './lifeMath.ts';
 import { lampSpots } from './carShape.ts';
+import { carGlow, type CarLamps } from './carGlow.ts';
 import { closeReach, hasBody } from './nearBodies.ts';
 import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
@@ -175,6 +177,15 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const stretch = kit.paint.map((p, k) => lampStretch(Math.max(nose(p), nose(kit.trim[k])))); // the lamps reach the ends of a longer car
   // where the lamps go on a close body, and the two signal corners of each far shape
   const onBody = stretch.map((_, k) => (hasBody(k) ? lampSpots(k) : undefined));
+  // the halo round every lamp and the light on the road ahead (carGlow.ts)
+  const glow = carGlow(cap);
+  const halo = make(keep(glow.geometry), keep(glow.material), cap, false);
+  halo.renderOrder = ABOVE_POOLS + 1;
+  halo.onBeforeRender = (renderer, _scene, camera) => glow.sized(renderer as THREE.WebGLRenderer, camera);
+  const lampsOf = stretch.map((by, k): CarLamps => {
+    const on = onBody[k];
+    return on ? { half: 0.62 * on.head.scale[0], y: on.head.to[1], front: on.head.to[2] } : { half: 0.6, y: 0.62, front: 2.26 * by };
+  });
   const onFar = stretch.map((by): LampSpot[] => [2.24, -2.24].map((z) => ({ from: [0, 0, 0], to: [0.84, 0.62, z * by], scale: [1, 1, by] })));
 
   first.mount.add(group);
@@ -236,7 +247,32 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       sim.release(sim.hire0 + i);
     },
   };
-  const drawHired = (t: number): void => {
+  /** The lamps of a bus or a hired car are part of its own body; it only gets the glow. */
+  const bodyLamps = new WeakMap<THREE.Object3D, CarLamps | null>();
+  const lampsIn = (mesh: THREE.Object3D): CarLamps | null => {
+    let l = bodyLamps.get(mesh);
+    if (l !== undefined) return l;
+    const at = lampMeshOf(mesh);
+    const { head: front, tail: rear } = at ? bakedLamps(at) : { head: [], tail: [] };
+    const mean = (of: number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
+    l = front.length && rear.length ? { half: mean([...front, ...rear].map((s) => Math.abs(s.x))), y: mean([...front, ...rear].map((s) => s.y)), front: Math.max(mean(front.map((s) => s.z)), -mean(rear.map((s) => s.z))) } : null;
+    bodyLamps.set(mesh, l);
+    return l;
+  };
+  let halos = 0;
+  const addHalo = (l: CarLamps, stop: boolean, grow: number): void => {
+    const lamp = glow.lamp.array as Float32Array;
+    lamp[halos * 4] = l.half;
+    lamp[halos * 4 + 1] = l.y;
+    lamp[halos * 4 + 2] = l.front;
+    lamp[halos * 4 + 3] = stop ? 1.3 : 0.5;
+    poseMatrix(halo.instanceMatrix.array as Float32Array, halos++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+  };
+  const addBodyHalo = (c: number, mesh: THREE.Object3D, night: number): void => {
+    const l = night > 0.25 ? lampsIn(mesh) : null;
+    if (l) addHalo(l, sim.brake[c] > 0, 1);
+  };
+  const drawHired = (t: number, night: number): void => {
     for (let i = 0; i <= SHUTTLE; i++) {
       const c = sim.hire0 + i;
       const mesh = hired[i];
@@ -249,6 +285,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       if (sim.now - sim.born[c] < 0.1) mesh.visible = true;
       mesh.position.set(pose.x, pose.y, pose.z);
       mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+      addBodyHalo(c, mesh, night);
     }
   };
 
@@ -358,7 +395,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   };
 
   let busT = NaN;
-  const drawBuses = (t: number): void => {
+  const drawBuses = (t: number, night = 0): void => {
     const dt = t > busT ? Math.min(0.1, t - busT) : 0;
     busT = t;
     for (let i = 0; i < buses.length; i++) {
@@ -380,6 +417,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       sim.pose(c, sim.v[c] * Math.max(0, t - sim.now), pose);
       bus.mesh.position.set(pose.x, pose.y, pose.z);
       bus.mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+      addBodyHalo(c, bus.mesh, night);
       bus.laneX = pose.x;
       bus.dir = Math.cos(pose.yaw) >= 0 ? 1 : -1;
       bus.speed = sim.v[c];
@@ -399,6 +437,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     let lamps = 0;
     let tails = 0;
     let turns = 0;
+    halos = 0;
     nk.fill(0);
     for (const o of tiles.values()) o.stats.cars = 0;
     const headArr = head.instanceMatrix.array as Float32Array;
@@ -441,6 +480,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
         else stretchZ(headArr, lamps++, stretch[k]);
       }
       const stop = sim.brake[c] > 0;
+      if (lampOn) addHalo(lampsOf[k], stop, grow);
       if (lampOn || stop) {
         // the brake lamps are the tail lamps lit up; by day they only show when it brakes
         tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
@@ -466,6 +506,13 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     show(head, lamps, lampTris);
     show(tail, tails, lampTris);
     show(amber, turns, 12);
+  };
+  /** Once the buses and the hired cars have their place too. */
+  const drawHalos = (night: number): void => {
+    show(halo, halos, 10);
+    if (!halos) return;
+    range(glow.lamp, halos, 4);
+    glow.material.uniforms.uNight.value = Math.min(1, (night - 0.25) * 2.5);
   };
 
   return {
@@ -527,8 +574,9 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       camX = cx;
       camZ = cz;
       draw(t, night);
-      drawBuses(t);
-      drawHired(t);
+      drawBuses(t, night);
+      drawHired(t, night);
+      drawHalos(night);
       mine.stats.carCalls = drawn.calls;
       mine.stats.carTris = drawn.tris;
       mine.stats.carMs = clock() - t0;
