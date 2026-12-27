@@ -18,6 +18,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-area15": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-arena": {
       "shops": 1,
       "games": 0,
@@ -357,6 +374,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 43770
+    },
+    "hero-grand-prix": {
+      "shops": 2,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-hilton": {
       "shops": 1,
@@ -1531,6 +1565,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-virgin": {
+      "shops": 0,
+      "games": 0,
+      "seats": 14,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-waldorf": {
       "shops": 1,
       "games": 0,
@@ -1700,6 +1751,23 @@
       "usable": 3,
       "dead": 0,
       "vertices": 96184
+    },
+    "inside-area15": {
+      "shops": 8,
+      "games": 0,
+      "seats": 13,
+      "stools": 10,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 2,
+      "water": 0,
+      "people": 5,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 10,
+      "dead": 0,
+      "vertices": 117105
     },
     "inside-aria": {
       "shops": 11,
@@ -2822,6 +2890,23 @@
       "usable": 23,
       "dead": 0,
       "vertices": 147775
+    },
+    "inside-virgin": {
+      "shops": 10,
+      "games": 48,
+      "seats": 34,
+      "stools": 188,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 413,
+      "dead": 0,
+      "vertices": 237205
     },
     "inside-whataburger": {
       "shops": 1,
