@@ -14,7 +14,7 @@ import * as R from '../world/realScale.ts';
 import { Merger, palmInto, v3 } from '../world/southKit.ts';
 import { buildGuests } from '../world/sphere/inside/guests.ts';
 import type { Guest } from '../world/sphere/inside/guests.ts';
-import { BENCHES, BOARDS, CORNER, CRATES, CROWD, DESK, FENCES, GATE, GROUNDS, MASTS, MAST_H, ORIGIN, PALMS, RAIL_X, SITE, STAGE, STALLS, STALL_HALF, TABLES, TENT } from './festivalPlan.ts';
+import { ASPHALT, BENCHES, BOARDS, CORNER, CRATES, CROWD, DESK, FENCES, GATE, GROUNDS, MASTS, MAST_H, ORIGIN, PALMS, RAIL_X, SITE, STAGE, STALLS, STALL_HALF, TABLES, TENT } from './festivalPlan.ts';
 import type { Spot } from './festivalPlan.ts';
 import { lid, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
@@ -78,7 +78,7 @@ function* ground(b: DistrictBuilder): Generator<string> {
     g.fillStyle = 'rgba(226,224,216,0.5)';
     for (let r = 0; r < 7; r++) for (let i = 0; i < 40; i++) if (roll() < 0.55) g.fillRect(...at(1000 + i * 7, -3160 + r * 26), 3, 1);
   }, false);
-  const ring = GROUNDS.map(([x, z]) => new THREE.Vector2(x, z));
+  const ring = ASPHALT.map(([x, z]) => new THREE.Vector2(x, z));
   const pos: number[] = [];
   const uv: number[] = [];
   for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) {
