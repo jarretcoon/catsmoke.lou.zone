@@ -125,6 +125,10 @@ export const isConnectorTunnel = (w: Way): boolean => w.tags.tunnel === 'yes' &&
 /** A service road on the airfield's side of the fence: nobody drives there, the ground tiles draw it. */
 export const isAirside = (w: Way, boundary: readonly Pt[]): boolean => w.cls === 'service' && inRing(...(w.pts[w.pts.length >> 1] as Pt), boundary);
 
+/** The Vegas Loop's tubes under the convention center and out to Encore, Resorts World and the Westgate: 30 ft down and shut to all but its own cars, so
+ *  they are no road up here (laid flat, one ran clean through the Central Hall). */
+export const isLoopTube = (w: Way): boolean => w.tags.ref === 'Loop' && w.tags.tunnel === 'yes' && Number(w.tags.layer) < 0;
+
 /** The connector where it runs below ground (world/airportTunnel.ts): the bores and the ramps down to them. */
 const isSunk = (w: Way): boolean => w.cls === 'motorway' && w.tags.name === 'Airport Connector' && w.pts.some(([x, z]) => x > 2300 && x < 2700 && z > SUNK_Z[0] && z < SUNK_Z[3]);
 
@@ -165,7 +169,7 @@ export function flatRoads(sets: readonly Chunk[], boundary: readonly Pt[]): Chun
     ...c,
     ways: c.ways
       // (nor the emergency crossovers between the bores, down there)
-      .filter((w) => !(w.k === 'road' && (isAirside(w, boundary) || (w.tags.tunnel === 'yes' && w.tags.service === 'emergency_access'))))
+      .filter((w) => !(w.k === 'road' && (isAirside(w, boundary) || isLoopTube(w) || (w.tags.tunnel === 'yes' && w.tags.service === 'emergency_access'))))
       .map((way) => {
         const w = sunken(way);
         if (!('tunnel' in w.tags) && !('cutting' in w.tags) && !('bridge' in w.tags) && !('layer' in w.tags)) return w;

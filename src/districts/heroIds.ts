@@ -233,4 +233,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
   // Hilton Grand Vacations Club on the Boulevard; Sky Las Vegas (heroNorthTowersPlan)
   'relation/6138877', 'way/543641002', 'way/134068316',
+  // the convention center's West Hall, its wave of a roof, the ribbon over Paradise Road and the roofs of the Loop's West Station (heroWestHall)
+  'relation/19515850', 'way/948545269', 'way/948545266', 'way/948544685', 'way/948544686',
+  // its North, Central and South Halls, the covered walk that made room for the new front, and the Loop's Central Station (heroConvention, heroConventionSouth)
+  'way/27925846', 'way/565876959', 'way/948550322',
+  // the Westgate: its podium, its tower, the roof over its drive and the Paradise Event Center (heroWestgate)
+  'way/134691921', 'way/85402000', 'way/1183910831', 'way/134687304', 'way/134687305',
 ]);

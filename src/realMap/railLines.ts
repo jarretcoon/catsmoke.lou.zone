@@ -189,6 +189,7 @@ export const MONORAIL: RailLine = {
   pace: { cruise: 18, unseen: 700 },
   spacing: 30,
   stairs: 18,
+  keepOut: [[1619, 1641, -1960, -1948]], // the ribbon roof between the Convention Center's two halls goes under the beams here (heroWestHallPlan.ts)
   stations: MONORAIL_STOPS.map(({ name }) => ({ name, zone: `Monorail • ${name} Station`, look: 'stucco' })),
   // The platforms are between the tracks, but at the Sahara, where the tracks run side by side: the west one's platform there hangs over Paradise Road,
   // with no pavement for its stairs, so the Blue Train turns round at the Westgate.
