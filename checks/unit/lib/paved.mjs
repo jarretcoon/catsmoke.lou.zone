@@ -6,13 +6,21 @@ import { buildDistrict } from '../../../src/world/roadGen.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
 import { carriageway, clipAcross } from '../../../src/districts/stripClip.ts';
 import { ROAD_TILES } from '../../../src/districts/downtownPlan.ts';
+import { SOUTH_TILES, southRoads } from '../../../src/districts/southPlan.ts';
 
 const read = (area, keep = () => true) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f) && keep(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 /** S1's southern edge (the strip tiles start there) and its four districts, as s1Boulevard.district.ts cuts them. */
 const S1_Z = [2300, 3165, 4030, 4895, 5700];
 const CELL = 4;
 
-/** Every road the true-size map draws: the Strip's tiles, S1's four districts and Town Square's streets. */
+/** The Boulevard's roads past the Beltway (southRoads.district.ts), those that touch a box. */
+const southOf = (x0, x1, z0, z1) => {
+  const near = SOUTH_TILES.filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1);
+  const sets = near.length ? southRoads(read('south', (f) => /^e(-0[12]|\+0[01])_n-0[1234]\.json$/.test(f))) : [];
+  return near.map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+};
+
+/** Every road the true-size map draws: the Strip's tiles, S1's four districts, Town Square's streets and the Boulevard past the Beltway. */
 function roadDistricts() {
   const sets = oneOwner(oneOwner(read('south'), read('strip')), read('strat'));
   const s1 = read('south', (f) => /^e(-01|\+00)_n(-02|-01|\+00)\.json$/.test(f));
@@ -22,6 +30,7 @@ function roadDistricts() {
     ...stripTiles(S1_Z[0]).map((t) => clipAcross(make(t.id, localChunks(t, sets), [t.x0, t.z0, t.x1, t.z1]))),
     ...S1_Z.slice(1).map((z1, i) => clipAcross(make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1]))),
     make('s2', s1, [-690, 4860, -460, 5760]),
+    ...southOf(-Infinity, Infinity, -Infinity, Infinity),
   ];
 }
 
@@ -29,7 +38,7 @@ function roadDistricts() {
 export function roadsIn(x0, x1, z0, z1) {
   const sets = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
   return [...stripTiles(S1_Z[0]), ...ROAD_TILES].filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
-    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } }))).concat(southOf(x0, x1, z0, z1));
 }
 
 /** Triangles of the parts `take` accepts, filed in squares; `at(x, z)` gives their heights at a point. */

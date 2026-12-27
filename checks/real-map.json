@@ -1174,6 +1174,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-south-outlets": {
+      "shops": 40,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 15,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 174080
+    },
     "hero-stand-arena-box": {
       "shops": 1,
       "games": 0,
@@ -1498,6 +1515,23 @@
       "vertices": 0
     },
     "hero-trump": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-ultra-arena": {
       "shops": 1,
       "games": 0,
       "seats": 0,

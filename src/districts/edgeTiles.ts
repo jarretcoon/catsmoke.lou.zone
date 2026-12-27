@@ -16,8 +16,9 @@ export const EDGE_TILES: readonly StripTile[] = [
   one('south-1', -1650, -1110, 5700, 6005),
   one('i15-south', -1110, -460, 5700, 6283),
   one('interchange', -690, -460, 4860, 5700), // (Town Square's own tile leaves its freeways out)
-  one('south-2', -460, 440, 5700, 6005),
-  one('south-3', 135, 440, 6005, 6900),
+  // (the Boulevard itself goes on past the outlets, southPlan.ts: Warm Springs Road is closed before the freeway's bank, the Boulevard past Robindale Road)
+  one('south-2', -660, -460, 6283, 7110),
+  one('south-3', -460, 440, 7110, 7415),
   ...line('south-rac', [440, 1000, 1700], 6900, 7205),
   one('south-4', 1700, 2005, 6150, 6900),
   one('beltway-east', 1700, 2710, 5700, 6150),

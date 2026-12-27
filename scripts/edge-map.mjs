@@ -6,13 +6,14 @@ import { pavedLines, streetLines } from '../src/world/roadgen/build.ts';
 import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 import { EAST_BLOCKS, GROUND_TILES, ROAD_TILES as AIRPORT_TILES, flatRoads, inBox } from '../src/districts/airportPlan.ts';
 import { BUILDING_TILES, ROAD_TILES as DOWNTOWN_TILES } from '../src/districts/downtownPlan.ts';
+import { SOUTH_BOX, SOUTH_TILES, southRoads } from '../src/districts/southPlan.ts';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
 import { FAR_WEST_X, localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 
 /** Metres to a square, and the picture's corners. */
 export const CELL = 2;
-export const AREA = [-2700, -7700, 5700, 7400];
+export const AREA = [-2700, -7700, 5700, 7760];
 
 export class Grid {
   constructor([x0, z0, x1, z1] = AREA, cell = CELL) {
@@ -69,6 +70,7 @@ const S2 = { id: 's2', x0: -690, x1: -460, z0: 4860, z1: 5760 };
 const S2_EAST = { id: 's2-east', x0: -460, x1: 100, z0: 5700, z1: 5760 };
 
 const stripSets = oneOwner(oneOwner(south, strip), strat);
+const southSets = southRoads(south);
 const airportSets = flatRoads(oneOwner(south, strip), AIRFIELD);
 /** Every road tile: its box, and the ways it reads. */
 export const ROAD_TILES = [
@@ -76,6 +78,7 @@ export const ROAD_TILES = [
   ...S1.map((t) => ({ ...t, sets: south })),
   { ...S2, sets: south.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) })) },
   ...AIRPORT_TILES.map((t) => ({ ...t, sets: airportSets })),
+  ...SOUTH_TILES.map((t) => ({ ...t, sets: southSets })),
   ...DOWNTOWN_TILES.map((t) => ({ ...t, sets: oneOwner(strat, downtown) })),
 ];
 export const S2_EAST_BOX = S2_EAST;
@@ -86,7 +89,7 @@ export const onRoadTile = (x, z) => ROAD_TILES.some((t) => x >= t.x0 && x <= t.x
 
 const laid = [
   { x0: FAR_WEST_X.north, x1: 1950, z0: -4500, z1: -900 }, { x0: FAR_WEST_X.north, x1: 1300, z0: -900, z1: 660 }, { x0: FAR_WEST_X.south, x1: 1300, z0: 660, z1: 3150 },
-  { x0: FAR_WEST_X.south, x1: 440, z0: 3150, z1: 5700 }, ...Object.values(EAST_BLOCKS), ...BUILDING_TILES, S2, S2_EAST,
+  { x0: FAR_WEST_X.south, x1: 440, z0: 3150, z1: 5700 }, ...Object.values(EAST_BLOCKS), ...BUILDING_TILES, S2, S2_EAST, SOUTH_BOX,
 ];
 /** Whether some district builds what stands at (x, z): buildings, lots and lawns alike. */
 export const onGround = (x, z) => laid.some((t) => inBox(t, x, z)) || (x >= 440 && x < 4900 && z >= 1450 && z < 7200) || GROUND_TILES.some((t) => inBox(t, x, z));

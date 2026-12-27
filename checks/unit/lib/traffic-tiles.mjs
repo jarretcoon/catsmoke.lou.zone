@@ -13,6 +13,7 @@ import { standing } from '../../../src/districts/landmarkSolids.ts';
 import { ROAD_TILES, flatRoads } from '../../../src/districts/airportPlan.ts';
 import { drivenPart, edgeChunks, goneAt, innerWays, onClosed, portalsOf } from '../../../src/districts/edgePlan.ts';
 import { EDGE_TILES } from '../../../src/districts/edgeTiles.ts';
+import { SOUTH_TILES, southRoads } from '../../../src/districts/southPlan.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 export const EDGE = 2300;
@@ -30,6 +31,11 @@ export function edgeTiles(beside) {
     .map((t) => ({ id: t.id, chunks: edgeChunks(t, maps, PAST), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED, past: true }));
 }
 
+/** The Boulevard past the Beltway (southRoads.district.ts). */
+export function southTiles() {
+  const sets = southRoads([...read('south', /^e(-0[12]|\+0[01])_n-0[1234]\.json$/), ...innerWays(PAST)]);
+  return SOUTH_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED }));
+}
 /** Every tile the traffic drives on: { id, chunks, box }. */
 export function trafficTiles() {
   const sets = oneOwner(oneOwner(read('south', /^e(-0[12]|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
@@ -38,6 +44,7 @@ export function trafficTiles() {
   const tiles = [
     ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED })),
     ...S1_Z.slice(1).map((z1, i) => ({ id: `s1-boulevard-${i + 1}`, chunks: s1, box: [-460, S1_Z[i], 440, z1] })),
+    ...southTiles(),
   ];
   return [...tiles, ...edgeTiles(tiles)];
 }

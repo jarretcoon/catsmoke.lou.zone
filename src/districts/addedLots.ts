@@ -29,6 +29,8 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('north-3', ...box(1420, -3468, 1466, -3453)),
   lot('north-4', [1713, -3791], [1738, -3782], [1722, -3748], [1701, -3758]),
   lot('north-5', ...box(1672, -3938, 1748, -3915)),
+  // the outlets' third car park, south of the two the map has
+  lot('outlets-south', ...box(147, 6846, 243, 7013)),
   lot('north-6', [1768, -3902], [1782, -3908], [1846, -3872], [1834, -3856]),
 ];
 
