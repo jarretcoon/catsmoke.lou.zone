@@ -766,7 +766,7 @@ export const VIRGIN = row('inside-virgin', makeTurn({ from: [0, 0], to: [0, 0] }
 ]);
 
 /** AREA15: the Spine, the grocery and what is behind its fourth freezer, in world metres; the doors stand askew in the white portal (area15Facts.ts). */
-export const AREA15 = row('inside-area15', makeTurn({ from: [0, 0], to: [0, 0] }), [
+export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0, 0] }), [
   [A15_SPINE.x0, A15_SPINE.x1, A15_SPINE.z0, A15_SPINE.z1, -0.3, A15_SPINE.h + 0.4],
   [A15_MART.x0, A15_MART.x1, A15_MART.z0, A15_MART.z1, -0.3, A15_MART.h + 0.4],
   [A15_COLD.x0, A15_COLD.x1, A15_COLD.z0, A15_COLD.z1, -0.3, A15_COLD.h + 0.4],
@@ -852,5 +852,5 @@ export const INSIDES: readonly InsideRow[] = [
   VIA_BELLAGIO,
   METRO_STATION,
   VIRGIN,
-  AREA15,
+  AREA_FIFTEEN,
 ];

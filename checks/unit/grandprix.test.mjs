@@ -71,8 +71,9 @@ test('GP4 he can walk the pit lane, onto the straight and out to the car park; t
 });
 
 test('GP5 the roof carries him: the deck, the red canopy and the terraces are floors, and he does not fall through them', () => {
-  const floor = (s, out, y) => { const [x, z] = G.at(s, out); return b.colliders.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(c.topY - y) < 0.12); };
+  const floor = (s, out, y) => { const [x, z] = G.at(s, out); return b.colliders.some((c) => x > c.minX && x < c.maxX && z > c.minZ && z < c.maxZ && Math.abs(c.topY - y) < 0.03); };
   for (let s = 8; s < 296; s += 24) assert.ok(floor(s, -13, G.DECK_Y) || G.BOXES.some(([a, c]) => s > a && s < c), `the deck at ${s}`);
+  for (let s = 8; s < 296; s += 12) for (const out of [-1.4, 1.4 - G.DEEP]) assert.ok(floor(s, out, G.DECK_Y), `the deck’s edge at ${s}, ${out}`);
   for (let s = 40; s < 140; s += 20) assert.ok(floor(s, -16, G.TOP), `the canopy at ${s}`);
   for (let s = 8; s < 296; s += 24) assert.ok(floor(s, -1, G.BANDS[0][1]), `the first terrace at ${s}`);
 });

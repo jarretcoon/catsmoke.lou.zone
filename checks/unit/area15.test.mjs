@@ -8,7 +8,7 @@ import * as G from '../../src/districts/heroArea15Plan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { ADDED_LOTS } from '../../src/districts/addedLots.ts';
 import { splitSolid } from '../../src/gameplay/carve.ts';
-import { AREA15, INSIDES } from '../../src/gameplay/insides.ts';
+import { AREA_FIFTEEN, INSIDES } from '../../src/gameplay/insides.ts';
 import { ALONG, COLD, DOOR, FREEZER, FRONT, MART, PASSAGE, SPINE, TO_MART, atFront } from '../../src/realMap/area15Facts.ts';
 import { DOORS } from '../../src/realMap/doors.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
@@ -47,14 +47,14 @@ const built = await solidsOf(['heroArea15', 'insideArea15'], '?district=strip&ma
 const cat = built.game.viewer.cat;
 const hero = built.builders.get('hero-area15');
 const room = built.builders.get('inside-area15');
-const open = () => [...hero.colliders.flatMap((c) => splitSolid(c, AREA15.rooms)?.out ?? [c]), ...room.colliders];
+const open = () => [...hero.colliders.flatMap((c) => splitSolid(c, AREA_FIFTEEN.rooms)?.out ?? [c]), ...room.colliders];
 const [sx, sz] = atFront(0, 8);
 const box = [-842, -776, -1958, -1862];
 const tick = (secs) => { for (let i = 0; i < secs * 20; i++) for (const f of room.updaters) f(0.05, i * 0.05, 0); };
 const spot = (label) => room.shopSpots.find((s) => s.label === label);
 
 test('A3 the doors stand in the front, where the phone says, and are shut until the rooms are there', () => {
-  assert.ok(INSIDES.includes(AREA15));
+  assert.ok(INSIDES.includes(AREA_FIFTEEN));
   const mark = DOORS.find((d) => d.inside === 'inside-area15');
   assert.ok(Math.hypot(mark.x - DOOR.x, mark.z - DOOR.z) < 1.5);
   assert.ok(Math.abs((DOOR.x - FRONT[0][0]) * ALONG[1] - (DOOR.z - FRONT[0][1]) * ALONG[0]) < 0.01, 'on the front’s line');
