@@ -638,6 +638,7 @@ const houseUniforms = (near: THREE.IUniform): Record<string, THREE.IUniform> => 
 /** `near`: the distance (m) at which the full shape gives way to the simple one, one uniform for both. Register it with `b.nightGlow(m, 0, 1)`. */
 export function houseMaterial(full: boolean, near: THREE.IUniform): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0, emissive: 0xffffff, emissiveIntensity: 0 });
+  m.userData.holes = full; // (between the leaves: streaming/coverWalls.ts)
   return patched(m, `edge-house-1-${full ? 'full' : 'far'}`, houseUniforms(near), HOUSE_VERTEX(full, false), full ? { ...HOUSE_FRAGMENT, pars: `#define EG_FULL\n${HOUSE_FRAGMENT.pars}` } : HOUSE_FRAGMENT);
 }
 /** What draws the full houses' shadows: the same parts shown, the same storeys. */
