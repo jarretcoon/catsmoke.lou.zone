@@ -42,7 +42,7 @@ export function fanPalmMats(b: DistrictBuilder): FanPalmMats {
   return {
     trunk: b.res.material(new THREE.MeshStandardMaterial({ map: trunkTexture(b), roughness: 1 })),
     skirt: b.res.material(new THREE.MeshStandardMaterial({ color: 0xa8925f, roughness: 1, flatShading: true, side: THREE.DoubleSide })),
-    frond: [0x6f9a48, 0x628c3f, 0x7ba350].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, side: THREE.DoubleSide }))),
+    frond: [0x4f5f35, 0x485830, 0x58673b].map((c) => b.res.material(new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, flatShading: true, side: THREE.DoubleSide }))),
   };
 }
 
