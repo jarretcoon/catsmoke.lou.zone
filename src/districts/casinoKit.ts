@@ -1,6 +1,7 @@
 // What the casinos off the Strip share outside (Ellis Island, the Tuscany, Silver Sevens): stucco, clay tiles, hipped and gabled roofs, the window walls of a
 // three-storey motel with its air conditioners, flat roofs with their machines, and light strips along an edge. World metres; pictures by day and by night.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Faces, once, tint } from './hallKit.ts';
 import type { P, V } from './hallKit.ts';
@@ -64,34 +65,52 @@ export const clay = (b: DistrictBuilder, name: string, tones: readonly string[])
   }
 }), roughness: 0.9 }));
 
-/** Planted ground: bark or gravel, dry to the light, with low green and a few flowers scattered on it. `beds`: the middle and half the width and depth of each. */
-export function beds(b: DistrictBuilder, o: Place, list: readonly (readonly [number, number, number, number])[], ground: string, flowers: readonly number[] = [0xb8323a, 0xf0ece0]): void {
-  const soil = new Faces(o);
-  const plants = [new Pile(), new Pile(), ...flowers.map(() => new Pile())];
-  for (const [x, z, hx, hz] of list) {
-    soil.deck([[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]], 0.05, 3);
-    const n = Math.max(3, Math.round(hx * hz * 1.7));
-    for (let i = 0; i < n; i++) {
-      // a tuft of blades that lean out of one root; every third one in flower
-      const h = 0.22 + b.rand() * 0.26;
-      const [px, pz, turn] = [x + (b.rand() * 2 - 1) * (hx - 0.3) - o.x, z + (b.rand() * 2 - 1) * (hz - 0.3) - o.z, b.rand() * 6];
-      for (let k = 0; k < 6; k++) {
-        const a = turn + k * 1.047;
-        const g = new THREE.ConeGeometry(0.045 + h * 0.07, h * 1.25, 4);
-        g.translate(0, h * 0.6, 0);
-        g.rotateX(0.62);
-        g.rotateY(a);
-        plants[i % 2].add(g, px, 0.03, pz);
-        if (i % 3 === 0 && k % 2) plants[2 + (i % flowers.length)].add(new THREE.IcosahedronGeometry(0.075, 0), px + Math.sin(a) * h * 0.62, h * 0.98, pz + Math.cos(a) * h * 0.62);
-      }
-    }
+/** A tuft of six blades that lean out of one root, and the three flowers at their tips; `h` metres high. */
+function tuft(h: number): { blades: THREE.BufferGeometry; flowers: THREE.BufferGeometry } {
+  const [blades, flowers]: THREE.BufferGeometry[][] = [[], []];
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.047;
+    const g = new THREE.ConeGeometry(0.045 + h * 0.07, h * 1.25, 3, 1, true);
+    g.translate(0, h * 0.6, 0);
+    g.rotateX(0.62);
+    g.rotateY(a);
+    blades.push(g.toNonIndexed());
+    g.dispose();
+    if (k % 2) flowers.push(new THREE.OctahedronGeometry(0.085, 0).translate(Math.sin(a) * h * 0.62, h * 0.98, Math.cos(a) * h * 0.62));
   }
+  const out = { blades: mergeGeometries(blades, false)!, flowers: mergeGeometries(flowers, false)! };
+  for (const g of [...blades, ...flowers]) g.dispose();
+  return out;
+}
+
+/**
+ * Planted ground: bark or gravel, dry to the light, with low green and a few flowers scattered on it. `beds`: the middle and half the width and depth of each.
+ * A step of the build for every bed.
+ */
+export function* beds(b: DistrictBuilder, o: Place, list: readonly (readonly [number, number, number, number])[], ground: string, flowers: readonly number[] = [0xb8323a, 0xf0ece0]): Generator<string> {
+  const soil = new Faces(o);
+  for (const [x, z, hx, hz] of list) soil.deck([[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]], 0.05, 3);
   soil.mesh(b, once(b, `soil ${ground}`, () => std(b, { map: picture(b, 256, 256, (g) => {
     fill(g, ground, 0, 0, 256, 256);
     const r = run(613);
     for (let i = 0; i < 1500; i++) fill(g, i % 3 ? 'rgba(20,10,4,0.2)' : 'rgba(255,230,200,0.14)', r() * 256, r() * 256, 3 + r() * 6, 2 + r() * 2);
   }), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })), false);
-  for (const [i, c] of [0x4c6a34, 0x6d8048, ...flowers].entries()) tint(b, plants[i], c);
+  yield 'soil';
+  const kinds = [0.24, 0.3, 0.37, 0.45].map(tuft);
+  const greens = [0x4c6a34, 0x6d8048];
+  for (const [x, z, hx, hz] of list) {
+    const plants = [new Pile(), new Pile(), ...flowers.map(() => new Pile())];
+    const n = Math.max(3, Math.round(hx * hz * 1.7));
+    for (let i = 0; i < n; i++) {
+      const kind = kinds[Math.floor(b.rand() * kinds.length)];
+      const [px, pz, turn] = [x + (b.rand() * 2 - 1) * (hx - 0.3) - o.x, z + (b.rand() * 2 - 1) * (hz - 0.3) - o.z, b.rand() * 6];
+      plants[i % 2].add(kind.blades.clone(), px, 0.03, pz, 0, turn);
+      if (i % 3 === 0) plants[2 + (i % flowers.length)].add(kind.flowers.clone(), px, 0.03, pz, 0, turn);
+    }
+    for (const [i, c] of [...greens, ...flowers].entries()) tint(b, plants[i], c);
+    yield 'planting';
+  }
+  for (const k of kinds) for (const g of [k.blades, k.flowers]) g.dispose();
 }
 
 /** Brown shingles, or any small flat ones. */

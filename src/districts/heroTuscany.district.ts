@@ -246,7 +246,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   paved.deck([[1062, 124.8], [1083, 124.8], [1083, 133.4], [1062, 133.4]], PAVED_Y, 3);
   paved.deck([[1100.6, 160.4], [1129, 164.6], [1129, 166], [1100.6, 163.4]], PAVED_Y, 3);
   paved.mesh(b, forecourt(b, '#b9a184', '#9a8468'), false);
-  beds(b, O, BEDS, '#6b4c36');
+  yield* beds(b, O, BEDS, '#6b4c36');
   yield 'paving';
   const [hedge, kerb] = [new Pile(), new Pile()];
   for (const [x, z, hx, hz] of HEDGES) {

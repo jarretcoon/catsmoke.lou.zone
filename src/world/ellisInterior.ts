@@ -122,7 +122,7 @@ function cards(g: CanvasRenderingContext2D, w: number, h: number): void {
     g.fillStyle = k === 1 ? '#c4242e' : k === 3 ? '#1b1b20' : '#fbf8f1';
     g.fillRect(-9, -12, 18, 24);
     g.fillStyle = k === 1 || k === 3 ? '#fbf8f1' : (i + j) % 2 ? '#c4242e' : '#1b1b20';
-    g.font = 'bold 17px Georgia, serif';
+    g.font = 'bold 17px Arial, sans-serif';
     g.fillText('♥♠♦♣'[(i + j * 2) % 4], 0, 1);
     g.restore();
   }
@@ -236,8 +236,12 @@ export function buildEllisCasino(b: WorldBuilder): void {
     // (over the tiles that every casino floor hangs)
     ceilRect(k, vcMat(0.95), x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, CY - 0.14, 4, 0x141d33);
     for (let x = x0 + 2.4; x < x1 - 1; x += 3.4) for (let z = z0 + 2; z < z1 - 1; z += 3.6) k.cyl(glowMat(), 0xffe6c0, x, CY - 0.16, z, 0.11, 0.11, 0.03, 10);
+  });
+  f.draw((k) => {
     ribbon(k, [[824, 197], [832, 194.6], [842, 197], [847, 204], [842, 211.4], [832, 212.4], [826, 208.6], [830, 202], [840, 201.4], [844, 206.4], [836, 210], [827, 204]], CY - 0.36, BRASS, RIBBON, 0.2);
     ribbon(k, [[824, 216], [833, 213.4], [845, 216], [846, 224], [836, 226.4], [826, 224.6]], CY - 0.36, BRASS, RIBBON, 0.2);
+  });
+  f.draw((k, _p, sheet) => {
     // terrazzo round the bar
     floorRect(k, terrazzo(), bx - 6.2, bx + 6.2, bz - 3.6, bz + 3.6, 0.04, 3);
     // the long wall of games over it, on both sides
@@ -254,6 +258,8 @@ export function buildEllisCasino(b: WorldBuilder): void {
     for (const s of [0, Math.PI]) k.at(845, 0, 223.4, s, () => sheet.quad(k, high, 0, 3.5, 0.03, 1.9, 0.36));
     k.box(vcMat(0.5), BLACK, 845, 3.5, 223.4, 2, 0.44, 0.05);
     k.box(vcMat(0.5), BLACK, 845, 4, 223.4, 0.04, 0.8, 0.04);
+  });
+  f.draw((k, _p, sheet) => {
     // the window hall: ribbons that cross, the cards on its south wall, marble between the windows
     ribbon(k, [[811, 209.4], [817.4, 211], [818, 217], [812, 220.6], [811, 226.6], [817, 227], [817.6, 221], [812, 215]], W.h - 0.5, BRASS, RIBBON, 0.22);
     sheet.quad(k, deal, 814.4, 2.9, W.z1 - 0.43, 6.8, 3.4, Math.PI);

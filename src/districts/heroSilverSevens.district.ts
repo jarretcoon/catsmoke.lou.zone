@@ -465,7 +465,8 @@ function* corner(b: DistrictBuilder, glow: Glow): Generator<string> {
   beam(kerb, O, NORTH_FRONT, -1, 50, 0, 0.13, 7.3, 7.5);
   beam(kerb, O, WEST_FRONT, 8.4, 56, 0, 0.13, 5.3, 5.48);
   tint(b, kerb, 0xa8281f);
-  beds(b, O, BEDS, '#7a6248', [0xb8323a, 0xe8d8a0]);
+  yield 'paving';
+  yield* beds(b, O, BEDS, '#7a6248', [0xb8323a, 0xe8d8a0]);
   // tall pots with a clipped ball by both doors
   const [pot, ball] = [new Pile(), new Pile()];
   for (const [f, d] of [[NORTH_FRONT, 1.1], [WEST_FRONT, 1.1]] as const) for (const k of [-1, 1]) {
@@ -476,6 +477,7 @@ function* corner(b: DistrictBuilder, glow: Glow): Generator<string> {
   }
   tint(b, pot, 0xa8552e);
   tint(b, ball, 0x4c6a34);
+  yield 'pots';
   // the pool court: grey deck, a round-cornered pool to wade in, white loungers' shades of blue canvas
   const court = new Faces(O);
   court.deck([[1832.4, 184], [1828.4, 166], [1822.4, 139], [1826.8, 131], [1879.4, 121.4], [1880.8, 172.4]], 0.035, 3);

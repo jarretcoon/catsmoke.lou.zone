@@ -17,6 +17,7 @@ import { withMovedFrame } from '../world/movedFrame.ts';
 import type { MovedFrame } from '../world/movedFrame.ts';
 import { collectSeats, dropStools, edgeSeats, pruneSeats } from '../world/seats';
 import { bakeStatic } from '../world/staticBatch.ts';
+import { pictureOf } from '../world/textureKeep.ts';
 import { dropUsable } from '../world/usable';
 import type { Turn } from './turn.ts';
 
@@ -255,7 +256,7 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
   });
   for (const p of pictures) {
     b.res.texture(p);
-    const img = p.image as { width?: number; height?: number } | null;
+    const img = pictureOf(p); // (asking for `image` would paint every picture that was let go again, all in this one step)
     b.borrowedCanvasMB += ((img?.width ?? 0) * (img?.height ?? 0) * 4) / 1048576;
   }
 }

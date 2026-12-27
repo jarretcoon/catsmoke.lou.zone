@@ -637,8 +637,8 @@ export function buildTuscanyLobby(b: WorldBuilder): void {
   const show = [
     ['PIAZZA LOUNGE', 'LIVE EVERY NIGHT', '#3a1030', '#ff9ad8'], ['PUB 365', 'ONE FOR EACH DAY', '#17181c', '#ffd890'], ['TUSCANY GARDENS', 'BUONA SERA', '#4a1a16', '#ffe9c0'], ['MARILYN’S CAFÉ', 'NEVER CLOSED', '#a81f4a', '#ffffff'],
   ].map(([t, sub, bg, fg]) => g.sheet.text(240, 150, t, fg, bg, 'Georgia, serif', sub));
-  const way = g.sheet.text(384, 60, '← CASINO', '#ffe9c0', '#241812', 'Georgia, serif');
-  const back = g.sheet.text(384, 60, 'HOTEL LOBBY →', '#ffe9c0', '#241812', 'Georgia, serif');
+  const way = g.sheet.text(384, 60, '← CASINO', '#ffe9c0', '#241812', 'Arial, sans-serif');
+  const back = g.sheet.text(384, 60, 'HOTEL LOBBY →', '#ffe9c0', '#241812', 'Arial, sans-serif');
   for (const z of [161, 169, 177]) {
     g.solid(1096.7, 1097.2, z - 0.7, z + 0.7, 0.46, (k) => {
       k.box(vcMat(0.6), WALNUT, 1096.95, 0.42, z, 0.5, 0.08, 1.4);

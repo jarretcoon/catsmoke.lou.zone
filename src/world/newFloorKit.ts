@@ -237,13 +237,24 @@ export class Fitout {
     for (const d of this.draws) d(k, ppl, this.sheet);
   }
 
-  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. */
+  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. It is put together one thing at a time (see WorldBuilder.prebuild). */
   finish(id: string, gate: GateBox): void {
     const { draws, sheet } = this;
+    const k = new Kit();
+    const ppl: PeopleLists = { seated: [], standing: [] };
+    let done = 0;
+    const next = (n: number): void => {
+      for (const d of draws.slice(done, done + n)) d(k, ppl, sheet);
+      done = Math.min(draws.length, done + n);
+    };
+    this.b.prebuild.push(function* () {
+      while (done < draws.length) {
+        next(1);
+        yield `${id}, fittings`;
+      }
+    });
     lazyInterior(this.b, `interior:${id}-look`, gate, (group) => {
-      const k = new Kit();
-      const ppl: PeopleLists = { seated: [], standing: [] };
-      for (const d of draws) d(k, ppl, sheet);
+      next(draws.length);
       k.flush(group);
       buildPeople(group, 'sit', ppl.seated);
       buildPeople(group, 'stand', ppl.standing);

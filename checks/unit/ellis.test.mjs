@@ -60,6 +60,12 @@ test('E5 the stairs climb to the bar on the roof in steps a cat takes, and end a
     y = Math.max(y, t);
   }
   assert.ok(Math.abs(y - G.ROOF_Y) < 0.1, `they end at ${y}`);
+  // (nothing hangs over them that his head or his side meets)
+  for (let i = 0; i < S.n; i++) {
+    const [x, up] = [S.x0 + (i + 0.5) * S.run, ((i + 1) * G.ROOF_Y) / S.n];
+    const over = place.hero.colliders.filter((c) => c.minX < x + 0.3 && c.maxX > x - 0.3 && c.minZ < S.z1 - 0.5 && c.maxZ > S.z0 + 0.4 && c.minY < up + 0.9 && c.topY > up + 0.5);
+    assert.deepEqual(over.map((c) => `${c.minY} to ${c.topY}`), [], `over the tread at ${up.toFixed(1)}`);
+  }
   const bar = place.hero.shopSpots.find((s) => s.catalog === 'ei-deck');
   assert.ok(Math.abs(bar.position.y - G.ROOF_Y) < 0.1 && bar.position.x > G.DECK.x0 && bar.position.x < G.DECK.x1);
   assert.ok(place.room.seats.some((s) => Math.abs(s.y - GALLERY.y) < 0.1), 'chairs on the gallery');

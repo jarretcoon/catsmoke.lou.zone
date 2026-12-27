@@ -114,6 +114,10 @@ export function lazyInterior(b: WorldBuilder, name: string, gate: GateBox, build
 export function fitText(ctx: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, maxW: number, family = '"Arial Black", Impact, sans-serif', weight = 'bold'): void {
   let size = px;
   ctx.font = `${weight} ${size}px ${family}`;
+  // a width goes with the size: straight to one step over the size that fits (the browser loads a font for every size it is asked about)
+  const wide = ctx.measureText(s).width;
+  const skip = Math.min(Math.floor((size - (size * maxW) / wide) / 2) - 1, Math.ceil((size - 8) / 2) - 1);
+  if (wide > maxW && skip > 0) ctx.font = `${weight} ${(size -= 2 * skip)}px ${family}`;
   while (ctx.measureText(s).width > maxW && size > 8) {
     size -= 2;
     ctx.font = `${weight} ${size}px ${family}`;

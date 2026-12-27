@@ -272,6 +272,8 @@ export function buildSevensCasino(b: WorldBuilder): void {
 
   f.draw((k, _p, sheet) => {
     floorRect(k, rings(), x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, 0.037, 5);
+  });
+  f.draw((k, _p, sheet) => {
     ceilRect(k, tin(), x0 + 0.6, x1 - 0.6, z0 + 0.6, z1 - 0.6, CY - 0.14, 3.6);
     // dark beams under the tin, a dark line round the top of the walls
     for (const z of [102.2, 113.2]) k.box(vcMat(0.8), COAL, (x0 + x1) / 2, CY - 0.28, z, x1 - x0 - 1.2, 0.28, 0.42);

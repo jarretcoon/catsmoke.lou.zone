@@ -19,7 +19,7 @@ import { clear } from './civicKit.ts';
 import { clearing } from './laneClear.ts';
 import { led } from './ledBoards.ts';
 import { HEAVY, SANS, SERIF, fill, type } from './placeKit.ts';
-import { clearSolid, local, raiseDistrict, roofFloor } from './rowKit.ts';
+import { clearSolid, local, raiseDistrict } from './rowKit.ts';
 import { LOW_NEAR } from './seenFrom.ts';
 import { standers } from './standers.ts';
 import '../world/ellisCatalogs.ts';
@@ -62,8 +62,9 @@ function* house(b: DistrictBuilder, glow: Glow): Generator<string> {
   clearSolid(b, CASINO, O, 0, ROOF_Y - 0.6, [], 1.5);
   yield 'solid house';
   clearSolid(b, [[GATE.x + 1.05, GATE.z0], [819.5, GATE.z0], [819.5, GATE.z1], [GATE.x + 1.05, GATE.z1]], O, 0, ROOF_Y - 0.6, [], 1);
-  roofFloor(b, CASINO, O, ROOF_Y);
-  roofFloor(b, [[GATE.x + 1.05, GATE.z0], [819.5, GATE.z0], [819.5, GATE.z1], [GATE.x + 1.05, GATE.z1]], O, ROOF_Y);
+  // (in small squares: roofFloor's stand out over the stairs, and he hits his head there)
+  clearSolid(b, CASINO, O, ROOF_Y - 0.6, ROOF_Y, [], 1, false);
+  clearSolid(b, [[GATE.x + 1.05, GATE.z0], [819.5, GATE.z0], [819.5, GATE.z1], [GATE.x + 1.05, GATE.z1]], O, ROOF_Y - 0.6, ROOF_Y, [], 1, false);
   yield 'solid roof';
 
   // the stairs: treads, the solid flank under them, a balustrade with its two lines of light
@@ -330,7 +331,7 @@ function* rooftop(b: DistrictBuilder, glow: Glow): Generator<string> {
   yield 'pavilion';
   b.shopSpots.push({ kind: 'bar', catalog: 'ei-deck', position: b.toWorld(X(P.x0 + 1.4), y, Z(211.6)), end: b.toWorld(X(P.x1 - 1.4), y, Z(211.6)), radius: 1.8, label: 'The Deck (Ellis Island)', hint: 'a sunset spritz, smoked wings, the view' });
   // low tables and sofas, umbrellas, the rail with its red line
-  for (const [i, [x, z]] of ([[825, 215], [829.6, 215.2], [834.2, 215], [825.2, 219], [829.6, 219.2], [834, 219]] as const).entries()) {
+  for (const [i, [x, z]] of ([[825, 215], [829.6, 215.2], [834.2, 215], [829.6, 219.2], [834, 219]] as const).entries()) {
     wall(b, dark, O, x - 0.45, x + 0.45, y, y + 0.46, z - 0.35, z + 0.35);
     for (const s of [-1, 1]) {
       const [a, c] = [x + s * 1.25 - 0.42, x + s * 1.25 + 0.42];
@@ -505,7 +506,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   paved.deck([[797.2, 206.3], [808.6, 206.3], [808.6, 208.1], [797.2, 208.1]], PAVED_Y, 3);
   paved.deck([[808, 229.6], [823.4, 229.6], [823.4, 234.2], [808, 234.2]], PAVED_Y, 3);
   paved.mesh(b, forecourt(b, '#c4bfb4', '#a8a296'), false);
-  beds(b, O, SHRUBS, '#a08a6c');
+  yield* beds(b, O, SHRUBS, '#a08a6c');
   yield 'paving';
   // handrails on both sides of the way to the doors
   const rail = new Pile();
