@@ -19,7 +19,7 @@ export const PLACE_KINDS: readonly PlaceKind[] = ['street', 'desert', 'casino', 
 
 const AQUARIUM = /Shark Reef|Aquarium/;
 const TERMINAL = /Terminal 1 (?:Lobby|Gates)/;
-const HALL = /• (?:Bowl|Floor|Concourse)|Garden Arena •|Adventuredome \(/;
+const HALL = /• (?:Bowl|Floor|Field|Concourse)|Garden Arena •|Adventuredome \(/;
 const POOL = /Pool|Beach|Lagoon|Lazy River|Rooftop|pool deck/;
 const FOOD = /[Ff]ood [Cc]ourt|Famous Foods|Deli|Steakhouse|Brasserie|Restaurant|Seafood|Charlie Palmer|Pizza|Shake Shack|Caf[eé]|Guy Fieri|Eataly|Beerhaus|Top Round|Mojito|Wall of Chocolate|Fireside|RedTail/;
 const CLUB = /Nightclub|Marquee|Zouk|LIV \(|^LIV|PH Live|Brooklyn Bowl|Pink Elephant|Rhythm & Riffs|Piano Bar|Purple Zebra|Heart Bar|Glass Bar|Ringer|Breeze Bar|The Bar at|LINQ Bar|MINT Tavern|Tavern|Lounge|Tommy Rocker|VIP High-Roller/;

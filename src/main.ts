@@ -1193,6 +1193,21 @@ function triggerPounce(): void {
   sfx.playMeow();
 }
 
+/** What a place that keeps its own score (the stadium's touchdown) has for him: the money, the points, the crowd's noise, the words. */
+function payWins(): void {
+  for (const w of viewer.wins.splice(0)) {
+    if (w.degen) degen.add(...w.degen);
+    if (w.cheer) soundscape.crowd.react(w.cheer);
+    if (w.cash) {
+      S.cash += w.cash;
+      sfx.playJackpot();
+      updateHUD();
+      save();
+    }
+    showToast(w.text);
+  }
+}
+
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
 function scoreStreetKnocks(): void {
   for (const k of viewer.knocks.splice(0)) {
@@ -3224,6 +3239,7 @@ function step(now: number, render = true): void {
   // everybody has heard these now; what was knocked over just now is heard in the next frame
   if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
+  payWins();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
   // The world keeps going (a hailed ride still drives up); chasers stop at arm's length and wait (npcs.ts).

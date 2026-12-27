@@ -1,17 +1,17 @@
 // The shell of Allegiant Stadium: the leaning oval in dark panels, black glass and silver slats, the white lines round it, the screen on the freeway side, the
 // names, the roof with its pale oval, and the big glass doors with what is seen through them from afar. Where everything is: stadiumPlan.ts.
 import * as THREE from 'three';
-import { DEG, LANAI, RIM, STADIUM_YAW, coreR, outOf, paleR, shellR, wallR } from '../realMap/stadiumFacts.ts';
+import { DEG, LANAI, RIM, STADIUM_YAW, coreR, outOf, paleR, wallR } from '../realMap/stadiumFacts.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { paint } from './heroLinqKit.ts';
 import { lit, picture } from './heroParisKit.ts';
 import { led } from './ledBoards.ts';
 import type { LedPage } from './ledBoards.ts';
-import { ART, show, type } from './ledArt.ts';
+import { ART, type } from './ledArt.ts';
 import type { Ctx } from './heroParisKit.ts';
 import { hang, letterFace, solidShape, solidWords } from './signLetters.ts';
 import type { Letters } from './signLetters.ts';
-import { FIELDS, GATES, GLASS_DOORS, LOWER, MIDDLE, UPPER, along, covers, degAt, fieldsAt, lower, on, skinAt } from './stadiumPlan.ts';
+import { FIELDS, GATES, GLASS_DOORS, LOWER, MIDDLE, UPPER, along, degAt, fieldsAt, lower, skinAt } from './stadiumPlan.ts';
 import type { Line, Skin } from './stadiumPlan.ts';
 import { ROOF_LETTERS, ROOF_SUN, ROOF_SUN_HEART } from './stadiumLetters.ts';
 
@@ -584,9 +584,10 @@ export function* lanai(b: DistrictBuilder): Generator<string> {
   putUp(b, view.geometry(), lit(b, { map: art, emissiveMap: art, roughness: 0.9 }, 0.35, 0.95), false);
   const silver = lit(b, { color: 0xc9ced4, emissive: 0x8fa2c4, roughness: 0.3, metalness: 0.75 }, 0, 0.28);
   putUp(b, torchShape(0, LANAI.y0, -TORCH_R), silver, false);
+  putUp(b, torchMouth(0, LANAI.y0, -TORCH_R), b.res.material(new THREE.MeshBasicMaterial({ vertexColors: true })), false);
   yield 'stadium view in';
 }
-/** Where the torch stands (this far north of the middle) and how it is shaped: a leaning horn, cut on a slant. */
+/** Where the torch stands (this far north of the middle) and how it is shaped: a leaning horn, cut on a slant, its mouth to the field. */
 export const TORCH_R = coreR(0) - 10;
 export const TORCH = { h: 21, foot: 2.5, waist: 2.05, top: 3.3 } as const;
 export function torchShape(x: number, y: number, z: number, round = 28): THREE.BufferGeometry {
@@ -595,13 +596,30 @@ export function torchShape(x: number, y: number, z: number, round = 28): THREE.B
   const at = (i: number, j: number): number => {
     const a = (i / round) * Math.PI * 2;
     const u = j / rows;
-    const r = u < 0.42 ? TORCH.foot + (TORCH.waist - TORCH.foot) * Math.sin((u / 0.42) * (Math.PI / 2)) : TORCH.waist + (TORCH.top - TORCH.waist) * (1 - Math.cos(((u - 0.42) / 0.58) * (Math.PI / 2)));
-    // its head is cut on a slant: high on the side to the freeway, low on the other
-    const tall = TORCH.h * (0.82 + 0.18 * Math.cos(a - 0.35));
-    const lean = u * u * 1.5;
-    return s.at([x + Math.cos(a) * r + lean, y + tall * u, z + Math.sin(a) * r], [Math.cos(a), 0.08, Math.sin(a)], (i / round) * 5, u * 7);
+    return s.at(torchAt(x, y, z, a, u), [Math.cos(a), 0.08, Math.sin(a)], (i / round) * 5, u * 7);
   };
   for (let i = 0; i < round; i++) for (let j = 0; j < rows; j++) s.quad(at(i + 1, j), at(i, j), at(i, j + 1), at(i + 1, j + 1));
+  return s.geometry();
+}
+/** Its skin at a side and a height (0 to 1). High on the side to the airport road, half as high on the other. */
+function torchAt(x: number, y: number, z: number, a: number, u: number, inset = 0): V3 {
+  const r = u < 0.42 ? TORCH.foot + (TORCH.waist - TORCH.foot) * Math.sin((u / 0.42) * (Math.PI / 2)) : TORCH.waist + (TORCH.top - TORCH.waist) * (1 - Math.cos(((u - 0.42) / 0.58) * (Math.PI / 2)));
+  const tall = TORCH.h * (0.76 + 0.24 * Math.cos(a + 2.36));
+  const lean = -u * u * 1.2;
+  return [x + Math.cos(a) * (r - inset) + lean, y + tall * u, z + Math.sin(a) * (r - inset)];
+}
+/** What one sees in its mouth: dark at the rim, glowing deep down. */
+export function torchMouth(x: number, y: number, z: number, round = 28): THREE.BufferGeometry {
+  const s = new Sheeting();
+  const deep = s.at([x - 0.4, y + TORCH.h * 0.42, z], [0, 1, 0], 0, 0, [0.9, 0.26, 0.03]);
+  const rim = (i: number, k: number): number => {
+    const p = torchAt(x, y, z, (i / round) * Math.PI * 2, 1, k ? 0.35 : 0);
+    return s.at(k ? [p[0], p[1] - 0.25, p[2]] : p, [0, 1, 0], 0, 0, k ? [0.035, 0.033, 0.034] : [0.4, 0.42, 0.46]);
+  };
+  for (let i = 0; i < round; i++) {
+    s.quad(rim(i, 0), rim(i, 1), rim(i + 1, 1), rim(i + 1, 0));
+    s.tri(rim(i, 1), deep, rim(i + 1, 1));
+  }
   return s.geometry();
 }
 /** The far stands as they show through the doors: the pale roof over them, a board, thousands of heads, the lines of light on the fronts. */
@@ -676,6 +694,3 @@ const PAGES: readonly LedPage[] = [
   page(['#ff5a00', '#3a0b52', '#00a6c8'], 'LIVE UNDER THE ROOF', 'CONCERTS ALL WINTER', '#ffe9b0', 'water', 'fade', crowdOf('singer', '#ffb35c')),
   page(['#04203c', '#0b4f8a', '#04203c'], 'HELLO, I-15', 'EYES ON THE ROAD', '#cfeaff', 'drift', 'blinds'),
 ];
-export { show, shellR };
-export const wallAt = on;
-export const has = covers;

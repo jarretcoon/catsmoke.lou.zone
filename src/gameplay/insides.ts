@@ -18,6 +18,7 @@ import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
@@ -32,7 +33,7 @@ export interface InsideRow extends Inside {
 /** Big rooms that want less house light than a casino floor: white halls that would wash out, and those that are meant to be dim. */
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
-  'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+  'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7, 'inside-stadium': 0.9,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
@@ -739,6 +740,9 @@ export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0]
   [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 1.6, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h, 'solids'],
 ]);
 
+/** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
+export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -815,4 +819,5 @@ export const INSIDES: readonly InsideRow[] = [
   GRAND_BAZAAR,
   VIA_BELLAGIO,
   METRO_STATION,
+  STADIUM,
 ];

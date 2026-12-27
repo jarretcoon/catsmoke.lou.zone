@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { DEG, HALLS, HALL_H, LEVEL, STADIUM_AT, STADIUM_YAW, fromHall, hallFront, outOf, paleR, shellR, toWorld, wallR } from '../realMap/stadiumFacts.ts';
 import type { Hall } from '../realMap/stadiumFacts.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import '../world/stadiumCatalogs';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { flagpole } from './civicKit.ts';
 import { FLOOR_Y, Frame, Kit, box, fence, hangCell, sheetOf, solid, wall as panel } from './heroChapelKit.ts';
@@ -19,7 +20,7 @@ import { clearing, lanes } from './laneClear.ts';
 import { SANS, fill, shop, type } from './placeKit.ts';
 import type { Cell, Paint } from './placeKit.ts';
 import { BED, DATE, LEAF, SHRUB, plant } from './plantingKit.ts';
-import { plazaFloor } from './plazaFloor.ts';
+import { plazaFloor, plazaFloors } from './plazaFloor.ts';
 import { raiseDistrict } from './rowKit.ts';
 import { ROOF, lanai, lights, names, roof, wall } from './stadiumShell.ts';
 
@@ -35,6 +36,7 @@ const [DARK, STEEL, STONE, PALE] = [0x23262c, 0x9aa1aa, 0xa9a69e, 0xc9c6bd];
 export const STEPS = { half: 46, v0: 150, n: 22, run: 0.6, store: 14, front: 160 } as const;
 const FOOT = STEPS.v0 + STEPS.n * STEPS.run;
 const TOP = LEVEL.concourse;
+const PAVERS = { base: '#b7b3aa', joint: '#8b877e', along: [Math.cos(-STADIUM_YAW), Math.sin(-STADIUM_YAW)] as const, slabs: 5, metres: 6, pattern: 'band' as const };
 
 /** World metres of a spot in a frame of the district, with a height: a corner of a raised floor. */
 const corner = (F: Frame, u: number, v: number, y: number): number[] => {
@@ -76,10 +78,9 @@ function* steps(b: DistrictBuilder): Generator<string> {
     return Math.sqrt(r * r - u * u) - 0.8;
   };
   const cut = Array.from({ length: 24 }, (_, i) => -half + (half * 2 * i) / 23);
-  for (let i = 0; i < 23; i++) {
-    const [u0, u1] = [cut[i], cut[i + 1]];
-    sheetOf(S, N, [u0, TOP, v0], [u1, TOP, v0], [u1, TOP, base(u1)], [u0, TOP, base(u0)], 0xbcb8af);
-  }
+  // (the same slabs as the plaza's, 12 mm of air under them)
+  const deck: P2[] = [[-half, v0], [-store, v0], [-store, front], [store, front], [store, v0], [half, v0], ...cut.map((_, i): P2 => [cut[23 - i], base(cut[23 - i])])];
+  plazaFloor(b, deck.map(([u, v]) => corner(N, u, v, 0) as unknown as P2), PAVERS, TOP + 0.012);
   b.raised.push({
     floors: [
       ...floorOf(N, -half, half, 128, v0, TOP), ...floorOf(N, -store, store, v0, front, TOP),
@@ -102,8 +103,8 @@ function* steps(b: DistrictBuilder): Generator<string> {
     const [u0, u1] = s > 0 ? [store, half] : [-half, -store];
     for (let i = 0; i < n; i++) {
       const [y, v] = [TOP - rise * i, v0 + run * i];
-      panel(S, N, u0, v, u1, v, y - rise, y, 0x9f9b92);
-      sheetOf(S, N, [u0, y - rise, v + run], [u1, y - rise, v + run], [u1, y - rise, v], [u0, y - rise, v], i % 2 ? 0xb4b0a7 : 0xb9b5ac);
+      panel(P, N, u0, v, u1, v, y - rise, y, 0x9f9b92);
+      sheetOf(P, N, [u0, y - rise, v + run], [u1, y - rise, v + run], [u1, y - rise, v], [u0, y - rise, v], i % 2 ? 0xb4b0a7 : 0xb9b5ac);
       // the pale edge of the tread, to see it by
       sheetOf(P, N, [u0, y - rise + 0.004, v + run], [u1, y - rise + 0.004, v + run], [u1, y - rise + 0.004, v + run - 0.05], [u0, y - rise + 0.004, v + run - 0.05], 0x5c5a55);
     }
@@ -155,8 +156,7 @@ function* steps(b: DistrictBuilder): Generator<string> {
     else panel(P, N, -store, v0, -store, front, 0, TOP + 0.9, DARK);
     box(k.lamp, N, s * store - 0.08, s * store + 0.08, 4, 4.14, front - 6, front, 0xffffff);
   }
-  // the terrace over it, and a rail along its edge
-  sheetOf(S, N, [-store, TOP, front], [store, TOP, front], [store, TOP, v0], [-store, TOP, v0], 0xbcb8af);
+  // a rail along the edge of the terrace over it
   const rails: Array<[P2, P2]> = [[[-store, front - 0.1], [store, front - 0.1]], [[-store + 0.1, v0], [-store + 0.1, front]], [[store - 0.1, v0], [store - 0.1, front]]];
   for (const [a, c] of rails) k.metal.bar(N.p(a[0], TOP + 1.05, a[1]), N.p(c[0], TOP + 1.05, c[1]), 0.07, STEEL);
   const [sx, sz] = toWorld(...local(N, 0, front + 1));
@@ -228,11 +228,12 @@ function* plaza(b: DistrictBuilder): Generator<string> {
   const ring: P2[] = [];
   for (let a = -58; a <= 58; a += 4) ring.push(arcAt(a * DEG, 88.5));
   for (let d = 34; d <= 326; d += 4) ring.push(outOf(d * DEG, wallR(d * DEG, 0) + 11 + 3 * Math.sin(d * DEG) ** 2) as P2);
-  const look = { base: '#b7b3aa', joint: '#8b877e', along: [Math.cos(-STADIUM_YAW), Math.sin(-STADIUM_YAW)] as const, slabs: 5, metres: 6, pattern: 'band' as const };
   const world = (r: readonly P2[]): P2[] => r.map(([x, z]) => toWorld(x, z));
-  plazaFloor(b, world(ring), look, FLOOR_Y);
-  plazaFloor(b, world([[36, 128], [84, 104], [101, 128], [97, 151], [86, 219], [71, 217], [62, 178], [44, 146]]), look, FLOOR_Y - 0.002);
-  plazaFloor(b, world([[-40, 131], [-44, 190], [-58, 208], [-72, 213], [-105, 152], [-101, 128], [-88, 88]]), look, FLOOR_Y - 0.002);
+  plazaFloor(b, world(ring), PAVERS, FLOOR_Y);
+  plazaFloors(b, [
+    world([[36, 128], [84, 104], [101, 128], [97, 151], [86, 219], [71, 217], [62, 178], [44, 146]]),
+    world([[-40, 131], [-44, 190], [-58, 208], [-72, 213], [-105, 152], [-101, 128], [-88, 88]]),
+  ], PAVERS, FLOOR_Y - 0.002);
   yield 'stadium pavers';
   // ---- the long roof over the north gates: a thin dark wing on round columns, light under its edge, scanners between the posts
   const roofC = 0x3a3f47;
@@ -283,7 +284,8 @@ function* plaza(b: DistrictBuilder): Generator<string> {
       const [p, q] = [r[i], r[(i + 1) % r.length]];
       k.lamp.bar([p[0], h - 0.08, p[1]], [q[0], h - 0.08, q[1]], 0.05, 0xffffff);
     }
-    b.raised.push({ floors: [], walls: r.flatMap((p, i) => {
+    const at = ([x, z]: P2): number[] => [x + ORIGIN.x, z + ORIGIN.z, h];
+    b.raised.push({ floors: r.flatMap((p, i) => [...at(mid), ...at(p), ...at(r[(i + 1) % r.length]), ...at(mid)]), walls: r.flatMap((p, i) => {
       const q = r[(i + 1) % r.length];
       return [p[0] + ORIGIN.x, p[1] + ORIGIN.z, q[0] + ORIGIN.x, q[1] + ORIGIN.z, 0.1, 0, h, 0, h];
     }) });
@@ -379,7 +381,9 @@ function* entries(b: DistrictBuilder): Generator<string> {
       fill(g, '#cfd4db', i * 64 + (i % 2 ? 10 : 50), 110, 4, 62);
     }
   };
-  shut.mesh(b, lit(b, { map: picture(b, 512, 256, leaf(false)), emissiveMap: picture(b, 512, 256, leaf(true)), roughness: 0.2, metalness: 0.4 }, 0, 0.85), false);
+  const leaves = lit(b, { map: picture(b, 512, 256, leaf(false)), emissiveMap: picture(b, 512, 256, leaf(true)), roughness: 0.2, metalness: 0.4 }, 0, 0.85);
+  leaves.userData.shut = true;
+  shut.mesh(b, leaves, false);
   yield 'stadium doors';
   // ---- the canopies of the VIP entries, where the map has them: a curved white shell on four legs, glass under it, two scanners
   const canopy = (x: number, z: number, yaw: number, across: number, deep: number, text: string): void => {
@@ -505,7 +509,7 @@ function* yard(b: DistrictBuilder): Generator<string> {
   // (only what stands in the inside's rooms on purpose is cut out of them: the shut doors and the view through the glass)
   b.root.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-    if (m && !Array.isArray(m)) m.userData.over = true;
+    if (m && !Array.isArray(m) && !m.userData.shut) m.userData.over = true;
   });
 }
 const TICKETS: readonly string[] = [
@@ -556,6 +560,11 @@ function* solids(b: DistrictBuilder): Generator<string> {
   b.raised.push({ floors: [], walls });
   yield 'stadium foot';
 }
+/** The lines of light and the names: one piece (the letters are meshes of their own, and a piece must have something to bake). */
+function* shines(b: DistrictBuilder): Generator<string> {
+  yield* lights(b);
+  yield* names(b);
+}
 /** All that stands round the shell, as one piece: most of it is one kit's, put up at the end of the yard. */
 function* round(b: DistrictBuilder, glow: Glow): Generator<string> {
   // a line of light along the head of the steps, either side of the store
@@ -577,6 +586,6 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     seenFrom: 0,
     paving: null,
     estimate: { vertices: 90000, geometryMB: 6, canvasMB: 14 },
-    pieces: [wall, lights, names, roof, lanai, round],
+    pieces: [wall, shines, roof, lanai, round],
   });
 }
