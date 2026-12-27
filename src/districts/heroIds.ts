@@ -322,6 +322,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/206891151', 'way/1254246718', 'way/1254246717', 'relation/18042613', 'way/1254246713', 'way/1254246719', 'way/1254246716', 'way/206895115',
   // The Ogden, Newport Lofts, Soho Lofts downtown (downtownTowersPlan)
   'way/204144588', 'way/226572663', 'way/364846591',
+  // Turnberry Place: its four towers, the Stirling Club, the pool house, the garage deck (turnberryPlan)
+  'way/134677416', 'way/134677417', 'way/134677425', 'way/134677429', 'way/134678078', 'way/134678384', 'way/1265036420',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
