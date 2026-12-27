@@ -82,6 +82,8 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-excalibur', x: -125, z: 1648, glyph: '🎰', color: '#ffd24d', name: 'Excalibur door' },
   { inside: 'inside-mandalay', x: -165, z: 2512.5, glyph: '🎰', color: '#ffd24d', name: 'Mandalay Bay door' },
   { inside: 'inside-park-mgm', x: -63.5, z: 1120, glyph: '🎰', color: '#ffd24d', name: 'Park MGM door' },
+  // (it has a second way in, on CityCenter Place at (-129.5, 858.9): the maps show one door of a place)
+  { inside: 'inside-crystals', x: -74.2, z: 774.6, glyph: '🛍️', color: '#e58cff', name: 'Shops at Crystals door' },
   { inside: 'inside-aria', x: -326.5, z: 846.5, glyph: '🎰', color: '#ffd24d', name: 'Aria door' },
   { inside: 'inside-cosmo', x: -65, z: 570, glyph: '🎰', color: '#ffd24d', name: 'Cosmopolitan door' },
   { inside: 'inside-planet-hollywood', x: 17.5, z: 575, glyph: '🎰', color: '#ffd24d', name: 'Planet Hollywood door' },

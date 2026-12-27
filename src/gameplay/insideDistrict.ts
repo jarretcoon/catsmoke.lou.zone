@@ -10,8 +10,11 @@ const NEAR = { loadM: 110, keepM: 160, maxSpeed: 15 * 0.44704 };
 /** One small shop in a row of them: it loads at its own door, and never more than the nearest two are there at once. */
 export const SMALL_SHOP = { loadM: 26, keepM: 42, maxSpeed: NEAR.maxSpeed, among: { group: 'small shops', most: 2 } };
 
-/** `parts`: the old build functions in the old map's order; each is one step of the build. */
-export function insideDistrict(registry: DistrictRegistry<DistrictBuilder>, row: InsideRow, parts: ReadonlyArray<(old: WorldBuilder) => void>, estimate: ResidentCost, near: DistrictInput['near'] = NEAR): string[] {
+/**
+ * `parts`: the old build functions in the old map's order; each is one step of the build. `also`: what the old map has no word for, said to the district
+ * itself (walls that stand askew: `raised`).
+ */
+export function insideDistrict(registry: DistrictRegistry<DistrictBuilder>, row: InsideRow, parts: ReadonlyArray<(old: WorldBuilder) => void>, estimate: ResidentCost, near: DistrictInput['near'] = NEAR, also?: (b: DistrictBuilder) => void): string[] {
   if (registry.has(row.id)) return [row.id];
   const { minX, maxX, minZ, maxZ } = row.bounds;
   registry.add({
@@ -20,7 +23,10 @@ export function insideDistrict(registry: DistrictRegistry<DistrictBuilder>, row:
     origin: { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 },
     near,
     estimate,
-    build: (b) => placeOld(b, { name: row.id, turn: row.turn, parts }),
+    build: (b) => {
+      also?.(b);
+      return placeOld(b, { name: row.id, turn: row.turn, parts });
+    },
   });
   return [row.id];
 }

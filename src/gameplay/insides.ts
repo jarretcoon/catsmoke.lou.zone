@@ -10,6 +10,7 @@ import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.t
 import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
 import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/airportHallFacts.ts';
 import { T3_AT, T3_DOOR, T3_DOORS, T3_HALL, t3Front } from '../realMap/terminal3Facts.ts';
+import { CRYSTALS_AT, CRYSTALS_ROOMS } from '../realMap/crystalsHallFacts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
@@ -29,7 +30,7 @@ export interface InsideRow extends Inside {
 /** Big rooms that want less house light than a casino floor: white halls that would wash out, and those that are meant to be dim. */
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
-  'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+  'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
@@ -707,6 +708,8 @@ export const TERMINAL_THREE = row('inside-t3', makeTurn({ from: [0, 0], to: T3_A
     [x - T3_DOOR.half, x + T3_DOOR.half, t3Front(x) - 1.6, T3_HALL.z0 - 0.4, 0.02, T3_DOOR.h, 'solids'],
   ]),
 ]);
+/** The Shops at Crystals: two levels round a bent hall, with a door on the Boulevard and one on CityCenter Place. New, in metres from its own middle (crystalsHallFacts.ts). */
+export const CRYSTALS = row('inside-crystals', makeTurn({ from: [0, 0], to: CRYSTALS_AT }), CRYSTALS_ROOMS);
 
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
@@ -721,6 +724,7 @@ export const INSIDES: readonly InsideRow[] = [
   CIRCA,
   TERMINAL_ONE,
   TERMINAL_THREE,
+  CRYSTALS,
   ABC_FREMONT,
   GOLDEN_NUGGET,
   BINIONS,
