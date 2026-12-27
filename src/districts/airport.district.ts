@@ -25,7 +25,7 @@ import { buildSignature } from './airportSignature.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02,+03}_n{-03,-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** The flat airfield shows from a long way off; a fence and a ramp only matter close up. */
 const FIELD_NEAR = { loadM: 1600, keepM: 1900 } as const;

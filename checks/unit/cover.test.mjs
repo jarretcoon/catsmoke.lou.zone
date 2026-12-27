@@ -229,7 +229,7 @@ test('every shader that leaves out some of its pixels is see-through, not lit wa
   // each of these was looked at: how a wall with holes in it is kept from counting as solid
   const KNOWN = {
     'catLook.ts': 'fur, see-through', 'driveFx.ts': 'see-through', 'farRing.ts': 'a shader of its own', 'humanKit.ts': 'people move', 'sightLine.ts': 'its users say so',
-    'districts/heroSphereDay.ts': 'a shader of its own', 'world/airport.ts': 'a shader of its own', 'world/facadeShader.ts': 'userData.holes', 'world/interiorKit.ts': 'copies',
+    'districts/edgeKit.ts': 'userData.holes', 'districts/heroSphereDay.ts': 'a shader of its own', 'world/airport.ts': 'a shader of its own', 'world/facadeShader.ts': 'userData.holes', 'world/interiorKit.ts': 'copies',
     'world/parisIcons.ts': 'a shader of its own', 'world/sphere/inside/screen.ts': 'a shader of its own', 'world/sphere/skinShows.ts': 'a shader of its own',
   };
   const found = fs.readdirSync(root, { recursive: true }).map((f) => String(f).replaceAll('\\', '/')).filter((f) => f.endsWith('.ts') && /\bdiscard;/.test(fs.readFileSync(path.join(root, f), 'utf8')));
