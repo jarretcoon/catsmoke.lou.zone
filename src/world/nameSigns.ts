@@ -110,7 +110,7 @@ export function signLines(name: string, tall = false): string[] {
 /** How wide a line is for its height, near enough for every face used (capitals run wider). */
 const aspect = (line: string): number => 0.5 + [...line].reduce((s, c) => s + (/[MW@&]/.test(c) ? 0.86 : /[A-Z0-9]/.test(c) ? 0.68 : /[ilI.,'’!:]/.test(c) ? 0.34 : 0.55), 0);
 
-/** A wall on a parking lot counts as this much farther from the street. */
+/** A wall on a parking lot counts as this much farther from the street, and one that looks out over open ground as twice that. */
 const LOT_M = 70;
 
 interface Face {
@@ -119,7 +119,7 @@ interface Face {
   nx: number;
   nz: number;
   len: number;
-  /** Metres to the nearest traffic lane straight out of this wall (or to a lot, plus LOT_M). */
+  /** Metres to the nearest traffic lane straight out of this wall (or to a lot, plus LOT_M; 2 * LOT_M: nothing in front of it at all). */
   street: number;
 }
 
@@ -135,16 +135,20 @@ function faces(o: Ring, id: string, near: Surroundings): Face[] {
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     if (near.lane(mx + nx * 0.6, mz + nz * 0.6, 0.1) || near.lane(mx + nx * 1.6, mz + nz * 1.6, 0)) continue; // a drive-through runs along this one
     let street = Infinity;
+    let open = true;
     for (let d = 1.5; d < 70; d += 1.5) {
       const x = mx + nx * d, z = mz + nz * d;
-      if (near.built(x, z, id)) break; // something stands in the way
+      if (near.built(x, z, id)) {
+        open = d > 40; // something stands in the way
+        break;
+      }
       if (near.lane(x, z, 0)) {
         street = d;
         break;
       }
       if (street === Infinity && near.paved(x, z, 0)) street = d + LOT_M;
     }
-    if (street < Infinity) out.push({ mx, mz, nx, nz, len, street });
+    if (street < Infinity || open) out.push({ mx, mz, nx, nz, len, street: Math.min(street, 2 * LOT_M) });
   }
   // a long wall is worth walking a little further for
   return out.sort((p, q) => p.street - Math.min(p.len, 30) * 0.6 - (q.street - Math.min(q.len, 30) * 0.6) || p.mx - q.mx || p.mz - q.mz);
@@ -154,7 +158,8 @@ function faces(o: Ring, id: string, near: Surroundings): Face[] {
 export function nameSigns(a: Area, look: Look, o: Ring, near: Surroundings, door = true): NameSign[] {
   const name = a.tags.name ?? '';
   if (!name || DULL.test(name) || look.hallmark || look.boarded || look.name === 'house' || o.length < 3) return [];
-  const list = faces(o, a.id, near);
+  const every = faces(o, a.id, near);
+  const list = every.filter((f) => f.street < 2 * LOT_M);
   if (!list.length) return [];
   const seed = hash32(`${a.id}/sign`);
   const pick = <T>(xs: readonly T[], k: number): T => xs[(seed >>> k) % xs.length];
@@ -170,6 +175,8 @@ export function nameSigns(a: Area, look: Look, o: Ring, near: Surroundings, door
   const [bg, fg] = chain ? [chain[1], chain[2]] : kind === 'neon' ? ['17131f', pick(NEONS, 5)] : kind === 'script' ? ['e2dccf', pick(['b03a5b', '7a2f6b', '9a6a1a'], 5)] : kind === 'letters' ? ['', pick(light ? ON_LIGHT : ON_DARK, 5)] : board;
   const H = look.height;
   const tall = H > 9;
+  // on a wall of windows letters cannot be read: there they stand on a panel in the wall's own colour, along the edge of the roof
+  const panel = kind === 'letters' && /^(glass|panel)$/.test(look.facade) ? look.wall.toString(16).padStart(6, '0') : '';
   const lines = signLines(name, tall);
   const wide = Math.max(...lines.map(aspect));
   const out: NameSign[] = [];
@@ -179,19 +186,24 @@ export function nameSigns(a: Area, look: Look, o: Ring, near: Surroundings, door
     if (look.canopy && lines.length > 1) line = 0.3;
     line = Math.min(line, room / wide);
     if (line < 0.22) return;
-    const h = line * lines.length * (kind === 'letters' ? 1 : 1.12);
-    const w = Math.min(room, line * wide * (kind === 'letters' ? 1 : 1.06));
+    if (panel) line = Math.min(line * 1.25, room / wide / 1.12);
+    const h = line * lines.length * (panel ? 1.3 : kind === 'letters' ? 1 : 1.12);
+    const w = Math.min(room, line * wide * (panel ? 1.12 : kind === 'letters' ? 1 : 1.06));
     const front = near.busy(f.mx, f.mz);
     // over the doors and awnings; on a low shop it stands up over the edge of the roof
     let y = look.canopy ? H - 0.35 - h / 2 : tall ? H - h - line * 0.55 : look.name === 'motel' ? H + 0.14 : Math.max(front ? 4.78 : Math.min(3.5, H - 0.2), H - h * 0.5 - 0.2);
     if (kind === 'letters' && !tall && look.name !== 'motel') y = Math.max(front ? 4.78 : 2.7, H - h - 0.45);
-    const deep = look.canopy ? 0.06 : kind === 'letters' && look.name !== 'motel' ? 0 : look.name === 'motel' ? 1.56 : 0.5;
+    if (panel) y = Math.max(front ? 4.78 : 2.7, H + 0.7 - h);
+    const deep = look.canopy ? 0.06 : panel ? 0.55 : kind === 'letters' && look.name !== 'motel' ? 0 : look.name === 'motel' ? 1.56 : 0.5;
     const off = deep || (tall ? 0.42 : 0.36);
-    out.push({ kind, lines, bg, fg, font: chain ? (seed % 2) * 2 : seed % 5, x: f.mx + f.nx * (off + 0.02), y, z: f.mz + f.nz * (off + 0.02), nx: f.nx, nz: f.nz, w, h, deep });
+    out.push({ kind, lines, bg: panel || bg, fg, font: chain ? (seed % 2) * 2 : seed % 5, x: f.mx + f.nx * (off + 0.02), y, z: f.mz + f.nz * (off + 0.02), nx: f.nx, nz: f.nz, w, h, deep });
   };
   add(list[0]);
   const side = list.find((f) => f.street < LOT_M && f.nx * list[0].nx + f.nz * list[0].nz < 0.5 && f.len > 7);
   if (side) add(side);
+  // one that stands by itself in the open has its name on the other sides, too
+  const named = side ? [list[0], side] : [list[0]];
+  if (panel && tall) for (const f of every) if (f.len > 12 && named.length < 4 && named.every((p) => p.nx * f.nx + p.nz * f.nz < 0.7)) named.push(f), add(f);
   const goods = door && !look.canopy && look.height > 2.7 ? sells(a) : null;
   if (goods && list[0].len > 3 && !near.lane(list[0].mx + list[0].nx * 1.2, list[0].mz + list[0].nz * 1.2, 0.8)) {
     // the way in: a lit glass door in the middle of the wall under the name

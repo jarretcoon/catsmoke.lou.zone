@@ -12,6 +12,48 @@ const REAL = typeof location !== 'undefined' && isRealMap(location.search);
 export const MISSIONS: MissionDef[] = REAL ? REAL_MISSIONS : OLD_MISSIONS;
 export type { MissionCtx, MissionDef, MissionEvent };
 
+/** A gold exclamation mark with a dark rim, its foot at -0.5. Shaded in its own colours, so it reads the same at noon and at night. */
+function bangShapes(): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const outline = [[0, -0.12], [0.07, -0.1], [0.1, -0.04], [0.19, 0.42], [0.18, 0.52], [0.11, 0.59], [0, 0.61]];
+  const stroke = new THREE.LatheGeometry(outline.map(([r, y]) => new THREE.Vector2(r, y)), 20);
+  const dot = new THREE.SphereGeometry(0.125, 20, 12).translate(0, -0.36, 0);
+  const pos: number[] = [], col: number[] = [], hull: number[] = [];
+  const [low, high, c] = [new THREE.Color(0xe07a00), new THREE.Color(0xffe070), new THREE.Color()];
+  for (const shape of [stroke, dot]) {
+    const g = shape.toNonIndexed();
+    const p = g.getAttribute('position'), n = g.getAttribute('normal');
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      hull.push(p.getX(i) + n.getX(i) * 0.035, p.getY(i) + n.getY(i) * 0.035, p.getZ(i) + n.getZ(i) * 0.035);
+      c.lerpColors(low, high, Math.min(1, Math.max(0, 0.5 + 0.35 * n.getY(i) + 0.55 * p.getY(i))));
+      col.push(c.r, c.g, c.b);
+    }
+    g.dispose();
+    shape.dispose();
+  }
+  const mark = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return [mark, new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(hull, 3))];
+}
+let bangs: ReturnType<typeof bangShapes> | null = null;
+
+/** The mark over a mission's giver. It thins out as the camera comes near: right behind Lou it stood in front of everything he had come to see. */
+function makeBang(): THREE.Group {
+  const [mark, hull] = (bangs ??= bangShapes());
+  const g = new THREE.Group();
+  const gold = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+  const rim = new THREE.MeshBasicMaterial({ color: 0x3a1c00, side: THREE.BackSide, transparent: true });
+  const at = new THREE.Vector3();
+  for (const [shape, material, order] of [[hull, rim, 1], [mark, gold, 2]] as const) {
+    const m = new THREE.Mesh(shape, material);
+    m.renderOrder = order;
+    m.onBeforeRender = (_r, _s, camera) => {
+      material.opacity = Math.min(1, Math.max(0.12, (at.setFromMatrixPosition(m.matrixWorld).distanceTo(camera.position) - 2.5) / 4));
+    };
+    g.add(m);
+  }
+  return g;
+}
+
 export class MissionManager {
   /** How the goal line says the distance (and, on the real-size Strip, the times): the compressed map's metres until the flip switches it. */
   legStyle: LegStyle = REAL ? { units: 'imperial', etas: false } : LEG_STYLE_COMPRESSED;
@@ -76,7 +118,7 @@ export class MissionManager {
     for (const m of this.available()) {
       const g = this.makeBeacon(0xffd24d, m.markerY !== undefined);
       g.position.set(m.at[0], 0, m.at[1]);
-      const bang = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0xffd24d }));
+      const bang = makeBang();
       bang.position.y = m.markerY ?? 3.2;
       bang.userData.baseY = bang.position.y;
       bang.name = 'bang';

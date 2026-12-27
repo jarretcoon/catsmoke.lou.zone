@@ -137,6 +137,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/111322083', // Wynn and Encore's low block (heroWynn)
   'way/156626862', // Encore's low block (heroWynn)
   'way/128266659', // Encore Self Parking (heroWynn)
+  'way/111348710', // the bed on the Wynn's corner (wynnBed)
   'way/972129019', // Resorts World Las Vegas (heroResorts)
   'way/972129022', // Resorts World Theatre (heroResorts)
   'way/972129020', // Resorts World's north block (heroResorts)

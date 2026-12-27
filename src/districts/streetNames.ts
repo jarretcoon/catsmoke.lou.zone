@@ -65,7 +65,7 @@ export function* hangNames(b: DistrictBuilder, parts: Parts, list: readonly Name
         }
       }
       if (!s.deep) continue; // letters, a door, or a blade that hangs from the wall
-      const frame = lin(parseInt(s.bg, 16)).map((v) => v * 0.55) as [number, number, number];
+      const frame = lin(parseInt(s.bg, 16)).map((v) => v * (s.kind === 'letters' ? 0.9 : 0.55)) as [number, number, number];
       if (s.kind === 'pole') {
         const steel = lin(0xd9d2c2);
         const yaw = Math.atan2(s.nx, s.nz);

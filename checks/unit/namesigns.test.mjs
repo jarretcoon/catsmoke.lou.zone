@@ -40,6 +40,17 @@ test('N3 a place that sells something Lou can use has a door; a law office has n
   assert.equal(nameSigns(area({ name: '7-Eleven', shop: 'convenience' }), look, ring, street(-9), false).filter((s) => s.kind === 'door').length, 0, 'a shop that has a door already gets no second one');
 });
 
+test('N3b on a wall of windows the letters stand on a panel along the roof, clear of the slab over the way in; an office alone in the open has them on its back, too', () => {
+  const office = { ...look, name: 'civic-office-lowrise', facade: 'glass', height: 14.4 };
+  const tours = area({ name: '5 Star Helicopter Tours', office: 'company' });
+  const signs = nameSigns(tours, office, ring, street(-9));
+  assert.ok(signs.length >= 2 && signs.some((s) => s.nz === -1) && signs.some((s) => s.nz === 1), 'front and back');
+  for (const s of signs) assert.ok(s.bg && s.deep > 0.3 && s.y < office.height && s.y + s.h > office.height && s.y > office.height - 2.2, 'on a panel, over the top windows');
+  const crowded = nameSigns(tours, office, ring, { ...street(-9), built: (_x, z) => z > 20 && z < 30 });
+  assert.ok(crowded.every((s) => s.nz !== 1), 'nobody reads a back that looks at another building');
+  assert.equal(nameSigns(tours, { ...office, facade: 'stucco' }, ring, street(-9))[0].bg, '', 'on a plain wall they need none');
+});
+
 test('N4 every sign has its own room on the picture', () => {
   const signs = ['Evel Pie', 'Discount Liquor', 'The Griffin', 'A Very Long Name For A Very Small Shop'].flatMap((name, i) => nameSigns(area({ name, amenity: 'bar' }, `way/${i}`), look, ring, street(-9)));
   const { cells, H } = packSigns(signs, 1024);
