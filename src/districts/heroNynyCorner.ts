@@ -512,7 +512,8 @@ function plaza(b: DistrictBuilder, k: Kit, m: Looks, y0: number): void {
   const map = canvasTexture(b, 512, 512, (c) => cobbles(c, b.rand));
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   const floor = b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
-  lay(b, [[-78, 1331], [-58, 1331], [-58, 1503], [-60, 1503], [-60, 1545], [-130, 1545], [-130, 1503], [-78, 1503]], y0 + 0.035, floor, 2.6);
+  // to the sidewalk along Tropicana and the turn lane at the corner, no further: cars drove over it
+  lay(b, [[-78, 1331], [-58, 1331], [-58, 1503], [-60, 1503], [-60, 1536.2], [-64, 1538.4], [-130, 1539], [-130, 1503], [-78, 1503]], y0 + 0.035, floor, 2.6);
 
   const trees = new Foliage();
   // olives: at the curb, in the walk before the hall, and by the terrace
