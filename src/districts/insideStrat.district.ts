@@ -58,7 +58,7 @@ export function register(all: DistrictRegistry<DistrictBuilder>): string[] {
     (b) => runLift(b, lift),
     (b) => liftRide(b, lift, AXIS.x, door, true),
     (b) => hall(b, { name: 'The Strat Lobby • The doors', x0: -6.5, x1: 0, z0: -3, z1: 3, h: 4.7, open: ['west', 'east'], floor: stone, wall: 0x9fb2c0, ceiling: 0xdfe6ec, lamp: 0xd6e8ff }),
-    (b) => doorway(b, { side: 'east', at: 0, mid: 0, width: 5.2, h: 4.2, trim: 0xb0202c, sign: { text: 'THE STRAT', sub: 'CASINO', w: 5.4, bg: '#10182c', fg: '#ffffff' } }),
+    (b) => doorway(b, { side: 'east', at: 0, mid: 0, width: 5.2, h: 4.2, trim: 0x2f7fc4 }),
     kickTo(6, 0),
   ], { vertices: 185000, geometryMB: 14, canvasMB: 40 });
 }

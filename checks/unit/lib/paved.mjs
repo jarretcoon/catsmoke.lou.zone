@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { buildDistrict } from '../../../src/world/roadGen.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
 import { carriageway, clipAcross } from '../../../src/districts/stripClip.ts';
+import { ROAD_TILES } from '../../../src/districts/downtownPlan.ts';
 
 const read = (area, keep = () => true) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f) && keep(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 /** S1's southern edge (the strip tiles start there) and its four districts, as s1Boulevard.district.ts cuts them. */
@@ -24,8 +25,15 @@ function roadDistricts() {
   ];
 }
 
+/** The road tiles that touch a box, the Strip's and downtown's, as the game draws them: for a check of one small place. */
+export function roadsIn(x0, x1, z0, z1) {
+  const sets = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
+  return [...stripTiles(S1_Z[0]), ...ROAD_TILES].filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
+    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+}
+
 /** Triangles of the parts `take` accepts, filed in squares; `at(x, z)` gives their heights at a point. */
-function surface(districts, take) {
+export function surface(districts, take) {
   const cells = new Map();
   for (const d of districts) {
     for (const p of d.parts) {
@@ -57,9 +65,8 @@ function surface(districts, take) {
   };
 }
 
-/** `at(x, z)`: the heights at which there is bare asphalt at that point (empty where there is none). */
-export function pavement() {
-  const roads = roadDistricts();
+/** `at(x, z)`: the heights at which there is bare asphalt at that point (empty where there is none), on every road or on those given. */
+export function pavement(roads = roadDistricts()) {
   // (not 'deck': a bridge's whole slab, its walks included; its lanes are road and shoulder parts of their own)
   const asphalt = surface(roads, (m) => carriageway(m) && m !== 'deck');
   const raised = surface(roads, (m) => m === 'median' || m === 'sidewalk' || m === 'curb');

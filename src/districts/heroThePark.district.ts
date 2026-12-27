@@ -19,6 +19,7 @@ import { Sheet, disc, fill, glass, shop, type } from './placeKit.ts';
 import type { Ctx } from './heroParisKit.ts';
 import type { Paint, V3 } from './placeKit.ts';
 import { raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import { sitters } from './sitters.ts';
 import { BEDS, CAFE, DANCER, FRONTS, GARDEN, HALL, KITTY, LAMPS, LETTERS, NORTH, ORIGIN, PATIO, SHADES, SITE, SOUTH, WALKS, WATER, WATER_H, edge } from './theParkPlan.ts';
 
@@ -935,7 +936,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'The Park',
     origin: ORIGIN,
     site: SITE,
-    seenFrom: 420,
+    seenFrom: 420, near: LOW_NEAR,
     paving: null, // Park Avenue bends through the box
     estimate: { vertices: 90000, geometryMB: 4, canvasMB: 40 },
     pieces: [build, shades, water, dancer, food, folk],

@@ -47,8 +47,10 @@ export interface DistrictDef<Ctx = unknown> {
    * For what is only worth its memory close by: the inside of a building (src/gameplay/). With `maxSpeed` (metres a second) it is not started while
    * everybody within `loadM` is in a car or on a ride faster than that: nobody walks into a building from there. `ensureLoaded` starts it at any speed.
    * `among`: of all the districts of that group only the nearest `most` are loaded at once (a row of shops, each with its own room).
+   * `thin`: like the big ones it goes without its small parts while nobody is near (farLite.ts): streets and planting. Its builder keeps no geometry to move later.
+   * `batched`: its far half is drawn in batches as well (farBatch.ts), for a building with many materials.
    */
-  readonly near?: { readonly loadM: number; readonly keepM: number; readonly maxSpeed?: number; readonly among?: { readonly group: string; readonly most: number } };
+  readonly near?: { readonly loadM: number; readonly keepM: number; readonly maxSpeed?: number; readonly thin?: boolean; readonly batched?: boolean; readonly among?: { readonly group: string; readonly most: number } };
   /** What the district is expected to cost resident; the host measures the real cost when the build finishes. */
   readonly estimate: ResidentCost;
   /** Makes the district into `ctx`, yielding between steps (one building, one texture). Must be a pure function of (id, version, seed). */
@@ -69,7 +71,7 @@ export interface DistrictInput<Ctx = unknown> {
   version?: number;
   seed?: number;
   ground?: boolean;
-  near?: { loadM: number; keepM: number; maxSpeed?: number; among?: { group: string; most: number } };
+  near?: { loadM: number; keepM: number; maxSpeed?: number; thin?: boolean; batched?: boolean; among?: { group: string; most: number } };
   estimate?: Partial<ResidentCost>;
   /** Its meta; the id and the bounds default to the district's (the id has to be the district's if given). */
   meta?: Omit<MetaInput, 'id' | 'bounds'> & { id?: string; bounds?: Bounds };
@@ -119,7 +121,7 @@ export function makeDef<Ctx>(input: DistrictInput<Ctx>): DistrictDef<Ctx> {
   const estimate: ResidentCost = Object.freeze({ vertices: num(`${id} estimate vertices`, e.vertices ?? 0, 0), geometryMB: num(`${id} estimate geometryMB`, e.geometryMB ?? 0, 0), canvasMB: num(`${id} estimate canvasMB`, e.canvasMB ?? 0, 0) });
   const top = input.near?.maxSpeed === undefined ? {} : { maxSpeed: num(`${id} near maxSpeed`, input.near.maxSpeed, 0) };
   const among = input.near?.among && { among: Object.freeze({ group: input.near.among.group, most: num(`${id} near among most`, input.near.among.most, 1) }) };
-  const near = input.near ? Object.freeze({ loadM: num(`${id} near loadM`, input.near.loadM, 0), keepM: num(`${id} near keepM`, input.near.keepM, 0), ...top, ...among }) : undefined;
+  const near = input.near ? Object.freeze({ loadM: num(`${id} near loadM`, input.near.loadM, 0), keepM: num(`${id} near keepM`, input.near.keepM, 0), ...top, ...(input.near.thin ? { thin: true } : {}), ...(input.near.batched ? { batched: true } : {}), ...among }) : undefined;
   if (near && !(near.loadM > 0 && near.keepM >= near.loadM)) throw new Error(`registry: ${id} near needs loadM above 0 and keepM at least loadM`);
   const meta = input.meta ? checkMeta({ ...input.meta, id: input.meta.id ?? id, bounds: input.meta.bounds ?? bounds }, id) : undefined;
   return Object.freeze({ id, kind, bounds, frame, version, seed, estimate, build: input.build, ...(meta ? { meta } : {}), ...(input.ground ? { ground: true } : {}), ...(near ? { near } : {}) });

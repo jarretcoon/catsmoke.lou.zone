@@ -21,7 +21,7 @@ import { PLANTING_NEAR } from './seenFrom.ts';
 const FENCE_H = 2.3;
 const STEEL = 0x8f959a;
 /** Flat triangles: positions, corners of the picture, and a colour each. */
-class Soup {
+export class Soup {
   pos: number[] = [];
   uv: number[] = [];
   col: number[] = [];
@@ -114,7 +114,7 @@ function ruts(b: DistrictBuilder, tracks: readonly Pt[][]): void {
 }
 
 /** A tipped load of soil: a lumpy cone, steeper at the top, stones and shadows in its colour. */
-function pile(parts: Soup, x: number, z: number, r: number, h: number, seed: number): void {
+export function pile(parts: Soup, x: number, z: number, r: number, h: number, seed: number): void {
   const SIDES = 13, RINGS = 5;
   const roll = (i: number, j: number): number => (hash32(`${seed}/${i % SIDES}/${j}`) % 1000) / 1000;
   const at = (i: number, j: number): [number, number, number] => {
@@ -213,7 +213,8 @@ function board(b: DistrictBuilder, k: Kit, at: NonNullable<LotPlan['board']>, ac
   b.collider(x - 0.6, x + 0.6, z - 0.6, z + 0.6, 0, 4.1, true);
 }
 
-function* build(b: DistrictBuilder, lot: Lot, road: Lanes): Generator<string> {
+/** Everything a lot gets; its plan comes back, for a place that adds things of its own (heroBallparkYard.ts). */
+export function* dressLot(b: DistrictBuilder, lot: Lot, road: Lanes): Generator<string, LotPlan> {
   const plan = yield* planLot(lot, road);
   const { x: ox, z: oz } = b.frame;
   const k = new Kit();
@@ -253,6 +254,7 @@ function* build(b: DistrictBuilder, lot: Lot, road: Lanes): Generator<string> {
     b.add(m);
   }
   yield 'scrub';
+  return plan;
 }
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): a district for each lot. */
@@ -273,7 +275,9 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       version: 1,
       near: PLANTING_NEAR,
       estimate: { vertices: Math.min(60000, 6000 + Math.round(lot.acres * 2200)), geometryMB: 2, canvasMB: 1 },
-      build: (b) => build(b, lot, road),
+      build: function* (b) {
+        yield* dressLot(b, lot, road);
+      },
     });
   }
   return ids;

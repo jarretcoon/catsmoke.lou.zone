@@ -43,7 +43,8 @@ export class PuffCloud {
         .replace('#include <common>', '#include <common>\nattribute vec4 puffAt;\nattribute vec4 puffLook;\nattribute float puffTurn;\nvarying vec4 vPuffLook;')
         .replace(
           '#include <project_vertex>',
-          'vPuffLook = puffLook;\nvec4 mvPosition = viewMatrix * vec4(puffAt.xyz, 1.0);\nvec2 corner = position.xy * puffAt.w;\nmvPosition.xy += vec2(cos(puffTurn) * corner.x - sin(puffTurn) * corner.y, sin(puffTurn) * corner.x + cos(puffTurn) * corner.y);\ngl_Position = projectionMatrix * mvPosition;',
+          // a puff that drifts into the camera thins out as it fills the picture (a few of them were a white wall in front of him)
+          'vPuffLook = puffLook;\nvec4 mvPosition = viewMatrix * vec4(puffAt.xyz, 1.0);\nvPuffLook.a *= 1.0 - smoothstep(0.22, 0.6, puffAt.w / max(0.05, -mvPosition.z));\nvec2 corner = position.xy * puffAt.w;\nmvPosition.xy += vec2(cos(puffTurn) * corner.x - sin(puffTurn) * corner.y, sin(puffTurn) * corner.x + cos(puffTurn) * corner.y);\ngl_Position = projectionMatrix * mvPosition;',
         );
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vPuffLook;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor *= vPuffLook;');
     };

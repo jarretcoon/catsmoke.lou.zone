@@ -12,6 +12,7 @@ import type { Glow } from './heroParisKit.ts';
 import { Sheet, fill } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 
 const EAVE = 3.75;
 const TOP = 10;
@@ -235,7 +236,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): Promise<s
     zone: 'Peppermill Restaurant & Fireside Lounge',
     origin: ORIGIN,
     site: { x0: 841.8, x1: 885, z0: -2097, z1: -2065.4 },
-    seenFrom: 330,
+    seenFrom: 330, near: LOW_NEAR,
     paving: 0x8d8880,
     estimate: { vertices: 4000, geometryMB: 0.3, canvasMB: 8 },
     pieces: [build],

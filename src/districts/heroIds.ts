@@ -9,6 +9,21 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/135456188', // The Strat casino base (heroStrat)
   'way/543641711', // The Strat hotel (heroStrat)
   'way/503324066', // The Strat thrill rides (heroStrat)
+  'relation/19113799', // the Rebel gas station's roof (gasStations)
+  'way/1017043176', // the 7-Eleven gas station's roof (gasStations)
+  'way/1126369508', // the Chevron gas station's roof (gasStations)
+  'way/1236461093', // the Chevron gas station's roof (gasStations)
+  'way/1417944975', // the Arco gas station's roof (gasStations)
+  'way/273166531', // the Texaco gas station's roof (gasStations)
+  'way/273763117', // the Shell gas station's roof (gasStations)
+  'way/316303729', // the Arco gas station's roof (gasStations)
+  'way/364840692', // the Circle K gas station's roof (gasStations)
+  'way/431497409', // the Standard gas station's roof (gasStations)
+  'way/587553853', // the Arco gas station's roof (gasStations)
+  'way/626439201', // the Chevron gas station's roof (gasStations)
+  'way/725949452', // the 7-Eleven gas station's roof (gasStations)
+  'way/764086491', // the Rebel gas station's roof (gasStations)
+  'way/943068966', // the 7-Eleven gas station's roof (gasStations)
   'way/257307259', // In-N-Out, 4888 Dean Martin Drive (insideFood)
   'way/1236770126', // In-N-Out, 3397 West Russell Road (insideFood)
   'way/257307262', // In-N-Out, 4705 University Road (insideFood)
@@ -195,6 +210,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/133903810', // Bali Hai's clubhouse (golfClub)
   // the Vanderpump Hotel (heroCromwell)
   'way/61239326', 'way/543423255',
+  'way/52134608', // The Shops at Crystals (heroCrystals)
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
   'way/567108265', // the Mandalay Bay Tram's platform at the Excalibur (rail)
@@ -212,4 +228,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // the Downtown Las Vegas Events Center: its stage, the sheds behind it, its bars, and the tent that is up on other nights (heroEventsCenter)
   'way/1509389720', 'way/1509389721', 'way/1509389722', 'way/1509389723', 'way/1509389724', 'way/1509389725', 'way/1509389726',
   'way/983804135',
+  // Graceland; A Little White Wedding Chapel with its tunnel; Bliss; the Chapel of the Flowers (heroChapelsPlan)
+  'way/810514599', 'way/364846587', 'way/364846586', 'way/364846588', 'way/364845197',
+  'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
+  // Hilton Grand Vacations Club on the Boulevard; Sky Las Vegas (heroNorthTowersPlan)
+  'relation/6138877', 'way/543641002', 'way/134068316',
 ]);

@@ -39,7 +39,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): string[] 
   return insideDistrict(registry, HARRAHS, [
     buildHarrahsWalkIn,
     carnavalCourt,
-    (b) => doorway(b, { side: 'west', at: 41.8, mid: -153, width: 9.8, h: 4.2, sign: { text: "HARRAH'S", sub: 'CASINO', w: 6.6, bg: '#5a0f1c', fg: '#ffd98a' } }),
+    (b) => doorway(b, { side: 'west', at: 41.8, mid: -153, width: 9.8, h: 4.2 }), // (its name stands on the awning: heroHarrahsFront.ts)
     kickTo(36, -153),
   ], { vertices: 80000, geometryMB: 6, canvasMB: 30 });
 }

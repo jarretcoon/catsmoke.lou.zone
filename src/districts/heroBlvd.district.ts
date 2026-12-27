@@ -20,6 +20,7 @@ import { inset, lid, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { clearing } from './laneClear.ts';
 import { local, raiseDistrict, soffit, within } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import type { Ring } from './rowGeo.ts';
 import { sitters } from './sitters.ts';
 import { standers } from './standers.ts';
@@ -1058,7 +1059,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'BLVD Las Vegas',
     origin: ORIGIN,
     site: SITE,
-    seenFrom: 400,
+    seenFrom: 400, near: LOW_NEAR,
     paving: (b, under) => {
       // the forecourt's small setts, in the dark greys and browns of the photographs
       const setts = picture(b, 256, 256, (g) => {

@@ -20,11 +20,12 @@ import { HERO_IDS } from './heroIds.ts';
 import { heightOf } from '../world/realBuildings.ts';
 import type { AirportData, Box, Pt, Seg } from './airportPlan.ts';
 import { buildCover, buildFence, buildField, isCover } from './airportField.ts';
+import { buildRamp } from './airportRamp.ts';
 import { buildSignature } from './airportSignature.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02}_n{-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{+00,+01,+02,+03}_n{-03,-02,-01,+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** The flat airfield shows from a long way off; a fence and a ramp only matter close up. */
 const FIELD_NEAR = { loadM: 1600, keepM: 1900 } as const;
@@ -130,7 +131,10 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       yield 'jet bridges';
       done(k);
       yield 'terminal meshes';
-      parkAirliners(b, airliners.filter((p) => inBox(box, p.x, p.z)), origin);
+      const parked = airliners.filter((p) => inBox(box, p.x, p.z));
+      parkAirliners(b, parked, origin);
+      yield 'airliners';
+      yield* buildRamp(b, data.stands.filter((s) => inBox(box, ...s.pts[0])), parked, origin, id);
       if (id === 'airport-t1') flyAirliners(b, data.runways, origin);
     });
   }

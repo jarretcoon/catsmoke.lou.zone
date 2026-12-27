@@ -11,30 +11,49 @@ import { crossingWalks, crosswalks, junctionPaint } from '../../../src/districts
 import { PLANTING } from '../../../src/districts/plantingPlan.ts';
 import { LANDMARK_SOLIDS } from '../../../src/districts/landmarkSolids.ts';
 import { ROAD_TILES, flatRoads } from '../../../src/districts/airportPlan.ts';
+import { drivenPart, edgeChunks, goneAt, innerWays, onClosed, portalsOf } from '../../../src/districts/edgePlan.ts';
+import { EDGE_TILES } from '../../../src/districts/edgeTiles.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 export const EDGE = 2300;
 const S1_Z = [2300, 3165, 4030, 4895, 5700];
 
+/** The roads past the border (scripts/edge-roads.mjs): the tiles inside read those that begin there, and nobody drives on a street that ends at a closure. */
+const PAST = JSON.parse(fs.readFileSync('data/street/edge-roads.json', 'utf8'));
+const CLOSED = new Set(PAST.closed);
+const PORTALS = portalsOf(PAST);
+/** The tiles past the border that touch one of these (cityEdgeRoads.district.ts). */
+export function edgeTiles(beside) {
+  const [south, strip, strat, downtown] = ['south', 'strip', 'strat', 'downtown'].map((d) => read(d, /^e.*\.json$/));
+  const maps = oneOwner(oneOwner(oneOwner(south, strip), strat), downtown);
+  return EDGE_TILES.filter((t) => beside.some(({ box: b }) => t.x0 <= b[2] && t.x1 >= b[0] && t.z0 <= b[3] && t.z1 >= b[1]))
+    .map((t) => ({ id: t.id, chunks: edgeChunks(t, maps, PAST), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED, past: true }));
+}
+
 /** Every tile the traffic drives on: { id, chunks, box }. */
 export function trafficTiles() {
-  const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
+  const sets = oneOwner(oneOwner(read('south', /^e(-0[12]|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
   const s1 = read('south', /^e(-01|\+00)_n(-02|-01|\+00)\.json$/);
-  return [
-    ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })),
+  const all = [...sets, ...innerWays(PAST)];
+  const tiles = [
+    ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED })),
     ...S1_Z.slice(1).map((z1, i) => ({ id: `s1-boulevard-${i + 1}`, chunks: s1, box: [-460, S1_Z[i], 440, z1] })),
   ];
+  return [...tiles, ...edgeTiles(tiles)];
 }
 /** The road tiles round the airport (airportRoads.district.ts), for what is tried out there. */
 export function airportTiles() {
-  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[012])_n(-0[12]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
-  return ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
+  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[0-3])_n(-0[123]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
+  const all = [...sets, ...innerWays(PAST)];
+  const tiles = ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
+  return [...tiles, ...edgeTiles(tiles)];
 }
 export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });
   const ways = t.chunks.flatMap((c) => c.ways);
   const nodes = t.chunks.flatMap((c) => c.nodes);
-  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways, nodes, box: t.box, signals: signalPhases(ways, nodes) });
+  const driven = [...paths.lanes, ...paths.gaps].filter((l) => !t.closed || !onClosed(l.id, t.closed));
+  return tileGraph({ id: t.id, lanes: t.past ? drivenPart(driven, PORTALS) : driven, ways, nodes, box: t.box, signals: signalPhases(ways, nodes), ...(t.past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) });
 }
 
 const solids = [

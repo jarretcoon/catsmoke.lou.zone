@@ -329,6 +329,8 @@ export interface GroundCover {
 const HARD_COURTS = new Set(['tennis', 'pickleball', 'basketball', 'four_square', 'chess', 'volleyball', 'boules', 'equestrian']);
 /** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
 const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null) || (a.k === 'pitch' && !HARD_COURTS.has(a.tags.sport ?? ''));
+/** A planted island in a parking lot or beside a walk: in Las Vegas that is stones and desert shrubs, not grass. */
+const isPlanter = (a: Area): boolean => a.k === 'grass' && a.cls === 'garden' && (a.tags.surface === 'dirt' || (a.tags.surface === undefined && a.polys.reduce((s, p) => s + polyArea(p), 0) < 400));
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
 export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
 
@@ -376,6 +378,19 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       continue; // golf.district.ts lays it
     } else if (isLawn(a)) {
       if (lawnsElsewhere?.(cx, cz)) continue;
+      if (isPlanter(a)) {
+        for (const poly of a.polys) {
+          addFlat(part(flat, 'bed'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(GRAVEL.bed), () => [0, 0]);
+          const [xs, zs] = [poly.o.map((q) => q[0]), poly.o.map((q) => q[1])], [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+          for (let i = 0; x0 + i * 2.6 < Math.max(...xs); i++) for (let j = 0; z0 + j * 2.6 < Math.max(...zs); j++) {
+            const seed = hash32(`island@${Math.round(x0)},${Math.round(z0)},${i},${j}`);
+            const wx = x0 + (i + 0.2 + (seed % 61) / 100) * 2.6, wz = z0 + (j + 0.2 + ((seed >>> 7) % 61) / 100) * 2.6, r = 0.36 + ((seed >>> 13) % 30) / 100;
+            if (++planted % 24 === 0) yield 'plants round the lots';
+            if (seed % 3 && inRing([wx, wz], poly.o) && !poly.h.some((h) => inRing([wx, wz], h)) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+          }
+        }
+        continue;
+      }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
@@ -416,6 +431,44 @@ export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring,
   const flat: Parts = new Map();
   for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(0xb09a78), () => [0, 0]);
   return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
+}
+
+/** An airfield's concrete: slabs of 25 ft with tarred joints, each its own grey, with oil drips where jets stand and tyre rubber (30 m repeat). */
+const RAMP: Picture = {
+  name: 'ramp',
+  size: 512,
+  pixel: (x, y, n) => {
+    const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, 512 / cell);
+    const joint = x % 128 < 2 || y % 128 < 2;
+    const seal = !joint && (x % 128 < 4 || y % 128 < 4);
+    const slab = (rand(`ramp-slab ${x >> 7},${y >> 7}`) - 0.5) * 26;
+    const drift = (at(64, 'ramp-a') - 0.5) * 22 + (at(16, 'ramp-b') - 0.5) * 12;
+    const oil = Math.max(0, at(32, 'ramp-oil') - 0.8) * 130;
+    const v = joint ? -62 : seal ? -20 + drift : slab + drift - oil + n * 13;
+    return [158 + v, 155 + v, 147 + v * 0.98];
+  },
+};
+const RAMP_TILE_M = 30;
+export type PavingKind = 'apron' | 'walk' | 'gravel';
+/** The paved ground round an airport's terminals: the jets' concrete, the walks' slabs and the beds' stones, all under the roads. `lit` is for `b.nightGlow`. */
+export function* airfieldPaving(res: ResourceScope, pieces: readonly { kind: PavingKind; ring: Ring }[], origin: [number, number], y: Readonly<Record<PavingKind, number>>): Generator<string, { meshes: THREE.Mesh[]; lit: THREE.MeshStandardMaterial[] }, void> {
+  const of = { apron: [RAMP, RAMP_TILE_M, 0xffffff, 'concrete'], walk: [APRON, APRON_TILE_M, 0xfff6ea, 'concrete'], gravel: [GRAVEL_STONES, GRAVEL_TILE_M, 0xa8895f, 'dirt'] } as const;
+  const meshes: THREE.Mesh[] = [];
+  const lit: THREE.MeshStandardMaterial[] = [];
+  const flat: Parts = new Map();
+  for (const { kind, ring } of pieces) addFlat(part(flat, kind), local(ring, origin), [], y[kind], lin(of[kind][2]), () => [0, 0]);
+  for (const kind of ['apron', 'walk', 'gravel'] as const) {
+    if (!flat.has(kind)) continue;
+    const [pic, tile, , detail] = of[kind];
+    yield* paintGroundPictures([pic]);
+    // (below the roads, and offset so that they stay on top from far off: buildingKit's SITE_PAVING)
+    const m = addGroundDetail(Object.assign(cover(res, picture(res, pic)), { depthWrite: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 }), { kind: detail, wear: 0.7 });
+    if (kind !== 'gravel') lit.push(lampLit(m));
+    const mesh = flatMesh(flat, kind, res, m, tile, origin, 0);
+    if (mesh) meshes.push(mesh);
+    yield 'ground pictures';
+  }
+  return { meshes, lit };
 }
 
 /** The same in one go. */

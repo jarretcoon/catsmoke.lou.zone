@@ -768,8 +768,8 @@ export function buildTerminal3(b: WorldBuilder): void {
   b.pickup(8.6, 0.2, 11.6, 2, 'Behind the carousels at Terminal 3', true);
   b.pickup(-20, U + 0.2, z0 + 0.7, 3, 'Under the glass sun', true);
   b.pickup(86, U + 0.2, 4, 5, 'The quiet end of the ticketing hall', true);
-  for (const x of [-76, -37, 0, 38, 76]) b.light(0xfff6ea, 24, 26, x, LOW - 0.9, 0, 0.95);
-  for (const [x, z] of [[-76, 2], [-44, 2], [-10, 0], [24, 2], [52, 0], [78, 0]]) b.light(0xfff4e6, 46, 34, x, U + 6.6, z, 1);
+  for (const x of [-76, -37, 0, 38, 76]) b.light(0xfff6ea, 8, 26, x, LOW - 0.9, 0, 0.95); // (a low ceiling: a stronger one burned the floor under it white)
+  for (const [x, z] of [[-76, 2], [-44, 2], [-10, 0], [24, 2], [52, 0], [78, 0]]) b.light(0xfff4e6, 30, 34, x, U + 6.6, z, 1);
   b.zone('Harry Reid • Terminal 3', x0, x1, z0, z1);
 
   // ================================================================ the way in: at each door two leaves of glass that have slid aside in a bronze frame, the wall's depth behind them

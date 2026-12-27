@@ -139,7 +139,6 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
     if (prim === 'P9' && s.median > 0) bands.push(top(a, a + CURB_TOP_M, CURB_H, 'curb'), top(a + CURB_TOP_M, a + s.median / 2 + MEDIAN_LAP_M, CURB_H, 'median'));
     else if (s.sidewalkL) bands.push(top(a, a + SIDEWALK_M, CURB_H, 'sidewalk'));
   }
-  if (prim === 'P14') bands.push(top(-a + 0.5, -a - 4.5, 4.5, 'canopy'), top(-a - 4.5, -a + 0.5, 4.9, 'canopy'));
   return bands;
 }
 
@@ -147,7 +146,6 @@ export function extent(bands: Band[]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const b of bands) {
-    if (b.mat === 'canopy') continue;
     lo = Math.min(lo, b.o0, b.o1);
     hi = Math.max(hi, b.o0, b.o1);
   }

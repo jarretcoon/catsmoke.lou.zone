@@ -31,6 +31,7 @@ import { clearing } from './laneClear.ts';
 import { HEAVY, NARROW, SANS, SCRIPT, SERIF, SLAB, Sheet, fill, glass, type } from './placeKit.ts';
 import type { Paint, V3 } from './placeKit.ts';
 import { raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import { STREETS, placed } from './shopfrontsPlan.ts';
 import type { Front, Placed, Street } from './shopfrontsPlan.ts';
 
@@ -149,7 +150,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   const ids: string[] = [];
   for (const s of STREETS) {
-    ids.push(...(await raiseDistrict(registry, { id: s.id, zone: s.zone, origin: s.origin, site: s.site, seenFrom: 260, paving: null, estimate: { vertices: 6000, geometryMB: 0.5, canvasMB: 18 }, pieces: [piece(s)] })));
+    ids.push(...(await raiseDistrict(registry, { id: s.id, zone: s.zone, origin: s.origin, site: s.site, seenFrom: 260, near: LOW_NEAR, paving: null, estimate: { vertices: 6000, geometryMB: 0.5, canvasMB: 18 }, pieces: [piece(s)] })));
   }
   return ids;
 }

@@ -200,7 +200,7 @@ const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 
 const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
 const BUILD_FAR = { share: 0.1, leastMs: 2 };
 /** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
-const REAL_DESKTOP_CAP = { vertices: 9e6, geometryMB: 420, canvasMB: 1500 };
+const REAL_DESKTOP_CAP = { vertices: 11e6, geometryMB: 480, canvasMB: 1600 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
 const REAL_FOG_DAY = 0.00011;
 const REAL_FOG_NIGHT = 0.00009;

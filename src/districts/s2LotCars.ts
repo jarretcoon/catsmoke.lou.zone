@@ -80,7 +80,7 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
     trim: THREE.InstancedMesh;
   }
   const batches: Batch[] = [];
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < geos.paint.length; k++) {
     const ids: number[] = [];
     cars.forEach((c, i) => {
       if (c.kind === k) ids.push(i);

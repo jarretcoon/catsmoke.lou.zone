@@ -9,6 +9,7 @@ import { shape } from './heroLinqArt.ts';
 import { X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { HALL_M, isRollerWall } from './heroLinqStation.ts';
+import { PORTE, ROW_M } from './heroLinqPorte.ts';
 import { collector, deck, edges, flatRoof, mat, onOutline, picture, wall } from './mandalayHeroKit.ts';
 import type { Ctx, Edge, Pt } from './mandalayHeroKit.ts';
 import { finishWindow, weather } from './facadePaint.ts';
@@ -64,7 +65,11 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     }
   };
   const flat = deck(b, 0xa89a80, true);
-  const casino = local(CASINO_ID);
+  // the outline's north-west corner is a roof over the drop-off (heroLinqPorte.ts), not a wall: the casino stands behind it
+  const whole = local(CASINO_ID);
+  const casino = whole.filter(([x, z]) => !(x < X(52) && z < Z(-405)));
+  const ROW_AT = whole.findIndex(([x, z]) => Math.abs(x - X(12.6)) < 0.3 && Math.abs(z - Z(-393.8)) < 0.3); // the corner the shops' wall starts from; the next one is its other end
+  if (ROW_AT < 0 || casino.length !== whole.length - 2) throw new Error('heroLinq: the covered entrance is not where it was');
   const onCasino = (e: Edge) => onOutline((e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2, casino);
 
   const grid = gridPictures(b);
@@ -124,6 +129,10 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   for (const e of edges(casino)) c.put(wall(e.p, e.q, 0, CASINO_M, e.n, e.at / 8, (e.at + e.len) / 8, 0, CASINO_M / 8), panel);
   flatRoof(b, c, casino, CASINO_M, flat);
   solid(casino, CASINO_M);
+  // the row of three shops under the roof's west end
+  const row: Pt[] = [whole[ROW_AT], whole[ROW_AT + 1], [whole[ROW_AT + 1][0] + ROW_M, whole[ROW_AT + 1][1] + 0.1], [whole[ROW_AT][0] + ROW_M, whole[ROW_AT][1] + 0.1]];
+  for (const e of edges(row)) if (e.n[1] < 0.7) c.put(wall(e.p, e.q, 0, PORTE.low + 0.3, e.n, e.at / 8, (e.at + e.len) / 8, 0, 0.7), panel);
+  solid(row, PORTE.low);
 
   // behind the shops: plain stucco. The south row comes in three, so that the round tower's corner is only its ground floor.
   const back = mat(b, { color: 0xc9bfae, roughness: 0.9 });

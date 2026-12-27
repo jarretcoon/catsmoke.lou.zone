@@ -8,6 +8,7 @@ import type { Rideable } from '../rides.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { Kit } from '../world/interiorKit.ts';
 import { BOARD, SANS, WINDOW, paintBoards, paintHide, paintPaving, paintPlanks, paintRubber, paintWindows } from './containerParkArt.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import { container, deck, rail, rect, ribbed, shopFront, solidLine, solidRing, stairs, boardOf, cut, type Looks } from './containerParkKit.ts';
 import { mantis } from './containerParkMantis.ts';
 import './containerParkMenus.ts';
@@ -615,6 +616,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: ORIGIN,
     version: 1,
+    near: LOW_NEAR,
     estimate: { vertices: 200000, geometryMB: 10, canvasMB: 14 },
     build: function* (b: DistrictBuilder): Generator<string, void, void> {
       const windows = canvasTexture(b, WINDOW.w, WINDOW.h * WINDOW.rows, paintWindows);

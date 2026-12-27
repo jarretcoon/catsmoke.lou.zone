@@ -324,14 +324,14 @@ function palmKit(): PalmKit {
   const frondTex = makePalmFrondTexture();
   palmKitCache = {
     trunk: new THREE.MeshStandardMaterial({ map: makePalmTrunkTexture(), roughness: 0.95 }),
-    frond: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 }),
+    frond: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, color: 0xcfc2a2 }),
     frondPink: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, color: 0xff9ad6, emissive: 0xff2b9e, emissiveIntensity: 0.8 }),
     dates: mat(0xc8782a, 0.7),
     trunks: new Map(),
     crowns: [0, 1, 2, 3].map(crownGeometry),
     clusters: [0, 1].map(dateClusterGeometry),
     fanTrunk: new THREE.MeshStandardMaterial({ map: makeFanTrunkTexture(), roughness: 1 }),
-    fanFrond: new THREE.MeshStandardMaterial({ map: makeFanFrondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, flatShading: true }),
+    fanFrond: new THREE.MeshStandardMaterial({ map: makeFanFrondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, flatShading: true, color: 0xcfc2a2 }),
     skirt: mat(0xa8925f, 1),
     fanCrowns: [0, 1, 2, 3].map(fanCrownGeometry),
     skirts: [0, 1, 2, 3].map(skirtGeometry),

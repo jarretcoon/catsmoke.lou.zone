@@ -12,11 +12,15 @@ const LEAFY_M = 26;
 const LEAFY = 60;
 const SUNLIT = new THREE.Color();
 
-/** Its leaves out to the tips of the sprigs, and more close about the heart. */
+const SHAPES = new Map<number, THREE.BufferGeometry>();
+/** Its leaves out to the tips of the sprigs, and more close about the heart. One shape for the whole map: hundreds of districts have shrubs, and a copy each was 0.7 MB. */
 function leaves(seed: number): THREE.BufferGeometry {
+  const made = SHAPES.get(seed);
+  if (made) return made;
   const layers = [leafCoat(seed, 260, 0.85), leafCoat(seed + 5, 230, 1.05).scale(0.84, 0.84, 0.84), leafCoat(seed + 9, 170, 1.3).scale(0.68, 0.68, 0.68)];
   const all = mergeGeometries(layers);
   for (const l of layers) l.dispose();
+  SHAPES.set(seed, all);
   return all;
 }
 
@@ -32,5 +36,5 @@ export function desertLeaves(b: DistrictBuilder, plants: readonly DesertPlant[])
   }
   if (!shrubs.length) return;
   const leaf = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
-  grove(b, [3, 4].map((s) => ({ near: [{ geo: leaves(s), mat: leaf, cast: false }], far: null })), shrubs, LEAFY_M, LEAFY);
+  grove(b, [3, 4].map((s) => ({ near: [{ geo: b.res.shared(leaves(s)), mat: leaf, cast: false }], far: null })), shrubs, LEAFY_M, LEAFY);
 }

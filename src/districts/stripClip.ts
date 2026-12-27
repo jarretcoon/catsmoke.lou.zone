@@ -67,6 +67,8 @@ const SAME = 0.03;
 const END = 0.002;
 /** No piece with a cut edge is longer than this many slices. */
 const LONGEST = 24;
+/** So many squares of a strip are tried in one step, or one quad's. */
+const ASKED = 6000;
 /** The two triangles of one step of a swept strip, from its first vertex. */
 const QUAD = [0, 2, 1, 1, 2, 3];
 
@@ -82,6 +84,7 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
   const inside = (on: (x: number, z: number) => boolean) => (x: number, z: number) =>
     on(x + INSIDE, z + INSIDE) && on(x - INSIDE, z - INSIDE) && on(x + INSIDE, z - INSIDE) && on(x - INSIDE, z + INSIDE);
   const own = roadGrid(d, carriageway);
+  yield 'road clip';
   const car: OnRoad = nextDoor ? (x, z) => own(x, z) || nextDoor(x, z) : own;
   const median = roadGrid(d, (m) => m === 'median');
   const onCar = inside(car);
@@ -91,6 +94,7 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
   const onCarOrCurb = (x: number, z: number) => onCar(x, z) || curb(x, z);
   yield 'road clip';
   let quads = 0;
+  let asked = 0; // (one quad of a long straight street is as much work as a hundred of a bend)
   const parts: District['parts'][number][] = [];
   for (const p of d.parts) {
     if (p.material !== 'sidewalk' && p.material !== 'curb' && p.material !== 'median') {
@@ -121,6 +125,10 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
       // and across: a wide median can reach over a whole other road while its own middle stays off it
       const width = Math.max(...[0, 1].map((f) => Math.hypot(at(1, f, 0, 3, p.positions) - at(0, f, 0, 3, p.positions), at(1, f, 2, 3, p.positions) - at(0, f, 2, 3, p.positions))));
       const cells = Math.max(1, Math.ceil(width / (p.material === 'median' ? CURB_TOP_M * 0.9 : CUT))); // (fine enough that no curb slips between two of a median's)
+      if ((asked += slices * cells) > ASKED) {
+        asked = 0;
+        yield 'road clip';
+      }
       /** A corner `g` of the way across (0 the section's first vertex, 1 its second) and `f` of the way along. */
       const mix = (g: number, f: number, o: number, size: number, from: Float32Array) => at(0, f, o, size, from) * (1 - g) + at(1, f, o, size, from) * g;
       const off = (g: number, f: number) => gone(mix(g, f, 0, 3, p.positions), mix(g, f, 2, 3, p.positions));

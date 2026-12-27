@@ -7,12 +7,14 @@ import { ensureTerrain } from '../streaming/groundFlag.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { ROAD_TILES, flatRoads } from './airportPlan.ts';
 import type { AirportData } from './airportPlan.ts';
+import { innerWays } from './edgePlan.ts';
 import { lanes } from './laneClear.ts';
-import { buildRoads } from './stripRoads.district.ts';
+import { buildRoads, edgeRoads } from './stripRoads.district.ts';
 import { localChunks, oneOwner } from './stripTiles.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+/** (A road is in the cell its first point lies in: Eastern Avenue begins a cell further east than the tiles, Gilespie Street one further south.) */
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02,+03}_n{-03,-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 /** North of lat 36.112 the roads are in the Strip's download. */
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e{+00,+01}_n*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
@@ -23,8 +25,9 @@ const read = <T>(files: Record<string, () => Promise<T>>): Promise<T[]> => Promi
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   if (registry.has(ROAD_TILES[0].id)) return ROAD_TILES.map((t) => t.id);
-  const [[data], south, north, shared] = await Promise.all([read(DATA), read(ROADS), read(NORTH), lanes()]);
-  const chunks = oneOwner(south, north);
+  const [[data], south, north, shared, edge] = await Promise.all([read(DATA), read(ROADS), read(NORTH), lanes(), edgeRoads()]);
+  const chunks = [...oneOwner(south, north), ...innerWays(edge)];
+  const closed = new Set(edge.closed);
   await ensureTerrain({ minX: Math.min(...ROAD_TILES.map((t) => t.x0)), minZ: Math.min(...ROAD_TILES.map((t) => t.z0)), maxX: Math.max(...ROAD_TILES.map((t) => t.x1)), maxZ: Math.max(...ROAD_TILES.map((t) => t.z1)) });
   const sets = flatRoads(chunks, data.boundary);
   const ids: string[] = [];
@@ -41,7 +44,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       ground: true,
       near: NEAR,
       estimate: { vertices: 40000, geometryMB: 2, canvasMB: 1 },
-      build: (b) => buildRoads(b, tile, sets, shared),
+      build: (b) => buildRoads(b, tile, sets, shared, closed),
     });
   }
   return ids;

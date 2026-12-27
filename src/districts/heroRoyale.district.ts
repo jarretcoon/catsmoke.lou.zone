@@ -22,6 +22,7 @@ import { clearing } from './laneClear.ts';
 import { Sheet, boards, glass, panels, shop } from './placeKit.ts';
 import type { Board, Cell, Glass, Paint, V3 } from './placeKit.ts';
 import { clearSolid, local, raiseDistrict, windows } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import type { Ring } from './rowKit.ts';
 
 const PX = 30;
@@ -746,7 +747,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'Casino Royale',
     origin: ORIGIN,
     site: SITE,
-    seenFrom: 330,
+    seenFrom: 330, near: LOW_NEAR,
     paving: 0xb9b0a2,
     estimate: { vertices: 40000, geometryMB: 2, canvasMB: 30 },
     pieces: [shells, northEnd, blueHouse, southEnd, golden],

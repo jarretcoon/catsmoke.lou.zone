@@ -91,6 +91,11 @@ export const S1_EXCLUDE: Exclusion[] = [
     why: 'Signature Aviation and its porch, Maverick Helicopters and the hangars on the airport fence are airport.district.ts (S12).',
     test: (a) => a.cls === 'hangar' || a.id === 'way/276437575' || /signature aviation|maverick helicopters/.test(NAME(a)),
   },
+  {
+    name: 'gas-stations',
+    why: 'The roofs of the Chevron at Russell Road and the Arco further south are built with their pumps (gasStations.district.ts).',
+    test: (a) => a.id === 'way/626439201' || a.id === 'way/1417944975',
+  },
 ];
 
 export interface FrontageTile {

@@ -28,9 +28,9 @@ export const CAR_BUILDING_M = 2.5;
 export const CAR_ROAD_M = 5;
 /** A lot drawn to fit its rows (forecourts.ts) has cars from this size up. */
 const FITTED_MIN_M2 = 190;
-/** The car body kinds the game's car kit has (westKit.ts getCarGeos: 0 sedan, 1 SUV, 2 cargo van) with their length and width in metres. */
-export const KIND_LEN_M = [4.4, 4.6, 5.3] as const;
-export const KIND_WID_M = [1.85, 1.95, 2.0] as const;
+/** The car body kinds the game's car kit has (westKit.ts getCarGeos: 0 sedan, 1 SUV, 2 cargo van, 3 pickup) with their length and width in metres. */
+export const KIND_LEN_M = [4.4, 4.6, 5.3, 5.6] as const;
+export const KIND_WID_M = [1.85, 1.95, 2.0, 2.0] as const;
 /** How many of each kind turn up in a car park (the Strip's traffic mix, districtLife westCarKit, is 47 / 39 / 14: a lot has fewer cargo vans than the road has delivery ones), and the body colours of the kit with how many of each (most cars are white, black or grey). */
 export const KIND_SHARE = [0.5, 0.45, 0.05] as const;
 export const COLORS = [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 0xd8a828, 0x3b6e52] as const;
@@ -47,7 +47,7 @@ export interface LotCar {
   z: number;
   /** `rotation.y` of the car: 0 faces +z (the car kit's front). */
   yaw: number;
-  /** 0 sedan, 1 SUV, 2 cargo van. */
+  /** 0 sedan, 1 SUV, 2 cargo van, 3 pickup (none turns up by chance: only where a place asks for one). */
   kind: number;
   /** 0xrrggbb. */
   color: number;

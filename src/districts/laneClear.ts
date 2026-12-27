@@ -12,6 +12,8 @@ import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
+import { innerWays } from './edgePlan.ts';
+import type { EdgeRoads } from './edgePlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
@@ -20,6 +22,7 @@ const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => 
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+const EDGE = import.meta.glob('../../data/street/edge-roads.json', { import: 'default' }) as Record<string, () => Promise<EdgeRoads>>;
 const DOWNTOWN = import.meta.glob('../../data/osm/chunks/downtown/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** S1's own districts (s1Boulevard.district.ts, S1_X and S1_Z; checks/unit/lanesolids.test.mjs holds them equal): the road tiles begin where they end. */
@@ -39,6 +42,8 @@ const onTiles = (x0: number, z0: number): boolean => {
 const BLOCK = 4 * SQUARE;
 
 export interface Lanes {
+  /** Works out the lanes and the pavement under a box (world metres) now, an area a step: for a district that will ask for them all through its build. */
+  ready(x0: number, x1: number, z0: number, z1: number): Generator<string, void, void>;
   /** The last step of a district's build: whatever it drew or made solid in a lane is cut back to the lane's edge, up to a truck's height. */
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
@@ -112,13 +117,23 @@ function lanesFrom(sets: Chunk[]): Lanes {
     }
     return out;
   };
+  const lay = (area: StripTile, over: number): boolean => {
+    if (laid.has(area.id)) return false;
+    laid.add(area.id);
+    asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+    return true;
+  };
   return {
-    paved(x, z, reach = 0.3) {
-      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) {
-        if (laid.has(area.id)) continue;
-        laid.add(area.id);
-        asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
+    *ready(x0, x1, z0, z1) {
+      for (const [area, over] of under(x0, x1, z0, z1)) {
+        near(area, over); // (the first square of a block sorts out the whole block's streets)
+        yield 'streets round it';
+        if (work(area, over)) yield 'lanes round it';
+        if (lay(area, over)) yield 'pavement round it';
       }
+    },
+    paved(x, z, reach = 0.3) {
+      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
       return asphalt.near(x, z, reach);
     },
     *keepClear(b) {
@@ -149,7 +164,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */
 export function lanes(): Promise<Lanes> {
-  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN)]).then(([south, north, strat, downtown]) => lanesFrom(oneOwner(oneOwner(oneOwner(south, north), strat), downtown)));
+  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN), Object.values(EDGE)[0]()]).then(([south, north, strat, downtown, edge]) => lanesFrom([...oneOwner(oneOwner(oneOwner(south, north), strat), downtown), ...innerWays(edge)]));
   return loaded;
 }
 

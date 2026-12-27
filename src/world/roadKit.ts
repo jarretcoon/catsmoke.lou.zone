@@ -99,7 +99,6 @@ const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
   sign: { color: 0x0f7a49, rough: 0.6 },
   wall: { color: 0x968c82, rough: 0.95 },
   ceiling: { color: 0x5a5a60, rough: 0.95 },
-  canopy: { color: 0xbcbcc6, rough: 0.8 },
 };
 
 /** What the mesh of all of a district's lanes is called, here and in the kit. */
