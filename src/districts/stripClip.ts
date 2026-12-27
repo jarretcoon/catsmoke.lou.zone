@@ -205,23 +205,30 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
     parts.push(cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p);
   }
   yield 'road clip';
-  return { ...d, parts: (yield* withoutScraps(d, parts, car)).filter((p) => p.indices.length) };
+  const medians = yield* withoutScraps(d, parts, car, 'median', SCRAP_M, 1);
+  return { ...d, parts: (yield* withoutScraps(d, medians, car, 'sidewalk', SCRAP_WALK_M, SCRAP_ROUND)).filter((p) => p.indices.length) };
 }
 
 /** A piece of median no longer than this, with asphalt all round it, is what two crossing streets left of one in the middle of their junction. */
 const SCRAP_M = 14;
+/** Of a sidewalk, no longer than this and with asphalt round so much of it: what two streets that meet at a slant leave of a walk between them (a real island is longer). */
+const SCRAP_WALK_M = 5;
+const SCRAP_ROUND = 0.8;
+/** The asphalt that takes a scrap's place lies this far under the roads round it, so their paint shows. */
+const UNDER_ROAD_M = 0.016;
 /** The squares they are looked for in, metres: wider than a curb. */
 const SCRAP_CELL = 0.8;
 
-/** Without the scraps of median (and their curbs) that lie in the middle of a junction, where the cars turn. One that a post stands on is an island and stays. */
-function* withoutScraps(d: District, parts: District['parts'][number][], car: OnRoad): Generator<string, District['parts'][number][], void> {
+/** Without the scraps of `material` (and their curbs) no longer than `long` that lie in the middle of a junction, where the cars turn, with asphalt round
+ *  at least `round` of them. One that a post stands on is an island and stays. */
+function* withoutScraps(d: District, parts: District['parts'][number][], car: OnRoad, material: 'median' | 'sidewalk', long: number, round: number): Generator<string, District['parts'][number][], void> {
   const ROW = 4e4;
   const key = (x: number, z: number): number => Math.floor(x / SCRAP_CELL + 1e4) * ROW + Math.floor(z / SCRAP_CELL + 1e4);
-  /** The squares with median in them, and which piece of it each belongs to. */
+  /** The squares with some of it in them, and which piece each belongs to. */
   const cells = new Map<number, number>();
   let worked = 0; // (a break every few milliseconds of it)
   for (const p of parts) {
-    if (p.material !== 'median') continue;
+    if (p.material !== material) continue;
     const v = p.positions;
     for (let n = 0; n + 2 < p.indices.length; n += 3) {
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
@@ -261,15 +268,21 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
         all.push(k);
       }
     }
-    if (Math.hypot(x1 - x0, z1 - z0) * SCRAP_CELL > SCRAP_M) continue;
+    if (Math.hypot(x1 - x0, z1 - z0) * SCRAP_CELL > long) continue;
     // asphalt all round, two squares out (its curb is in the first)
-    const open = all.every((k) => {
+    const rim = new Set<number>();
+    let asphalt = 0;
+    for (const k of all) {
       const i = Math.floor(k / ROW);
       const j = k - i * ROW;
-      for (let a = -2; a <= 2; a += 2) for (let b = -2; b <= 2; b += 2) if (!cells.has((i + a) * ROW + j + b) && !car((i + a + 0.5 - 1e4) * SCRAP_CELL, (j + b + 0.5 - 1e4) * SCRAP_CELL)) return false;
-      return true;
-    });
-    if (open) scraps.add(name);
+      for (let a = -2; a <= 2; a += 2) for (let b = -2; b <= 2; b += 2) {
+        const q = (i + a) * ROW + j + b;
+        if (cells.has(q) || rim.has(q)) continue;
+        rim.add(q);
+        if (car((i + a + 0.5 - 1e4) * SCRAP_CELL, (j + b + 0.5 - 1e4) * SCRAP_CELL)) asphalt++;
+      }
+    }
+    if (asphalt >= rim.size * round) scraps.add(name);
   }
   for (const e of d.entities) {
     if (e.kind !== 'pole' && e.kind !== 'signal') continue;
@@ -281,15 +294,21 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
   yield 'road scraps';
   const gone = new Set<number>();
   for (const [k, c] of cells) if (scraps.has(c)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gone.add(k + a * ROW + b);
-  return parts.map((p) => {
-    if (p.material !== 'median' && p.material !== 'curb') return p;
+  return parts.flatMap((p) => {
+    if (p.material !== material && p.material !== 'curb') return [p];
     const v = p.positions;
     const kept: number[] = [];
+    const paved: number[] = []; // asphalt where it lay: there is only the bare ground under it
     for (let n = 0; n + 2 < p.indices.length; n += 3) {
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
       if (!gone.has(key((v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
+      else if (p.material === material) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
     }
-    return kept.length < p.indices.length ? { ...p, indices: Uint32Array.from(kept) } : p;
+    if (kept.length === p.indices.length) return [p];
+    const rest = { ...p, indices: Uint32Array.from(kept) };
+    if (!paved.length) return [rest];
+    const count = paved.length / 3;
+    return [rest, { ...p, id: `${p.id}|filled`, material: 'corner', positions: new Float32Array(paved), uvs: Float32Array.from({ length: count * 2 }, (_, k) => paved[(k >> 1) * 3 + (k % 2) * 2]), indices: Uint32Array.from({ length: count }, (_, k) => k) }];
   });
 }
 

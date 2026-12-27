@@ -64,10 +64,24 @@ export interface Row {
   wide?: number;
 }
 
-/** Rows along a polyline: every original node, plus extra rows so no segment is longer than RIBBON_STEP_M. */
-export function rowsOf(pts: XZ[], step = RIBBON_STEP_M): Row[][] {
-  const s = arcLengths(pts);
+/** The way a line runs at its two ends, where something else carries it on: the two are cut along one line there, so no slit opens between them on the outside of the bend. */
+export interface Cuts {
+  into?: XZ;
+  outOf?: XZ;
+}
+
+/** The left normals of a line's points, mitred at its bends and cut at its ends as `cuts` says. */
+export function normalsOf(pts: XZ[], cuts: Cuts = {}): XZ[] {
   const ms = pts.map((_, i) => miter(pts, i));
+  if (cuts.into) ms[0] = left(cuts.into);
+  if (cuts.outOf) ms[ms.length - 1] = left(cuts.outOf);
+  return ms;
+}
+
+/** Rows along a polyline: every original node, plus extra rows so no segment is longer than RIBBON_STEP_M. */
+export function rowsOf(pts: XZ[], step = RIBBON_STEP_M, cuts: Cuts = {}): Row[][] {
+  const s = arcLengths(pts);
+  const ms = normalsOf(pts, cuts);
   const segs: Row[][] = [];
   for (let i = 0; i < pts.length - 1; i++) {
     const len = s[i + 1] - s[i];

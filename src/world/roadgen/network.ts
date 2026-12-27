@@ -4,6 +4,7 @@
 import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { depthAt, SUNK_TAG } from './sunk.ts';
 import { arcLengths, dir, dist } from './geom.ts';
+import type { Split } from './splits.ts';
 import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
 
 export interface Net {
@@ -27,6 +28,8 @@ export interface Net {
   under: Set<number>;
   /** Bridge ways that clear nothing (see `bridgesOverNothing`): the net holds them as plain roads, without the bridge and layer tags. */
   atGrade: Set<number>;
+  /** Where a two-way road becomes a pair of one-way ones (splits.ts). */
+  splits?: Split[];
 }
 
 export const layerOf = (w: ChunkWay): number => {

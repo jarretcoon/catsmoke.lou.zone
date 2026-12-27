@@ -3,7 +3,7 @@
 // (world/raisedRoads.ts): the surfaces to stand on and the walls that stop you. Where another road joins at the same height there is no wall on top, and
 // the side below them is shut up to the lower of the two.
 import { DECK_THICK_M, PARAPET_H, PARAPET_W, PIER_SPACING_M, PIER_W } from './consts.ts';
-import { arcLengths, atT, dist, left, pointAt, rowsOf, type Piece, type Row } from './geom.ts';
+import { arcLengths, atT, dist, left, pointAt, rowsOf, type Cuts, type Piece, type Row } from './geom.ts';
 import { box, type Out } from './mesh.ts';
 import type { ChunkWay, Raised, XZ } from './types.ts';
 
@@ -36,7 +36,7 @@ interface Slab {
 /** What the generator knows of a way where it is drawn. */
 export interface Course {
   w: ChunkWay;
-  piece: Piece & { t: number[]; wide: number[] };
+  piece: Piece & Cuts & { t: number[]; wide: number[] };
   hs: number[];
   deck: boolean;
   tilt: number;
@@ -96,7 +96,7 @@ export function within(xs: ArrayLike<number>, zs: ArrayLike<number>, x: number, 
 
 /** The two edges of a course at each of its rows, segment by segment, and the height of the surface there. */
 function edgesOf(c: Course, ground: (x: number, z: number) => number): { seg: number; rows: Row[]; right: number[][]; left: number[][]; lo: number; hi: number; half: number }[] {
-  const rows = rowsOf(c.piece.pts);
+  const rows = rowsOf(c.piece.pts, undefined, c.piece);
   return rows.map((seg) => {
     const { lo, hi, half } = c.edges(seg[0].seg);
     const at = (r: Row, o: number): number[] => {

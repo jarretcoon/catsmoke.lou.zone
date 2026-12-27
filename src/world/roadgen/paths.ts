@@ -16,7 +16,7 @@
 // and the lane: stable, never creation order (plan section 0.2 rule 3).
 
 import { CURB_H, SIDEWALK_M } from './consts.ts';
-import { atT, miter } from './geom.ts';
+import { atT, normalsOf } from './geom.ts';
 import { drawnLines, netOf } from './build.ts';
 import { heightsOf, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
@@ -125,7 +125,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
     for (const piece of pieces) {
       const base = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
       const pts = piece.pts;
-      const ms = pts.map((_, i) => miter(pts, i));
+      const ms = normalsOf(pts, piece); // (a lane goes on into the next road's from the very point it ends at)
       const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
       // runs of segments with one cross-section
       let j0 = 0;

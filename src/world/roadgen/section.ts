@@ -71,6 +71,9 @@ function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
   }
 }
 
+/** How wide a street's asphalt is before its network is known: a one-way one is taken for half of a divided road. */
+export const asphaltOf = (w: ChunkWay): number => widthOf(w, w.tags.oneway === 'yes' ? 'P9' : w.cls === 'primary' || w.cls === 'secondary' ? 'P10' : 'P11', lanesOf(w));
+
 /**
  * Which sides have a sidewalk. `separate` on the map: there is one, drawn as a way of its own, which the chunks do not carry, so it is built beside the road
  * like the others (Flamingo Road, Tropicana and Sahara Avenue had none until 12-27). Only the Boulevard's own are made elsewhere, wider: resortFronts.ts.
