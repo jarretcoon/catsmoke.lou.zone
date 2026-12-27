@@ -32,7 +32,7 @@ float vaLamps(vec2 p, vec2 cell, float r, vec2 w, float keep) {
 const CITY = /* glsl */ `
 {
   // (from a resort's middle floors only what is far off: near the edge of the city there are real houses, and a floor painted with roofs would show for what it is)
-  float vaUp = max(smoothstep(45.0, 150.0, cameraPosition.y), smoothstep(12.0, 40.0, cameraPosition.y) * smoothstep(350.0, 800.0, length(vGdWorld.xz - cameraPosition.xz)));
+  float vaUp = max(smoothstep(45.0, 150.0, cameraPosition.y), smoothstep(9.0, 26.0, cameraPosition.y) * smoothstep(230.0, 360.0, length(vGdWorld.xz - cameraPosition.xz)));
   if (vaUp > 0.0) {
     vec2 g = vGdWorld.xz - uValleyAt;
     vec2 w = fwidth(g) + 0.02;
@@ -101,6 +101,15 @@ const CITY = /* glsl */ `
       vec2 hc = vec2(LOT, ROW * 0.5);
       lit = 0.8 * vaLamps(vec2(p.x, p.y + bend), hc, 1.0, pw, 0.42) + 1.5 * vaLamps(vec2(p.x, p.y + bend + ROW * 0.5), vec2(68.0, ROW), 1.5, pw, 0.85);
       litFar = 0.0042;
+      // from a middle floor a far block is not its ground but what stands on it, roof behind roof and tree before wall, each patch as small as a pixel still shows
+      float low = (1.0 - smoothstep(60.0, 140.0, cameraPosition.y)) * (1.0 - smoothstep(0.06, 0.2, cameraPosition.y / max(1.0, length(vGdWorld.xz - cameraPosition.xz))));
+      if (low > 0.0) {
+        vec2 patch0 = floor(g / (LOT * exp2(ceil(max(log2(w * 1.4 / LOT), vec2(0.0))))));
+        float s1 = gdHash(patch0 + 3.0);
+        vec3 stands = s1 < 0.34 ? vec3(0.15, 0.20, 0.10) : s1 < 0.6 ? vec3(0.43, 0.28, 0.20) : s1 < 0.84 ? vec3(0.44, 0.36, 0.29) : vec3(0.53, 0.47, 0.39);
+        far = mix(far, stands * (0.8 + 0.35 * gdHash(patch0 + 11.0)), low * 0.85);
+        litFar += 0.09 * low * step(0.9, gdHash(patch0 + 21.0));
+      }
     } else if (kind < 0.9) {
       // ---- stores and warehouses: flat pale roofs in their parking lots
       const float B = 134.11;
