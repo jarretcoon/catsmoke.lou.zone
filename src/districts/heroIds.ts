@@ -286,4 +286,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/762169780',
   // the Mandalay Bay Convention Center and the piece of it the map draws again (bayCenterPlan)
   'way/116660354', 'way/1037220077',
+  // Neonopolis (neonopolisPlan)
+  'relation/18772105',
 ]);
