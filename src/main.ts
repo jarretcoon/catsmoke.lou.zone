@@ -3024,6 +3024,7 @@ function updatePrompt(): void {
       const { shop, game } = pickInteract();
       if (shop || game) text = `${text} · ${interactPrompt(shop, game)}`;
     }
+    if (riding.byF) promptUse = 'up';
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) {
@@ -3054,7 +3055,10 @@ function updatePrompt(): void {
         const seat = nearestRideable(true);
         const stop = nearestDeuceStop();
         if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
-        else if (seat && !stop && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        else if (seat && !stop && !carInReach()) {
+          if (!text && seat.byF) promptUse = 'sit';
+          text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        }
       }
       if (!text) {
         for (const t of crowd.tourists) {
