@@ -143,9 +143,33 @@ for (const { p, q, half } of runs.sort((s, r) => Math.hypot(r.q[0] - r.p[0], r.q
   if (Math.hypot(q[0] - p[0], q[1] - p[1]) < MIN_LENGTH_M || (p[1] + q[1]) / 2 > BY_HAND_Z) continue;
   for (const turn of [1, -1]) for (let n = 0; n < 6 && fit(p, q, turn, half + 5); n++);
 }
+const byStreets = out.length;
+// And what is still open in the middle of a block, further from any wall or street than a lot is deep: it is asphalt there too, with the rows run the way the
+// nearest street does.
+const [S0, S1] = [d.z0, BY_HAND_Z];
+const heading = (x, z) => {
+  let best = [Infinity, 1, 0];
+  for (const { p, q } of runs) {
+    const [dx, dz] = [q[0] - p[0], q[1] - p[1]];
+    const l2 = dx * dx + dz * dz;
+    if (l2 < 900) continue;
+    const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / l2));
+    const m = Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t);
+    if (m < best[0]) best = [m, dx / Math.sqrt(l2), dz / Math.sqrt(l2)];
+  }
+  return best;
+};
+/** East of the railroad and the freeway, where the last houses' yards are. */
+const TOWN_X = 1560;
+for (let z = S0 + 6; z < S1; z += 12) for (let x = TOWN_X + 6; x < d.x1; x += 12) {
+  if (at(x, z) || !laid(x, z)) continue;
+  const [far, ux, uz] = heading(x, z);
+  if (far > 160) continue; // (open land, not a block)
+  for (const [vx, vz] of [[ux, uz], [-uz, ux]]) for (const turn of [1, -1]) fit([x - vx * 45, z - vz * 45], [x + vx * 45, z + vz * 45], turn, 0);
+}
 if (process.argv.includes('--list')) for (const l of out) console.log(l.join(' '));
 else for (const [file, theirs] of [['forecourts', false], ['forecourts-downtown', true]]) {
   fs.writeFileSync(`data/street/${file}.json`, `[\n${out.filter((l) => downtownOwns(l[0], l[1], true) === theirs).map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
 }
 const m2 = out.reduce((s, l) => s + l[3] * l[4], 0);
-console.log(`${out.length} lots (${out.length - byWalls} along the streets), ${(m2 / 4046.86).toFixed(0)} acres, by depth ${DEPTHS.map((d) => `${d}: ${out.filter((l) => l[4] === d).length}`).join(', ')}`);
+console.log(`${out.length} lots (${byStreets - byWalls} along the streets, ${out.length - byStreets} in the middle of the blocks), ${(m2 / 4046.86).toFixed(0)} acres, by depth ${DEPTHS.map((d) => `${d}: ${out.filter((l) => l[4] === d).length}`).join(', ')}`);
