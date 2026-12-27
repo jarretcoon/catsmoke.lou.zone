@@ -32,7 +32,7 @@ export function edgeTiles(beside) {
 
 /** Every tile the traffic drives on: { id, chunks, box }. */
 export function trafficTiles() {
-  const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
+  const sets = oneOwner(oneOwner(read('south', /^e(-0[12]|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
   const s1 = read('south', /^e(-01|\+00)_n(-02|-01|\+00)\.json$/);
   const all = [...sets, ...innerWays(PAST)];
   const tiles = [
@@ -43,7 +43,7 @@ export function trafficTiles() {
 }
 /** The road tiles round the airport (airportRoads.district.ts), for what is tried out there. */
 export function airportTiles() {
-  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[012])_n(-0[12]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
+  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[0-3])_n(-0[123]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
   const all = [...sets, ...innerWays(PAST)];
   const tiles = ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1], closed: CLOSED })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
   return [...tiles, ...edgeTiles(tiles)];

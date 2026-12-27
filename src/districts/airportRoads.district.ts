@@ -13,7 +13,8 @@ import { buildRoads, edgeRoads } from './stripRoads.district.ts';
 import { localChunks, oneOwner } from './stripTiles.ts';
 
 const DATA = import.meta.glob('../../data/osm/airport.json', { import: 'default' }) as Record<string, () => Promise<AirportData>>;
-const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+/** (A road is in the cell its first point lies in: Eastern Avenue begins a cell further east than the tiles, Gilespie Street one further south.) */
+const ROADS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00,+01,+02,+03}_n{-03,-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 /** North of lat 36.112 the roads are in the Strip's download. */
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e{+00,+01}_n*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 

@@ -63,8 +63,9 @@ import { netOf } from '../world/roadgen/build.ts';
 const POST_ROOM = 0.3;
 const PALM_ROOM = 0.75;
 
-/** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. */
-const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
+/** The one-mile road cells these tiles read (vite makes a lazy chunk of each): the south data up to lat 36.112 and the strip data north of it. A road is in the cell its first
+ * point lies in: Tropicana, Russell and the Beltway begin a cell further west than the tiles. */
+const SOUTH = import.meta.glob('../../data/osm/chunks/south/e{-02,-01,+00}_n{-02,-01,+00,+01,+02}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 

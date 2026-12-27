@@ -182,16 +182,17 @@ test('a closure shuts its street from curb to curb, and nothing gets over a wall
 test('nobody drives into a closure or a wall: the lanes traffic uses keep clear of them, and those under the last bridges lead out', () => {
   const inner = innerWays(ROADS);
   const net = createLaneNet();
-  const graph = (t, chunks, past) => {
+  const graph = (t, chunks, past, shut = CLOSED) => {
     const paths = pathsOf({ sets: [{ id: 'south', chunks }], cut: boxOf(t), ground: { y: () => 0 } });
     const ways = chunks.flatMap((c) => c.ways);
     const nodes = chunks.flatMap((c) => c.nodes);
-    const lanes = [...paths.lanes, ...paths.gaps].filter((l) => !onClosed(l.id, CLOSED));
+    const lanes = [...paths.lanes, ...paths.gaps].filter((l) => !onClosed(l.id, shut));
     net.add(tileGraph({ id: t.id, lanes: past ? drivenPart(lanes, PORTALS) : lanes, ways, nodes, box: boxOf(t), signals: signalPhases(ways, nodes), ...(past ? { exit: (x, z) => goneAt(PORTALS, x, z) } : {}) }));
   };
   // the map's tiles that a closure or a square past the border touches
   const beside = (t) => EDGE_TILES.some((e) => e.x0 <= t.x1 && e.x1 >= t.x0 && e.z0 <= t.z1 && e.z1 >= t.z0) || CITY.stops.some((s) => s.x > t.x0 - 30 && s.x < t.x1 + 30 && s.z > t.z0 - 30 && s.z < t.z1 + 30);
-  for (const t of ROAD_TILES) if (beside(t)) graph(t, localChunks(t, [...t.sets, ...inner]), false);
+  // (S1's and Town Square's own districts know nothing of the streets past the border: s1Boulevard.district.ts, s2TownSquare.district.ts)
+  for (const t of ROAD_TILES) if (beside(t)) /^s\d/.test(t.id) ? graph(t, localChunks(t, t.sets), false, new Set()) : graph(t, localChunks(t, [...t.sets, ...inner]), false);
   for (const t of EDGE_TILES) graph(t, edgeChunks(t, CHUNKS, ROADS), true);
   const things = [
     ...CITY.stops.map((s) => { const q = stopSolid(s); return { what: `closure ${s.kind}`, line: q.slice(0, 4), room: q[4] + 1.1 }; }),
@@ -218,6 +219,28 @@ test('nobody drives into a closure or a wall: the lanes traffic uses keep clear 
     const alive = out.slice(0, count).filter((s) => s.alive);
     assert.ok(alive.length >= 2, `nobody drives under the bridge at ${spot(p.x, p.z)}`);
   }
+});
+/** The cells of the road data a file reads: those its import.meta.glob names ({a,b} and *). */
+function cellsOf(file) {
+  const out = [];
+  for (const [, set, pattern] of fs.readFileSync(file, 'utf8').matchAll(/data\/osm\/chunks\/(\w+)\/([^']+)\.json/g)) {
+    const re = new RegExp(`^${pattern.replace(/[+]/g, '\\+').replace(/\{([^}]*)\}/g, (_, l) => `(${l.replaceAll(',', '|')})`).replaceAll('*', '.*')}\\.json$`);
+    for (const f of fs.readdirSync(`data/osm/chunks/${set}`)) if (re.test(f) && f !== 'index.json') out.push(JSON.parse(fs.readFileSync(`data/osm/chunks/${set}/${f}`, 'utf8')));
+  }
+  return out;
+}
+test('a road tile reads every street on it: Eastern Avenue begins in a cell of the data beside the tiles, and once was not there', () => {
+  const bad = [];
+  for (const [file, mine] of [['stripRoads', /^strip-roads/], ['airportRoads', /^(town|airport|east)-roads/], ['downtownRoads', /^downtown/]]) {
+    const tiles = ROAD_TILES.filter((t) => mine.test(t.id));
+    assert.ok(tiles.length > 5, `${file}: ${tiles.length} tiles`);
+    const read = new Set(cellsOf(`src/districts/${file}.district.ts`).flatMap((c) => c.ways).map((w) => w.id));
+    for (const t of tiles) for (const c of localChunks(t, t.sets)) for (const w of c.ways) {
+      if (w.k !== 'road' || read.has(w.id) || /service|footway|path|cycleway|steps/.test(w.cls)) continue;
+      if (pavedLines([{ id: 'one', chunks: [{ ways: [w], nodes: [] }] }], boxOf(t)).some((l) => dist([l[0], l[1]], [l[2], l[3]]) > 0.5)) bad.push(`${t.id}: ${w.tags.name ?? w.cls} (${w.id})`);
+    }
+  }
+  assert.deepEqual([...new Set(bad)], []);
 });
 /** How far a point is from the middle of a lane's segment, its first `from` metres aside, and what of it is up on a bridge. */
 function segOff(s, x, z, from) {
