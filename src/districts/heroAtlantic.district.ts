@@ -6,7 +6,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
-import { YARD_TILE_M, yardTexture } from '../world/stripGround.ts';
+import { YARD_TILE_M, paintGroundPictures, yardTexture } from '../world/stripGround.ts';
 import './heroAtlanticMenu.ts';
 import { buildBeds } from './airportBeds.ts';
 import { chance, inRing } from './airportPlan.ts';
@@ -238,6 +238,7 @@ function* front(b: DistrictBuilder): Generator<string> {
   const flat = roof(S.ASPHALT.map(([x, z]): Pt => [x - O.x, z - O.z]), SITE_PAVING_Y);
   const uv = flat.getAttribute('uv') as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 8) / YARD_TILE_M, (uv.getY(i) * 8) / YARD_TILE_M);
+  yield* paintGroundPictures(); // (a band at a time, if nobody has yet)
   const asphalt = b.res.material(lampLit(addGroundDetail(new THREE.MeshStandardMaterial({ map: yardTexture(b.res), color: 0xa2a2a6, roughness: 1, ...SITE_PAVING }), { kind: 'asphalt', wear: 0.6 })));
   lay.put(flat, b.nightGlow(asphalt, 0, GROUND_NIGHT), false);
   lay.done(b);

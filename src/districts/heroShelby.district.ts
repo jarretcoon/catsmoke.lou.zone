@@ -7,7 +7,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { SITE_PAVING } from '../world/buildingKit.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
-import { YARD_TILE_M, yardTexture } from '../world/stripGround.ts';
+import { YARD_TILE_M, paintGroundPictures, yardTexture } from '../world/stripGround.ts';
 import './heroShelbyMenu.ts';
 import { buildBeds } from './airportBeds.ts';
 import { chance } from './airportPlan.ts';
@@ -62,13 +62,14 @@ const glassOf = (b: DistrictBuilder): Faces => {
 
 function* ground(b: DistrictBuilder): Generator<string> {
   const k = Kit.of(b, 'block');
+  yield* paintGroundPictures(); // (a band at a time, if nobody has yet)
   const lay = collector();
+  const asphalt = b.nightGlow(b.res.material(lampLit(addGroundDetail(new THREE.MeshStandardMaterial({ map: yardTexture(b.res), color: 0x97989c, roughness: 1, ...SITE_PAVING }), { kind: 'asphalt', wear: 0.5 }))), 0, GROUND_NIGHT);
   for (const [x0, x1, z0, z1] of S.YARDS) {
     const flat = roof([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]): Pt => [x - O.x, z - O.z]), -0.02);
     const uv = flat.getAttribute('uv') as THREE.BufferAttribute;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * 8) / YARD_TILE_M, (uv.getY(i) * 8) / YARD_TILE_M);
-    const asphalt = b.res.material(lampLit(addGroundDetail(new THREE.MeshStandardMaterial({ map: yardTexture(b.res), color: 0x97989c, roughness: 1, ...SITE_PAVING }), { kind: 'asphalt', wear: 0.5 })));
-    lay.put(flat, b.nightGlow(asphalt, 0, GROUND_NIGHT), false);
+    lay.put(flat, asphalt, false);
   }
   lay.done(b);
   yield 'shelby yard';
@@ -316,7 +317,6 @@ const photo = (seed: number): Paint => (g, w, h) => {
   g.beginPath();
   g.arc(-s * 0.02, -s * 0.02, s * 0.11, 0, 7);
   g.fill();
-  type(g, String(1 + Math.floor(r(8) * 98)), -s * 0.02, -s * 0.02, s * 0.16, s * 0.15, { color: '#101010' });
   for (const x of [-0.6, 0.6]) {
     g.fillStyle = '#0c0c0c';
     g.beginPath();
@@ -328,6 +328,7 @@ const photo = (seed: number): Paint => (g, w, h) => {
     g.fill();
   }
   g.restore();
+  type(g, String(1 + Math.floor(r(8) * 98)), cx - face * s * 0.02, cy - s * 0.02, s * 0.16, s * 0.15, { color: '#101010' }); // (never the wrong way round)
   if (r(9) < 0.62) {
     // him
     const x = r(6) < 0.5 ? w * 0.13 : w * 0.87;
@@ -434,7 +435,7 @@ function* show(b: DistrictBuilder): Generator<string> {
   yield 'show store';
   b.crowd.tourists.push({ pts: [[(C.x0 + C.x1) / 2, C.z + 1.3], [(C.x0 + C.x1) / 2 + 0.05, C.z + 1.3]], prop: 'none', y: FLOOR_Y });
   for (const p of S.PEOPLE) b.crowd.tourists.push({ pts: p.pts.map(([x, z]): [number, number] => [x, z]), prop: p.prop, y: p.pts[0][0] > H.x0 ? FLOOR_Y : 0 });
-  for (const [x, z] of [[-622, 4727], [-604, 4726], [-616, 4745], [-598, 4746]]) b.light(0xfff0d6, 42, 24, ...W.p(x, h - 1.2, z), 0.9);
+  for (const [x, z] of [[-621, 4726], [-603, 4727], [-621.5, 4745.6], [-600, 4746]]) b.light(0xfff0d6, 42, 24, ...W.p(x, h - 1.2, z), 0.9);
   yield 'show people';
 }
 

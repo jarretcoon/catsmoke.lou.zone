@@ -42,6 +42,7 @@ export function* showCars(b: DistrictBuilder, origin: { readonly x: number; read
   for (const kind of new Set(cars.map((c) => c.kind))) {
     const list = cars.filter((c) => c.kind === kind);
     const model = car(kind, 0xffffff);
+    yield `the ${kind}'s body`;
     const drawn: THREE.InstancedMesh[] = [];
     for (const [i, part] of (model.group.children as THREE.Mesh[]).entries()) {
       // (the car's own geometry and paints: every such car on the street uses them too)
