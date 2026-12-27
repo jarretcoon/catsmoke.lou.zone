@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
+import { closePeople } from './closePeople';
 import { bottle } from './barBottles';
 import { bowlArt, onArt, type ArtName } from './bowlArt';
 import { BowlKit, sheet, tiledBox, type Lamp } from './bowlKit';
@@ -475,6 +476,7 @@ function people(into: THREE.Group): void {
   batch.mesh.computeBoundingSphere();
   batch.mesh.receiveShadow = false;
   into.add(batch.mesh);
+  closePeople.add(batch, 1);
 }
 
 export function brooklynBowlInterior(b: WorldBuilder): void {

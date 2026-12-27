@@ -22,6 +22,7 @@ import {
   glassMat,
   glowMat,
   roulette,
+  rouletteWheels,
   usableGate,
   vcMat,
   type GateBox,
@@ -1155,12 +1156,13 @@ function layoutBigTop(
     k.cyl(MET, GOLD, x, 2.55, z, 0.03, 0.03, 0.8, 5);
   }
   const look: TableLook = { felt: 0x0f6a4a, rail: 0x2a0a1a, wood: 0x5a1a2a, trim: GOLD, seat: 0x2a5ad8, dealerShirt: 0xffffff, dealerVest: 0xd0122e };
+  const wheels: Array<{ x: number; y: number; z: number }> = [];
   tables.forEach((tb, i) => {
     const [x, z] = P(9, tb.th);
     const rot = Math.atan2(Math.cos(tb.th), Math.sin(tb.th));
     const lim = i % 2 ? AR.limit25 : AR.limit15;
     if (tb.game === 'blackjack') blackjack(k, x, z, rot, look, ppl, 900 + i * 13, lim);
-    else if (tb.game === 'roulette') roulette(k, x, z, rot, { ...look, felt: 0x1a3a8a }, ppl, 900 + i * 13, lim);
+    else if (tb.game === 'roulette') wheels.push(roulette(k, x, z, rot, { ...look, felt: 0x1a3a8a }, ppl, 900 + i * 13, lim));
     else craps(k, x, z, rot, { ...look, felt: 0x8a1030 }, ppl, 900 + i * 13, lim);
     // a little striped canopy lamp over each table
     k.cyl(MET, GOLD, x, wallH - 1.6, z, 0.02, 0.02, 3.2, 4);
@@ -1168,6 +1170,7 @@ function layoutBigTop(
     k.add(shade, M, i % 2 ? 0xd0122e : 0x1c4fc8, x, wallH - 3.4, z);
     k.add(new THREE.SphereGeometry(0.22, 10, 8), glowMat(), 0xfff0c8, x, wallH - 3.6, z);
   });
+  if (wheels.length) anim.push(rouletteWheels(group, wheels));
 
   // ---------- the Cat-A-Round carousel bar
   {

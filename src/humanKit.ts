@@ -50,7 +50,8 @@ export const SLOT = { fixed: 0, skin: 1, top: 2, bottom: 3, shoe: 4, hair: 5, ac
  * reads a part mask at or above 2^24 as which piece it is (a chain with a pendant, hoops, studs) instead of as option bits.
  */
 export const JEWEL = { neck: 1 << 24, hoop: 1 << 25, stud: 1 << 26 } as const;
-export const FLAG = { none: 0, face: 1, print: 2, sole: 3, lace: 3.5, lamp: 4 } as const;
+/** `bow`: a bow tie, on whoever wears the waistcoat (PRINT.vest). */
+export const FLAG = { none: 0, face: 1, print: 2, sole: 3, lace: 3.5, bow: 3.8, lamp: 4 } as const;
 /** Optional parts of the crowd body: each person turns a set of these on (bit = id - 1). */
 export const OPT = {
   torsoM: 1,
@@ -87,7 +88,7 @@ export const bit = (id: number) => 1 << (id - 1);
 export const PROP = { none: 0, coffee: 1, yard: 2, bags: 3, balloon: 4, iceCream: 5, camera: 6, suitcase: 7, parasol: 8, paddle: 9 } as const;
 
 /** Prints a shirt can carry (FLAG.print parts). */
-export const PRINT = { plain: 0, floral: 1, stripes: 2, plaid: 3, sequins: 4, sash: 5, logo: 6 } as const;
+export const PRINT = { plain: 0, floral: 1, stripes: 2, plaid: 3, sequins: 4, sash: 5, logo: 6, vest: 7, suit: 8 } as const;
 /** Face style bits. */
 export const FACE = { shades: 1, lipstick: 2, stubble: 4, blueEyes: 8, lashes: 16, glasses: 32, moustache: 64, beard: 128, goatee: 256, smile: 512, grin: 1024, aged: 2048, browThick: 4096 } as const;
 
@@ -1042,9 +1043,15 @@ function extras(b: Body, r: Pick<Recipe, 'collar' | 'jacket' | 'bag' | 'phone' |
   // the two points of a shirt collar, lying flat on the chest either side of the open neck (a thin triangle each)
   if (r.collar && near) for (const sd of [-1, 1]) b.add(collarPoint(sd), BONE.spine, SLOT.top, 0xf0f0f0, 0, 1.455, 0.094, -0.4);
   if (r.jacket) {
-    // an open jacket: the shirt shows down the front, lapels turned back
-    b.add(ell(0.072, 0.19, 0.03, Q(b, 10, 5, 4), Q(b, 7, 4, 3)), BONE.spine, accSlot, accCol, 0, 1.24, 0.1);
-    if (near) for (const s of [-1, 1]) b.add(box(0.035, 0.2, 0.012), BONE.spine, SLOT.top, 0xb8b8b8, s * 0.068, 1.33, 0.1, -0.12, 0, s * 0.3);
+    // the coat and the shirt under it are painted on the torso (pplSuit): here is what stands off it, the shirt's collar and a uniform's bow tie
+    if (b.lod < 2) b.add(torus(0.062, 0.0165, Math.PI * 2, Q(b, 4, 3, 3), Q(b, 14, 7, 6)), BONE.spine, accSlot, accCol, 0, 1.466, 0.012, Math.PI / 2 - 0.25, 0, 0, 1, 1.05, 1);
+    if (near) {
+      for (const sd of [-1, 1]) {
+        b.add(collarPoint(sd), BONE.spine, accSlot, accCol, 0, 1.455, 0.094, -0.4, 0, 0, 0.8, 0.62, 1);
+        b.add(ell(0.0225, 0.0135, 0.008, 8, 6), BONE.spine, SLOT.fixed, 0x101012, sd * 0.024, 1.437, 0.104, -0.3, 0, sd * 0.12, 1, 1, 1, FLAG.bow);
+      }
+      b.add(ell(0.0075, 0.0085, 0.009, 6, 5), BONE.spine, SLOT.fixed, 0x1c1c20, 0, 1.437, 0.106, -0.3, 0, 0, 1, 1, 1, FLAG.bow);
+    }
   }
   if (r.skirt !== 'none') {
     const dress = r.skirt === 'dress';
@@ -1529,7 +1536,57 @@ vec3 pplHair(vec3 base, vec3 rest) {
   float sheen = smoothstep(0.55, 1.0, q.y) * 0.08;
   return base * (0.9 + 0.1 * s) * (0.8 + 0.2 * under) + sheen;
 }
+// What is worn over a shirt, painted on the torso so that it sits on every build: 7 the waistcoat of a dealer or a waiter (the sleeves are the shirt's,
+// which the crowd's vertex shader sees to), 8 a suit jacket, with a tie on two in three. coat and shirt: the person's two colours.
+vec3 pplSuit(vec3 coat, vec3 shirt, vec3 rest, float kind, float seed, bool arm) {
+  float ax = abs(rest.x), y = rest.y;
+  bool front = rest.z > 0.0;
+  vec3 seam = coat * 0.5 + 0.012; // (lifted, so that it shows on black too)
+  vec3 lit = coat * 1.25 + 0.012;
+  // the shirt: its placket and buttons
+  vec3 linen = shirt * (1.0 - 0.14 * pplAA(abs(ax - 0.011) - 0.0012));
+  linen *= 1.0 - 0.4 * pplAA(length(vec2(rest.x, (fract(y / 0.055) - 0.5) * 0.055)) - 0.0042);
+  if (kind < 7.5) {
+    if (arm) return coat;
+    float hole = ax - 0.148 - 0.06 * smoothstep(1.3, 1.15, y); // the armholes
+    if (hole > 0.0) return shirt * (1.0 - 0.3 * pplAA(hole - 0.006));
+    float hem = front ? 0.985 - 0.032 * max(0.0, 1.0 - abs(ax - 0.05) / 0.05) : 0.985;
+    if (y < hem) return vec3(0.009, 0.0092, 0.0105); // the uniform's trousers
+    if (!front) return coat;
+    float v = (ax - (y - 1.17) * 0.36) * 0.94;
+    if (v < 0.0) return linen * (1.0 - 0.25 * pplAA(-v - 0.005));
+    vec3 c = mix(coat, lit, pplAA(v - 0.007));
+    c = mix(c, seam, pplAA(abs(v - 0.008) - 0.0012));
+    c = mix(c, seam, pplAA(ax - 0.0014) * step(y, 1.17));
+    c = mix(c, vec3(0.42), pplAA(length(vec2(rest.x - 0.008, (fract((1.16 - y) / 0.044) - 0.5) * 0.044)) - 0.0052) * step(y, 1.16) * step(0.985, y));
+    return mix(c, seam, pplAA(abs(y - 1.065 - (ax - 0.09) * 0.12) - 0.0035) * step(0.058, ax) * step(ax, 0.118));
+  }
+  if (arm) return y < 0.905 ? shirt : coat;
+  if (!front) return mix(coat, seam, pplAA(ax - 0.0014) * step(y, 1.06)); // the vent
+  if (y < 1.0 && ax < (1.0 - y) * 0.42) return coat * 0.35; // the fronts fall open below the last button
+  float v = (ax - max(0.0, y - 1.13) * 0.27) * 0.965;
+  if (v < 0.0) {
+    vec3 c = linen;
+    if (seed > 0.34) {
+      float w = y > 1.415 ? 0.012 : min(0.0095 + (1.415 - y) * 0.09, 0.027);
+      float t = floor(fract(seed * 17.3) * 5.0);
+      vec3 tie = t < 1.0 ? vec3(0.22, 0.01, 0.02) : t < 2.0 ? vec3(0.015, 0.03, 0.11) : t < 3.0 ? vec3(0.42, 0.27, 0.04) : t < 4.0 ? vec3(0.02, 0.09, 0.06) : vec3(0.03);
+      tie *= 1.0 + 0.5 * pplAA(abs(fract((rest.x + y) * 28.0) - 0.5) - 0.13);
+      c = mix(shirt, tie, pplAA(ax - w));
+    }
+    return c * (1.0 - 0.35 * pplAA(-v - 0.006));
+  }
+  // the lapels, notched under the collar
+  float lap = 0.046 * smoothstep(1.13, 1.27, y) * (y > 1.345 ? 0.72 : 1.0);
+  vec3 c = coat;
+  if (v < lap) c = mix(lit, seam, max(pplAA(abs(v - lap + 0.0015) - 0.0015), pplAA(abs(y - 1.345 + v * 0.35) - 0.0016) * step(0.014, v)));
+  c = mix(c, seam, pplAA(ax - 0.0014) * step(y, 1.13));
+  c = mix(c, seam * 0.4 + 0.02, pplAA(min(length(vec2(rest.x - 0.009, y - 1.1)), length(vec2(rest.x - 0.009, y - 1.025))) - 0.0075));
+  c = mix(c, seam, pplAA(max(abs(ax - 0.108) - 0.036, abs(y - 1.03) - 0.0105) ) * (1.0 - pplAA(max(abs(ax - 0.108) - 0.0345, abs(y - 1.03) - 0.009))));
+  return mix(c, shirt, pplAA(max(abs(rest.x - 0.103) - 0.02, abs(y - 1.295) - 0.006)) * step(0.5, fract(seed * 7.7)));
+}
 vec3 pplPrint(vec3 base, vec3 acc, vec3 rest, float kind) {
+  if (kind > 6.5) return pplSuit(base, acc, rest, kind, 0.6, abs(rest.x) > 0.197);
   float k = floor(kind + 0.5);
   if (k < 0.5) return base;
   float ang = atan(rest.x, rest.z);
@@ -2471,6 +2528,7 @@ void pplPose(inout vec3 p, inout vec3 n) {
   }
   if (aProp > 0.5 && abs(aProp - iExtra.y) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; }
   if (aPart.w > 3.25 && aPart.w < 3.75 && pplSandal() > 0.5) { p = vec3(0.0, -50.0, 0.0); return; } // laces (FLAG.lace)
+  if (aPart.w > 3.75 && aPart.w < 3.9 && abs(iColB.w - ${PRINT.vest}.0) > 0.5) { p = vec3(0.0, -50.0, 0.0); return; } // a bow tie (FLAG.bow)
   if (bi == 2 && aPart.y > 4.5 && aPart.y < 5.5) {
     // hair has its own length (a bob to long) and fullness
     float h1 = fract(sin(iStyle.y * 78.233 + iColA.w * 0.00007 + iColA.z * 0.000011) * 43758.5453);
@@ -2625,11 +2683,11 @@ export function crowdMaterial(): CrowdMaterial {
         float cut = -10.0;
         vec4 ptd = pplTailor();
         if (pslot > 7.5 && pslot < 8.5) { sc = pplUnpack(iColA.z); cut = pplOn(${OPT.legPants}.0) ? -10.0 : pplOn(${OPT.legShorts}.0) ? ptd.z : 10.0; }
-        else if (pslot > 8.5) { sc = pplNightTop(pplUnpack(iColA.y)); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? ptd.w : 10.0; }
+        else if (pslot > 8.5) { sc = pplNightTop(pplUnpack(iColA.y)); cut = pplOn(${OPT.armLong}.0) ? -10.0 : pplOn(${OPT.armShort}.0) ? ptd.w : 10.0; if (iColB.w > 6.5 && iColB.w < 7.5) sc = pplUnpack(iColB.x); }
         vec4 pt2 = pplTailor2();
         vHem = vec4(0.0);
         vBot = pplUnpack(iColA.z);
-        if (pslot > 1.5 && pslot < 2.5 && aPart.x > 0.5 && aPart.x < 1.5 && aPart.w > 1.5) {
+        if (pslot > 1.5 && pslot < 2.5 && aPart.x > 0.5 && aPart.x < 1.5 && aPart.w > 1.5 && iColB.w < 6.5) {
           // the shirt: tucked in at a belt, or a short top over a bare waist, and its neckline
           if (pt2.x > 0.5) vHem.x = 1.0;
           if (pt2.x > 1.5) cut = 1.12;
@@ -2712,6 +2770,7 @@ export function crowdMaterial(): CrowdMaterial {
           pplClock = uTime;
           if (vPaint.x > 0.5 && vPaint.x < 1.5) diffuseColor.rgb = pplFace(diffuseColor.rgb, vRest, vAlt, vPaint.y);
           else if (vPaint.x > 2.5) diffuseColor.rgb = pplHair(diffuseColor.rgb, vRest);
+          else if (vPaint.x > 1.5 && vPaint.y > 6.5) diffuseColor.rgb = pplSuit(diffuseColor.rgb, vAlt, vRest, vPaint.y, vFold.w, vFold.x > 1.5);
           else if (vPaint.x > 1.5 && !bare) diffuseColor.rgb = ${printAtlas ? 'pplPrintA(diffuseColor.rgb, vAlt, vRest, vPaint.y, vFold.w)' : 'pplPrint(diffuseColor.rgb, vAlt, vRest, vPaint.y)'};
         }`
       )
@@ -2817,6 +2876,8 @@ const CROWD_TOP_W: ReadonlyArray<readonly [number, number]> = [
   [0xb874ff, 1.5], [0x6a2a8a, 1.5], // violet, purple
 ];
 const CROWD_BOTTOM = [0x2b3c5c, 0x3b4d6b, 0x5a6f8a, 0x1a1a1e, 0x2c2b30, 0xd6cbb8, 0x8a7a5a, 0x453b31, 0x111114, 0x6a6a70, 0xf2f0eb, 0x4a5f7a, 0x6f7f95, 0x5b6140, 0x8c9096];
+/** What suits are made of here: black, navy, charcoal, brown, slate, grey, tan. */
+const CROWD_SUIT = [0x1b1c21, 0x222b40, 0x3a3c43, 0x4b3a2e, 0x31425a, 0x6a6e76, 0xa39274];
 const CROWD_SHOE = [0xe9e6de, 0xf4f4f4, 0x2a2b30, 0x111111, 0x8a5a34, 0xd23b3b, 0x3a5a9a];
 const CROWD_ACC = [0x2b2b33, 0xe8486b, 0x2e7bd8, 0xc8a070, 0x1a1a1e, 0xf2efe6, 0xd9362b, 0x28995a, 0xffffff];
 
@@ -3019,14 +3080,22 @@ export function crowdLook(R: () => number, o: LookOverride = {}): number[] {
     // the uniform: waistcoat, the shirt showing down the front, long sleeves, dark trousers, no hat or bag
     acc = top;
     top = o.vest;
-    print = PRINT.plain;
+    print = PRINT.vest;
     bottom = 0x16171b;
     const off = bit(OPT.legShorts) | bit(OPT.legBare) | bit(OPT.armShort) | bit(OPT.armBare) | bit(OPT.skirt) | bit(OPT.dress) | bit(OPT.capHat) | bit(OPT.wideHat) | bit(OPT.backpack) | bit(OPT.fanny) | bit(OPT.bag) | bit(OPT.collar);
     opts = (opts | off) ^ off;
     opts |= bit(OPT.legPants) | bit(OPT.armLong) | bit(OPT.jacket);
     face = (face | FACE.shades) ^ FACE.shades;
   }
-  const fx = faceExtras(faceKey(skin, top, bottom, hair, acc, faceHeft, opts), { female, shades: (face & FACE.shades) !== 0 });
+  const key = faceKey(skin, top, bottom, hair, acc, faceHeft, opts);
+  if (opts & bit(OPT.jacket) && print !== PRINT.vest) {
+    // a suit jacket: a suit's colour unless one is asked for, over a plain shirt
+    const u = (Math.imul(key, 0x9e3779b1) >>> 0) / 4294967296;
+    print = PRINT.suit;
+    if (o.top === undefined) top = CROWD_SUIT[Math.floor(u * CROWD_SUIT.length)];
+    acc = [0xf2f0eb, 0xf2f0eb, 0xaac4dc, 0xe6d9e0][Math.floor(u * 97) % 4];
+  }
+  const fx = faceExtras(key, { female, shades: (face & FACE.shades) !== 0 });
   face |= fx.bits;
   if (fx.bits & (FACE.beard | FACE.goatee | FACE.moustache)) face &= ~FACE.stubble;
   if (fx.grey && o.hair === undefined) hair = fx.grey;
@@ -3121,6 +3190,13 @@ export class CrowdBatch {
   }
   setAnim(k: number, phase: number, walk: number, pose: number, seed: number): void {
     (this.attrs[3].array as Float32Array).set([phase, walk, pose, seed], k * 4);
+  }
+  /** Person k as person i of another batch: clothes, pose, everything but where they stand. */
+  setFrom(k: number, from: CrowdBatch, i: number): void {
+    for (const [a, of] of [...this.attrs, this.extra].entries()) {
+      const was = a < 4 ? from.attrs[a].array : from.extra.array;
+      for (let j = 0; j < 4; j++) (of.array as Float32Array)[k * 4 + j] = was[i * 4 + j];
+    }
   }
   /** After `setLook`: a head turn (radians) and a flinch (0 to 1); for somebody knocked down (pose 20 + seconds) `flinch` 1 = fell forward. `drop` = option bits to take away. */
   setReact(k: number, look: number, flinch: number, drop = 0): void {

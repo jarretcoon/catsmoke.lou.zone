@@ -33,6 +33,7 @@ import {
   pokerTable,
   ropeLine,
   roulette,
+  rouletteWheels,
   sportsbook,
   texMat,
   tileUV,
@@ -798,26 +799,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     buildPeople(group, 'stand', ppl.standing);
   }
   if (wheels.length) {
-    const g = new THREE.CircleGeometry(0.5, 32);
-    g.rotateX(-Math.PI / 2);
-    toRegion(g, R.wheel);
-    const kw = new Kit();
-    kw.add(g, atlasLit(), 0xffffff);
-    const geo = (kw.flush(new THREE.Group())[0] as THREE.Mesh).geometry;
-    const im = new THREE.InstancedMesh(geo, atlasLit(), wheels.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const p = new THREE.Vector3();
-    const sc = new THREE.Vector3(1, 1, 1);
-    group.add(im);
-    anim.push((t) => {
-      wheels.forEach((w, i) => {
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 1.6 + i);
-        m.compose(p.set(w.x, w.y, w.z), q, sc);
-        im.setMatrixAt(i, m);
-      });
-      im.instanceMatrix.needsUpdate = true;
-    });
+    const turn = rouletteWheels(group, wheels);
+    anim.push((t) => turn(t));
   }
   const ticker = tickerTexture();
   anim.push((_t, dt) => {

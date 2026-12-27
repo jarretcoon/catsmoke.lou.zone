@@ -458,7 +458,11 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
       paint.printAcc = pick(R, [0xffe066, 0xff6b9e, 0x63f5b8, 0xffffff]);
       r.arms = 'short';
       r.collar = !female;
-    } else if (!paint.print && !r.jacket) {
+      r.jacket = false;
+    } else if (r.jacket) {
+      paint.print = PRINT.suit;
+      paint.printAcc = pal.acc;
+    } else if (!paint.print) {
       const pr = R();
       if (pr < 0.12) {
         paint.print = PRINT.stripes;

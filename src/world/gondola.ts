@@ -3,6 +3,7 @@
 // Canal Shoppes and the one on the Boulevard. The bow looks to +z; the water is at y 0.
 import * as THREE from 'three';
 import { CrowdBatch, OPT, POSE, PRINT, bit, crowdLook } from '../humanKit.ts';
+import { closePeople } from './closePeople.ts';
 import { makeRng, hashString } from '../streaming/rng.ts';
 import { Kit, vcMat } from './interiorKit.ts';
 
@@ -160,6 +161,7 @@ export function gondolaBoat(name: string, velvet: number): Gondola {
   man.mesh.count = 1;
   man.touch(1);
   man.mesh.frustumCulled = false;
+  closePeople.add(man, 1, true);
   const stand = new THREE.Group();
   stand.position.set(-0.04, deck, at);
   stand.add(man.mesh);
