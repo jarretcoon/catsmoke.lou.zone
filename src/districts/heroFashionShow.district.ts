@@ -1,6 +1,7 @@
 // Fashion Show at true size (`?district=heroFashionShow`; the strip district brings it along with the north): the Cloud over the Strip plaza on its two
 // screen-wrapped masts, the curved glass front with its restaurants, and the stone mall behind, on the map's outlines.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -99,7 +100,22 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   const rim = local(CLOUD_ID);
   const mid: Pt = [(MASTS[0][0] + MASTS[1][0]) / 2 - ORIGIN.x, (MASTS[0][1] + MASTS[1][1]) / 2 - ORIGIN.z];
   const skin = mat(b, { color: 0xb9bcc0, roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }, 0, true);
-  const belly = mat(b, { color: 0x9aa0a8, roughness: 0.6, metalness: 0.25, emissive: 0x9a7440, side: THREE.DoubleSide }, 0.55, true);
+  // underneath: silver panels a few steps wide, each a shade of its own; after dark the lamps on the masts wash them a pale rose.
+  // (painted bluish: all the light it gets by day comes up off the tan plaza, and plain gray turned brown)
+  const belly = painted(256, 256, (night) => (g) => {
+    g.fillStyle = night ? '#8a6468' : '#a6bbe8';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = `rgba(${i % 3 ? '255,255,255' : '40,44,50'},${0.02 + ((i * 7) % 5) * 0.012})`;
+      g.fillRect((i % 4) * 64, (i >> 2) * 64, 64, 64);
+    }
+    g.fillStyle = night ? 'rgba(20,10,12,0.5)' : 'rgba(60,64,70,0.4)';
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(i * 64, 0, 1.5, 256);
+      g.fillRect(0, i * 64, 256, 1.5);
+    }
+  }, 0.75, 0.55);
+  belly.side = THREE.DoubleSide;
   const dome = (rings3: readonly (readonly [number, number])[]): THREE.BufferGeometry => {
     const pos: number[] = [];
     const at = (p: Pt, [scale, y]: readonly [number, number]): [number, number, number] => [mid[0] + (p[0] - mid[0]) * scale, y, mid[1] + (p[1] - mid[1]) * scale];
@@ -112,13 +128,16 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-    g.computeVertexNormals();
-    return g;
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 14, pos[i + 2] / 14);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const smooth = mergeVertices(g, 0.01);
+    smooth.computeVertexNormals();
+    return smooth.toNonIndexed();
   };
-  c.put(dome([[1, CLOUD_M + 1.2], [0.75, CLOUD_M + 2.8], [0.4, CLOUD_M + 3.8], [0, CLOUD_M + 4.2]]), skin);
-  c.put(dome([[1, CLOUD_M], [0.75, CLOUD_M - 1.6], [0.4, CLOUD_M - 2.8], [0, CLOUD_M - 3.2]]), belly);
-  c.put(dome([[1, CLOUD_M], [1, CLOUD_M + 1.2]]), skin);
+  c.put(dome([[1, CLOUD_M + 0.95], [0.985, CLOUD_M + 1.3], [0.75, CLOUD_M + 2.8], [0.4, CLOUD_M + 3.8], [0, CLOUD_M + 4.2]]), skin);
+  c.put(dome([[1, CLOUD_M + 0.2], [0.985, CLOUD_M - 0.15], [0.75, CLOUD_M - 1.6], [0.4, CLOUD_M - 2.8], [0, CLOUD_M - 3.2]]), belly);
+  c.put(dome([[1, CLOUD_M + 0.2], [1, CLOUD_M + 0.95]]), skin);
   c.put(dome([[1.004, CLOUD_M + 0.45], [1.004, CLOUD_M + 0.75]]), led, false);
   yield 'fashion show cloud';
 

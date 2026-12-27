@@ -13,6 +13,7 @@ import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spa
 import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { scriptOf, written, wynnSigns, type Script } from './heroWynnSign.ts';
 import { clearing } from './laneClear.ts';
+import { wynnBed } from './wynnBed.ts';
 import { finishLeds } from './ledBoards.ts';
 import { hang, type Letters } from './signLetters.ts';
 
@@ -163,6 +164,9 @@ function* grounds(b: DistrictBuilder, y0: number, pen: Script): Generator<string
   lake.roughness = 0.15;
   for (const id of ['way/111322088', 'way/115879537', 'way/111413431']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
   yield 'water';
+
+  wynnBed(b, y0);
+  yield 'corner bed';
 
   wynnSigns(b, y0, pen);
   yield 'signs';
