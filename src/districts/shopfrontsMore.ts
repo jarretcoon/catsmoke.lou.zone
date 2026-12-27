@@ -228,7 +228,7 @@ export const MORE_STREETS: readonly Street[] = [
       {
         left: [-63.6, 851],
         right: [-62.7, 839],
-        fronts: [{ label: 'The Shops at Crystals', catalog: 'crystals-board-a', hint: 'McQueen, Audemars Piguet, Canada Goose, Golden Goose, Hublot', sign: 'CRYSTALS', sub: 'THE SHOPS AT CITYCENTER', font: 'sans', w: 11, tall: 3.8, wall: '#c8ccd4', ink: '#ffffff', board: '#2a3040', goods: 'clothes', paint: ['#1a1a1a', '#c8b89a', '#f4efe6', '#7a1f2a'], room: '#f4f8ff' }],
+        fronts: [{ label: 'The Shops at Crystals', catalog: 'crystals-board-a', hint: 'McQueen, Audemars Piguet, Canada Goose, Golden Goose, Hublot', sign: 'CRYSTALS', sub: 'THE SHOPS AT CITYCENTER', font: 'sans', w: 11, tall: 3.8, wall: '#14171b', ink: '#ffffff', board: '#0d0f12', goods: 'clothes', paint: ['#1a1a1a', '#c8b89a', '#f4efe6', '#7a1f2a'], room: '#f4f8ff' }],
       },
     ],
   },

@@ -62,6 +62,7 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
   };
 
   const cutMesh = function* (b: DistrictBuilder, m: THREE.Mesh, rooms: readonly Space[], p: Plug): Generator<string, void, void> {
+    if ((m.material as THREE.Material).userData?.over) return; // it is built round these rooms and over their ceilings (heroCrystals.district.ts)
     const g = m.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     const box = new THREE.Box3().copy(g.boundingBox!).applyMatrix4(m.matrixWorld);

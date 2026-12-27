@@ -195,6 +195,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/133903810', // Bali Hai's clubhouse (golfClub)
   // the Vanderpump Hotel (heroCromwell)
   'way/61239326', 'way/543423255',
+  'way/52134608', // The Shops at Crystals (heroCrystals)
   // Fontainebleau (heroFontainebleau)
   'way/134068317', 'way/134068318', 'way/543641007',
   'way/567108265', // the Mandalay Bay Tram's platform at the Excalibur (rail)

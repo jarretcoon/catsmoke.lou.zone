@@ -7,7 +7,7 @@ import { REAL_PLACES } from '../../src/realMap/places.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { eachDrawnPoint } from './lib/drawn.mjs';
 
-const HEROES = ['Mgm', 'Nyny', 'Excalibur', 'ParkMgm', 'Showcase', 'Planet', 'Blvd', 'CityCenter', 'Bellagio', 'Caesars', 'Cromwell', 'Horseshoe', 'TreasureIsland', 'Venetian', 'FashionShow', 'Wynn'];
+const HEROES = ['Mgm', 'Nyny', 'Excalibur', 'ParkMgm', 'Showcase', 'Planet', 'Blvd', 'CityCenter', 'Crystals', 'Bellagio', 'Caesars', 'Cromwell', 'Horseshoe', 'TreasureIsland', 'Venetian', 'FashionShow', 'Wynn'];
 const out = await solidsOf([...HEROES.map((h) => `hero${h}`), 'strip', 'stripRoads', 'planting', 'streetLife', 'streetBridges'], undefined, ['districts/stripBridges.ts', 'districts/bridgeOpenings.ts']);
 const { BRIDGE_SETS, DECK_TOP, bridgeKeepOut, frameOf, inSpan } = out.game;
 const rooms = out.game.BRIDGE_OPENINGS.flatMap((i) => i.rooms);
