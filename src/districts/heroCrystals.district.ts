@@ -20,6 +20,7 @@ import type { Ctx, Glow } from './heroParisKit.ts';
 import { clearing } from './laneClear.ts';
 import { SANS, disc, fill, type } from './placeKit.ts';
 import { local, raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 
 const FUTURA = "bold 100px 'Century Gothic', Futura, 'Trebuchet MS', Arial, sans-serif";
 const DIDONE = "bold 100px 'Bodoni MT', Didot, Georgia, 'Times New Roman', serif";
@@ -700,7 +701,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'The Shops at Crystals',
     origin: ORIGIN,
     site: { x0: -266, x1: -56, z0: 698, z1: 889 },
-    seenFrom: 420,
+    seenFrom: 420, near: LOW_NEAR,
     paving: null,
     estimate: { vertices: 33000, geometryMB: 2, canvasMB: 35 },
     pieces: [metal, north, south, low, signs, ground],

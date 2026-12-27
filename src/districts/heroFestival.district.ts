@@ -24,6 +24,7 @@ import { led } from './ledBoards.ts';
 import { SLAB, Sheet, fill, type } from './placeKit.ts';
 import type { Paint, V3 } from './placeKit.ts';
 import { lettering, panel, raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import { adopt } from './s1Welcome.ts';
 
 const X = (wx: number): number => wx - ORIGIN.x;
@@ -537,7 +538,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'Las Vegas Festival Grounds',
     origin: ORIGIN,
     site: SITE,
-    seenFrom: 420,
+    seenFrom: 420, near: LOW_NEAR,
     paving: null,
     estimate: { vertices: 90000, geometryMB: 6, canvasMB: 16 },
     pieces: [ground, masts, stage, people, tents, edge],

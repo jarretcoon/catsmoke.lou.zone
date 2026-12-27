@@ -118,3 +118,11 @@ test('10,000 rows: within and at agree with a brute-force scan', () => {
     assert.deepEqual(here, k.x >= -50 && k.x < 50 && k.z >= -50 && k.z < 50 ? [T.tileId(0, k.x, k.z)] : []);
   }
 });
+
+test('streets and planting go without their small parts far away (`thin`), an inside never does', async () => {
+  const { ROADS_NEAR, PLANTING_NEAR } = await import('../../src/districts/seenFrom.ts');
+  const row = (near) => G.makeDef({ id: 'a', bounds: { minX: 0, maxX: 1, minZ: 0, maxZ: 1 }, near, build: function* () {} });
+  assert.equal(row(ROADS_NEAR).near.thin, true);
+  assert.equal(row(PLANTING_NEAR).near.thin, true);
+  assert.ok(!('thin' in row({ loadM: 60, keepM: 90 }).near));
+});

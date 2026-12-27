@@ -509,7 +509,8 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
         // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
-        p.phase = b.def.near ? 'uploads' : 'weld';
+        // (streets and planting say that theirs may be)
+        p.phase = b.def.near && !b.def.near.thin ? 'uploads' : 'weld';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
       }
@@ -525,7 +526,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           if (took > prep.longestWeldStepMs) prep.longestWeldStepMs = took;
         } while (!done && realNow() - from < BATCH_SLICE_MS);
         if (!done) return false;
-        p.phase = o.batchFar ? 'batch' : 'uploads';
+        p.phase = o.batchFar && (!b.def.near || b.def.near.batched) ? 'batch' : 'uploads';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
       }

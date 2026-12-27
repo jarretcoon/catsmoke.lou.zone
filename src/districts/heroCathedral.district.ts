@@ -11,6 +11,7 @@ import { lit, mesh, picture, std } from './heroParisKit.ts';
 import { Sheet, fill, shop } from './placeKit.ts';
 import type { V3 } from './placeKit.ts';
 import { raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 
 const ORIGIN = { x: 830, z: -1733.5 } as const;
 /** The tent in the district's own numbers: from its west front to its east end, half its width at the ground, its ridge. */
@@ -208,7 +209,7 @@ export function register(registry: DistrictRegistry<DistrictBuilder>): Promise<s
     zone: 'Guardian Angel Cathedral',
     origin: ORIGIN,
     site: { x0: 787, x1: 862, z0: -1757, z1: -1711 },
-    seenFrom: 350,
+    seenFrom: 350, near: LOW_NEAR,
     paving: 0xc9bda4,
     estimate: { vertices: 12000, geometryMB: 0.5, canvasMB: 8 },
     pieces: [tent, spire],

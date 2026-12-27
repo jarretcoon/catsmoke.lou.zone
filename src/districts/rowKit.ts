@@ -2,7 +2,7 @@
 // signs, screens and the district's own start and finish. The shapes' geometry is rowGeo.ts; all pictures are painted here.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import type { DistrictRegistry } from '../streaming/registry.ts';
+import type { DistrictInput, DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
@@ -365,6 +365,8 @@ export interface Site {
   site: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number };
   /** How far beyond the property it must stay loaded, so a tower shows from far off. */
   seenFrom: number;
+  /** Its own loading distance (seenFrom.ts), for a low place; without one it loads from 3 miles away, as a tower does. */
+  near?: DistrictInput<DistrictBuilder>['near'];
   /** The ground's colour, or a material of its own (uv 0 to 1 over the property); null lays none (a road runs through the box, and the pieces pave it). */
   paving: null | number | ((b: DistrictBuilder, under: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial);
   estimate: { vertices: number; geometryMB: number; canvasMB: number };
@@ -412,6 +414,7 @@ export async function raiseDistrict(registry: DistrictRegistry<DistrictBuilder>,
     bounds: { minX: x0 - s.seenFrom, maxX: x1 + s.seenFrom, minZ: z0 - s.seenFrom, maxZ: z1 + s.seenFrom },
     origin: { x: s.origin.x, z: s.origin.z },
     version: 1,
+    near: s.near,
     estimate: s.estimate,
     build: (b) => raise(b, s),
   });

@@ -19,6 +19,7 @@ import type { LedPage } from './ledBoards.ts';
 import { SCRIPT, SANS, Sheet, boards, glass, panels, shop } from './placeKit.ts';
 import type { Board, Cell, Glass, Paint, V3 } from './placeKit.ts';
 import { clearSolid, local, raiseDistrict, rect, rim, soffit } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import type { Ring } from './rowKit.ts';
 
 const X = (wx: number) => wx - ORIGIN.x;
@@ -783,7 +784,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     zone: 'Showcase Mall',
     origin: ORIGIN,
     site: SITE,
-    seenFrom: 330,
+    seenFrom: 330, near: LOW_NEAR,
     paving: 0xb9b0a2,
     estimate: { vertices: 40000, geometryMB: 2, canvasMB: 38 },
     pieces: [target, ross, rock, bottle, mms, fronts],

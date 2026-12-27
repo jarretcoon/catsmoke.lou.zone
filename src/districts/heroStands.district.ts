@@ -20,6 +20,7 @@ import { clearing } from './laneClear.ts';
 import { SLAB, Sheet, fill, glass, type } from './placeKit.ts';
 import type { Paint, V3 } from './placeKit.ts';
 import { raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 
 const OUT = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] } as const;
 
@@ -221,7 +222,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const ids: string[] = [];
   for (const s of STANDS) {
     const site = { x0: s.x - 4, x1: s.x + 4, z0: s.z - 4, z1: s.z + 4 };
-    ids.push(...(await raiseDistrict(registry, { id: s.id, zone: s.zone, origin: { x: s.x, z: s.z }, site, seenFrom: 130, paving: null, estimate: { vertices: 1500, geometryMB: 0.1, canvasMB: 3 }, pieces: [stand(s)] })));
+    ids.push(...(await raiseDistrict(registry, { id: s.id, zone: s.zone, origin: { x: s.x, z: s.z }, site, seenFrom: 130, near: LOW_NEAR, paving: null, estimate: { vertices: 1500, geometryMB: 0.1, canvasMB: 3 }, pieces: [stand(s)] })));
   }
   return ids;
 }

@@ -9,6 +9,7 @@ import { graceland, gracelandGarden } from './heroGraceland.ts';
 import { littleWhite, littleWhiteGarden } from './heroLittleWhite.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { raiseDistrict } from './rowKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 
 type Blocked = (x: number, z: number, r: number) => boolean;
 /** The garden first; the house ends with everything the two have gathered. */
@@ -31,7 +32,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       zone: c.zone,
       origin: c.origin,
       site: c.site,
-      seenFrom: 260,
+      seenFrom: 260, near: LOW_NEAR,
       paving: null,
       estimate: { vertices, geometryMB: vertices / 18000, canvasMB: 14 },
       pieces: pieces.map((p) => (b: DistrictBuilder) => p(b, (x, z, r) => clear.blocks(x, z, r))),

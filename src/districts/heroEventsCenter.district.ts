@@ -8,6 +8,7 @@ import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { Kit } from '../world/interiorKit.ts';
 import { container, cut, rail, rect, solidLine, solidRing, type Looks } from './containerParkKit.ts';
+import { LOW_NEAR } from './seenFrom.ts';
 import { CROWD, DESK, FENCES, GATE_AT, GROUND, MASTS, ORIGIN, RAIL, SHEDS, STAGE, STAGE_STEPS, STANDS, TABLES, TOILETS, TURF, TURN, VIP, VIP_STAIRS, local, world, type Pt, type Stand } from './eventsCenterPlan.ts';
 import './eventsCenterMenus.ts';
 import { floodlit } from './heroCaesarsKit.ts';
@@ -656,6 +657,6 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID];
   await ensureTerrain(BOUNDS);
-  registry.add({ id: ID, bounds: { minX: BOUNDS.minX - 120, maxX: BOUNDS.maxX + 120, minZ: BOUNDS.minZ - 120, maxZ: BOUNDS.maxZ + 120 }, origin: ORIGIN, version: 1, estimate: { vertices: 90000, geometryMB: 6, canvasMB: 16 }, build });
+  registry.add({ id: ID, bounds: { minX: BOUNDS.minX - 120, maxX: BOUNDS.maxX + 120, minZ: BOUNDS.minZ - 120, maxZ: BOUNDS.maxZ + 120 }, origin: ORIGIN, version: 1, near: LOW_NEAR, estimate: { vertices: 90000, geometryMB: 6, canvasMB: 16 }, build });
   return [ID];
 }
