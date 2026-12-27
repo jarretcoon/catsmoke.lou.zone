@@ -33,10 +33,11 @@ export async function smallCasino(test, o) {
   const hero = built.builders.get(o.hero[1]);
   const room = built.builders.get(o.room[1]);
   const open = [...hero.colliders.flatMap((c) => splitSolid(c, o.row.rooms)?.out ?? [c]), ...room.colliders];
-  const doorstep = o.doors.flatMap(({ d }) => Array.from({ length: Math.ceil((d.half * 2 + 1) / 0.2) + 1 }, (_, i) => {
+  const step = ({ d }) => Array.from({ length: Math.ceil((d.half * 2 + 1) / 0.2) + 1 }, (_, i) => {
     const [x, z] = at(d, -d.half - 0.5 + i * 0.2, 0.1);
     return { minX: x - 0.12, maxX: x + 0.12, minZ: z - 0.12, maxZ: z + 0.12, minY: 0, topY: 3 };
-  }));
+  });
+  const doorstep = o.doors.flatMap(step);
   const [first] = o.doors;
   const [ix, iz] = first.inside ?? at(first.d, 0, -2.6);
 
@@ -70,11 +71,13 @@ export async function smallCasino(test, o) {
     assert.ok(INSIDES.includes(o.row));
     const mark = DOORS.find((d) => d.inside === o.room[1]);
     assert.ok(o.doors.some(({ d }) => Math.hypot(mark.x - d.x, mark.z - d.z) < 1.5), 'the phone’s mark');
-    for (const { d, start = 1.4, into } of o.doors) {
+    for (const door of o.doors) {
+      const { d, start = 1.4, into } = door;
       const [sx, sz] = at(d, 0, start);
       assert.ok(!paved(sx, sz).length, `he would wait for the door in the street, at ${sx.toFixed(1)}, ${sz.toFixed(1)}`);
       const shut = reach(hero.colliders, sx, sz, o.box);
-      const now = reach(open, sx, sz, o.box);
+      // (the other doors shut: he comes in by this one)
+      const now = reach([...open, ...o.doors.filter((q) => q !== door).flatMap(step)], sx, sz, o.box);
       for (const [n, x, z] of into) {
         assert.ok(shut.from(x, z) > 1, `${n} is open before it is there`);
         assert.ok(now.from(x, z) < 0.5, `into ${n}`);
