@@ -7,6 +7,7 @@
 // any other way, drops out of its batch and is drawn by itself again.
 
 import * as THREE from 'three';
+import { pictureOf } from '../world/textureKeep.ts';
 import { lods } from './weld.ts';
 
 /** Meshes with more triangles than this are left alone: one draw call for that much is cheap, and a second copy of it is not. */
@@ -71,7 +72,7 @@ const sameTexture = (t: THREE.Texture, was: number[]): boolean =>
 
 /** A texture that can be drawn into an array layer: an ordinary picture, sampled the ordinary way. */
 function plainTexture(t: THREE.Texture): boolean {
-  const image = t.image as { width?: number; height?: number; data?: unknown } | null;
+  const image = pictureOf(t);
   if (!image || !image.width || !image.height || image.data) return false;
   if ((t as { isCompressedTexture?: boolean }).isCompressedTexture || (t as { isVideoTexture?: boolean }).isVideoTexture || (t as { isCubeTexture?: boolean }).isCubeTexture) return false;
   const wraps = (w: THREE.Wrapping): boolean => w === THREE.RepeatWrapping || w === THREE.ClampToEdgeWrapping;
@@ -122,7 +123,7 @@ function tierFor(mesh: THREE.Mesh, t: THREE.Texture): number | null {
     down += dv.length() * area;
     weight += area;
   }
-  const image = t.image as { width: number; height: number };
+  const image = pictureOf(t) as { width: number; height: number };
   const need = weight ? Math.max(Math.min(image.width, (across / weight) * TEXELS_PER_M), Math.min(image.height, (down / weight) * TEXELS_PER_M)) : 0;
   return TIERS.find((s) => s >= need) ?? null;
 }

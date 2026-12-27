@@ -115,7 +115,7 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
   const canvas = src.data;
   let g = groups.get(canvas);
   if (!g) {
-    const label = import.meta.env.DEV || import.meta.env.MODE === 'check' ? `${name} @ ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '(')).join(' < ')}` : '';
+    const label = timed ? `${name} @ ${(new Error().stack ?? '').split('\n').slice(2, 6).map((l) => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '(')).join(' < ')}` : '';
     g = { canvas, w: canvas.width, h: canvas.height, regen, label, released: false, verified: false, readAt: 0, queued: false };
     groups.set(canvas, g);
     known.add(new WeakRef(g));
@@ -136,6 +136,12 @@ export function releaseAfterUpload<T extends THREE.CanvasTexture>(tex: T, regen:
     },
   });
   return tex;
+}
+
+/** The size of a texture's picture (and its `data`, if it is made of plain numbers) without asking for the picture itself: one that was let go stays let go. */
+export function pictureOf(t: THREE.Texture): { width?: number; height?: number; data?: unknown } | null {
+  const g = bySource.get(t.source);
+  return g?.released ? { width: g.w, height: g.h } : (t.image as { width?: number; height?: number; data?: unknown } | null);
 }
 
 /**

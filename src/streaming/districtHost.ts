@@ -31,6 +31,7 @@ import { FarBatch, farBatches } from './farBatch.ts';
 import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
 import { onPlainCanvas } from './plainCanvas.ts';
 import { raisedRoads } from '../world/raisedRoads.ts';
+import { pictureOf } from '../world/textureKeep.ts';
 import type { Raised } from '../world/raisedRoads.ts';
 import { readWalls } from './coverWalls.ts';
 import { drawnWalls } from './drawnWalls.ts';
@@ -291,7 +292,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       }
     });
     const size = (t: THREE.Texture): number => {
-      const img = t.image as { width?: number; height?: number } | null;
+      const img = pictureOf(t);
       return (img?.width ?? 0) * (img?.height ?? 0);
     };
     return [...seen].filter((t) => t.version > 0 && !uploaded(t)).sort((a, b2) => size(a) - size(b2));
