@@ -974,7 +974,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   }
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
   yield;
-  const spent = sweepTurns(links, input.id, over, stands);
+  const spent = sweepTurns(links, input.id, over, stands, new OnLanes(segs, links));
   yield;
   bridge(links, input.id, over, stands);
   yield;
@@ -1088,7 +1088,7 @@ const endSpot = (a: Seg): Spot => along(a.pts, a.cum, a.len, { x: 0, z: 0, dx: 1
 /** Left turns cut across early, so that those from opposite sides pass in front of each other; the later ones are for where cars stand at a light in the way. */
 const LEFT_REACH = [0.2, 0.3, 0.4, 0.5];
 /** `stands`: where cars wait at the lights (x, z, x, z, ...). */
-function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands: readonly number[] = [], turn: -1 | 0 | 1 = m ? m.turn : 0): void {
+function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands: readonly number[] = [], turn: -1 | 0 | 1 = m ? m.turn : 0, road?: number[]): void {
   const p = endSpot(a);
   const q = along(b.pts, b.cum, 0, spot());
   if (Math.hypot(p.x - q.x, p.z - q.z) < 0.08) {
@@ -1099,7 +1099,8 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands
   const own = m && m.from.lane === m.to.lane;
   const c = own ? cutLane(a.lane!, a.o + a.len, b.o) : null;
   let pts = c ? c.pts : curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz);
-  if (!c && turn < 0) {
+  if (road) pts = road;
+  else if (!c && turn < 0) {
     let least = Infinity;
     for (const reach of LEFT_REACH) {
       const way = curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz, reach);
@@ -1176,11 +1177,99 @@ const INSIDE_LINK_M = 75;
 
 const isInside = (s: Seg): boolean => !s.link && s.len < INSIDE_M && s.prev.length > 0 && s.next.length > 0 && s.prev.every((p) => p.link) && s.next.every((n) => n.link);
 
+/** How far from the middle of a lane there is road for sure: half a lane and the gutter. */
+const ON_LANE_M = 4;
+/** Whether a turn keeps to where there are lanes, by squares of 32 m of the lanes as they were before the turns across a junction were drawn in one go. */
+class OnLanes {
+  private readonly cells = new Map<number, number[]>();
+  constructor(...lists: (readonly Seg[])[]) {
+    for (const list of lists) for (const s of list) for (let i = 0; i + 3 < s.pts.length; i += 2) {
+      const [ax, az, bx, bz] = [s.pts[i], s.pts[i + 1], s.pts[i + 2], s.pts[i + 3]];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 32));
+      let last = -1;
+      for (let k = 0; k <= n; k++) {
+        const key = this.key(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
+        if (key === last) continue;
+        last = key;
+        const cell = this.cells.get(key);
+        if (cell) cell.push(ax, az, bx, bz);
+        else this.cells.set(key, [ax, az, bx, bz]);
+      }
+    }
+  }
+  private key(x: number, z: number): number { return Math.floor(x / 32) * 65536 + Math.floor(z / 32); }
+  /** The metres of a way that lie off every lane. */
+  astray(pts: ArrayLike<number>): number {
+    let m = 0;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const [dx, dz] = [pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]];
+      const long = Math.hypot(dx, dz);
+      const n = Math.max(1, Math.ceil(long / 2.5));
+      for (let k = 0; k < n; k++) if (!this.has(pts[i] + (dx * (k + 0.5)) / n, pts[i + 1] + (dz * (k + 0.5)) / n)) m += long / n;
+    }
+    return m;
+  }
+  private has(x: number, z: number): boolean {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      if ((i || j) && this.key(x + i * ON_LANE_M, z + j * ON_LANE_M) === this.key(x, z)) continue;
+      const c = this.cells.get(this.key(x + i * ON_LANE_M, z + j * ON_LANE_M));
+      if (c) for (let q = 0; q < c.length; q += 4) {
+        const [dx, dz] = [c[q + 2] - c[q], c[q + 3] - c[q + 1]];
+        const t = Math.max(0, Math.min(1, ((x - c[q]) * dx + (z - c[q + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - c[q] - dx * t, z - c[q + 1] - dz * t) < ON_LANE_M) return true;
+      }
+    }
+    return false;
+  }
+}
+/** How far before and behind its corner a turn that follows the street bends: the widest that stays on the road. */
+const BENDS_M = [36, 28, 21, 15, 10];
+/**
+ * The way of a sweep that follows the street, for one whose smooth curve would go over the lot at the corner: the lanes as they are up to the corner `l`,
+ * a bend, and the lanes behind it. `to`: the lane it ends in, which may be one beside the last of `after`.
+ */
+function alongStreet(before: readonly Seg[], l: Seg, after: readonly Seg[], to: Seg, on: OnLanes): number[] {
+  const pts: number[] = [];
+  const add = (s: Seg, dx = 0, dz = 0): void => {
+    for (let i = 0; i < s.pts.length; i += 2) {
+      const [x, z] = [s.pts[i] + dx, s.pts[i + 1] + dz];
+      const n = pts.length;
+      if (!n || Math.hypot(x - pts[n - 2], z - pts[n - 1]) > 0.3) pts.push(x, z);
+    }
+  };
+  for (const s of before) add(s);
+  const lead = pts.length ? cumOf(pts).at(-1)! : 0;
+  const end = after.length ? endSpot(after[after.length - 1]) : endSpot(l);
+  const [sx, sz] = [to.pts[0] - end.x, to.pts[1] - end.z];
+  const half = Math.max(2, Math.floor(l.pts.length / 4) * 2);
+  add({ ...l, pts: l.pts.slice(0, half) } as Seg);
+  add({ ...l, pts: l.pts.slice(half) } as Seg, sx, sz);
+  for (const s of after) add(s, sx, sz);
+  const cum = cumOf(pts);
+  const all = cum[cum.length - 1];
+  const corner = lead + l.len / 2;
+  let best: number[] = pts;
+  let least = Infinity;
+  for (const bend of BENDS_M) {
+    const [s0, s1] = [Math.max(0, corner - bend), Math.min(all, corner + bend)];
+    const p = along(pts, cum, s0, spot());
+    const q = along(pts, cum, s1, spot());
+    const way: number[] = [];
+    for (let i = 0; i < cum.length && cum[i] < s0 - 0.5; i++) way.push(pts[i * 2], pts[i * 2 + 1]);
+    way.push(...curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz));
+    for (let i = 0; i < cum.length; i++) if (cum[i] > s1 + 0.5) way.push(pts[i * 2], pts[i * 2 + 1]);
+    const off = on.astray(way);
+    if (off < least - 1) [best, least] = [way, off];
+    if (off < 1) break;
+  }
+  return best;
+}
+
 /**
  * A left turn at a big junction goes over two or three of its nodes. Node by node it would be a stop-and-go of tight corners, so it is replaced by one sweep
  * from the lane before the junction to the lane after it.
  */
-function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): Set<Seg> {
+function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[], on: OnLanes): Set<Seg> {
   const spent = new Set<Seg>(); // lanes inside the junction nobody needs any more
   /** How many lanes lie on the inner side of the turn. */
   const place = (s: Seg, turn: number): number => {
@@ -1188,24 +1277,24 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
     for (let q = turn < 0 ? s.lane?.left : s.lane?.right; q && n < 12; q = turn < 0 ? q.left : q.right) n++;
     return n;
   };
-  const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1 }[] = [];
+  const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1; before: Seg[]; corner: Seg; after: Seg[] }[] = [];
   const inside = isInside;
   const gone = new Set<Seg>();
   for (const l of [...links]) {
     if (l.turn === 0) continue;
     // back to where the traffic comes from, on to where it goes, straight over the other nodes
-    const froms: { s: Seg; past: Seg[] }[] = [];
-    const back = (s: Seg, d: number, hop: number, past: Seg[]): void => {
+    const froms: { s: Seg; past: Seg[]; before: Seg[] }[] = [];
+    const back = (s: Seg, d: number, hop: number, past: Seg[], before: Seg[]): void => {
       if (!inside(s) || hop > 3) {
-        froms.push({ s, past });
+        froms.push({ s, past, before });
         return;
       }
-      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1, [...past, s]);
+      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1, [...past, s], [p, s, ...before]);
     };
-    const tos: { s: Seg; d: number }[] = [];
-    const on = (s: Seg, d: number, hop: number): void => {
+    const tos: { s: Seg; d: number; after: Seg[] }[] = [];
+    const ahead = (s: Seg, d: number, hop: number, after: Seg[]): void => {
       if (!inside(s) || hop > 3) {
-        tos.push({ s, d });
+        tos.push({ s, d, after });
         return;
       }
       // a lane that only turns off again is left for the one beside it
@@ -1215,10 +1304,10 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
         if (!r) return;
         q = r;
       }
-      for (const n of q.next) if (n.turn === 0 && d + n.len < INSIDE_LINK_M) on(n.next[0], d + n.len + q.len, hop + 1);
+      for (const n of q.next) if (n.turn === 0 && d + n.len < INSIDE_LINK_M) ahead(n.next[0], d + n.len + q.len, hop + 1, [...after, q, n]);
     };
-    back(l.prev[0], 0, 0, []);
-    on(l.next[0], 0, 0);
+    back(l.prev[0], 0, 0, [], []);
+    ahead(l.next[0], 0, 0, []);
     if (froms.length === 1 && tos.length === 1 && froms[0].s === l.prev[0] && tos[0].s === l.next[0]) continue;
     if (!froms.length || !tos.length) continue;
     // where the road gets wider behind the junction, a turn keeps to its inner side: the lanes that turn beside it need the others
@@ -1229,7 +1318,7 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
     gone.add(l);
     for (const f of froms)
       for (const t of tos) {
-        if (f.s !== t.s) plan.push({ from: f.s, to: t.s, past: f.past, turn: l.turn });
+        if (f.s !== t.s) plan.push({ from: f.s, to: t.s, past: f.past, turn: l.turn, before: f.before, corner: l, after: t.after });
       }
   }
   // two or three lanes that turn together each get a lane of their own on the other side, as far as there are any
@@ -1253,6 +1342,16 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
       const n = links.length;
       join(p.from, p.to, null, links, tile, stands, p.turn);
       if (links.length === n) continue;
+      const astray = on.astray(links[n].pts);
+      if (astray > 2) {
+        const way = alongStreet(p.before, p.corner, p.after, p.to, on);
+        if (on.astray(way) < astray - 1) {
+          const cut = links.pop()!;
+          p.from.next.pop();
+          p.to.prev.pop();
+          join(p.from, p.to, null, links, tile, stands, cut.turn, way);
+        }
+      }
       const s = links[n];
       over.set(s, p.past);
       s.speed = cornerSpeed(s.pts, p.from.speed);

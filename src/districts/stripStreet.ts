@@ -275,9 +275,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
 
   yield 'street lamps';
 
-  // the crosswalks' bars, a finger above the asphalt
-  const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
+  paintStripes(b, mg, stripes, ox, oz);
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {
@@ -300,6 +298,12 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   for (const mesh of meshes) mesh.castShadow = false;
   adopt(b, meshes);
   b.nightGlow(band, 0.02, 0.7); // reflective tape catches headlights
+}
+
+/** The crosswalks' bars and the stop lines, a finger above the asphalt. */
+export function paintStripes(b: DistrictBuilder, mg: Merger, stripes: readonly Stripe[], ox: number, oz: number): void {
+  const paint = b.res.material(new THREE.MeshStandardMaterial({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
 }
 
 /** What of the curbs stands in a walker's way, in world metres (spots are local to the district at (ox, oz)): the posts plantStreet stands, and circles along its bridge rails. */

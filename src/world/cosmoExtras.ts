@@ -224,7 +224,8 @@ function tiled(g: THREE.PlaneGeometry, w: number, h: number, tileU: number, tile
   return g;
 }
 
-export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
+/** `way`: an opening in the casino's north wall (the true-size map's floor goes on there: src/districts/moreFloor.ts). */
+export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING, way?: { at: number; width: number }): void {
   const group = new THREE.Group();
   group.name = 'interior:cosmo-extras';
   const k = new Kit();
@@ -570,7 +571,7 @@ export function buildCosmoExtras(b: WorldBuilder, CEIL = CEILING): void {
   // the restaurant host stand by the doors: the upper-level restaurants' menus (cosmoDining.ts)
   buildCosmoDining(b, group);
   // Drawn from inside, or looking in through the Strip doors from the sidewalk (not from across the Boulevard)
-  const gate: GateBox = { minX: -62, maxX: -24, minZ: 160, maxZ: 204, height: 12, doors: [{ x: -24, z: 182, nx: 1, nz: 0, half: 4 }] };
+  const gate: GateBox = { minX: -62, maxX: -24, minZ: 160, maxZ: 204, height: 12, doors: [{ x: -24, z: 182, nx: 1, nz: 0, half: 4 }, ...(way ? [{ x: way.at, z: 160, nx: 0, nz: -1, half: way.width / 2 }] : [])] };
   gatedDoors(
     b,
     group,

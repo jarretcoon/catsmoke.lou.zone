@@ -43,7 +43,7 @@ const FOOD: [number, number, number, number] = [ix0, 50.6, -148.4, iz1];
 type Row = { x: number; z: number; count: number; along: 'x' | 'z'; facing: number };
 type Table = { game: 'blackjack' | 'roulette' | 'craps'; x: number; z: number; rot?: number; label: string; vipOnly?: boolean };
 const TABLES: Table[] = [
-  { game: 'blackjack', x: 56.6, z: -175.5, label: "Harrah's Blackjack" },
+  { game: 'blackjack', x: 56.6, z: -171.6, label: "Harrah's Blackjack" },
   { game: 'roulette', x: 56.6, z: -167, label: "Harrah's Roulette" },
   { game: 'craps', x: 56.6, z: -158.5, rot: Math.PI / 2, label: "Harrah's Craps" },
 ];
@@ -56,7 +56,7 @@ const SLOT_ROWS: Row[] = [
 // ---------------------------------------------------------------- textures
 let _carpet: THREE.CanvasTexture | null = null;
 /** The 2021 carpet: deep purple with pink/lavender starbursts and rings (tile = 4 m). */
-function harrahsCarpet(): THREE.CanvasTexture {
+export function harrahsCarpet(): THREE.CanvasTexture {
   return (_carpet ??= canvasTex(
     512,
     512,
@@ -198,7 +198,8 @@ function grandPiano(k: Kit, x: number, z: number, ry: number): void {
 }
 
 // ---------------------------------------------------------------- build
-export function buildHarrahsWalkIn(b: WorldBuilder): void {
+/** `way`: the true-size map's floor goes on through the east wall (src/districts/moreFloor.ts). */
+export function buildHarrahsWalkIn(b: WorldBuilder, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'harrahs',
     casinoName: "Harrah's",
@@ -209,7 +210,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
     height: CH,
     entrance: { side: 'west', at: NORTH_Z, width: 6 },
     bare: ['west'],
-    extraEntrances: [{ side: 'west', at: ARCH_Z, width: 9.8, inner: true }],
+    extraEntrances: [{ side: 'west', at: ARCH_Z, width: 9.8, inner: true }, ...(way ? [{ ...way, inner: true }] : [])],
     interior: {
       ceiling: 'tray',
       ceilingY: CY,
@@ -226,7 +227,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       upperWall: 0xece8f0,
       seat: 0x16141a,
       slotThemes: [4, 2, 0, 7, 1, 6],
-      paths: [AISLE, ARCH_PATH, NORTH_PATH],
+      paths: [AISLE, ARCH_PATH, NORTH_PATH, ...(way ? [[53.4, ix1, way.at - way.width / 2, way.at + way.width / 2] as [number, number, number, number]] : [])],
       keepOut: [LOBBY, PIANO, FOOD],
     },
     carpet: ['#3a1466', '#e86ad8', '#b89aff'],
@@ -272,6 +273,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
   const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [
     { side: 'west', at: NORTH_Z, width: 6 },
     { side: 'west', at: ARCH_Z, width: 9.8 },
+    ...(way ? [way] : []),
   ]);
   lazyInterior(b, 'interior:harrahs-look', gate, (group) => {
     const k = new Kit();

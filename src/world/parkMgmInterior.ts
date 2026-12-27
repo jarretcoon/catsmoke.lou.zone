@@ -64,7 +64,7 @@ function woodFloor(): THREE.CanvasTexture {
 }
 let _park: THREE.CanvasTexture | null = null;
 /** Park MGM's carpet: deep pine green with a quiet lattice, scattered leaves in teal and a few brass seeds (tile = 3.2 m). */
-function parkCarpet(): THREE.CanvasTexture {
+export function parkCarpet(): THREE.CanvasTexture {
   return (_park ??= canvasTex(256, 256, (ctx, w, h) => {
     ctx.fillStyle = '#16251f';
     ctx.fillRect(0, 0, w, h);
@@ -174,7 +174,8 @@ function chesterfield(k: Kit, x: number, z: number, ry: number, len: number, lea
 
 // ---------------------------------------------------------------- build
 /** `southOpen`: the covered walk has a way out in its south wall, so no sconces hang there (src/districts/insideParkMgm.district.ts). */
-export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partial<CasinoSpec> = {}): void {
+/** `way`: the floor goes on through the north wall (src/districts/moreFloor.ts), and the blackjack table that stood before it is in there. */
+export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partial<CasinoSpec> = {}, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'park-mgm',
     casinoName: 'Park MGM',
@@ -184,6 +185,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
     maxZ: CZ1,
     height: CH,
     entrance: { side: 'east', at: DOOR_Z, width: DOOR_W },
+    ...(way && { extraEntrances: [{ ...way, inner: true }] }),
     interior: {
       ceiling: 'drop',
       ceilingY: CY,
@@ -200,7 +202,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
       upperWall: 0x2a3a34,
       seat: 0x2a6a5a,
       slotThemes: [2, 0, 5, 3, 7],
-      paths: [SPINE],
+      paths: [SPINE, ...(way ? [[way.at - way.width / 2, way.at + way.width / 2, iz0, 327.2] as Rect] : [])],
       keepOut: [LIBRARY, SPORTS, DESK, OTR, DOLBY, BAVETTE],
     },
     carpet: ['#16241f', '#2f6a5a', '#d8b878'],
@@ -215,7 +217,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
         { x: -35.6, z: 326.6, count: 6, along: 'x', facing: 0 },
       ] },
     slotLabel: 'Park MGM Slots',
-    tables: TABLES,
+    tables: way ? TABLES.slice(1) : TABLES,
     felt: 0x1a4a3a,
     guard: { kick: [-16, DOOR_Z] },
     pickups: [
@@ -392,7 +394,7 @@ export function buildParkMgmWalkIn(b: WorldBuilder, southOpen = false, o: Partia
       ctx.fillText(['MIA 17  •  BUF 20  Q3', 'LAL 96  •  DEN 92  Q4', 'MAIN EVENT  •  R2'][i], w / 2, h - 7);
     }),
   );
-  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'east', at: DOOR_Z, width: DOOR_W }]);
+  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'east', at: DOOR_Z, width: DOOR_W }, ...(way ? [way] : [])]);
   lazyInterior(b, 'interior:park-mgm-look', gate, (group) => {
     const k = new Kit();
     const ppl: PeopleLists = { seated: [], standing: [] };

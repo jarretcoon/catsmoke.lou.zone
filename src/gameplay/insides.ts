@@ -12,6 +12,7 @@ import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/
 import { T3_AT, T3_DOOR, T3_DOORS, T3_HALL, t3Front } from '../realMap/terminal3Facts.ts';
 import { CRYSTALS_AT, CRYSTALS_ROOMS } from '../realMap/crystalsHallFacts.ts';
 import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
+import { CALIFORNIA_HALL, CIRCA_HALL, CORTEZ_HALL, COSMO_HALL, D_HALL, FREMONT_HALL, GATE_HALL, GRAND_HALL, HARRAHS_HALL, LINQ_HALL, NUGGET_HALL, NYNY_HALL, PARK_MGM_HALL, PLANET_HALL, PLAZA_HALL, QUEENS_HALL, STATION_HALL, TI_HALL, VENETIAN_HALL, hallRoom } from '../districts/moreFloorPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
 import { LUXOR_ATRIUM } from './luxorAtrium.ts';
@@ -163,6 +164,7 @@ export const NYNY = row('inside-nyny', makeTurn({ from: [-44, 400.5], to: [-89.2
   [-57.8, -48.2, 318.3, 340.6, -0.3, 14.7],
   [-97.7, -46.5, 294.2, 318.8, 8.6, 14.7],
   [-102.6, -97.6, 294.2, 318.8, 8.6, 14.7, 'solids'], // (the track lies here, and stays)
+  hallRoom(NYNY_HALL),
 ]);
 
 /**
@@ -186,6 +188,7 @@ export const LINQ_CASINO = row('inside-linq-casino', makeTurn({ from: [30.7, -11
   [27.4, 33.1, -117.3, -111.6, -0.3, 4.9], // the covered walk
   [28.4, 33, -111.7, -110.6, 0.02, 3.95], // the opening in the front
   [28.4, 33, -110.6, -108.5, -0.3, 3.95, 'solids'],
+  hallRoom(LINQ_HALL), // the big floor (moreFloor.ts)
 ]);
 
 /** Brooklyn Bowl: the old hall behind the middle door of its brick front on the Promenade's south side. */
@@ -254,6 +257,7 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
   [42.9, 43.5, -279, -273, 0.02, 5], // the lobby's doors
   [42.9, 43.5, -308, -302, 0.02, 4.2], // the casino's
   [38.5, 43.5, -308, -302, 0.3, 5.1], // and their canopy, between the columns
+  hallRoom(VENETIAN_HALL),
 ]);
 
 /** Wynn: the atrium and the casino, behind the short front that faces the drive between the two wings. */
@@ -300,6 +304,7 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
   [41, 44, -157.9, -148.1, 0.02, 4.4],
   [41, 44, -179, -173, 0.02, 4.4],
   [52.9, 73.1, -109.1, -95.9, 0.02, 9.9], // Carnaval Court's tent, on the paving south of the casino
+  hallRoom(HARRAHS_HALL),
 ]);
 
 /** The Flamingo: the casino behind the low front between the neon plume and Flamingo Road. */
@@ -357,6 +362,7 @@ export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
   [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
   [-112, -76, -417, -391.5, -0.3, 8.7], // the front lobby, behind the old north door
+  hallRoom(TI_HALL),
 ]);
 
 /**
@@ -479,6 +485,7 @@ export const PARK_MGM = row('inside-park-mgm', makeTurn({ from: [-20.2, 329.6], 
   [-47.5, -27.9, 343.1, 347.4, -0.3, 5.1],
   [-62.4, -46.6, 336.1, 347.4, -0.3, 5.1],
   [-20.6, -19.4, 328.3, 330.9, 0.02, 3.4], // the door
+  hallRoom(PARK_MGM_HALL),
 ]);
 
 /**
@@ -499,6 +506,7 @@ export const COSMO = row('inside-cosmo', makeTurn({ from: [-24, 182], to: [-70.9
   [-62.7, -23.3, 159.3, 204.7, -0.3, 9.93],
   [-23.4, -17.9, 177.9, 186.1, -0.3, 5.05], // the way in
   [-18.3, -17.3, 178.3, 185.7, 0.02, 4.6],
+  hallRoom(COSMO_HALL),
 ]);
 
 /** Planet Hollywood: a door in the recess of the mall's Strip front (x 18.4, z 575), the casino behind the shops. */
@@ -506,6 +514,7 @@ export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141
   [20.6, 62.1, 115.9, 144.1, -0.3, 14.9],
   [14.6, 21.1, 139.8, 144.1, -0.3, 5.1], // the way in
   [13.6, 15.4, 140.2, 143.7, 0.02, 3.95],
+  hallRoom(PLANET_HALL),
 ]);
 
 /**
@@ -584,6 +593,7 @@ export const GOLDEN_NUGGET = row('inside-golden-nugget', makeTurn({ from: [0, 0]
   [10, 16, -21.9, -15.9, -0.3, 5.05], // the way in
   [10.1, 15.9, -22.6, -21.6, 0.02, 4.6],
   [10.1, 15.9, -23.4, -20.4, 0.02, 4.6, 'solids'],
+  hallRoom(NUGGET_HALL),
 ]);
 
 /** Binion's, across the mall. */
@@ -600,6 +610,7 @@ export const CIRCA = row('inside-circa', makeTurn({ from: [0, 0], to: [2433, -63
   [-15.5, -9.5, 13.9, 20, -0.3, 5.05], // the way in
   [-15.4, -9.6, 19.5, 20.5, 0.02, 4.4],
   [-15.4, -9.6, 18.8, 21.6, 0.02, 4.4, 'solids'],
+  hallRoom(CIRCA_HALL),
 ]);
 
 /** Fremont Street: Four Queens (insideFremontMore.district.ts). */
@@ -608,6 +619,7 @@ export const FOUR_QUEENS = row('inside-four-queens', makeTurn({ from: [0, 0], to
   [7.5, 13.5, -17.8, -11.9, -0.3, 5.05], // the way in
   [7.6, 13.4, -18.3, -17.3, 0.02, 4.4],
   [7.6, 13.4, -19.4, -16.6, 0.02, 4.4, 'solids'],
+  hallRoom(QUEENS_HALL),
 ]);
 
 /** Fremont Street: The D (insideFremontMore.district.ts). */
@@ -616,6 +628,7 @@ export const THE_D = row('inside-the-d', makeTurn({ from: [0, 0], to: [2720, -60
   [7.5, 13.5, -16.9, -10.9, -0.3, 5.05], // the way in
   [7.6, 13.4, -17.4, -16.4, 0.02, 4.4],
   [7.6, 13.4, -18.5, -15.7, 0.02, 4.4, 'solids'],
+  hallRoom(D_HALL),
 ]);
 
 /** Fremont Street: Fremont (insideFremontMore.district.ts). */
@@ -624,6 +637,7 @@ export const FREMONT_CASINO = row('inside-fremont-casino', makeTurn({ from: [0, 
   [-13.5, -7.5, 11.9, 18, -0.3, 5.05], // the way in
   [-13.4, -7.6, 17.5, 18.5, 0.02, 4.4],
   [-13.4, -7.6, 16.8, 19.6, 0.02, 4.4, 'solids'],
+  hallRoom(FREMONT_HALL),
 ]);
 
 /** Fremont Street: Golden Gate (insideFremontMore.district.ts). */
@@ -632,6 +646,7 @@ export const GOLDEN_GATE = row('inside-golden-gate', makeTurn({ from: [0, 0], to
   [2.5, 8.5, -15.1, -8.9, -0.3, 5.05], // the way in
   [2.6, 8.4, -15.6, -14.6, 0.02, 4.4],
   [2.6, 8.4, -16.7, -13.9, 0.02, 4.4, 'solids'],
+  hallRoom(GATE_HALL),
 ]);
 
 /** Fremont Street: Plaza (insideFremontMore.district.ts). */
@@ -640,6 +655,7 @@ export const PLAZA = row('inside-plaza', makeTurn({ from: [0, 0], to: [2335, -63
   [14.9, 23.6, 4, 10, -0.3, 5.05], // the way in
   [23.1, 24.1, 4.1, 9.9, 0.02, 4.4],
   [22.4, 25.2, 4.1, 9.9, 0.02, 4.4, 'solids'],
+  hallRoom(PLAZA_HALL),
 ]);
 
 /** Downtown: El Cortez (insideDowntown.district.ts). */
@@ -648,6 +664,7 @@ export const EL_CORTEZ = row('inside-el-cortez', makeTurn({ from: [0, 0], to: [3
   [-19.6, -13.9, -9.5, -3.5, -0.3, 5.05], // the way in
   [-20.1, -19.1, -9.4, -3.6, 0.02, 4.4],
   [-21.2, -18.4, -9.4, -3.6, 0.02, 4.4, 'solids'],
+  hallRoom(CORTEZ_HALL),
 ]);
 
 /** Downtown: Downtown Grand (insideDowntown.district.ts). */
@@ -656,6 +673,7 @@ export const DOWNTOWN_GRAND = row('inside-downtown-grand', makeTurn({ from: [0, 
   [-20.1, -14.9, -10.5, -4.5, -0.3, 5.05], // the way in
   [-20.6, -19.6, -10.4, -4.6, 0.02, 4.4],
   [-21.7, -18.9, -10.4, -4.6, 0.02, 4.4, 'solids'],
+  hallRoom(GRAND_HALL),
 ]);
 
 /** Downtown: California (insideDowntown.district.ts). */
@@ -664,6 +682,7 @@ export const CALIFORNIA = row('inside-california', makeTurn({ from: [0, 0], to: 
   [14.9, 21.6, 4.5, 10.5, -0.3, 5.05], // the way in
   [21.1, 22.1, 4.6, 10.4, 0.02, 4.4],
   [20.4, 23.2, 4.6, 10.4, 0.02, 4.4, 'solids'],
+  hallRoom(CALIFORNIA_HALL),
 ]);
 
 /** Downtown: Main Street Station (insideDowntown.district.ts). */
@@ -672,6 +691,7 @@ export const MAIN_STREET = row('inside-main-street', makeTurn({ from: [0, 0], to
   [13.9, 19.1, 5.5, 11.5, -0.3, 5.05], // the way in
   [18.6, 19.6, 5.6, 11.4, 0.02, 4.4],
   [17.9, 20.7, 5.6, 11.4, 0.02, 4.4, 'solids'],
+  hallRoom(STATION_HALL),
 ]);
 
 /** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */

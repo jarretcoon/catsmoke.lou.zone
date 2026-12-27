@@ -204,7 +204,93 @@ export function* clipSteps(d: District, nextDoor?: OnRoad): Generator<string, Di
     }
     parts.push(cut ? { ...p, positions: new Float32Array(pos), uvs: new Float32Array(uv), indices: Uint32Array.from(index) } : p);
   }
-  return { ...d, parts: parts.filter((p) => p.indices.length) };
+  yield 'road clip';
+  return { ...d, parts: (yield* withoutScraps(d, parts, car)).filter((p) => p.indices.length) };
+}
+
+/** A piece of median no longer than this, with asphalt all round it, is what two crossing streets left of one in the middle of their junction. */
+const SCRAP_M = 14;
+/** The squares they are looked for in, metres: wider than a curb. */
+const SCRAP_CELL = 0.8;
+
+/** Without the scraps of median (and their curbs) that lie in the middle of a junction, where the cars turn. One that a post stands on is an island and stays. */
+function* withoutScraps(d: District, parts: District['parts'][number][], car: OnRoad): Generator<string, District['parts'][number][], void> {
+  const ROW = 4e4;
+  const key = (x: number, z: number): number => Math.floor(x / SCRAP_CELL + 1e4) * ROW + Math.floor(z / SCRAP_CELL + 1e4);
+  /** The squares with median in them, and which piece of it each belongs to. */
+  const cells = new Map<number, number>();
+  let worked = 0; // (a break every few milliseconds of it)
+  for (const p of parts) {
+    if (p.material !== 'median') continue;
+    const v = p.positions;
+    for (let n = 0; n + 2 < p.indices.length; n += 3) {
+      const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
+      const steps = (q: number, r: number): number => Math.max(1, Math.ceil(Math.hypot(v[q] - v[r], v[q + 2] - v[r + 2]) / SCRAP_CELL));
+      const [along, across] = [Math.max(steps(b, a), steps(b, c)), steps(c, a)];
+      for (let i = 0; i <= along; i++) {
+        const s = i / along;
+        const wide = Math.ceil(across * (1 - s));
+        for (let j = 0; j <= wide; j++) {
+          const r = wide ? (j / wide) * (1 - s) : 0;
+          cells.set(key(v[a] + (v[b] - v[a]) * s + (v[c] - v[a]) * r, v[a + 2] + (v[b + 2] - v[a + 2]) * s + (v[c + 2] - v[a + 2]) * r), 0);
+        }
+      }
+      if ((worked += along * across) > 4e4) {
+        worked = 0;
+        yield 'road scraps';
+      }
+    }
+  }
+  const scraps = new Set<number>();
+  let name = 0;
+  for (const [first, had] of cells) {
+    if (had) continue;
+    name++;
+    const all = [first];
+    cells.set(first, name);
+    let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let n = 0; n < all.length; n++) {
+      if (++worked % 12000 === 0) yield 'road scraps';
+      const i = Math.floor(all[n] / ROW);
+      const j = all[n] - i * ROW;
+      [x0, x1, z0, z1] = [Math.min(x0, i), Math.max(x1, i), Math.min(z0, j), Math.max(z1, j)];
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const k = (i + a) * ROW + j + b;
+        if (cells.get(k) !== 0) continue;
+        cells.set(k, name);
+        all.push(k);
+      }
+    }
+    if (Math.hypot(x1 - x0, z1 - z0) * SCRAP_CELL > SCRAP_M) continue;
+    // asphalt all round, two squares out (its curb is in the first)
+    const open = all.every((k) => {
+      const i = Math.floor(k / ROW);
+      const j = k - i * ROW;
+      for (let a = -2; a <= 2; a += 2) for (let b = -2; b <= 2; b += 2) if (!cells.has((i + a) * ROW + j + b) && !car((i + a + 0.5 - 1e4) * SCRAP_CELL, (j + b + 0.5 - 1e4) * SCRAP_CELL)) return false;
+      return true;
+    });
+    if (open) scraps.add(name);
+  }
+  for (const e of d.entities) {
+    if (e.kind !== 'pole' && e.kind !== 'signal') continue;
+    const at = e.at as [number, number, number];
+    const c = cells.get(key(at[0] - d.origin.x, at[2] - d.origin.z));
+    if (c) scraps.delete(c);
+  }
+  if (!scraps.size) return parts;
+  yield 'road scraps';
+  const gone = new Set<number>();
+  for (const [k, c] of cells) if (scraps.has(c)) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gone.add(k + a * ROW + b);
+  return parts.map((p) => {
+    if (p.material !== 'median' && p.material !== 'curb') return p;
+    const v = p.positions;
+    const kept: number[] = [];
+    for (let n = 0; n + 2 < p.indices.length; n += 3) {
+      const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
+      if (!gone.has(key((v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
+    }
+    return kept.length < p.indices.length ? { ...p, indices: Uint32Array.from(kept) } : p;
+  });
 }
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */

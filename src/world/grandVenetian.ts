@@ -9,7 +9,7 @@ import { mat, mesh } from './props';
 import { canopyStripeTexture, frescoCeilingTexture, paintedSkyMaterial, signAtlas, venetianFacadeAtlas, venetianFloorTexture } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, rand, statue, texFloor, texMat } from './grandInteriors';
 import { gondolaBoat } from './gondola';
-import { usableDoor } from './interiorKit';
+import { gateOpen, usableDoor } from './interiorKit';
 
 /**
  * The Venetian, indoors: the lobby (frescoed ceiling, gold armillary-sphere fountain, tumbling-block
@@ -25,7 +25,8 @@ import { usableDoor } from './interiorKit';
  *   Restaurant Row: CHICA, Juliet Cocktail Room and Noodle Asia (3355 S Las Vegas Blvd, the casino level) have their doors
  *   on the lobby's Strip wall between the main doors and the casino, because they are not in the Shoppes.
  */
-export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void {
+/** `way`: an arch in the square's east wall, one unit of its fronts wide, with more casino behind it (the true-size map: src/districts/moreFloor.ts). */
+export function buildVenetianInteriors(b: WorldBuilder, openDoors = false, way?: { at: number; width: number }): void {
   const X0 = 44;
   const XM = 62;
   const X1 = 88;
@@ -44,7 +45,12 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   b.box(X0, 5, -276, 1.2, H - 5, 6, pink, true);
   usableDoor(X0, -276, -1, 0, 0, 1.8, 2.5); // the main doors from the Strip
   b.box((X0 + X1) / 2, 0, Z1, X1 - X0 + 1.2, H, 1.2, pink, true); // south
-  b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
+  if (way) {
+    const [a, c] = [way.at - way.width / 2, way.at + way.width / 2];
+    b.box(X1, 0, (Z0 + a) / 2, 1.2, H, a - Z0, pink, true);
+    b.box(X1, 0, (c + Z1) / 2, 1.2, H, Z1 - c, pink, true);
+    b.box(X1, 4.2, way.at, 1.2, H - 4.2, way.width, pink, true);
+  } else b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
   b.box((XM + X1) / 2, 0, Z0, X1 - XM, H, 1.2, pink, true); // north (square)
   // Lobby ↔ canal partition with a grand doorway at z −276 and a second one at z −252
   b.box(XM, 0, (ZL + -280) / 2, 1.2, H, -280 - ZL, stone, true);
@@ -331,14 +337,15 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   const r = rand(331);
   let shop = 2;
   /** One facade unit: centre on the wall line (wx, wz), outward normal (nx, nz). */
-  const unit = (wx: number, wz: number, nx: number, nz: number, variant: number, portal = -1, ph = 3) => {
+  /** `open`: how high the wall behind a portal is open. The painted front starts there: before, it hung in the archway like a curtain. */
+  const unit = (wx: number, wz: number, nx: number, nz: number, variant: number, portal = -1, ph = 3, open = 0) => {
     const ry = Math.atan2(nx, nz);
     const tx = -nz; // along-wall direction (right-hand when facing out)
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
     const [fx, fz] = P(0, 0.02);
     if (portal < 0) usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the painted shop door (a solid wall behind it, so it needs an F spot)
-    k.at(facadeM, quad(6, 12, variant * 0.25, 0, variant * 0.25 + 0.25, 1), fx, 6, fz, ry);
+    k.at(facadeM, quad(6, 12 - open, variant * 0.25, open / 12, variant * 0.25 + 0.25, 1), fx, 6 + open / 2, fz, ry);
     // string courses + cornice
     for (const [y, h, d] of [
       [4.0, 0.22, 0.3],
@@ -410,7 +417,7 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   // West bank (wall at x 62, facing +x): 8 units centred on the lobby doors (z −276 and −252)
   for (let i = 0; i < 8; i++) {
     const z = -294 + W * i;
-    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? LOBBY_SIGN : -1, z === -276 ? 4 : 3);
+    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? LOBBY_SIGN : -1, z === -276 ? 4 : 3, z === -276 ? 6.5 : z === -252 ? 5 : 0);
   }
   // East bank (x 88, facing −x)
   for (let i = 0; i < 9; i++) unit(X1 - 0.6, SQ + W * (i + 0.5), -1, 0, v++ % 4);
@@ -419,8 +426,10 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   // St. Mark's: west (casino doors at z −310), east, north
   for (let i = 0; i < 3; i++) {
     const z = Z0 + W * (i + 0.5);
-    unit(XM + 0.6, z, 1, 0, v++ % 4, Math.abs(z + 309) < 3.1 ? CASINO_SIGN : -1);
-    unit(X1 - 0.6, z, -1, 0, v++ % 4);
+    const casino = Math.abs(z + 309) < 3.1;
+    unit(XM + 0.6, z, 1, 0, v++ % 4, casino ? CASINO_SIGN : -1, 3, casino ? 4.2 : 0);
+    const on = way && Math.abs(z - way.at) < 0.1;
+    unit(X1 - 0.6, z, -1, 0, v++ % 4, on ? CASINO_SIGN : -1, 3, on ? 4.2 : 0);
   }
   for (let i = 0; i < 4; i++) unit(XM + 1 + W * (i + 0.5), Z0 + 0.6, 0, 1, v++ % 4);
 
@@ -608,7 +617,14 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
     });
   });
 
-  gated(b, g, X0, X1, Z0, Z1, 4);
+  const shown = gated(b, g, X0, X1, Z0, Z1, 4);
+  if (way) {
+    // from the hall behind the arch too, when he looks back at it
+    const arch = { minX: X1, maxX: X1, minZ: way.at, maxZ: way.at, height: 5, doors: [{ x: X1, z: way.at, nx: 1, nz: 0, half: way.width / 2 }] };
+    b.every(() => {
+      if (!shown.obj.visible && gateOpen(arch)) shown.obj.visible = true;
+    });
+  }
 
   // ---------- Zones, life, pickups ----------
   b.zone('The Venetian Lobby', X0, XM, ZL, Z1);

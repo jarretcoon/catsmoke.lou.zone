@@ -115,3 +115,23 @@ test('taking the lines out changes no asphalt: the same area, the same edges', (
   const before = area(clipAcross(buildDistrict({ id: tile.id, ...args, origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 } })));
   assert.ok(Math.abs(area(wynn[0].d) / before - 1) < 0.002, `${area(wynn[0].d).toFixed(0)} against ${before.toFixed(0)}`);
 });
+
+test('no scrap of median lies in the middle of a junction, and the medians that lead up to it stay', () => {
+  // Mandalay Bay Road and Sunset Road at the Boulevard: a brick island of 12 and one of 8 m lay where the cars turn
+  const south = read('south', /^e(-01|\+00)_n(-02|-01|\+00)\.json$/);
+  for (const [x, z, box] of [[-21, 2364, [-460, 2300, 440, 3165]], [26, 4856, [-460, 4030, 440, 4895]]]) {
+    const [cx, cz] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const roads = buildDistrict({ id: 'here', sets: [{ id: 'south', chunks: south }], cut: box, ground: { y: R.y }, origin: { x: cx, z: cz } });
+    const nearest = (d, material) => {
+      let best = Infinity;
+      for (const p of d.parts) if (p.material === material) for (const i of p.indices) best = Math.min(best, Math.hypot(p.positions[i * 3] + cx - x, p.positions[i * 3 + 2] + cz - z));
+      return best;
+    };
+    const drawn = clipAcross(roads);
+    for (const m of ['median', 'curb']) {
+      assert.ok(nearest(roads, m) < 7, `the generator lays ${m} at ${x}, ${z}`);
+      assert.ok(nearest(drawn, m) > 8, `${m} ${nearest(drawn, m).toFixed(1)} m from the middle of the junction at ${x}, ${z}`);
+      assert.ok(nearest(drawn, m) < 30, `no ${m} left on the way to ${x}, ${z}`);
+    }
+  }
+});

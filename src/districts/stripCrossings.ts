@@ -96,9 +96,90 @@ function othersPaint(a: Marked, all: readonly Marked[], x: number, z: number): b
 /** How far past a tile's edge its crossings are looked for: the one next door paints there, and this one leaves it to it. */
 const PAST_M = 40;
 
+/** From the middle of a crosswalk's bars back to the stop line before it, and how far before a light that crosswalk may lie (streaming/laneGraph.ts stops the cars by the same two). */
+const LINE_M = 2.4;
+const LIGHT_M = 45;
+
+/**
+ * The stop lines at the lights with no crosswalk before them: the big junctions of the Strip, where everybody walks over on a footbridge, and lights that
+ * stand on the near side of their crosswalk. The line is where the cars stop, at the light itself, over the road's own lanes.
+ */
+function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
+  const own = roadGrid(d, carriageway);
+  const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
+  const ways = [...new Map(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road').map((w) => [w.id, w])).values()];
+  const at = (x: number, z: number): string => `${Math.round(x * 5)},${Math.round(z * 5)}`;
+  // how many ways out there are from each point: more than two is a junction
+  const arms = new Map<string, number>();
+  for (const w of ways) w.pts.forEach(([x, z], i) => arms.set(at(x, z), (arms.get(at(x, z)) ?? 0) + (i > 0 ? 1 : 0) + (i < w.pts.length - 1 ? 1 : 0)));
+  const out: Stripe[] = [];
+  const seen = new Set<number>();
+  for (const n of chunks.flatMap((c) => c.nodes)) {
+    if (n.tags?.highway !== 'traffic_signals' || seen.has(n.id) || n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
+    seen.add(n.id);
+    const on = ways.filter((w) => w.pts.some(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3));
+    if (!on.length || (arms.get(at(n.x, n.z)) ?? 0) !== 2) continue; // (a light in the middle of its junction hangs over all of it)
+    const way = on[0];
+    const i = way.pts.findIndex(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3);
+    const a = way.pts[Math.max(0, i - 1)];
+    const b = way.pts[Math.min(way.pts.length - 1, i + 1)];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let [ux, uz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
+    if (!oneway) {
+      // on a two-way road it is for the traffic toward the nearer junction
+      const far = (step: number): number => {
+        let m = 0;
+        for (let j = i + step; way.pts[j]; j += step) {
+          m += Math.hypot(way.pts[j][0] - way.pts[j - step][0], way.pts[j][1] - way.pts[j - step][1]);
+          if ((arms.get(at(way.pts[j][0], way.pts[j][1])) ?? 0) > 2) return m;
+        }
+        return 1e6 + m;
+      };
+      if (far(-1) < far(1)) [ux, uz] = [-ux, -uz];
+    }
+    const [nx, nz] = [-uz, ux];
+    const [x, z] = [n.x - ox, n.z - oz];
+    // a crosswalk before the light has its own line; one right behind it has the line moved back clear of its bars
+    const over = all.filter((m) => Math.abs(m.ux * ux + m.uz * uz) > SAME_WAY && Math.abs((m.x - x) * nx + (m.z - z) * nz) < 3).map((m) => (m.x - x) * ux + (m.z - z) * uz);
+    if (over.some((f) => f < -2 && f > -LIGHT_M)) continue;
+    const back = Math.max(0, ...over.filter((f) => f >= -2 && f < LINE_M).map((f) => LINE_M - f));
+    const [lx, lz] = [x - ux * back, z - uz * back];
+    // the lanes of this road alone: not past the middle between it and the next one along it, nor over another crossing's bars
+    const next: [number, number, number, number][] = [];
+    for (const w of ways) {
+      if (on.includes(w)) continue;
+      for (let j = 1; j < w.pts.length; j++) {
+        const [ax, az] = w.pts[j - 1];
+        const [bx, bz] = w.pts[j];
+        if (Math.min(ax, bx) - 32 < n.x && Math.max(ax, bx) + 32 > n.x && Math.min(az, bz) - 32 < n.z && Math.max(az, bz) + 32 > n.z) next.push([ax, az, bx, bz]);
+      }
+    }
+    const mine = (s: number): boolean => {
+      const [px, pz] = [lx + nx * s, lz + nz * s];
+      if (!onCar(px, pz) || !onCar(px - ux, pz - uz)) return false;
+      if (all.some((m) => Math.abs((px - m.x) * m.ux + (pz - m.z) * m.uz) < 1.9 && (px - m.x) * m.nx + (pz - m.z) * m.nz > -m.left - 0.3 && (px - m.x) * m.nx + (pz - m.z) * m.nz < m.right + 0.3)) return false;
+      return !next.some(([ax, az, bx, bz]) => {
+        const [dx, dz] = [bx - ax, bz - az];
+        const t = Math.max(0, Math.min(1, ((px + ox - ax) * dx + (pz + oz - az) * dz) / (dx * dx + dz * dz || 1)));
+        return Math.hypot(px + ox - ax - dx * t, pz + oz - az - dz * t) < Math.abs(s) - 0.3;
+      });
+    };
+    let from = 0;
+    let to = 0;
+    if (!mine(0)) continue;
+    while (to < 16 && mine(to + 0.4)) to += 0.4;
+    if (oneway) while (from > -16 && mine(from - 0.4)) from -= 0.4;
+    if (to - from < 2) continue;
+    const mid = (from + to) / 2;
+    out.push({ x: lx + nx * mid, z: lz + nz * mid, yaw: Math.atan2(ux, uz), w: to - from, len: 0.45 });
+  }
+  return out;
+}
+
 /**
  * Paint at the crossings the map marks: bars across the carriageway the crossing's node is on, and, where a traffic signal lies ahead of the traffic, a
- * stop line 2.4 m before them.
+ * stop line 2.4 m before them. The lights without a crosswalk have their stop lines too.
  */
 export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
   const signals = chunks.flatMap((c) => c.nodes).filter(isSignal);
@@ -114,7 +195,7 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
     for (const dir of oneway ? [1] : [1, -1]) {
       const ahead = signals.some((q) => {
         const f = ((q.x - n.x) * ux + (q.z - n.z) * uz) * dir;
-        return f > 2 && f < 45 && Math.abs((q.x - n.x) * nx + (q.z - n.z) * nz) < 20;
+        return f > 2 && f < LIGHT_M && Math.abs((q.x - n.x) * nx + (q.z - n.z) * nz) < 20;
       });
       if (!ahead) continue;
       const [lo, hi] = oneway ? [-left, right] : dir > 0 ? [0.1, right] : [-left, -0.1];
@@ -122,15 +203,18 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
       let [from, to] = [0, 0];
       for (let s = lo, since = lo; s <= hi + 0.01; s += 0.4) {
         // (asked at the bars for the crossing's own row, and where the line itself is for one it would run through)
-        if (othersPaint(mark, all, x + nx * s, z + nz * s) || othersPaint(mark, all, x + nx * s - ux * dir * 2.4, z + nz * s - uz * dir * 2.4)) since = s + 0.4;
+        if (othersPaint(mark, all, x + nx * s, z + nz * s) || othersPaint(mark, all, x + nx * s - ux * dir * LINE_M, z + nz * s - uz * dir * LINE_M)) since = s + 0.4;
         else if (s - since > to - from) [from, to] = [since, s];
       }
       if (to - from < 1.5) continue;
       if (hi - to < 0.5) to = hi;
       const mid = (from + to) / 2;
-      out.push({ x: x + nx * mid - ux * dir * 2.4, z: z + nz * mid - uz * dir * 2.4, yaw: Math.atan2(ux, uz), w: to - from - 0.3, len: 0.45 });
+      out.push({ x: x + nx * mid - ux * dir * LINE_M, z: z + nz * mid - uz * dir * LINE_M, yaw: Math.atan2(ux, uz), w: to - from - 0.3, len: 0.45 });
     }
   }
+  const lines = out.filter((s) => s.len);
+  // (a crosswalk of the next road over can have drawn it already)
+  for (const s of lightLines(d, chunks, all, box, ox, oz, nextDoor)) if (!lines.some((l) => Math.abs((l.x - s.x) * Math.sin(s.yaw) + (l.z - s.z) * Math.cos(s.yaw)) < 6 && Math.abs((l.x - s.x) * Math.cos(s.yaw) - (l.z - s.z) * Math.sin(s.yaw)) < (l.w + s.w) / 2 - 0.6)) out.push(s);
   return out;
 }
 
