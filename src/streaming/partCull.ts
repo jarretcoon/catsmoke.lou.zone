@@ -17,6 +17,11 @@ interface Part {
   box: THREE.Box3;
   /** Asked for every pass: it holds a light (leaving one out would rebuild every shader), or something without an end. */
   always: boolean;
+  /**
+   * The same, no larger than need be, for asking what a room's walls hide. The box above is made of the spheres round its things: a mile of road is 600 m high
+   * in it, and stood behind every window.
+   */
+  tight: THREE.Box3;
   /** What moves; measured again now and then. */
   moving: THREE.Mesh[];
   /** What is see-through, and what is solid and can be left out without leaving out anything see-through (`layersOf`). */
@@ -78,6 +83,9 @@ function slackOf(m: THREE.Mesh): number | null {
   return all.some((x) => (x as THREE.ShaderMaterial).isShaderMaterial || Object.hasOwn(x, 'onBeforeCompile')) ? 0.6 : 0.02;
 }
 
+/** The most of these (m), for a district's tight box. */
+const STILL_SLACK_M = 1.5;
+
 /** Room round a district that something moves in (m), for asking about it as a whole. */
 const MOVES_M = 12;
 
@@ -110,8 +118,8 @@ const seen = new THREE.Matrix4();
 const corner = new THREE.Vector3();
 const copy = new THREE.Matrix4();
 
-/** Takes `m` as it stands now into `part`'s box. */
-function take(part: Part, m: THREE.Mesh): void {
+/** Takes `m` as it stands now into `part`'s box; into its tight one too, unless `still`: what stands still has an exact box for that. */
+function take(part: Part, m: THREE.Mesh, still = false): void {
   const copies = m as unknown as THREE.InstancedMesh;
   if (copies.isInstancedMesh) {
     if (!copies.count) return;
@@ -124,7 +132,10 @@ function take(part: Part, m: THREE.Mesh): void {
   if (sphere.radius < 0) return;
   sphere.applyMatrix4(m.matrixWorld);
   if (!(sphere.radius < ENDLESS_M)) part.always = true;
-  else part.box.union(sphere.getBoundingBox(around));
+  else {
+    part.box.union(sphere.getBoundingBox(around));
+    if (!still) part.tight.union(around);
+  }
 }
 
 /** Sorts what `o` draws into see-through and solid. False when something see-through is in it: what is solid but holds such a thing is in neither list. */
@@ -218,7 +229,7 @@ export class PartCull {
   /** `mount` is in the scene; `bounds` is the ground it stands on. It is drawn as ever until it has been measured (one a frame). */
   add(mount: THREE.Object3D, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
     const box = new THREE.Box3(new THREE.Vector3(bounds.minX, 0, bounds.minZ), new THREE.Vector3(bounds.maxX, 10, bounds.maxZ));
-    const part: Part = { mount, box, always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [], walls: [], loose: [], awake: true, seen: true };
+    const part: Part = { mount, box, tight: new THREE.Box3(), always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [], walls: [], loose: [], awake: true, seen: true };
     this.parts.set(mount, part);
     mount.updateMatrixWorld = (force) => {
       if (!this.resting || part.awake) THREE.Object3D.prototype.updateMatrixWorld.call(mount, force);
@@ -260,9 +271,10 @@ export class PartCull {
         if (!m.geometry || !m.geometry.attributes.position) return;
         const copies = m as unknown as THREE.InstancedMesh;
         const version = copies.isInstancedMesh ? roundCopies(copies) : 0;
-        take(part, m);
+        const moves = o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh;
+        take(part, m, !moves && !m.children.length);
         part.weight++;
-        if (o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh) {
+        if (moves) {
           part.moving.push(m);
           const slack = slackOf(m);
           if (slack !== null && !m.children.length) part.loose.push({ o: m, slack, shape: shapeOf(m), version });
@@ -270,6 +282,7 @@ export class PartCull {
           const shape = shapeOf(m);
           const box = hasOwnRoom(shape.g) ? shape.g.boundingSphere!.getBoundingBox(new THREE.Box3()) : new THREE.Box3().copy(shape.g.boundingBox!);
           part.pieces.push({ o: m, shape, box: box.applyMatrix4(m.matrixWorld), at: m.matrixWorld.clone(), slack: slackOf(m) });
+          part.tight.union(around.copy(box).expandByScalar(STILL_SLACK_M));
         }
       });
       part.walls = wallsOf(mount);
@@ -327,7 +340,7 @@ export class PartCull {
     this.enter(room);
     for (const [mount, part] of this.parts) {
       if (!mount.visible || mount === room.mount) continue;
-      if (!part.always && out(part.box, part.moving.length > 0) && !this.comesIn(part)) {
+      if (!part.always && out(part.tight.isEmpty() ? part.box : part.tight, part.moving.length > 0) && !this.comesIn(part)) {
         mount.visible = false;
         this.behind.push(mount);
         continue;

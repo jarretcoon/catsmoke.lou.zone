@@ -230,7 +230,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   }
   yield 'street walks';
 
-  spots.forEach((s, i) => {
+  const stand = (s: CurbSpot, i: number): void => {
     const next = spots[i + 1];
     if (!s.post) return;
     if (rail[i]) {
@@ -253,12 +253,17 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
     mg.at(post, body, s.x, s.y + 0.5, s.z);
     for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);
     b.collider(s.x - 0.13, s.x + 0.13, s.z - 0.13, s.z + 0.13, s.y, s.y + 1.0, true);
-  });
+  };
+  for (let i = 0; i < spots.length; i++) {
+    stand(spots[i], i);
+    if (i % 100 === 99) yield 'street posts';
+  }
 
   yield 'street posts';
 
   // street lamps: a tapered grey pole, an arm that sweeps up and over, and the flat head the light comes from
   const zinc = std({ color: 0x8b9299, roughness: 0.45, metalness: 0.65 });
+  let up = 0;
   for (const lamp of posts) {
     const [x, y, z] = lamp.at;
     const [hx, hy, hz] = lamp.head;
@@ -271,6 +276,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
     mg.box(zinc, hx, hy + 0.14, hz, 0.42, 0.16, 0.85, Math.atan2(hx - x, hz - z));
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
+    if (++up % 16 === 0) yield 'street lamps';
   }
 
   yield 'street lamps';
@@ -294,7 +300,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
   plantBeds(b, shrubs);
   yield 'street shrubs';
 
-  const meshes = mg.flush(b);
+  const meshes = yield* mg.flushing(b);
   for (const mesh of meshes) mesh.castShadow = false;
   adopt(b, meshes);
   b.nightGlow(band, 0.02, 0.7); // reflective tape catches headlights

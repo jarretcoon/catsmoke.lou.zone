@@ -9,6 +9,8 @@ import { hash32, inRing, polyArea, ringArea } from './buildingGen.ts';
 import type { AreaPoly, Ring } from './buildingGen.ts';
 import { nearestBoulevard } from './boulevardLine.ts';
 import { BLINDS, CELL, FRONT_W, OTHER_WINDOW, POSTERS, awningBox, cellBox, frontHeight, paintFronts, signBox } from './frontPictures.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
+import { allAtOnce } from './steps.ts';
 import { STREET_SHOPS } from './realShops.ts';
 import type { StreetShop } from './realShops.ts';
 
@@ -270,7 +272,7 @@ interface Pictures {
 /** Painted once and shared by every district (as buildingKit's pictures are). */
 let shared: Pictures | null = null;
 
-function picturesOf(res: ResourceScope): Pictures {
+function* picturesOf(res: ResourceScope): Generator<string, Pictures, void> {
   if (shared) return shared;
   const sized = (c: HTMLCanvasElement, w: number): Ctx => {
     c.width = w;
@@ -280,23 +282,28 @@ function picturesOf(res: ResourceScope): Pictures {
   const fresh = (w: number): Ctx => sized(document.createElement('canvas'), w);
   // the night picture is half size: it is only ever seen as glow
   const [map, glow] = [fresh(FRONT_W), fresh(FRONT_W / 2)];
-  paintFronts(map, glow, STREET_SHOPS);
+  for (const _ of paintFronts(map, glow, STREET_SHOPS)) {
+    paintNow(map);
+    paintNow(glow);
+    yield 'street front pictures'; // (a few windows or a dozen signs a step)
+  }
+  if (shared) return shared; // (another tile was at it too)
   const [day, night] = [map, glow].map((g) => {
     const t = res.shared(new THREE.CanvasTexture(g.canvas));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     return t;
   });
-  releaseAfterUpload(day, (c) => paintFronts(sized(c, FRONT_W), fresh(FRONT_W / 2), STREET_SHOPS), 'street fronts');
-  releaseAfterUpload(night, (c) => paintFronts(fresh(FRONT_W), sized(c, FRONT_W / 2), STREET_SHOPS), 'street fronts lit');
+  releaseAfterUpload(day, (c) => allAtOnce(paintFronts(sized(c, FRONT_W), fresh(FRONT_W / 2), STREET_SHOPS)), 'street fronts');
+  releaseAfterUpload(night, (c) => allAtOnce(paintFronts(fresh(FRONT_W), sized(c, FRONT_W / 2), STREET_SHOPS)), 'street fronts lit');
   shared = { map: day, glow: night };
   return shared;
 }
 
 /** The mesh of a district's fronts and its material (which glows at night), or null when no wall faces the street. */
-export function frontMesh(part: FrontPart, res: ResourceScope): { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial } | null {
+export function* frontMesh(part: FrontPart, res: ResourceScope): Generator<string, { mesh: THREE.Mesh; material: THREE.MeshStandardMaterial } | null, void> {
   if (!part.idx.length) return null;
-  const { map, glow } = picturesOf(res);
+  const { map, glow } = yield* picturesOf(res);
   const material = res.material(new THREE.MeshStandardMaterial({ map, emissiveMap: glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.75, side: THREE.DoubleSide }));
   const g = res.geometry(new THREE.BufferGeometry());
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(part.pos), 3));

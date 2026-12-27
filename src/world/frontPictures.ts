@@ -346,7 +346,7 @@ export interface Board {
 }
 
 /** Paints the whole sheet: FRONT_W by frontHeight(boards.length), `glow` half the size, on black. */
-export function paintFronts(map: Paint2D, glow: Paint2D, boards: readonly Board[]): void {
+export function* paintFronts(map: Paint2D, glow: Paint2D, boards: readonly Board[]): Generator<void, void, void> {
   grain(map, '#b9ae9c', 0, 1);
   glow.fillStyle = '#000';
   glow.fillRect(0, 0, glow.canvas.width, glow.canvas.height);
@@ -358,22 +358,31 @@ export function paintFronts(map: Paint2D, glow: Paint2D, boards: readonly Board[
   };
   cell(CELL.display, (t) => shopWindow(t, ROOMS[2], 3, '#2c3036'));
   cell(CELL.cafe, (t) => shopWindow(t, ROOMS[1], 7, '#4a2e20'));
+  yield;
   cell(CELL.gifts, (t) => shopWindow(t, ROOMS[4], 4, '#2c3036'));
   cell(CELL.fashion, (t) => shopWindow(t, ROOMS[0], 1, '#1c1d20'));
+  yield;
   cell(CELL.display + OTHER_WINDOW, (t) => shopWindow(t, boxes, 5, '#5a5e62'));
   cell(CELL.cafe + OTHER_WINDOW, (t) => shopWindow(t, bakery, 6, '#2f3a36'));
+  yield;
   cell(CELL.gifts + OTHER_WINDOW, (t) => shopWindow(t, trinkets, 8, '#5a5e62'));
   cell(CELL.fashion + OTHER_WINDOW, (t) => shopWindow(t, bags, 9, '#8a7448'));
+  yield;
   cell(CELL.doors, doors);
   cell(CELL.shutter, shutter);
   cell(CELL.grille, grille);
   cell(CELL.steel, steel);
+  yield;
   cell(CELL.lobby, lobby);
   cell(CELL.panel, stone);
   cell(CELL.blinds, (t) => blinds(t, false));
   cell(BLINDS_2, (t) => blinds(t, true));
-  POSTERS.forEach((c, i) => cell(c, (t) => posters(t, i, ['#b9ae9c', '#c4baa9', '#aba294'][i % 3])));
+  for (const [i, c] of POSTERS.entries()) {
+    yield;
+    cell(c, (t) => posters(t, i, ['#b9ae9c', '#c4baa9', '#aba294'][i % 3]));
+  }
   for (const [i, { name, colors: [ground, ink] }] of boards.entries()) {
+    if (i % 12 === 0) yield;
     const [x, y] = signBox(i);
     // a pale board is lit from inside, a dark one only by its letters
     const pale = parseInt(ground.slice(1, 3), 16) + parseInt(ground.slice(3, 5), 16) + parseInt(ground.slice(5, 7), 16) > 560;
@@ -389,6 +398,7 @@ export function paintFronts(map: Paint2D, glow: Paint2D, boards: readonly Board[
       g.fillText(name, (x + 128) * q, (y + 31) * q, 236 * q);
     }
   }
+  yield;
   // awnings: broad stripes with a darker hem
   const cloth = [['#a8322c', '#f1e6d2'], ['#1f5f8b', '#e9eef2'], ['#2f6b4a', '#eae6cf'], ['#2b2b30', '#c9a24a']];
   for (let i = 0; i < 4; i++) {

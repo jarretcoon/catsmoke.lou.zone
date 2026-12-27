@@ -53,7 +53,7 @@ function* buildLuxor(b: DistrictBuilder): Generator<string, void, void> {
   }
   for (const wz of [2076, 2092, 2108, 2204, 2220, 2236]) row(-178, wz, 11 + b.rand() * 3);
   for (const wz of [2096, 2110, 2202, 2216]) row(-72, wz, 8 + b.rand() * 2);
-  plantStreetTrees(b, palms);
+  yield* plantStreetTrees(b, palms);
   yield 'palms';
 
   // the glass and the stone are floodlit from the forecourt at night

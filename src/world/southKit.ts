@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { allAtOnce } from './steps.ts';
 import type { WorldBuilder } from './builder';
 import { ownMat, ownTex } from './ownership';
 import { mat, palmPieces } from './props';
@@ -73,6 +74,10 @@ export class Merger {
   }
   /** Emit into the static root (default) or straight into the scene (for animated materials). */
   flush(b: WorldBuilder, toScene = false): THREE.Mesh[] {
+    return allAtOnce(this.flushing(b, toScene));
+  }
+  /** The same, a material a step. */
+  *flushing(b: WorldBuilder, toScene = false): Generator<string, THREE.Mesh[], void> {
     const out: THREE.Mesh[] = [];
     for (const [m, e] of this.lists) {
       if (!e.geos.length) continue;
@@ -86,6 +91,7 @@ export class Merger {
       if (toScene) b.scene.add(me);
       else b.add(me);
       out.push(me);
+      yield 'joined';
     }
     this.lists.clear();
     return out;

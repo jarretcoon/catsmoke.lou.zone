@@ -136,15 +136,18 @@ export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
       }
     }
   }
-  const boxes = new Map<number, number[]>(ways.map((w) => [w.id, boxOf(w)]));
+  const boxes = ways.map(boxOf);
   const spans = new Set<number>(); // structures (by root way id) with something beneath them
   for (const w of bridges) {
     const root = find(w.id);
     if (spans.has(root)) continue;
     const mine = new Set(w.nodes);
     const level = levelOf(w);
-    for (const o of ways) {
-      if (o.id === w.id || isCoveredService(o) || levelOf(o) >= level || o.nodes.some((n) => mine.has(n)) || !touchesBox(boxes.get(w.id)!, boxes.get(o.id)!)) continue;
+    const box = boxOf(w);
+    for (let i = 0; i < ways.length; i++) {
+      if (!touchesBox(box, boxes[i])) continue; // (first: it is nearly all of them)
+      const o = ways[i];
+      if (o.id === w.id || isCoveredService(o) || levelOf(o) >= level || o.nodes.some((n) => mine.has(n))) continue;
       if (crossesInPlan(w, o)) {
         spans.add(root);
         break;
@@ -465,8 +468,10 @@ export const MAX_COUPLET_PAIR_M = 260;
 function findPairs(net: Net): void {
   const oneWay = net.ways.filter((w) => w.k === 'road' && w.tags.oneway === 'yes' && !isLink(w) && !isUnderground(w) && w.pts.length >= 2 && (ARTERIAL.has(w.cls) || w.cls === 'motorway'));
   const chords = new Map(oneWay.map((w) => [w, chord(w)]));
+  const boxes = new Map(oneWay.map((w) => [w, boxOf(w)]));
   for (const a of oneWay) {
     const ca = chords.get(a)!;
+    const ends = [mid(a.pts[0], a.pts[1]), mid(a.pts[a.pts.length - 2], a.pts[a.pts.length - 1])];
     let bestSame: { id: number; gap: number[]; mean: number } | undefined;
     let bestOther: { id: number; gap: number[]; mean: number } | undefined;
     for (const b of oneWay) {
@@ -476,6 +481,8 @@ function findPairs(net: Net): void {
       const sameName = !!a.tags.name && a.tags.name === b.tags.name;
       const maxGap = sameName ? MAX_MEDIAN_PAIR_M : MAX_COUPLET_PAIR_M;
       if (!sameName && (!a.tags.name || !b.tags.name || a.cls === 'motorway')) continue;
+      const box = boxes.get(b)!;
+      if (ends.some(([x, z]) => x < box[0] - maxGap || x > box[2] + maxGap || z < box[1] - maxGap || z > box[3] + maxGap)) continue; // (an end of it is too far off already)
       const g = pairGaps(a, b, maxGap);
       if (!g) continue;
       const mean = g.reduce((u, v) => u + v, 0) / g.length;

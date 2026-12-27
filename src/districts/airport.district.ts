@@ -169,7 +169,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       done(k);
       yield 'terminal meshes';
       const parked = airliners.filter((p) => inBox(box, p.x, p.z));
-      parkAirliners(b, parked, origin);
+      yield* parkAirliners(b, parked, origin);
       yield 'airliners';
       yield* buildRamp(b, data.stands.filter((s) => inBox(box, ...s.pts[0])), parked, origin, id);
       if (id === 'airport-t1') flyAirliners(b, data.runways, origin);

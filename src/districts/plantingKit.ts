@@ -207,14 +207,14 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
         else hedgeInto(mg, m, x, z, size, seed);
       }
     }
-    adopt(b, mg.flush(b));
+    adopt(b, yield* mg.flushing(b));
     if (flowers.length) {
       const mesh = new THREE.Mesh(b.res.geometry(mergeGeometries(flowers)), m.bloom);
       for (const g of flowers) g.dispose();
       mesh.receiveShadow = true;
       b.add(mesh);
     }
-    plantTrees(b, trees);
+    yield* plantTrees(b, trees);
     if (pines.corners) {
       const mesh = pines.mesh(foliageMaterial(b))!;
       b.res.geometry(mesh.geometry);

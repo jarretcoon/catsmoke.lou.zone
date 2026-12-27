@@ -56,6 +56,8 @@ export function standsNear(box: Box, origin: { x: number; z: number }): Keepout[
   ];
 }
 
+/** So many cars are asked about in one step. */
+const ASKED = 20;
 /** The cars of the lots that begin in `box`, around `origin`. `open` says whether a point (local) may have a car over it: no road, aisle or stair there. */
 export function* lotCarSteps(
   box: Box,
@@ -71,7 +73,11 @@ export function* lotCarSteps(
     const slice = { ...box, z0: z, z1: Math.min(box.z1, z + SLICE_M) };
     const near = areasNear(slice, chunks);
     if (!near.length) continue;
-    for (const c of lotCarsIn(slice, origin, near, [], lamps, keepClear, keep)) {
+    const cars = lotCarsIn(slice, origin, near, [], lamps, keepClear, keep);
+    if (cars.length > ASKED) yield 'lot cars laid out';
+    let asked = 0;
+    for (const c of cars) {
+      if (++asked % ASKED === 0) yield 'lot cars placed'; // (five questions each about the roads and the drives)
       if (open(c.x, c.z) && carCorners(c.x, c.z, c.yaw, KIND_LEN_M[c.kind], KIND_WID_M[c.kind]).every(([x, q]) => open(x, q))) out.push(c);
     }
     yield 'lot cars placed';

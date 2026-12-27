@@ -312,7 +312,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     const [x, z] = doorSpot(p, 1.1);
     b.shopSpots.push({ kind: 'store', position: b.toWorld(x - ox, 0, z - oz), radius: 2.4, label: shop.name, hint: shop.hint ?? '', catalog: shop.catalog });
   }
-  const front = frontMesh(frontPart(street, origin), b.res);
+  const front = yield* frontMesh(frontPart(street, origin), b.res);
   if (front) {
     b.add(front.mesh);
     b.nightGlow(front.material, 0, 1.15);
@@ -354,7 +354,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     }
   }
   yield 'trees placed';
-  plantTrees(b, trees);
+  yield* plantTrees(b, trees);
   yield 'planting';
   if (inTile(MANDALAY_SIGN.x, MANDALAY_SIGN.z)) yield* mandalaySign(b, ox, oz);
 

@@ -85,7 +85,14 @@ export function parkJets(b: DistrictBuilder, origin: Pt, list: readonly Stand[])
   const paint = b.res.material(aircraftPaint());
   stand(b, origin, 'jet', list, [{ g: jet.body, m: paint }, { g: jet.fixed, m: paint }, { g: jet.accent, m: b.res.material(aircraftPaint()), tints: list.map((s) => JET_TRIMS[s.paint % 4]) }], (s) => JET_TRIMS[s.paint % 4]);
 }
-export function parkLiners(b: DistrictBuilder, origin: Pt, list: readonly Stand[]): void {
+export function* parkLiners(b: DistrictBuilder, origin: Pt, list: readonly Stand[]): Generator<string, void, void> {
+  if (!list.length) return;
   const m = b.res.material(airlinerMaterial());
-  LIVERIES.forEach((_, paint) => stand(b, origin, 'liner', list.filter((s) => s.paint === paint), [{ g: airlinerGeometry(paint), m }], () => paint));
+  yield 'airliner names';
+  for (const paint of LIVERIES.keys()) {
+    const here = list.filter((s) => s.paint === paint);
+    if (!here.length) continue;
+    stand(b, origin, 'liner', here, [{ g: airlinerGeometry(paint), m }], () => paint);
+    yield 'airliners';
+  }
 }
