@@ -16,6 +16,8 @@ const GENTLEST_DEG = 3;
 /** A road that carries on into a wider one spreads to meet it over this far, by at most this much each side. */
 export const FLARE_M = 30;
 export const FLARE_MAX_M = 5.5;
+/** A drive does it over a car's length or two: what stands beside it (a hotel's columns, a hedge) was set out by the width it has. */
+export const DRIVE_FLARE_M = 9;
 const FLARE_STEP_M = 5;
 /** Points of the drawn line stand at least this far apart: any closer and an edge 10 m out from it folds back on itself. */
 const MIN_STEP_M = 0.5;
@@ -38,6 +40,8 @@ export interface Ends {
   half: number;
   beforeHalf?: number;
   afterHalf?: number;
+  /** Metres it takes to spread (FLARE_M when not given). */
+  over?: number;
   /** The way the road runs just there, half way between the two (geom.ts Cuts). */
   into?: XZ;
   outOf?: XZ;
@@ -139,7 +143,7 @@ function flared(curve: Curve, ends: Ends): Curve {
   const s = [0];
   for (let i = 1; i < curve.pts.length; i++) s.push(s[i - 1] + dist(curve.pts[i - 1], curve.pts[i]));
   const len = s[s.length - 1];
-  const over = Math.min(FLARE_M, len * 0.6);
+  const over = Math.min(ends.over ?? FLARE_M, len * 0.6);
   const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const wideAt = (at: number): number => Math.max(start * ease(1 - at / over), end * ease(1 - (len - at) / over));
   const out: Curve = { pts: [], t: [], wide: [] };

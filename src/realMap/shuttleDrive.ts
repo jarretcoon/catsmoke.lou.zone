@@ -19,8 +19,9 @@ export interface Drive {
   metresLeft(car: Driven): number;
 }
 
-export function driveWay(from: ShuttleStop, to: ShuttleStop): Drive {
-  const way: ReadonlyArray<readonly [number, number, number, number]> = [...(SHUTTLE_ROUTES[`${from.id}-${to.id}`] ?? []), [to.x, to.z, ...to.heading]];
+/** (`by`: other points than the ones that ship, for the script that chooses them.) */
+export function driveWay(from: ShuttleStop, to: ShuttleStop, by: ReadonlyArray<readonly number[]> = SHUTTLE_ROUTES[`${from.id}-${to.id}`] ?? []): Drive {
+  const way: ReadonlyArray<readonly [number, number, number, number]> = [...(by as ReadonlyArray<readonly [number, number, number, number]>), [to.x, to.z, ...to.heading]];
   let step = 0;
   /** Seconds until the point is asked for (again); below 0 when the car has it. */
   let ask = 0;
