@@ -105,7 +105,8 @@ export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
 // ---------------------------------------------------------------- bands
 
 const top = (o0: number, o1: number, y: number, mat: string): Band => ({ o0, y0: y, o1, y1: y, mat });
-const roadMat = (s: SegSpec, prim: Prim): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}`;
+/** (the map says which freeways are concrete: US 95, and the bridges of Interstate 15) */
+const roadMat = (s: SegSpec, prim: Prim, w: ChunkWay): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}${/^(motorway|trunk)/.test(w.cls) && w.tags.surface?.startsWith('concrete') ? '/concrete' : ''}`;
 
 /** The cross-section of one segment, left to right is increasing o, in the order the windings need (see mesh.ts sweep). */
 export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
@@ -117,7 +118,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   if (prim === 'P20') return railBands(w);
   if (prim === 'P13') return tubeBands(s, a, isUnderground(w) && w.tags.cutting === 'yes' && w.tags.tunnel !== 'yes');
   // between a tunnel's own walls there is room for no more than a strip of shoulder
-  if (w.tags[SUNK_TAG]) return [top(-a - SUNK_SHOULDER_M, -a, 0, 'shoulder'), top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim)), top(a, a + SUNK_SHOULDER_M, 0, 'shoulder')];
+  if (w.tags[SUNK_TAG]) return [top(-a - SUNK_SHOULDER_M, -a, 0, 'shoulder'), top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim, w)), top(a, a + SUNK_SHOULDER_M, 0, 'shoulder')];
   // right side (negative offsets)
   if (freeway) {
     const so = prim === 'P5' || prim === 'P6' || prim === 'P8' ? SHOULDER_IN_M + 0.6 : SHOULDER_OUT_M;
@@ -129,7 +130,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   } else {
     bands.push({ o0: -a, y0: CURB_H, o1: -a, y1: 0, mat: 'curb', wall: true });
   }
-  bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim)));
+  bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim, w)));
   // left side (positive offsets)
   if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
   else {
