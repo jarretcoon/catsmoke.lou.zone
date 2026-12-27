@@ -3,6 +3,7 @@
 // fremontGaragePlan.ts.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { HEADROOM } from '../world/laneBoxes.ts';
 import '../world/frontageCatalogs.ts';
 import './heroFremontGarageMenu.ts';
 import { BLOCK_FONT, HAND_FONT, SLAB_FONT, words } from './boneyardKit.ts';
@@ -58,7 +59,15 @@ function* frame(b: DistrictBuilder): Generator<string> {
     for (let j = 0; j <= n; j++) box(k.plain, F, pier(i, j, w) - 0.4, pier(i, j, w) + 0.4, 0, corner(j) ? SILL : S.TOP, -0.8, 0.32, WHITE);
     for (const [l, y] of S.DECKS.entries()) {
       const [u0, u1] = open(i, l, len);
-      box(k.plain, F, u0, u1, y - 0.62, l === 3 ? S.TOP : y + 0.22, -0.45, 0.06, l === 3 ? WHITE : 0xd6d3cb);
+      const edge = (a: number, z: number, low: number, high: number): void => box(k.plain, F, a, z, low, high, -0.45, 0.06, l === 3 ? WHITE : 0xd6d3cb);
+      if (l === 0 && i === FOURTH) {
+        // over the drive it stops higher, as a header for its two signs: what hangs under a truck's height there is cut away (laneClear.ts)
+        const [d0, d1] = [pier(i, S.DRIVE.bay, w), pier(i, S.DRIVE.bay + 1, w)];
+        edge(u0, d0, y - 0.62, y + 0.22);
+        edge(d1, u1, y - 0.62, y + 0.22);
+        edge(d0, d1, HEADROOM + 0.04, y + 1.45);
+        k.plain.flat([F.g(d0, 0), F.g(d1, 0), F.g(d1, -9), F.g(d0, -9)], HEADROOM + 0.05, false, 0x7d7b75);
+      } else edge(u0, u1, y - 0.62, l === 3 ? S.TOP : y + 0.22);
       if (l === 3) continue;
       // the red rail, where there is no shop's wall before this floor
       const [a, z] = l ? [0, n] : [left, n - right];
@@ -127,7 +136,6 @@ function* ground(b: DistrictBuilder): Generator<string> {
       // in on the one side, out on the other: a board over each, a yellow curb between them with the ticket box, both arms up
       const u = S.DRIVE.island - S.RING[0][1];
       for (const [word, tone, m] of [['EXIT', '#ff6a4a', (u0 + u) / 2], ['ENTER', '#7dff8a', (u + u1) / 2]] as const) {
-        // (up on the beam: what hangs lower over a drive is cut away, laneClear.ts)
         hangCell(k.art, k.art.cell(170, 34, A.lane(word, tone)), F, m, 5, 4.2, 0.84, 0.2);
         box(k.plain, F, m - 2.1, m + 2.1, 5, 5.84, 0.02, 0.19, 0x22252a);
       }
