@@ -1,5 +1,5 @@
 // The Trump International, the Rio and Allure (src/districts/heroTrump, heroRio, heroAllure): their outlines are the map's and claimed, nothing of theirs
-// stands in a lane or on a mapped walk, coaches fit under the roofs over their drives, and since none of them can be entered somebody at each door says so.
+// stands in a lane or on a mapped walk, coaches fit under the roofs over their drives, and at each front door somebody says how it stands with it (the Rio can be entered: rioInside.test.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,7 +68,7 @@ test('W4 the roofs over the drives leave a coach its height', () => {
   for (const h of HOTELS) for (const y of h.under) assert.ok(y >= 5.5, `${h.id}: ${y} m`);
 });
 
-test('W5 at every shut door somebody talks, and Lou can stand before him', () => {
+test('W5 at every front door somebody talks, and Lou can stand before him', () => {
   for (const h of HOTELS) {
     const b = built.builders.get(h.id);
     const spots = b.shopSpots;

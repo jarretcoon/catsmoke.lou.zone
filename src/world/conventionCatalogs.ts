@@ -41,8 +41,8 @@ Object.assign(CATALOGS, {
   },
   'westgate-book': {
     title: 'SuperBook Walk-Up Window',
-    sub: 'Beer and hot dogs through the hatch • betting is inside, for people',
-    greeting: 'Cats can’t bet, but cats can eat.',
+    sub: 'Beer and hot dogs through the hatch • betting is inside',
+    greeting: 'Bets are inside, past the bronze gentleman. Mustard is here.',
     bye: 'Good luck out there',
     items: [
       food('wgb-dog', 'Game Day Hot Dog', 'He takes the dog and leaves you the bun. Tips ×1.3 for 3 min.', 8, 1.3, 1, 180, '🌭', 'LOU’S PICK'),

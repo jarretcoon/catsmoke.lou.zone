@@ -13,12 +13,13 @@ import { releaseAfterUpload } from './textureKeep';
 
 export type Px = [number, number, number, number]; // canvas px: x, y, w, h (y down)
 
-export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, repeat = false): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
-  draw(ctx, w, h);
+export function canvasTex(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, repeat = false, painted?: HTMLCanvasElement): THREE.CanvasTexture {
+  const c = painted ?? document.createElement('canvas');
+  if (!painted) {
+    c.width = w;
+    c.height = h;
+    draw(c.getContext('2d')!, w, h);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -87,6 +88,13 @@ export function tickTheme(b: WorldBuilder): void {
  * registers the box so tourists strolling inside aren't drawn from the street.
  */
 export function lazyInterior(b: WorldBuilder, name: string, gate: GateBox, build: (group: THREE.Group) => Array<(t: number, dt: number) => void>): void {
+  lazyParts(b, name, gate, function* (group) {
+    return build(group);
+  });
+}
+
+/** The same for a room with much in it: its builder stops for breath between its parts (see WorldBuilder.prebuild). */
+export function lazyParts(b: WorldBuilder, name: string, gate: GateBox, build: (group: THREE.Group) => Generator<string, Array<(t: number, dt: number) => void>>): void {
   tickTheme(b);
   const group = new THREE.Group();
   group.name = name;
@@ -99,11 +107,14 @@ export function lazyInterior(b: WorldBuilder, name: string, gate: GateBox, build
     if (q.x > gate.minX && q.x < gate.maxX && q.z > gate.minZ && q.z < gate.maxZ && q.y < gate.height && p.mesh.parent === b.scene) group.add(p.mesh);
   }
   let anim: Array<(t: number, dt: number) => void> | null = null;
-  b.prebuild.push(() => {
-    anim ??= build(group);
+  b.prebuild.push(function* () {
+    anim ??= yield* build(group);
   });
   b.every((dt, t) => {
-    if (!anim && catDistance(gate) < 80) anim = build(group);
+    if (!anim && catDistance(gate) < 80) {
+      const parts = build(group);
+      for (let p = parts.next(); !anim; p = parts.next()) if (p.done) anim = p.value;
+    }
     const vis = !!anim && gateOpen(gate);
     group.visible = vis;
     if (vis) for (const f of anim!) f(t, dt);

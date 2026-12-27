@@ -381,7 +381,7 @@ function maskTint(ctx: CanvasRenderingContext2D, r: Rect, base: [number, number,
 const FELT = '#c4c4c4';
 const FELT_RGB: [number, number, number] = [196, 196, 196];
 
-function drawFelts(ctx: CanvasRenderingContext2D): void {
+function* drawFelts(ctx: CanvasRenderingContext2D): Generator<string, void, void> {
   const line = '#fdf6e0';
   const gold = '#f4cf5a';
   // Blackjack: semicircle, flat dealer edge at the top of the region
@@ -462,6 +462,7 @@ function drawFelts(ctx: CanvasRenderingContext2D): void {
       ctx.fillStyle = line;
     });
   }
+  yield 'felts';
   // Craps: pass line, come, field, center props, both ends mirrored
   {
     const [x, y, w, h] = R.feltCraps;
@@ -500,6 +501,7 @@ function drawFelts(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = '#e8202a';
     ctx.fillText('ANY CRAPS 7 TO 1', mx, y + h - 45);
   }
+  yield 'felts';
   // Poker (WSOP oval): betting line + logo
   {
     const [x, y, w, h] = R.feltPoker;
@@ -518,8 +520,10 @@ function drawFelts(ctx: CanvasRenderingContext2D): void {
     ctx.font = font(10, 'bold', 'Georgia, serif');
     ctx.fillText('WORLD SERIES OF POKER', x + w / 2, y + h / 2 + 14);
   }
+  yield 'felts';
   maskTint(ctx, R.feltBJ, FELT_RGB);
   maskTint(ctx, R.feltRoulette, FELT_RGB);
+  yield 'felts';
   maskTint(ctx, R.feltCraps, FELT_RGB);
   maskTint(ctx, R.feltPoker, FELT_RGB);
 }
@@ -582,11 +586,12 @@ function sign(ctx: CanvasRenderingContext2D, r: Rect, text: string, bg: string, 
   if (sub) glowText(ctx, sub, x + w / 2, y + h * 0.78, h * 0.18, '#ffffff', glow, w - 20, family);
 }
 
-function drawSigns(ctx: CanvasRenderingContext2D): void {
+function* drawSigns(ctx: CanvasRenderingContext2D): Generator<string, void, void> {
   sign(ctx, R.cashier, 'CASHIER', '#0c0a06', '#ffd24a', '#ffaa20', 'CASINO CAGE • CREDIT', undefined, '#c8a040');
   sign(ctx, R.sportsbook, 'SPORTSBOOK', '#050a1a', '#7ae0ff', '#2a8aff', 'RACE • SPORTS • LIVE ODDS', undefined, '#2a6ad8');
   sign(ctx, R.highLimit, 'HIGH LIMIT', '#14060a', '#ffd9a0', '#ff4a6a', 'SALON PRIVÉ', 'Georgia, serif', '#c8a040');
   sign(ctx, R.bar, 'CASINO BAR', '#100614', '#ff8ad8', '#ff2aa8', 'COCKTAILS • VIDEO POKER', undefined, '#ff5ac0');
+  yield 'signs';
   sign(ctx, R.restrooms, 'RESTROOMS', '#14161c', '#ffffff', '#9ab0ff', '♀  ♂');
   sign(ctx, R.atm, 'ATM', '#0a3a1a', '#ffffff', '#4aff8a');
   {
@@ -604,12 +609,14 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
     glowText(ctx, 'JACKS OR BETTER', x + w / 2, y + 18, 12, '#ffe06a', '#ff8a00', w - 8);
     glowText(ctx, 'DEAL  DRAW', x + w / 2, y + 84, 10, '#7affa0', '#00ff60', w - 8);
   }
+  yield 'signs';
   sign(ctx, R.lobby, '← HOTEL LOBBY', '#101418', '#ffffff', '#ffd9a0');
   sign(ctx, R.pool, 'POOL  →', '#101418', '#ffffff', '#7ae0ff');
   sign(ctx, R.shows, 'SHOWS • DINING ↑', '#101418', '#ffffff', '#ffb0e0');
   sign(ctx, R.limit15, '$15', '#081a10', '#ffffff', '#4aff8a', 'MIN • $1,000 MAX');
   sign(ctx, R.limit25, '$25', '#1a0808', '#ffffff', '#ff6a4a', 'MIN • $5,000 MAX');
   sign(ctx, R.limit100, '$100', '#14100a', '#ffd24a', '#ffaa20', 'MIN • $10K MAX');
+  yield 'signs';
   // Sportsbook LED wall: games grid with odds + a horse race
   {
     const [x, y, w, h] = R.led;
@@ -666,6 +673,7 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
     ctx.textAlign = 'left';
     ctx.fillText('SANTA ANITA  R5  •  1 MILE TURF  •  POST 7:12', x + 20, ry + 82);
   }
+  yield 'signs';
   // Jackpot digits: 0-9, $, . (amber LED)
   {
     const [x, y, , h] = R.digits;
@@ -690,8 +698,10 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
     ctx.fillRect(x, y + h - 10, w, 10);
     maskTint(ctx, R.stripes, FELT_RGB);
   }
+  yield 'signs';
   drawWheel(ctx, R.wheel, 38, false);
   drawWheel(ctx, [R.wheelBig[0], R.wheelBig[1], 256, 208], 24, true);
+  yield 'signs';
   // Heraldic shield + banner (tintable field, gold charges)
   {
     const [x, y, w, h] = R.shield;
@@ -724,6 +734,7 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
   }
   maskTint(ctx, R.shield, FELT_RGB);
 
+  yield 'signs';
   sign(ctx, R.wsop, 'WORLD SERIES OF POKER', '#0a0a0a', '#ffd24a', '#ffaa20', 'POKER ROOM • PRIVATE GAME', undefined, '#c8a040');
   sign(ctx, R.pokerRoom, 'POKER ROOM', '#1a0204', '#ffffff', '#ff3a3a', 'PRIVATE GAME');
   {
@@ -766,16 +777,19 @@ function drawSigns(ctx: CanvasRenderingContext2D): void {
     ctx.shadowBlur = 0;
     glowText(ctx, 'HORSESHOE', x + 125, y + h / 2, 22, '#ffcc33', '#ff3a1a', 120);
   }
+  yield 'signs';
   sign(ctx, R.looseSlots, 'LOOSEST SLOTS!', '#ffe000', '#d80010', '#ff6a00', 'ON THE STRIP • 98% PAYBACK*', undefined, '#d80010');
   sign(ctx, R.freePull, 'FREE PULL!', '#d80010', '#ffffff', '#ffe000', 'WIN A T-SHIRT', undefined, '#ffe000');
   sign(ctx, R.boulangerie, 'Boulangerie', '#1a2a4a', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
   sign(ctx, R.cafe, 'Café Belle Madeleine', '#3a0a14', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
   sign(ctx, R.brasserie, 'Le Central Brasserie', '#0a2a1a', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
+  yield 'signs';
   sign(ctx, R.chocolat, 'Chocolatier', '#3a1a0a', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
   sign(ctx, R.fleurs, 'Les Fleurs', '#2a0a2a', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
   sign(ctx, R.laCave, 'La Cave • Vins', '#2a0a0a', '#f4e6c0', '#ffd9a0', undefined, 'Georgia, serif');
   sign(ctx, R.hotdogs, 'HOT DOGS $1.99', '#ffe000', '#c80010', '#ff6a00', undefined, undefined, '#c80010');
   sign(ctx, R.reserved, "RESERVED FOR LOU", '#14060a', '#ffd24a', '#ff4a6a', undefined, undefined, '#ffd24a');
+  yield 'signs';
   {
     // giant novelty slot: three big 7s
     const [x, y, w, h] = R.giantReels;
@@ -805,9 +819,9 @@ function* painting(c: HTMLCanvasElement): Generator<string, void, void> {
     drawTheme(ctx, k);
     yield 'slot pictures';
   }
-  drawFelts(ctx);
+  yield* drawFelts(ctx);
   yield 'felts';
-  drawSigns(ctx);
+  yield* drawSigns(ctx);
   yield 'signs';
 }
 const paintAtlas = (c: HTMLCanvasElement): void => {

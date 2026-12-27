@@ -21,6 +21,8 @@ import type { Turn } from './turn.ts';
 import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
+import { CANTEEN as RIO_CANTEEN, CASINO as RIO_CASINO, DOOR as RIO_DOOR, LOUNGE as RIO_LOUNGE, PASSAGE as RIO_PASSAGE } from '../realMap/rioFacts.ts';
+import { BOOK as WESTGATE_BOOK, CASINO as WESTGATE_CASINO, DOOR as WESTGATE_DOOR, LOBBY as WESTGATE_LOBBY, PASSAGE as WESTGATE_PASSAGE } from '../realMap/westgateFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
@@ -779,6 +781,36 @@ export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0
 /** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
 export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
 
+/** The Rio: the casino, the Lapa Lounge and the Canteen Food Hall, new, in world metres; the doors are the middle ones of the red portal (rioFacts.ts). */
+export const RIO = row('inside-rio', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [RIO_CASINO.x0 - 0.7, RIO_CASINO.x1 + 0.7, RIO_CASINO.z0 - 0.7, RIO_CASINO.z1 + 0.7, -0.3, RIO_CASINO.h + 0.9],
+  [RIO_LOUNGE.x0 - 0.2, RIO_LOUNGE.x1 + 0.2, RIO_LOUNGE.z0 - 0.2, RIO_LOUNGE.z1 + 0.2, -0.3, RIO_LOUNGE.h + 0.4],
+  [RIO_CANTEEN.x0 - 0.2, RIO_CANTEEN.x1 + 0.2, RIO_CANTEEN.z0 - 0.2, RIO_CANTEEN.z1 + 0.2, -0.3, RIO_CANTEEN.h + 0.4],
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, 0, -0.2, -0.3, RIO_PASSAGE.h + 0.1, 0.5, undefined, RIO_PASSAGE.z0), // the passage
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -0.25, 0.2, 0.02, RIO_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -2.8, 1.6, 0.02, RIO_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
+
+/** The same stair of boxes for a door that looks more west than anywhere else: with `to`, from `n1` metres out of it in to that x. */
+const askewWest = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
+  const n = Math.round((s1 - s0) / step);
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
+    const mid = d.x + (d.out[1] * (a + e)) / 2;
+    return [mid + n1 / d.out[0], to ?? mid + n0 / d.out[0], d.z - d.out[0] * a, d.z - d.out[0] * e, y0, y1, solids];
+  });
+};
+
+/** The Westgate: the lobby, the casino and the SuperBook, new, in world metres; the doors stand askew in the bent front (westgateFacts.ts). */
+export const WESTGATE = row('inside-westgate', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [WESTGATE_LOBBY.x0 - 0.2, WESTGATE_LOBBY.x1 + 0.2, WESTGATE_LOBBY.z0 - 0.2, WESTGATE_LOBBY.z1 + 0.2, -0.3, WESTGATE_LOBBY.h + 0.4],
+  [WESTGATE_CASINO.x0 - 0.7, WESTGATE_CASINO.x1 + 0.7, WESTGATE_CASINO.z0 - 0.7, WESTGATE_CASINO.z1 + 0.7, -0.3, WESTGATE_CASINO.h + 0.9],
+  [WESTGATE_BOOK.x0 - 0.2, WESTGATE_BOOK.x1 + 0.2, WESTGATE_BOOK.z0 - 0.2, WESTGATE_BOOK.z1 + 0.2, -0.3, WESTGATE_BOOK.h + 0.4],
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, 0, -0.2, -0.3, WESTGATE_PASSAGE.h + 0.1, 0.5, undefined, WESTGATE_PASSAGE.x1), // the passage
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -0.25, 0.2, 0.02, WESTGATE_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -2.8, 3.8, 0.02, WESTGATE_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind them, and before them where the podium's great box stands out of its front
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -858,4 +890,6 @@ export const INSIDES: readonly InsideRow[] = [
   VIRGIN,
   AREA_FIFTEEN,
   STADIUM,
+  RIO,
+  WESTGATE,
 ];

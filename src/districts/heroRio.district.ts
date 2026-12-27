@@ -1,6 +1,7 @@
 // The Rio: two towers of red and blue glass with tubes of light up their sides (heroRioGlass.ts), its carnival signs (heroRioSign.ts), and here the low white
 // casino with its red, neon-edged roof line, the roof over the drive with its rounded legs and the fan of gold and blue blades, the palms before it.
-// The game has no casino inside the Rio: its doors are shut for the works, a notice says so and so does the valet. Numbers: heroRioPlan.ts.
+// The middle doors of the red portal open on the casino (insideRio.district.ts); the revolving ones beside them stand still behind ropes, and a plate on
+// each says so. Numbers: heroRioPlan.ts, and for the doors realMap/rioFacts.ts.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { FLOOR_Y, Frame, Kit, arc, box, hangCell, plate, solid } from './heroChapelKit.ts';
@@ -18,6 +19,7 @@ import * as R from './heroRioPlan.ts';
 import { blade, rioName, rioSigns, studs } from './heroRioSign.ts';
 import type { Lots } from './heroRioSign.ts';
 import { clearing, lanes } from './laneClear.ts';
+import { BAY, DOOR, FRONT, PORTAL_AT } from '../realMap/rioFacts.ts';
 import { DATE, FAN, LEAF, SHRUB, plant } from './plantingKit.ts';
 import { plazaFloor } from './plazaFloor.ts';
 import { raiseDistrict } from './rowKit.ts';
@@ -207,13 +209,22 @@ function* front(b: DistrictBuilder): Generator<string> {
   for (const [x, z] of [[-1395, -170], [-1380, -170], [-1395, -150], [-1380, -150]] as const) b.light(0xffd6a0, 12, 15, x - O.x, 4, z - O.z, 0);
   yield 'rio porte columns';
 
-  // ---- the doors in their red portal, shut
-  const G = Frame.of(facade([-1399.1, -184.4], [-1328, -182.8]), O);
-  const mid = -24;
+  // ---- the doors in their red portal: the revolving ones stand still, the middle ones are Lou's (the room behind takes their leaves away)
+  const G = Frame.of(facade(FRONT[0], FRONT[1]), O);
+  const mid = PORTAL_AT;
   box(k.plain, G, mid - 11.4, mid + 11.4, 5, 6.7, 0, 0.7, RED);
   for (const u of [-11, -3.75, 3.75, 11]) box(k.plain, G, mid + u - 0.4, mid + u + 0.4, 0, 5, 0, 0.6, CREAM, false);
   const drum = k.art.cell(500, 360, A.doors);
-  for (const u of [-7.4, 0, 7.4]) hangCell(k.art, drum, G, mid + u, 0.02, 6.6, 4.95, 0.14);
+  for (const u of [-7.4, 7.4]) hangCell(k.art, drum, G, mid + u, 0.02, 6.6, 4.95, 0.14);
+  const { half, h: tall } = DOOR;
+  hangCell(k.art, k.art.cell(400, 330, A.leaves), G, mid, 0.02, half * 2, tall - 0.02, 0.14);
+  const side = k.art.cell(70, 330, A.pane);
+  for (const s of [-1, 1]) {
+    hangCell(k.art, side, G, mid + (s * (half + BAY)) / 2, 0.02, BAY - half, tall - 0.02, 0.14);
+    box(k.metal, G, mid + (s > 0 ? half : -half - 0.12), mid + (s > 0 ? half + 0.12 : -half), 0, tall + 0.14, 0, 0.26, GOLD, false);
+  }
+  hangCell(k.art, k.art.cell(420, 60, A.pane), G, mid, tall + 0.1, BAY * 2, 4.96 - tall - 0.1, 0.14);
+  box(k.metal, G, mid - half, mid + half, tall, tall + 0.14, 0, 0.26, GOLD, false);
   hangCell(k.art, k.art.cell(700, 60, A.over), G, mid, 5.2, 15, 1.28, 0.72);
   for (const y of [5.06, 6.64]) studs(k.glow, G, [mid - 11.2, y], [mid + 11.2, y], 0.73, 0.45, 0.05, 0xffd08a);
   // playbills on the wall beside the drive
@@ -251,13 +262,13 @@ function* front(b: DistrictBuilder): Generator<string> {
   b.collider(vx + 1.05, vx + 1.95, vz - 0.27, vz + 0.27, 0, 1.16, false);
   let said = 0;
   b.shopSpots.push({
-    kind: 'talk', position: b.toWorld(vx, 0, vz + 0.6), radius: 1.8, label: 'Valet', hint: 'the casino entrance is under renovation',
+    kind: 'talk', position: b.toWorld(vx, 0, vz + 0.6), radius: 1.8, label: 'Valet', hint: 'the casino is through the middle doors',
     say: () => LINES[said++ % LINES.length],
   });
   yield 'rio valet';
 }
 const LINES = [
-  'Casino entrance is shut for the works, sir. New carpet, new rooms, new everything.',
+  'Middle doors, sir, straight in. The carpet is new. Please do not knead it.',
   'Both towers got new glass in the rooms. Yours truly still has the old shoes.',
   'You can park it here if you have a car. If not, that is a very nice walk back to the Strip.',
   'See the two maracas on the big sign? Nobody has ever shaken them. I asked.',
