@@ -255,6 +255,48 @@ export function simple(pts, off) {
 
 const wallLines = contours(OFF).map((l) => simple(l, 1.1)).filter((l) => l.slice(1).reduce((s, p, i) => s + dist(p, l[i]), 0) > 60);
 
+// ---------------------------------------------------------------- what closes each road
+
+/** How far (m) before the end of its asphalt a street is closed. */
+const BACK = { big: 11, small: 5 };
+const angle = (d) => N1(((Math.atan2(d[0], -d[1]) * 180) / Math.PI + 360) % 360);
+/**
+ * [kind, x, z, the way out of town in degrees, metres to the left, metres to the right]. Kinds: 0 a big street (all its lanes, both ways, on one line),
+ * 1 a small street, 2 a drive, 3 a freeway past its last bridge.
+ */
+export const stops = [];
+{
+  const left = roads.ends.filter((e) => e.kind === 'big');
+  while (left.length) {
+    const first = left.shift();
+    const [u, r] = [first.dir, [-first.dir[1], first.dir[0]]];
+    const rel = (p) => [(p[0] - first.last[0]) * u[0] + (p[1] - first.last[1]) * u[1], (p[0] - first.last[0]) * r[0] + (p[1] - first.last[1]) * r[1]];
+    const group = [first];
+    for (let i = left.length - 1; i >= 0; i--) {
+      const [along, across] = rel(left[i].last);
+      if (left[i].dir[0] * u[0] + left[i].dir[1] * u[1] > 0.9 && Math.abs(across) < 46 && Math.abs(along) < 40) group.push(...left.splice(i, 1));
+    }
+    const half = (e) => (e.half || outer.reduce((m, s) => (s[5] === e.id || dist([s[0], s[1]], e.last) < 40 || dist([s[2], s[3]], e.last) < 40 ? Math.max(m, s[4]) : m), 3.7));
+    const lo = Math.min(...group.map((e) => rel(e.last)[1] - half(e))) - 2.6;
+    const hi = Math.max(...group.map((e) => rel(e.last)[1] + half(e))) + 2.6;
+    const along = Math.min(...group.map((e) => rel(e.last)[0])) - BACK.big;
+    const mid = (lo + hi) / 2;
+    stops.push([0, N1(first.last[0] + u[0] * along + r[0] * mid), N1(first.last[1] + u[1] * along + r[1] * mid), angle(u), N1((hi - lo) / 2), N1((hi - lo) / 2)]);
+  }
+}
+for (const e of roads.ends) {
+  if (e.kind === 'small') {
+    const p = [e.last[0] - e.dir[0] * BACK.small, e.last[1] - e.dir[1] * BACK.small];
+    if (stops.some((s) => s[0] === 1 && dist([s[1], s[2]], p) < 6)) continue;
+    stops.push([1, N1(p[0]), N1(p[1]), angle(e.dir), N1((e.half || 5) + 1.8), N1((e.half || 5) + 1.8)]);
+  } else if (e.kind === 'drive') {
+    const p = [e.last[0] + e.dir[0] * 0.9, e.last[1] + e.dir[1] * 0.9];
+    if (stops.some((s) => s[0] === 2 && dist([s[1], s[2]], p) < 4)) continue;
+    stops.push([2, N1(p[0]), N1(p[1]), angle(e.dir), N1(e.half + 0.5), N1(e.half + 0.5)]);
+  }
+}
+for (const q of PORTALS) stops.push([3, N1(q.at[0] + q.out[0] * RAIL_AT), N1(q.at[1] + q.out[1] * RAIL_AT), angle(q.out), q.half, q.half]);
+
 // ---------------------------------------------------------------- what each stretch of wall is
 
 /** 0 a tract's block wall, 1 the high wall beside a freeway, 2 the screened fence behind a closed street, 3 nothing: a freeway's far end, a railroad. */
@@ -273,14 +315,19 @@ function painted(x, z, far = 14) {
   }
   return best;
 }
-const bigStops = roads.ends.filter((e) => e.kind === 'big');
 const pastPortal = (p) => PORTALS.some((q) => { const [dx, dz] = [p[0] - q.at[0], p[1] - q.at[1]]; const on = dx * q.out[0] + dz * q.out[1]; return on > PAST_M - 14 && on < PAST_M + 60 && Math.abs(-dx * q.out[1] + dz * q.out[0]) < q.half + 30; });
 /** Straight across the tracks, where the last square ends. */
 const railEnds = rails.flatMap(([ax, az, bx, bz]) => [[ax, az, bx, bz], [bx, bz, ax, az]]).filter(([ax, az, bx, bz]) => { const l = dist([ax, az], [bx, bz]); const p = [bx + ((bx - ax) / l) * 5, bz + ((bz - az) / l) * 5]; return onEdgeTile(ax, az) && !onEdgeTile(...p) && !onRoadTile(...p); }).map(([ax, az, bx, bz]) => ({ last: [bx, bz], dir: [(bx - ax) / dist([ax, az], [bx, bz]), (bz - az) / dist([ax, az], [bx, bz])] }));
 function kindAt(p, u) {
   if (pastPortal(p)) return NONE;
-  // straight across the end of a big street
-  if (bigStops.some((e) => dist(p, e.last) < e.half + 13 && Math.abs(u[0] * e.dir[0] + u[1] * e.dir[1]) < 0.45 && (p[0] - e.last[0]) * e.dir[0] + (p[1] - e.last[1]) * e.dir[1] > 0)) return FENCE;
+  // behind the closure of a big street: the end of its asphalt, from curb to curb
+  if (stops.some(([kind, x, z, deg, half]) => {
+    if (kind !== 0) return false;
+    const a = (deg * Math.PI) / 180;
+    const [dx, dz] = [p[0] - x, p[1] - z];
+    const [on, to] = [dx * Math.sin(a) - dz * Math.cos(a), dx * Math.cos(a) + dz * Math.sin(a)];
+    return on > 6 && on < 44 && Math.abs(to) < half + 2.5 && Math.abs(u[0] * Math.sin(a) - u[1] * Math.cos(a)) < 0.85;
+  })) return FENCE;
   if (railEnds.some((e) => dist(p, e.last) < 14 && Math.abs(u[0] * e.dir[0] + u[1] * e.dir[1]) < 0.5)) return FENCE;
   const near = painted(...p);
   return near === FREEWAY ? SOUND : TRACT;
@@ -409,47 +456,7 @@ export const pads = [];
   }
 }
 
-// ---------------------------------------------------------------- what closes each road
-
-/** How far (m) before the end of its asphalt a street is closed. */
-const BACK = { big: 11, small: 5 };
-const angle = (d) => N1(((Math.atan2(d[0], -d[1]) * 180) / Math.PI + 360) % 360);
-/**
- * [kind, x, z, the way out of town in degrees, metres to the left, metres to the right]. Kinds: 0 a big street (all its lanes, both ways, on one line),
- * 1 a small street, 2 a drive, 3 a freeway past its last bridge.
- */
-export const stops = [];
-{
-  const left = roads.ends.filter((e) => e.kind === 'big');
-  while (left.length) {
-    const first = left.shift();
-    const [u, r] = [first.dir, [-first.dir[1], first.dir[0]]];
-    const rel = (p) => [(p[0] - first.last[0]) * u[0] + (p[1] - first.last[1]) * u[1], (p[0] - first.last[0]) * r[0] + (p[1] - first.last[1]) * r[1]];
-    const group = [first];
-    for (let i = left.length - 1; i >= 0; i--) {
-      const [along, across] = rel(left[i].last);
-      if (left[i].dir[0] * u[0] + left[i].dir[1] * u[1] > 0.9 && Math.abs(across) < 46 && Math.abs(along) < 40) group.push(...left.splice(i, 1));
-    }
-    const half = (e) => (e.half || outer.reduce((m, s) => (s[5] === e.id || dist([s[0], s[1]], e.last) < 40 || dist([s[2], s[3]], e.last) < 40 ? Math.max(m, s[4]) : m), 3.7));
-    const lo = Math.min(...group.map((e) => rel(e.last)[1] - half(e))) - 2.6;
-    const hi = Math.max(...group.map((e) => rel(e.last)[1] + half(e))) + 2.6;
-    const along = Math.min(...group.map((e) => rel(e.last)[0])) - BACK.big;
-    const mid = (lo + hi) / 2;
-    stops.push([0, N1(first.last[0] + u[0] * along + r[0] * mid), N1(first.last[1] + u[1] * along + r[1] * mid), angle(u), N1((hi - lo) / 2), N1((hi - lo) / 2)]);
-  }
-}
-for (const e of roads.ends) {
-  if (e.kind === 'small') {
-    const p = [e.last[0] - e.dir[0] * BACK.small, e.last[1] - e.dir[1] * BACK.small];
-    if (stops.some((s) => s[0] === 1 && dist([s[1], s[2]], p) < 6)) continue;
-    stops.push([1, N1(p[0]), N1(p[1]), angle(e.dir), N1((e.half || 5) + 1.8), N1((e.half || 5) + 1.8)]);
-  } else if (e.kind === 'drive') {
-    const p = [e.last[0] + e.dir[0] * 0.9, e.last[1] + e.dir[1] * 0.9];
-    if (stops.some((s) => s[0] === 2 && dist([s[1], s[2]], p) < 4)) continue;
-    stops.push([2, N1(p[0]), N1(p[1]), angle(e.dir), N1(e.half + 0.5), N1(e.half + 0.5)]);
-  }
-}
-for (const q of PORTALS) stops.push([3, N1(q.at[0] + q.out[0] * RAIL_AT), N1(q.at[1] + q.out[1] * RAIL_AT), angle(q.out), q.half, q.half]);
+// ---------------------------------------------------------------- railroads and the last bridges
 
 /** The railroads' ends: freight cars stand on the last of each track, [x, z, degrees, height of the track]. */
 export const trains = [];
@@ -487,7 +494,32 @@ export const trains = [];
   }
 }
 
-export const portals = PORTALS.map((q) => [q.at[0], q.at[1], angle(q.out), q.half]);
+/** Where a bridge's piers stand: between the roadways under it, no two much further apart than a beam reaches (metres to the right of the middle). */
+function piersOf(q) {
+  const l = Math.hypot(...q.out);
+  const [u, r] = [[q.out[0] / l, q.out[1] / l], [-q.out[1] / l, q.out[0] / l]];
+  const free = [];
+  for (let c = -q.half + 7; c <= q.half - 7; c += 0.5) {
+    const clear = [-18, -9, 0, 9, 18].every((a) => {
+      const p = [q.at[0] + u[0] * a + r[0] * c, q.at[1] + u[1] * a + r[1] * c];
+      return !outer.some(([ax, az, bx, bz, half]) => {
+        const t = Math.max(0, Math.min(1, ((p[0] - ax) * (bx - ax) + (p[1] - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1)));
+        return dist(p, [ax + (bx - ax) * t, az + (bz - az) * t]) < half + 1.3;
+      });
+    });
+    if (clear) free.push(c);
+  }
+  const out3 = [];
+  for (let at = -q.half; at < q.half - 34;) {
+    const next = free.filter((c) => c > at + 9 && c <= at + 34).at(-1) ?? free.find((c) => c > at + 9);
+    if (next === undefined) break;
+    out3.push(next);
+    at = next;
+  }
+  return out3.filter((c) => Math.abs(c) < q.half - 10);
+}
+/** The freeways' last bridges: [x, z, the way out of town in degrees, half the room under it, and where its rows of piers stand]. */
+export const portals = PORTALS.map((q) => [q.at[0], q.at[1], angle(q.out), q.half, ...piersOf(q)]);
 
 /** Houses in half metres, each told from the one before it: the file is a third the size. */
 const packed = [];

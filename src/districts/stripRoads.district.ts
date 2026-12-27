@@ -113,7 +113,7 @@ const landmarks = Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => (
 /** How near the border the tile next door's roads are asked for: its widest median and walk reach over by less. */
 const BORDER_M = 26;
 
-/** What is different about a tile past the map's edge. */
+/** What is different about a tile past the map's edge (and nobody put posts along its curbs: those are the Strip's). */
 export interface RoadsPastTheEdge {
   /** Where each lane is driven, when that is not all of it. */
   driven(lanes: LifePaths['lanes']): LifePaths['lanes'];
@@ -163,7 +163,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'road posts';
   // the curbs' posts and lamps are placed before the furniture is built, so that the lamps are lit with the generator's own
   const near = localChunks(tile, sets);
-  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && (blocked(s.x + cx, s.z + cz) || paved(s.x, s.z, POST_ROOM)) ? { ...s, post: false } : s));
+  const spots = curbSpots(standing, near, keepOut.map((r) => ({ x0: r.x0 - 0.4, x1: r.x1 + 0.4, z0: r.z0 - 0.4, z1: r.z1 + 0.4 }))).map((s) => (s.post && (past || blocked(s.x + cx, s.z + cz) || paved(s.x, s.z, POST_ROOM)) ? { ...s, post: false } : s));
   yield 'curb posts';
   // a curb lamp stands a step behind its post, which may be on the next road: then it moves like the others
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
