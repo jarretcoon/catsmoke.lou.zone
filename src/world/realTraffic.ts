@@ -21,6 +21,7 @@ import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
 import { busyOf, lampStretch, lifeMode, placeLamp, poseMatrix, stretchZ, TRAFFIC_R, TRAFFIC_R_NEAR, type LampSpot } from './lifeMath.ts';
 import { lampSpots } from './carShape.ts';
+import { carGlow, type CarLamps } from './carGlow.ts';
 import { closeReach, hasBody } from './nearBodies.ts';
 import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
@@ -175,6 +176,15 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const stretch = kit.paint.map((p, k) => lampStretch(Math.max(nose(p), nose(kit.trim[k])))); // the lamps reach the ends of a longer car
   // where the lamps go on a close body, and the two signal corners of each far shape
   const onBody = stretch.map((_, k) => (hasBody(k) ? lampSpots(k) : undefined));
+  // the halo round every lamp and the light on the road ahead (carGlow.ts)
+  const glow = carGlow(cars);
+  const halo = make(keep(glow.geometry), keep(glow.material), cars, false);
+  halo.renderOrder = ABOVE_POOLS + 1;
+  halo.onBeforeRender = (renderer, _scene, camera) => glow.sized(renderer as THREE.WebGLRenderer, camera);
+  const lampsOf = stretch.map((by, k): CarLamps => {
+    const on = onBody[k];
+    return on ? { half: 0.62 * on.head.scale[0], y: on.head.to[1], front: on.head.to[2] } : { half: 0.6, y: 0.62, front: 2.26 * by };
+  });
   const onFar = stretch.map((by): LampSpot[] => [2.24, -2.24].map((z) => ({ from: [0, 0, 0], to: [0.84, 0.62, z * by], scale: [1, 1, by] })));
 
   first.mount.add(group);
@@ -399,12 +409,15 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     let lamps = 0;
     let tails = 0;
     let turns = 0;
+    let halos = 0;
     nk.fill(0);
     for (const o of tiles.values()) o.stats.cars = 0;
     const headArr = head.instanceMatrix.array as Float32Array;
     const tailArr = tail.instanceMatrix.array as Float32Array;
     const tailRgb = colourOf(tail).array as Float32Array;
     const turnArr = amber.instanceMatrix.array as Float32Array;
+    const haloArr = halo.instanceMatrix.array as Float32Array;
+    const haloLamp = glow.lamp.array as Float32Array;
     for (let c = 0; c < cars; c++) {
       const f = far[c];
       if (sim.state[c] !== 1) {
@@ -441,6 +454,14 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
         else stretchZ(headArr, lamps++, stretch[k]);
       }
       const stop = sim.brake[c] > 0;
+      if (lampOn) {
+        const l = lampsOf[k];
+        haloLamp[halos * 4] = l.half;
+        haloLamp[halos * 4 + 1] = l.y;
+        haloLamp[halos * 4 + 2] = l.front;
+        haloLamp[halos * 4 + 3] = stop ? 1.3 : 0.5;
+        poseMatrix(haloArr, halos++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      }
       if (lampOn || stop) {
         // the brake lamps are the tail lamps lit up; by day they only show when it brakes
         tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
@@ -466,6 +487,11 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     show(head, lamps, lampTris);
     show(tail, tails, lampTris);
     show(amber, turns, 12);
+    show(halo, halos, 10);
+    if (halos) {
+      range(glow.lamp, halos, 4);
+      glow.material.uniforms.uNight.value = Math.min(1, (night - 0.25) * 2.5);
+    }
   };
 
   return {
