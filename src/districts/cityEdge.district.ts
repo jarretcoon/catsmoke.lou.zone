@@ -227,7 +227,7 @@ function* build(b: DistrictBuilder, s: Square): Generator<string, void, void> {
   }
   // (its own bounds: three would leave out the second storeys, and a palm is moved off the middle of its shape)
   const [minX, maxX, minZ, maxZ] = boundsOf(s);
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3((minX + maxX) / 2 - s.x, 6, (minZ + maxZ) / 2 - s.z), Math.hypot(maxX - minX, maxZ - minZ) / 2 + 24);
+  const round = new THREE.Sphere(new THREE.Vector3((minX + maxX) / 2 - s.x, 6, (minZ + maxZ) / 2 - s.z), Math.hypot(maxX - minX, maxZ - minZ) / 2 + 24);
   mesh.name = 'edge/houses';
   mesh.receiveShadow = true;
   b.add(mesh);
@@ -239,10 +239,9 @@ function* build(b: DistrictBuilder, s: Square): Generator<string, void, void> {
     const own = b.res.geometry(palmShape());
     own.setAttribute('aHouse', new THREE.InstancedBufferAttribute(look.slice(h * 4), 4));
     own.setAttribute('aStucco', new THREE.InstancedBufferAttribute(stucco.slice(h * 3), 3));
-    own.boundingSphere = g.boundingSphere;
+    own.boundingSphere = g.boundingSphere!.clone();
     palms = new THREE.InstancedMesh(own, paint, s.palms.length);
     palms.instanceMatrix.array.set(at.subarray(h * 16));
-    palms.boundingSphere = mesh.boundingSphere;
     palms.name = 'edge/palms';
     b.add(palms);
   }
@@ -255,7 +254,12 @@ function* build(b: DistrictBuilder, s: Square): Generator<string, void, void> {
     mesh.geometry = now ? g : lean;
     mesh.count = now ? s.houses.length : n;
     mesh.visible = mesh.count > 0;
-    if (palms) palms.visible = now;
+    // (a sphere each: whoever culls them works out the one round what is shown, and writes it over what is there)
+    mesh.boundingSphere = round.clone();
+    if (palms) {
+      palms.visible = now;
+      palms.boundingSphere = round.clone();
+    }
   };
   choose();
   b.every(choose);

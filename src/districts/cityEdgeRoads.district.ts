@@ -9,6 +9,7 @@ import type { Chunk } from '../world/roadGen.ts';
 import { drivenPart, edgeChunks, goneAt, portalsOf } from './edgePlan.ts';
 import type { EdgeRoads } from './edgePlan.ts';
 import { EDGE_TILES } from './edgeTiles.ts';
+import { foldColours } from './foldColours.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
 import { buildRoads, edgeRoads } from './stripRoads.district.ts';
@@ -30,6 +31,8 @@ function* build(b: DistrictBuilder, tile: StripTile, maps: Chunk[], edge: EdgeRo
   const sets = edgeChunks(tile, maps, edge);
   yield 'edge map';
   yield* buildRoads(b, tile, sets, shared, new Set(edge.closed), { driven: (l) => drivenPart(l, portals), exit: (x, z) => goneAt(portals, x, z) });
+  foldColours(b);
+  yield 'one-coloured things';
 }
 
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {

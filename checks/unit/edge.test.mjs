@@ -10,6 +10,7 @@ import { drivenPart, edgeChunks, goneAt, innerWays, onClosed, portalsOf } from '
 import { EDGE_TILES } from '../../src/districts/edgeTiles.ts';
 import { localChunks } from '../../src/districts/stripTiles.ts';
 import { createLaneNet, tileGraph } from '../../src/streaming/laneGraph.ts';
+import { solidsOf } from './lib/districts-headless.mjs';
 import { inRing } from '../../src/world/buildingGen.ts';
 import { pavedLines, streetLines } from '../../src/world/roadgen/build.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
@@ -242,6 +243,33 @@ test('a road tile reads every street on it: Eastern Avenue begins in a cell of t
   }
   assert.deepEqual([...new Set(bad)], []);
 });
+test('no house or palm of a square goes missing: each stands in the sphere its mesh is looked for by, near and from afar', async () => {
+  const made = await solidsOf(['cityEdge'], '?district=strip&map=real', ["world/builder.ts"]);
+  const { THREE, game: { viewer } } = made;
+  const at = new THREE.Matrix4();
+  const lost = [];
+  let looked = 0;
+  for (const [id, b] of made.builders) {
+    if (!/^edge-city/.test(id)) continue;
+    const meshes = [];
+    b.mount.traverse((o) => { if (o.isInstancedMesh) meshes.push(o); });
+    for (const [where, x] of [['near', b.frame.x], ['afar', b.frame.x + 3000]]) {
+      viewer.cam.set(x, 2, b.frame.z);
+      for (const f of b.updaters) f(0, 0, 0);
+      // the loader looks at them all as a square comes in (partCull.ts), and what is put on later is what is drawn by
+      if (where === 'near') for (const m of meshes) m.computeBoundingSphere();
+      for (const m of meshes) for (let i = 0; m.visible && i < m.count; i++) {
+        m.getMatrixAt(i, at);
+        looked++;
+        const [px, pz] = [at.elements[12] - m.boundingSphere.center.x, at.elements[14] - m.boundingSphere.center.z];
+        if (Math.hypot(px, pz) > m.boundingSphere.radius) lost.push(`${id} ${m.name} ${where}`);
+      }
+    }
+  }
+  assert.ok(looked > 40000, `${looked} looked at`);
+  assert.deepEqual([...new Set(lost)], []);
+});
+
 /** How far a point is from the middle of a lane's segment, its first `from` metres aside, and what of it is up on a bridge. */
 function segOff(s, x, z, from) {
   let best = Infinity;

@@ -133,17 +133,39 @@ function closureShape(): THREE.BufferGeometry {
   return f.geometry();
 }
 
-/** A desert plant three feet across, its colours in it (world/desertPlants.ts). */
-function plantShape(seed: number): THREE.BufferGeometry {
-  const parts: Parts = new Map();
-  addDesertPlant(parts, 'p', 0, 0, 0, 1, seed);
-  const p = parts.get('p')!;
+/** Desert plants three feet across, their colours in them (world/desertPlants.ts), all in one shape: an instance shows the one its number names. */
+function plantShape(seeds: readonly number[]): THREE.BufferGeometry {
+  const [pos, nrm, col, kind, idx]: number[][] = [[], [], [], [], []];
+  seeds.forEach((seed, k) => {
+    const parts: Parts = new Map();
+    addDesertPlant(parts, 'p', 0, 0, 0, 1, seed);
+    const p = parts.get('p')!;
+    const from = pos.length / 3;
+    for (const v of p.pos) pos.push(v);
+    for (const v of p.nrm) nrm.push(v);
+    for (const v of p.col) col.push(v);
+    for (const i of p.idx) idx.push(from + i);
+    for (let i = 0; i < p.pos.length / 3; i++) kind.push(k);
+  });
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nrm, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3));
-  g.setIndex(p.idx);
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('kind', new THREE.Float32BufferAttribute(kind, 1));
+  g.setIndex(idx);
   return g;
+}
+
+/** Their leaves; the four plants that an instance is not are folded into its foot. */
+function plantMaterial(): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float kind;\nattribute float aKind;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (abs(kind - aKind) > 0.5) transformed = vec3(0.0);');
+  };
+  m.customProgramCacheKey = () => 'edge-plant-1';
+  return m;
 }
 /** Seeds that grow into three different bushes, two agaves and a tuft of grass. */
 const PLANTS = ((): number[] => {
@@ -216,16 +238,17 @@ function* build(b: DistrictBuilder, city: EdgeCity): Generator<string, void, voi
   yield 'closures';
 
   // plants
-  const PLANT_CAP = 260;
-  const leaf = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide }));
-  const plants = PLANTS.map((seed) => make(b.res.geometry(plantShape(seed)), leaf, PLANT_CAP, false, 'edge/plant'));
+  const PLANT_CAP = 700;
+  const plantGeo = b.res.geometry(plantShape(PLANTS));
+  const plantKind = added(plantGeo, 'aKind', PLANT_CAP, 1);
+  const plants = make(plantGeo, b.res.material(plantMaterial()), PLANT_CAP, false, 'edge/plant');
   const byPlant = new Filed<EdgeCity['plants'][number]>();
   for (const p of city.plants) byPlant.add(p);
   yield 'plants';
 
-  // the game's own palms, two of them: a trunk, a crown, a skirt of dead fronds each
-  const PALM_CAP = 130;
-  const palms: Part[][] = [3, 8].map((seed) => palmPieces(10, false, seed).map((p) => ({ mesh: make(b.res.shared(p.geo), b.res.shared(p.mat) as THREE.Material, PALM_CAP, p.cast, 'edge/palm'), matrix: p.matrix })));
+  // the game's own palm: a trunk, a crown, a skirt of dead fronds. One shape for all, each turned its own way, tall or short, thin or full
+  const PALM_CAP = 260;
+  const palms: Part[] = palmPieces(10, false, 3).map((p) => ({ mesh: make(b.res.shared(p.geo), b.res.shared(p.mat) as THREE.Material, PALM_CAP, p.cast, 'edge/palm'), matrix: p.matrix }));
   const byPalm = new Filed<EdgeCity['palms'][number]>();
   for (const p of city.palms) byPalm.add(p);
   yield 'palms';
@@ -244,7 +267,7 @@ function* build(b: DistrictBuilder, city: EdgeCity): Generator<string, void, voi
     mesh.instanceMatrix.clearUpdateRanges();
     mesh.instanceMatrix.addUpdateRange(0, count * 16);
     mesh.instanceMatrix.needsUpdate = true;
-    for (const name of ['aHouse', 'aStucco', 'aPaint']) {
+    for (const name of ['aHouse', 'aStucco', 'aPaint', 'aKind']) {
       const a = mesh.geometry.getAttribute(name) as THREE.InstancedBufferAttribute | undefined;
       if (!a) continue;
       a.clearUpdateRanges();
@@ -253,8 +276,8 @@ function* build(b: DistrictBuilder, city: EdgeCity): Generator<string, void, voi
     }
     (mesh.boundingSphere ??= new THREE.Sphere()).set(pos.set(x, 5, z), reach + 24);
   };
-  const place = (mesh: THREE.InstancedMesh, i: number, x: number, z: number, yaw: number, s: number, after?: THREE.Matrix4): void => {
-    m.compose(pos.set(x, 0, z), spin.setFromAxisAngle(up, yaw), size.setScalar(s));
+  const place = (mesh: THREE.InstancedMesh, i: number, x: number, z: number, yaw: number, s: number, after?: THREE.Matrix4, wide = s): void => {
+    m.compose(pos.set(x, 0, z), spin.setFromAxisAngle(up, yaw), size.set(wide, s, wide));
     mesh.setMatrixAt(i, after ? full.multiplyMatrices(m, after) : m);
   };
   const choose = (): void => {
@@ -283,20 +306,20 @@ function* build(b: DistrictBuilder, city: EdgeCity): Generator<string, void, voi
       n++;
     });
     done(parts, n, REACH.stop, x, z);
-    const count = plants.map(() => 0);
+    n = 0;
     byPlant.near(eye.x, eye.z, REACH.plant, (p) => {
-      const k = p.seed % plants.length;
-      if (count[k] < PLANT_CAP) place(plants[k], count[k]++, p.x - ox, p.z - oz, (p.seed % 628) / 100, p.r * (0.85 + (p.seed % 7) * 0.06));
+      if (n >= PLANT_CAP) return;
+      place(plants, n, p.x - ox, p.z - oz, (p.seed % 628) / 100, p.r * (0.85 + (p.seed % 7) * 0.06));
+      plantKind[n++] = p.seed % PLANTS.length;
     });
-    plants.forEach((mesh, k) => done(mesh, count[k], REACH.plant, x, z));
-    const tall = palms.map(() => 0);
+    done(plants, n, REACH.plant, x, z);
+    n = 0;
     byPalm.near(eye.x, eye.z, REACH.palm, (p) => {
-      const k = p.seed % palms.length;
-      if (tall[k] >= PALM_CAP) return;
-      for (const part of palms[k]) place(part.mesh, tall[k], p.x - ox, p.z - oz, (p.seed % 628) / 100, p.h / 10, part.matrix);
-      tall[k]++;
+      if (n >= PALM_CAP) return;
+      for (const part of palms) place(part.mesh, n, p.x - ox, p.z - oz, (p.seed % 628) / 100, p.h / 10, part.matrix, (p.h / 10) * (0.88 + (p.seed % 9) * 0.035));
+      n++;
     });
-    palms.forEach((l, k) => l.forEach((part) => done(part.mesh, tall[k], REACH.palm, x, z)));
+    for (const part of palms) done(part.mesh, n, REACH.palm, x, z);
   };
   choose();
   uNear.value = REACH.house;
