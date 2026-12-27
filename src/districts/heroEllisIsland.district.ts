@@ -7,11 +7,11 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { DOOR } from '../realMap/ellisFacts.ts';
 import { Foliage, foliageMaterial } from './foliage.ts';
-import { Faces, PAVED_Y, desertBeds, dress, forecourt, outward, tint, words } from './hallKit.ts';
+import { Faces, PAVED_Y, dress, forecourt, outward, tint, words } from './hallKit.ts';
 import type { P, V } from './hallKit.ts';
 import { badge, bill, cards, leaves, names, parked, slats, windowRoom, yardRoom } from './heroEllisIslandArt.ts';
 import { BLOCK, CASINO, DECK, FRAME, GARAGE, GARAGE_LEVELS, GATE, HOTEL, HOTEL_FLOORS, LOBBY_ROOF, ORIGIN, PALMS, PARAPET_Y, PORTE, PYLON, ROOF_Y, SHRUBS, STAIR, YARD } from './heroEllisIslandPlan.ts';
-import { block, boards, finishBoards, flatRoof, gable, hip, ledPart, machines, roomWall, shingle, strip, stucco, wall } from './casinoKit.ts';
+import { beds, block, boards, finishBoards, flatRoof, gable, hip, ledPart, machines, roomWall, shingle, strip, stucco, wall } from './casinoKit.ts';
 import { lid } from './heroParisKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { Pile } from './heroNynyKit.ts';
@@ -505,7 +505,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   paved.deck([[797.2, 206.3], [808.6, 206.3], [808.6, 208.1], [797.2, 208.1]], PAVED_Y, 3);
   paved.deck([[808, 229.6], [823.4, 229.6], [823.4, 234.2], [808, 234.2]], PAVED_Y, 3);
   paved.mesh(b, forecourt(b, '#c4bfb4', '#a8a296'), false);
-  desertBeds(b, O, SHRUBS, 0xa08a6c);
+  beds(b, O, SHRUBS, '#a08a6c');
   yield 'paving';
   // handrails on both sides of the way to the doors
   const rail = new Pile();

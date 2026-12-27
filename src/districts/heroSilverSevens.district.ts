@@ -254,7 +254,7 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   beam(dark, O, W, R.s0, R.s1, R.y - 0.42, R.y + 0.06, R.t1 - 0.1, R.t1 + 0.34);
   rail(iron, O, W, R.s0 + 1.8, R.s1 - 1.8, R.t1 + 0.1, R.y + 0.06);
   plate(s, O, names(b).casino, W, 33, R.t1 + 0.42, R.y + 0.1, 9, 2.35);
-  for (const at of [23, 28, 33, 38]) for (const t of [3, 7]) lampAt(lamp, glow, W, at, t, R.under);
+  for (const at of [23, 28, 33, 38]) for (const t of [3, 6.5, 10]) lampAt(lamp, glow, W, at, t, R.under);
   yield 'porte cochere';
 
   // both doors' shut leaves: pictures inside the rooms' boxes, gone when the rooms are there (src/gameplay/openings.ts)
@@ -457,13 +457,13 @@ function* corner(b: DistrictBuilder, glow: Glow): Generator<string> {
   const paved = new Faces(O);
   const strip = (f: Front, s0: number, s1: number, t0: number, t1: number): void => paved.deck([on(f, s0, t0), on(f, s1, t0), on(f, s1, t1), on(f, s0, t1)], PAVED_Y, 3);
   strip(NORTH_FRONT, -1, 50, 0, 7.4);
-  strip(WEST_FRONT, 8.4, 56, 0, 6.2);
-  strip(WEST_FRONT, 18, 43, 10.3, 13.4);
+  strip(WEST_FRONT, 8.4, 56, 0, 5.4);
+  strip(WEST_FRONT, 18, 43, 12.1, 14.9);
   strip(WALK, -WALK.half, WALK.half, -WALK.long - 2.6, 0.3);
   paved.mesh(b, forecourt(b, '#c0ab8e', '#a08a6c'), false);
   const kerb = new Pile();
   beam(kerb, O, NORTH_FRONT, -1, 50, 0, 0.13, 7.3, 7.5);
-  beam(kerb, O, WEST_FRONT, 8.4, 56, 0, 0.13, 6.1, 6.28);
+  beam(kerb, O, WEST_FRONT, 8.4, 56, 0, 0.13, 5.3, 5.48);
   tint(b, kerb, 0xa8281f);
   beds(b, O, BEDS, '#7a6248', [0xb8323a, 0xe8d8a0]);
   // tall pots with a clipped ball by both doors
@@ -504,7 +504,7 @@ function* corner(b: DistrictBuilder, glow: Glow): Generator<string> {
   b.nightGlow(water, 0.04, 0.5);
   const surface = wet.mesh(b, water, false);
   if (surface) surface.onBeforeRender = driftWater;
-  b.waterZones.push({ name: 'Silver Sevens pool', minX: X(Q.x - Q.hx + 0.3), maxX: X(Q.x + Q.hx - 0.3), minZ: Z(Q.z - Q.hz + 0.3), maxZ: Z(Q.z + Q.hz - 0.3), y: 0.24 });
+  b.waterZones.push({ name: 'Silver Sevens pool', minX: Q.x - Q.hx + 0.3, maxX: Q.x + Q.hx - 0.3, minZ: Q.z - Q.hz + 0.3, maxZ: Q.z + Q.hz - 0.3, y: 0.24 }); // (world metres, unlike the rest)
   yield 'pool';
   // lamps on short posts round it
   const [stem, globe] = [new Pile(), new Pile()];

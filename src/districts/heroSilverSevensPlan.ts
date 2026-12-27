@@ -52,7 +52,7 @@ export const BOOK = { s0: 8.2, s1: GABLE.s0, y: 11 } as const;
 export const GAMES = { north: { s0: GABLE.s1, s1: 43.4, y: 10 }, west: { s0: GABLE.s1, s1: 42, y: 10 } } as const;
 /** The balcony on arches on Flamingo's side, and the big roof over the drive on the car park's: along the front, how far out, its underside and its top. */
 export const BALCONY = { s0: 19.6, s1: 46, t0: 3.4, t1: 4.4, under: 4.4, y: 5, arches: [[DOOR_AT, 1.9, 2.1], [34, 1.9, 2.1], [41, 1.9, 2.1]] } as const;
-export const PORTE = { s0: 19.6, s1: 41.4, t0: 10.7, t1: 11.9, under: 4.8, y: 5.5, arches: [[25.2, 1.9, 2.4], [30.5, 1.9, 2.4], [35.8, 1.9, 2.4]] } as const;
+export const PORTE = { s0: 19.6, s1: 41.4, t0: 12.3, t1: 13.4, under: 4.8, y: 5.5, arches: [[25.2, 1.9, 2.4], [30.5, 1.9, 2.4], [35.8, 1.9, 2.4]] } as const;
 
 /** The pool in the motel's court: its middle, half its width and depth. */
 export const POOL = { x: 1856, z: 150.6, hx: 9, hz: 5.6 } as const;
@@ -71,7 +71,7 @@ export const FANS: readonly (readonly [number, number, number])[] = [
 ];
 /** Planted ground: x, z, half the width, half the depth. */
 export const BEDS: readonly (readonly [number, number, number, number])[] = [
-  [1717, 84.4, 8, 4.4], [1741, 79, 13, 3.6], [1771.6, 80, 7.6, 3.6], [1809.6, 71.6, 3.6, 2.6], [1765.4, 98, 1.6, 7.6],
+  [1717, 84.4, 8, 4.4], [1741, 79, 13, 3.6], [1771.6, 80, 7.6, 3.6], [1809.6, 71.6, 3.6, 2.6], [1766, 94.6, 1.2, 4.6],
 ];
 export const SHRUBS: readonly (readonly [number, number, number])[] = [
   [1711, 86.6, 1], [1713.6, 88, 0.8], [1722.4, 85.6, 1.1], [1720.4, 80.8, 0.8], [1731, 79, 1], [1735.6, 80.4, 0.9], [1744.6, 78, 1.1], [1750, 80.6, 0.9],

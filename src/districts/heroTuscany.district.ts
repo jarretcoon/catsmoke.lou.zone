@@ -148,7 +148,7 @@ function canopy(b: DistrictBuilder, glow: Glow, k: Canopy, f: { skin: Faces; roo
       glow.point(X(x + w / 2), 2.4, Z(z - 0.3), new THREE.Color(WARM));
     }
   }
-  f.under.deck(oblong({ x0: ix0 - 0.05, x1: ix1 + 0.05, z0: iz0 - 0.05, z1: k.z1 }), k.eaves - 0.25, 4, true);
+  f.under.deck(oblong({ x0: ix0 - 0.05, x1: ix1 + 0.05, z0: iz0 - 0.05, z1: k.z1 }), k.eaves - 0.34, 4, true); // (just under the plain lining the gable comes with)
   for (const x of [ix0 + 3, ix1 - 3]) for (const z of [iz0 + 3.5, iz1 - 3.5]) glow.point(X(x), k.eaves - 0.5, Z(z), new THREE.Color(0xffb060));
   // solid over his head: the roof in steps
   for (let i = 0; i < 4; i++) {

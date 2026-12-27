@@ -794,7 +794,9 @@ export const ELLIS_ISLAND = row('inside-ellis-island', makeTurn({ from: [0, 0], 
 // The Tuscany on Flamingo Road (tuscanyInterior.ts): the hall behind the casino's doors, the steakhouse, the pub, the café, the lounge, the hotel's lobby and
 // the walk between; the casino; then each door's shut leaves, and what is solid behind and before them.
 export const TUSCANY = row('inside-tuscany', makeTurn({ from: [0, 0], to: [0, 0] }), [
-  ...[TUSC.ENTRY, TUSC.GARDENS, TUSC.PUB, TUSC.CAFE, TUSC.PIAZZA, TUSC.LOBBY, TUSC.WALK_A, TUSC.WALK_B, TUSC.WALK_C].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  ...[TUSC.ENTRY, TUSC.GARDENS, TUSC.PUB, TUSC.CAFE, TUSC.PIAZZA, TUSC.LOBBY].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  // (the walk's three pieces, wide enough to meet: what is left between two of them would stand across it)
+  ...[TUSC.WALK_A, TUSC.WALK_B, TUSC.WALK_C].map((r): OldRoom => [r.x0 - 0.42, r.x1 + 0.42, r.z0 - 0.42, r.z1 + 0.42, -0.3, r.h + 0.4]),
   [TUSC.CASINO.x0 - 0.7, TUSC.CASINO.x1 + 0.7, TUSC.CASINO.z0 - 0.7, TUSC.CASINO.z1 + 0.7, -0.3, TUSC.CASINO.h + 0.9],
   ...[TUSC.DOOR, TUSC.HOTEL_DOOR].flatMap((d): OldRoom[] => [
     [d.x - d.half, d.x + d.half, d.z - 0.02, d.z + 0.3, 0.02, d.h - 0.02],
