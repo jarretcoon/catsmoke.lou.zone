@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
+import { askewPassage, doorLine } from './askewPassage';
 import { buildCasinoFloor } from './casinos';
+import { diningTable as table } from './diningKit';
 import { Kit, glassMat, glowMat, vcMat } from './interiorKit';
 import { Fitout, carpet, type BarLook } from './newFloorKit';
 import { ceilRect, drumPendant, floorRect, gateOf, pottedPalm, pottedTree } from './walkinKit';
@@ -107,19 +109,6 @@ function triangles(k: Kit, x0: number, x1: number, z0: number, z1: number, y: nu
     beam(x, z0, x + over, z1, true);
     beam(x, z0, x - over, z1, false);
   }
-}
-
-/** A dining table for two with a cloth of its own colour, a glass and a plate; a guest at one side now and then, the other chair free. */
-function table(f: Fitout, x: number, z: number, cloth: number, chair: number, guest: boolean, alongZ = false): void {
-  const [ux, uz] = alongZ ? [0, 1] : [1, 0];
-  f.solid(x - 0.42, x + 0.42, z - 0.42, z + 0.42, 0.76, (k) => {
-    k.box(vcMat(0.7), cloth, x, 0.74, z, 0.84, 0.04, 0.84);
-    k.cyl(vcMat(0.4, 0.6), 0x2a2620, x, 0.37, z, 0.05, 0.05, 0.72, 8);
-    k.cyl(vcMat(0.4, 0.6), 0x2a2620, x, 0.03, z, 0.26, 0.28, 0.04, 12);
-    for (const s of [-1, 1]) k.cyl(vcMat(0.3), 0xf6f2ea, x + ux * s * 0.24, 0.77, z + uz * s * 0.24, 0.12, 0.1, 0.02, 12);
-    k.cyl(glowMat(), 0xffcf8a, x + uz * 0.16, 0.81, z + ux * 0.16, 0.035, 0.03, 0.1, 6);
-  });
-  for (const s of [-1, 1]) f.chair(x + ux * s * 0.92, z + uz * s * 0.92, alongZ ? (s > 0 ? Math.PI : 0) : -s * Math.PI / 2, chair, 0x2a2620, guest && s < 0);
 }
 
 /** A globe lamp on its cord. */
@@ -390,28 +379,15 @@ export function buildVirginKitchen(b: WorldBuilder): void {
 
 // ---------------------------------------------------------------- the way in
 
-/** The short passage from the doors: they stand askew to the rooms, so its two walls end at the slant. */
+/** The short passage from the doors: they stand askew to the rooms. */
 export function buildVirginDoors(b: WorldBuilder): void {
   const { x0, x1, z0, h } = PASSAGE;
-  const line = (x: number): number => DOOR.z - ((x - DOOR.x) * DOOR.out[0]) / DOOR.out[1];
-  const wall = mat(0xb5703a, 0.85);
-  for (const [x, s] of [[x0, -1], [x1, 1]] as const) b.box(x + s * 0.12, 0, (z0 + line(x)) / 2, 0.24, h, line(x) - z0, wall, true);
-  const flat = (y: number, m: THREE.Material, up: boolean): void => {
-    const g = new THREE.BufferGeometry();
-    const p = [[x0, y, z0], [x1, y, z0], [x1, y, line(x1)], [x0, y, line(x0)]];
-    const order = up ? [0, 3, 2, 0, 2, 1] : [0, 2, 3, 0, 1, 2];
-    g.setAttribute('position', new THREE.Float32BufferAttribute(order.flatMap((i) => p[i]), 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(order.flatMap((i) => [p[i][0] / 4, p[i][2] / 4]), 2));
-    g.computeVertexNormals();
-    b.add(new THREE.Mesh(g, m));
-  };
-  flat(0.026, mat(0xddd0bb, 0.8), true);
-  flat(h, mat(0xf0e8da, 0.8, 0, { emissive: 0xffe8c8, emissiveIntensity: 0.35 }), false);
+  askewPassage(b, DOOR, PASSAGE, { wall: mat(0xb5703a, 0.85), floor: mat(0xddd0bb, 0.8), ceiling: mat(0xf0e8da, 0.8, 0, { emissive: 0xffe8c8, emissiveIntensity: 0.35 }) });
   // oak staves down both walls
   const k = new Kit();
-  for (const [x, s] of [[x0, 1], [x1, -1]] as const) for (let z = z0 + 0.2; z < line(x) - 0.2; z += 0.3) k.box(vcMat(0.6), [OAK, 0xa97a48, 0xc79a62][Math.round(z / 0.3) % 3], x + s * 0.03, h / 2, z, 0.06, h - 0.02, 0.2);
+  for (const [x, s] of [[x0, 1], [x1, -1]] as const) for (let z = z0 + 0.2; z < doorLine(DOOR, x) - 0.2; z += 0.3) k.box(vcMat(0.6), [OAK, 0xa97a48, 0xc79a62][Math.round(z / 0.3) % 3], x + s * 0.03, h / 2, z, 0.06, h - 0.02, 0.2);
   k.flush(b.root);
-  b.zone('Virgin Hotels Las Vegas Lobby • Doors', x0, x1, z0, line(x0));
+  b.zone('Virgin Hotels Las Vegas Lobby • Doors', x0, x1, z0, doorLine(DOOR, x0));
 }
 export const VIRGIN_LOBBY_LOOK = { floor: stoneFloor, wall: 0xe8dfd0, ceiling: 0x8a6a48, lamp: 0xffe0b0 };
 /** Oak boards, four to a metre. */

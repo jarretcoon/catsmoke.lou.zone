@@ -22,6 +22,7 @@ import { clearing } from './laneClear.ts';
 import { led } from './ledBoards.ts';
 import { HEAVY, SANS, SCRIPT, Sheet, disc, fill, type } from './placeKit.ts';
 import { clearSolid, local, raiseDistrict, roofFloor } from './rowKit.ts';
+import { slantSolid } from './slantSolid.ts';
 import { standers } from './standers.ts';
 
 const O = ORIGIN;
@@ -338,18 +339,6 @@ function* entrance(b: DistrictBuilder, glow: Glow): Generator<string> {
     glow.point(X(x), 4.4, Z(z), new THREE.Color(0xff6a50));
   }
   yield 'solid entrance';
-}
-
-/** A slanted block as a run of small boxes along it. */
-function slantSolid(b: DistrictBuilder, x: number, z: number, ux: number, uz: number, half: number, thick: number, y: number): void {
-  const n = Math.max(1, Math.ceil(half * 2 / 0.7));
-  const step = (half * 2) / n;
-  for (let i = 0; i < n; i++) {
-    const s = -half + step * (i + 0.5);
-    const [cx, cz] = [x + ux * s, z + uz * s];
-    const [hx, hz] = [Math.abs(ux) * step * 0.5 + Math.abs(uz) * thick, Math.abs(uz) * step * 0.5 + Math.abs(ux) * thick];
-    b.collider(X(cx) - hx, X(cx) + hx, Z(cz) - hz, Z(cz) + hz, 0, y, true);
-  }
 }
 
 // ---------------------------------------------------------------- the gardens

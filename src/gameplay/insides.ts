@@ -19,6 +19,7 @@ import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
+import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
@@ -34,6 +35,7 @@ export interface InsideRow extends Inside {
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+  'inside-area15': 0.12,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
@@ -763,6 +765,16 @@ export const VIRGIN = row('inside-virgin', makeTurn({ from: [0, 0], to: [0, 0] }
   ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, -2.8, 1.6, 0.02, VIRGIN_DOOR.h - 0.02, 0.33, 'solids'), // and what is solid behind and before them
 ]);
 
+/** AREA15: the Spine, the grocery and what is behind its fourth freezer, in world metres; the doors stand askew in the white portal (area15Facts.ts). */
+export const AREA15 = row('inside-area15', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [A15_SPINE.x0, A15_SPINE.x1, A15_SPINE.z0, A15_SPINE.z1, -0.3, A15_SPINE.h + 0.4],
+  [A15_MART.x0, A15_MART.x1, A15_MART.z0, A15_MART.z1, -0.3, A15_MART.h + 0.4],
+  [A15_COLD.x0, A15_COLD.x1, A15_COLD.z0, A15_COLD.z1, -0.3, A15_COLD.h + 0.4],
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, 0, -0.2, -0.3, A15_PASSAGE.h + 0.1, 0.4, undefined, A15_PASSAGE.z0), // the passage
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -0.25, 0.06, 0.02, A15_DOOR.h - 0.02, 0.34), // the two shut leaves
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -5, 1.6, 0.02, A15_DOOR.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -840,4 +852,5 @@ export const INSIDES: readonly InsideRow[] = [
   VIA_BELLAGIO,
   METRO_STATION,
   VIRGIN,
+  AREA15,
 ];
