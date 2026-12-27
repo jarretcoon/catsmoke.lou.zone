@@ -8,6 +8,8 @@ import { lit, picture, std } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { Pile } from './heroNynyKit.ts';
 import { Sheet, fill } from './placeKit.ts';
+import type { Cell } from './placeKit.ts';
+import { slantSolid } from './slantSolid.ts';
 import type { Place } from './rowGeo.ts';
 
 /** Two pictures of the same thing, by day and by night. */
@@ -70,11 +72,18 @@ export function beds(b: DistrictBuilder, o: Place, list: readonly (readonly [num
     soil.deck([[x - hx, z - hz], [x + hx, z - hz], [x + hx, z + hz], [x - hx, z + hz]], 0.05, 3);
     const n = Math.max(3, Math.round(hx * hz * 1.7));
     for (let i = 0; i < n; i++) {
-      const small = i % 5 >= 3;
-      const r = small ? 0.09 + b.rand() * 0.07 : 0.17 + b.rand() * 0.2;
-      const g = new THREE.IcosahedronGeometry(r, small ? 0 : 1);
-      if (!small) g.scale(1, 0.72, 1);
-      plants[small ? 2 + (i % flowers.length) : i % 2].add(g, x + (b.rand() * 2 - 1) * (hx - r) - o.x, r * 0.5 + 0.04, z + (b.rand() * 2 - 1) * (hz - r) - o.z, 0, b.rand() * 6);
+      // a tuft of blades that lean out of one root; every third one in flower
+      const h = 0.22 + b.rand() * 0.26;
+      const [px, pz, turn] = [x + (b.rand() * 2 - 1) * (hx - 0.3) - o.x, z + (b.rand() * 2 - 1) * (hz - 0.3) - o.z, b.rand() * 6];
+      for (let k = 0; k < 6; k++) {
+        const a = turn + k * 1.047;
+        const g = new THREE.ConeGeometry(0.045 + h * 0.07, h * 1.25, 4);
+        g.translate(0, h * 0.6, 0);
+        g.rotateX(0.62);
+        g.rotateY(a);
+        plants[i % 2].add(g, px, 0.03, pz);
+        if (i % 3 === 0 && k % 2) plants[2 + (i % flowers.length)].add(new THREE.IcosahedronGeometry(0.075, 0), px + Math.sin(a) * h * 0.62, h * 0.98, pz + Math.cos(a) * h * 0.62);
+      }
     }
   }
   soil.mesh(b, once(b, `soil ${ground}`, () => std(b, { map: picture(b, 256, 256, (g) => {
@@ -296,6 +305,152 @@ export function block(pile: Pile, o: Place, x0: number, x1: number, y0: number, 
 export function wall(b: DistrictBuilder, pile: Pile, o: Place, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void {
   block(pile, o, x0, x1, y0, y1, z0, z1);
   b.collider(x0 - o.x, x1 - o.x, z0 - o.z, z1 - o.z, y0, y1, true);
+}
+
+/** A quad that looks along `want`, whichever way round its corners come. */
+export function facing(f: Faces, a: V, c: V, d: V, e: V, want: V, u0 = 0, u1 = 1, v0 = 0, v1 = 1): void {
+  const [p, q] = [[c[0] - a[0], c[1] - a[1], c[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]];
+  const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] > 0) f.quad(a, c, d, e, u0, u1, v0, v1);
+  else f.quad(c, a, e, d, u1, u0, v0, v1);
+}
+
+// ---------------------------------------------------------------- fronts that stand askew to the map
+
+/** A front seen square on: `a` its corner on the ground, `u` the way it runs, `n` the way it looks. (s, t): metres along it, and out of it. */
+export interface Front {
+  readonly a: P;
+  readonly u: P;
+  readonly n: P;
+}
+export const on = (f: Front, s: number, t: number): P => [f.a[0] + f.u[0] * s + f.n[0] * t, f.a[1] + f.u[1] * s + f.n[1] * t];
+/** 1 where the reader's right is the way the front runs, -1 where it is the other. */
+export const right = (f: Front): number => Math.sign(f.u[0] * f.n[1] - f.u[1] * f.n[0]);
+
+/** An upright piece of a front: from s0 to s1 at `t`, y0 to y1; `tall`: the height the wall's picture covers. */
+export function upright(skin: Faces, f: Front, s0: number, s1: number, t: number, y0: number, y1: number, tall: number, back = false): void {
+  const [a, c] = [on(f, s0, t), on(f, s1, t)];
+  const k = back ? -1 : 1;
+  facing(skin, [a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], [f.n[0] * k, 0, f.n[1] * k], s0 / 12, s1 / 12, y0 / tall, y1 / tall);
+}
+/** The return of a front at `s`, from t0 to t1; `way`: 1 looks the way the front runs. */
+export function returns(skin: Faces, f: Front, s: number, t0: number, t1: number, y0: number, y1: number, tall: number, way: number): void {
+  const [a, c] = [on(f, s, t0), on(f, s, t1)];
+  facing(skin, [a[0], y0, a[1]], [c[0], y0, c[1]], [c[0], y1, c[1]], [a[0], y1, a[1]], [f.u[0] * way, 0, f.u[1] * way], t0 / 12, t1 / 12, y0 / tall, y1 / tall);
+}
+/** A flat piece, seen from above or from below. */
+export function flat(skin: Faces, f: Front, s0: number, s1: number, t0: number, t1: number, y: number, tile: number, down = false): void {
+  skin.deck([on(f, s0, t0), on(f, s1, t0), on(f, s1, t1), on(f, s0, t1)], y, tile, down);
+}
+/** A whole block: four sides and its top. */
+export function mass(skin: Faces, top: Faces | null, f: Front, s0: number, s1: number, t0: number, t1: number, y0: number, y1: number, tall: number): void {
+  upright(skin, f, s0, s1, t1, y0, y1, tall);
+  upright(skin, f, s0, s1, t0, y0, y1, tall, true);
+  returns(skin, f, s0, t0, t1, y0, y1, tall, -1);
+  returns(skin, f, s1, t0, t1, y0, y1, tall, 1);
+  if (top) flat(top, f, s0, s1, t0, t1, y1, 8);
+}
+/** A plain box that stands along a front, in one colour. */
+export function beam(pile: Pile, o: Place, f: Front, s0: number, s1: number, y0: number, y1: number, t0: number, t1: number): void {
+  const [x, z] = on(f, (s0 + s1) / 2, (t0 + t1) / 2);
+  pile.add(new THREE.BoxGeometry(Math.abs(s1 - s0), y1 - y0, Math.abs(t1 - t0)), x - o.x, (y0 + y1) / 2, z - o.z, 0, -Math.atan2(f.u[1], f.u[0]));
+}
+/** What is solid along a front. */
+export function stand(b: DistrictBuilder, o: Place, f: Front, s0: number, s1: number, t0: number, t1: number, y0: number, y1: number): void {
+  const [x, z] = on(f, (s0 + s1) / 2, (t0 + t1) / 2);
+  if (s1 - s0 >= t1 - t0) slantSolid(b, x - o.x, z - o.z, f.u[0], f.u[1], (s1 - s0) / 2, (t1 - t0) / 2, y1, y0);
+  else slantSolid(b, x - o.x, z - o.z, f.n[0], f.n[1], (t1 - t0) / 2, (s1 - s0) / 2, y1, y0);
+}
+/** A picture on a front, its middle at `s`, its foot at `y`, `w` by `h`; `t` its distance out. */
+export function plate(sheet: Sheet, o: Place, c: Cell, f: Front, s: number, t: number, y: number, w: number, h: number): void {
+  const k = (right(f) * w) / 2;
+  const at = (d: number, q: number): [number, number, number] => { const [x, z] = on(f, s + d, t); return [x - o.x, q, z - o.z]; };
+  sheet.quad(c, at(-k, y + h), at(k, y + h), at(k, y), at(-k, y));
+}
+
+/** Round-headed openings through a wall that stands from t0 to t1 and s0 to s1 up to `top`: [middle, half the width, where the arch springs]. */
+export function arcade(skin: Faces, f: Front, s0: number, s1: number, t0: number, t1: number, top: number, tall: number, arches: readonly (readonly [number, number, number])[]): void {
+  let from = s0;
+  const face = (a: number, c: number, y0: number, y1: number): void => { upright(skin, f, a, c, t1, y0, y1, tall); upright(skin, f, a, c, t0, y0, y1, tall, true); };
+  for (const [c, r, spring] of [...arches, [s1, 0, 0] as const]) {
+    face(from, c - r, 0, top);
+    from = c + r;
+    if (!r) break;
+    for (const k of [-1, 1]) returns(skin, f, c + k * r, t0, t1, 0, spring, tall, -k);
+    const n = 14;
+    const y = (i: number): number => spring + r * Math.sin((i / n) * Math.PI);
+    const s = (i: number): number => c - r * Math.cos((i / n) * Math.PI);
+    for (let i = 0; i < n; i++) for (const [t, k] of [[t1, 1], [t0, -1]] as const) {
+      const [p, q] = [on(f, s(i), t), on(f, s(i + 1), t)];
+      facing(skin, [p[0], y(i), p[1]], [q[0], y(i + 1), q[1]], [q[0], top, q[1]], [p[0], top, p[1]], [f.n[0] * k, 0, f.n[1] * k], s(i) / 12, s(i + 1) / 12, y(i) / tall, top / tall);
+      if (k < 0) continue;
+      const [p2, q2] = [on(f, s(i), t0), on(f, s(i + 1), t0)];
+      facing(skin, [p[0], y(i), p[1]], [q[0], y(i + 1), q[1]], [q2[0], y(i + 1), q2[1]], [p2[0], y(i), p2[1]], [f.u[0] * (c - s(i + 0.5)), -1, f.u[1] * (c - s(i + 0.5))], s(i) / 12, s(i + 1) / 12, 0.4, 0.45);
+    }
+  }
+}
+
+/** A low gable on a front, tiled, with its raking cornice: the wall under it, from s0 to s1, ends at `y`; it goes back to t0. */
+export function pediment(skin: Faces, roof: Faces, trim: Faces, f: Front, s0: number, s1: number, t0: number, t1: number, y: number, rise: number, tall: number, over = 0.7): void {
+  const mid = (s0 + s1) / 2;
+  const V3 = (s: number, h: number, t: number): V => { const [x, z] = on(f, s, t); return [x, h, z]; };
+  for (const k of [1, -1]) {
+    const t = k > 0 ? t1 : t0;
+    const [a, c, d] = [V3(s0, y, t), V3(s1, y, t), V3(mid, y + rise, t)];
+    if (right(f) * k > 0) skin.tri(a, c, d, [s0 / 12, y / tall], [s1 / 12, y / tall], [mid / 12, (y + rise) / tall]);
+    else skin.tri(c, a, d, [s1 / 12, y / tall], [s0 / 12, y / tall], [mid / 12, (y + rise) / tall]);
+  }
+  const half = mid - s0;
+  const drop = (rise * over) / half;
+  const l = Math.hypot(half + over, rise + drop) / 3;
+  for (const k of [-1, 1]) {
+    const [e, q] = [mid + k * (half + over), y - drop];
+    facing(roof, V3(e, q + 0.18, t0 - 0.2), V3(e, q + 0.18, t1 + over), V3(mid, y + rise + 0.18, t1 + over), V3(mid, y + rise + 0.18, t0 - 0.2), [f.u[0] * k * rise, half, f.u[1] * k * rise], t0 / 3, (t1 + over) / 3, 0, l);
+    // the cornice under the tiles: its face, its underside, its end
+    for (const [out, low] of [[over, 0.42], [over * 0.45, 0.8]] as const) {
+      facing(trim, V3(e, q + 0.18 - low, t1 + out), V3(mid, y + rise + 0.18 - low, t1 + out), V3(mid, y + rise + 0.18, t1 + out), V3(e, q + 0.18, t1 + out), [f.n[0], 0, f.n[1]]);
+      facing(trim, V3(e, q + 0.18 - low, t1 + out), V3(mid, y + rise + 0.18 - low, t1 + out), V3(mid, y + rise + 0.18 - low, t1 - 0.05), V3(e, q + 0.18 - low, t1 - 0.05), [0, -1, 0]);
+    }
+    facing(trim, V3(e, q - 0.24, t0), V3(e, q - 0.24, t1 + over), V3(e, q + 0.18, t1 + over), V3(e, q + 0.18, t0), [f.u[0] * k, 0, f.u[1] * k]);
+    facing(trim, V3(e, q - 0.24, t0), V3(e, q - 0.24, t1 + over), V3(mid + k * (half - 0.05), q - 0.24, t1 + over), V3(mid + k * (half - 0.05), q - 0.24, t0), [0, -1, 0]);
+  }
+}
+/** A low hipped roof over a block of a front, with its dark edge. */
+export function hipOn(roof: Faces, trim: Faces, f: Front, s0: number, s1: number, t0: number, t1: number, y: number, rise: number, over = 0.7): void {
+  const V3 = (s: number, h: number, t: number): V => { const [x, z] = on(f, s, t); return [x, h, z]; };
+  const [a0, a1, c0, c1] = [s0 - over, s1 + over, t0 - over, t1 + over];
+  const half = Math.min(a1 - a0, c1 - c0) / 2;
+  const long = a1 - a0 >= c1 - c0;
+  const [p, q]: P[] = long ? [[a0 + half, (c0 + c1) / 2], [a1 - half, (c0 + c1) / 2]] : [[(a0 + a1) / 2, c0 + half], [(a0 + a1) / 2, c1 - half]];
+  const top = y + rise;
+  const l = Math.hypot(half, rise) / 3;
+  const side = (s2: P, s3: P, r2: P, r3: P, want: P): void => facing(roof, V3(s2[0], y, s2[1]), V3(s3[0], y, s3[1]), V3(r3[0], top, r3[1]), V3(r2[0], top, r2[1]), [f.u[0] * want[0] + f.n[0] * want[1], 1, f.u[1] * want[0] + f.n[1] * want[1]], 0, Math.hypot(s3[0] - s2[0], s3[1] - s2[1]) / 3, 0, l);
+  side([a0, c1], [a1, c1], long ? p : q, q, [0, 1]);
+  side([a0, c0], [a1, c0], p, long ? q : p, [0, -1]);
+  side([a0, c0], [a0, c1], p, long ? p : q, [-1, 0]);
+  side([a1, c0], [a1, c1], long ? q : p, q, [1, 0]);
+  for (const [d, h0, h1] of [[0, -0.42, 0.02], [0.32, -0.8, -0.42]] as const) {
+    upright(trim, f, a0 + d, a1 - d, c1 - d, y + h0, y + h1, 4);
+    upright(trim, f, a0 + d, a1 - d, c0 + d, y + h0, y + h1, 4, true);
+    returns(trim, f, a0 + d, c0 + d, c1 - d, y + h0, y + h1, 4, -1);
+    returns(trim, f, a1 - d, c0 + d, c1 - d, y + h0, y + h1, 4, 1);
+    flat(trim, f, a0 + d, a1 - d, c0 + d, c1 - d, y + h0, 4, true);
+  }
+}
+/** A flat-topped cornice round a block: two steps of dark moulding. */
+export function cornice(pile: Pile, o: Place, f: Front, s0: number, s1: number, t0: number, t1: number, y: number, out = 0.5): void {
+  for (const [d, y0, y1] of [[out, y - 0.42, y + 0.04], [out * 0.5, y - 0.78, y - 0.42]] as const) {
+    beam(pile, o, f, s0 - d, s1 + d, y0, y1, t1 - 0.1, t1 + d);
+    beam(pile, o, f, s0 - d, s1 + d, y0, y1, t0 - d, t0 + 0.1);
+    beam(pile, o, f, s0 - d, s0 + 0.1, y0, y1, t0, t1);
+    beam(pile, o, f, s1 - 0.1, s1 + d, y0, y1, t0, t1);
+  }
+}
+/** An iron rail: posts, two lines, and bars that belly out a little. */
+export function rail(pile: Pile, o: Place, f: Front, s0: number, s1: number, t: number, y: number, h = 0.95, gap = 0.34): void {
+  for (const q of [y + 0.1, y + h]) beam(pile, o, f, s0, s1, q - 0.025, q + 0.025, t - 0.025, t + 0.025);
+  const n = Math.max(1, Math.round((s1 - s0) / gap));
+  for (let i = 0; i <= n; i++) beam(pile, o, f, s0 + ((s1 - s0) * i) / n - 0.012, s0 + ((s1 - s0) * i) / n + 0.012, y, y + h, t - 0.012, t + 0.012);
 }
 
 /** A flat upright picture on part of a big LED sign: `uv` its place on the sign, the corners in world metres, bottom left first and on round. */

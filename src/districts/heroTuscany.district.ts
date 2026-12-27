@@ -6,10 +6,10 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { DOOR, HOTEL_DOOR } from '../realMap/tuscanyFacts.ts';
 import { Faces, PAVED_Y, dress, forecourt, outward, tint, words } from './hallKit.ts';
-import type { P, V } from './hallKit.ts';
+import type { P } from './hallKit.ts';
 import { archWindow, doorLeaves, page, shutDoor, woodCeiling } from './heroTuscanyArt.ts';
 import { BEDS, BLOCKS, CANOPY, CANOPY_HOTEL, CASINO, DATES, FANS, FOUNTAIN, HEDGES, LOBBY, ORIGIN, PYLON, RIDGES, SPA, TOP } from './heroTuscanyPlan.ts';
-import { beds, block, boards, clay, finishBoards, flatRoof, gable, hip, machines, stucco } from './casinoKit.ts';
+import { beds, block, boards, clay, facing, finishBoards, flatRoof, gable, hip, machines, stucco } from './casinoKit.ts';
 import type { Glow } from './heroParisKit.ts';
 import { Pile } from './heroNynyKit.ts';
 import { clearing, lanes } from './laneClear.ts';
@@ -109,14 +109,6 @@ function* roofs(b: DistrictBuilder): Generator<string> {
 // ---------------------------------------------------------------- the canopies
 
 type Canopy = { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number; readonly eaves: number; readonly rise: number; readonly spring: number; readonly crown: number; readonly pier: number };
-
-/** A quad that looks along `want`, whichever way round its corners come. */
-function facing(f: Faces, a: V, c: V, d: V, e: V, want: V, u0 = 0, u1 = 1, v0 = 0, v1 = 1): void {
-  const [p, q] = [[c[0] - a[0], c[1] - a[1], c[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]];
-  const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
-  if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] > 0) f.quad(a, c, d, e, u0, u1, v0, v1);
-  else f.quad(c, a, e, d, u1, u0, v0, v1);
-}
 
 /** A wall from pier to pier with one wide flat arch in it, `thick` through; (nx, nz) the way it looks. */
 function archWall(skin: Faces, a: P, c: P, nx: number, nz: number, k: Canopy, thick: number): void {
