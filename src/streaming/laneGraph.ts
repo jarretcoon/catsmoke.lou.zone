@@ -862,7 +862,10 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     for (const a of armsAt(u.x, u.z, u.list, byWay)) {
       const phase = input.signals.phase(node, a.dx, a.dz);
       const paint = a.way.tags.oneway === 'yes' ? a.way.tags['turn:lanes']?.split('|') : undefined;
-      const says = a.ins.map((e, k) => (paint?.length === a.ins.length ? paint[a.ins.length - 1 - k] : e.lane.want));
+      // which lane of the road each is, the curb's first: one that comes up in two pieces (a drive joins it just before the light) is still one lane
+      const place = a.ins.map((e) => e.lane.id.slice(e.lane.id.lastIndexOf('/')));
+      const across = [...new Set(place)];
+      const says = a.ins.map((e, k) => (paint?.length === across.length ? paint[across.length - 1 - across.indexOf(place[k])] : e.lane.want));
       for (const [k, e] of a.ins.entries()) {
         if (!lit) {
           const list = crossingLines.get(e.lane) ?? [];

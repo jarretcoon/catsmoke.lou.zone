@@ -16,7 +16,7 @@ import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
 import { REAL_PLACES } from '../src/realMap/places.ts';
 import { oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 
-const [X0, X1, Z0, Z1] = [-1500, 2700, -4500, 5700];
+const [X0, X1, Z0, Z1] = [-1750, 2700, -4500, 5700];
 /** Grid squares to the metre: one. */
 const W = X1 - X0;
 const H = Z1 - Z0;

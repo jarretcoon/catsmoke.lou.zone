@@ -73,6 +73,8 @@ interface Run {
   oneway: boolean;
   left: boolean;
 }
+/** The cosine of 25 degrees: less of a slant than that is a lane that merges. */
+const SLANT = 0.906;
 const LEFT_ONLY = /^(slight_|sharp_)?left$/;
 /** Is this what the paint of a lane says that only turns left? */
 export const leftOnly = (arrow: string | null | undefined): boolean => !!arrow && LEFT_ONLY.test(arrow.trim());
@@ -88,8 +90,17 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
   const at = new Map(lit.map((n, i) => [n.id, i]));
   // the directions of the roads at each light
   const runs: Run[][] = lit.map(() => []);
+  // and the turning lanes with a road of their own that end at one (unit vectors)
+  const slips = new Map<number, Array<[number, number]>>();
   for (const w of ways) {
-    if (w.k !== 'road' || w.cls.endsWith('_link')) continue;
+    if (w.k !== 'road') continue;
+    if (w.cls.endsWith('_link')) {
+      const n = at.get(w.nodes[w.nodes.length - 1]);
+      const [p, q] = [w.pts[w.pts.length - 2], w.pts[w.pts.length - 1]];
+      const l = p && q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0;
+      if (n !== undefined && l > 0 && w.tags?.oneway === 'yes') slips.set(n, [...(slips.get(n) ?? []), [(q[0] - p[0]) / l, (q[1] - p[1]) / l]]);
+      continue;
+    }
     for (let i = 0; i < w.nodes.length; i++) {
       const n = at.get(w.nodes[i]);
       if (n === undefined) continue;
@@ -139,6 +150,16 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
     const two = i === undefined ? null : streets.get(top(i));
     return !two ? compass(a) : between(a, two[0]) <= between(a, two[1]) ? 0 : 1;
   };
+  // one that comes in at a slant lies nearer to the street it turns into than to the one it leaves, but goes when that street stands
+  const cuts = (i: number | undefined, dx: number, dz: number): boolean => {
+    const l = Math.hypot(dx, dz) || 1;
+    const slip = i === undefined ? undefined : slips.get(i)?.find((s) => Math.abs(s[0] * dx + s[1] * dz) > 0.985 * l);
+    if (i === undefined || !slip) return false;
+    return runs[i].some((r) => {
+      const along = (r.dx * slip[0] + r.dz * slip[1]) / (Math.hypot(r.dx, r.dz) || 1);
+      return r.main && r.oneway && along > 0 && along < SLANT && side(i, r.a) === side(i, axis(slip[0], slip[1]));
+    });
+  };
   const arrowed = new Set<number>();
   // the street's lanes that run one way, and those that come toward them
   const flow = (i: number, dx: number, dz: number): number => {
@@ -151,10 +172,13 @@ export function signalPhases(ways: Iterable<SignalWay>, nodes: Iterable<SignalNo
     for (const r of list) if (r.left) arrowed.add(flow(i, r.dx, r.dz));
   });
   return {
-    phase: (node, dx, dz) => side(at.get(node), axis(dx, dz)),
+    phase(node, dx, dz) {
+      const s = side(at.get(node), axis(dx, dz));
+      return cuts(at.get(node), dx, dz) ? (s ? 0 : 1) : s;
+    },
     stage(node, dx, dz, left) {
       const i = at.get(node);
-      if (i === undefined) return 0;
+      if (i === undefined || cuts(i, dx, dz)) return 0;
       const f = flow(i, dx, dz);
       if (left && arrowed.has(f)) return f % 2 ? 3 : 1;
       return arrowed.has(f ^ 1) ? (f % 2 ? 2 : 4) : 0;

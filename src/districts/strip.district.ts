@@ -57,7 +57,7 @@ import { BRIDGE_SETS, bridgeKeepOut } from './stripBridges.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { adopt } from './s1Welcome.ts';
-import { TOWN_SQUARE_X, TOWN_SQUARE_Z } from './stripTiles.ts';
+import { FAR_WEST_X, TOWN_SQUARE_X, TOWN_SQUARE_Z } from './stripTiles.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 /** North of Harmon (only with `?map=real`): the last southern cells and the middle of the Strip. */
@@ -71,7 +71,7 @@ const REAL_MAP = typeof location !== 'undefined' && isRealMap(location.search);
 const Z_NORTH = REAL_MAP ? -4500 : 1000;
 /** Harmon Avenue: north of it the box is wider (the Rio stands a mile west). */
 const HARMON_Z = 660;
-const X0_NORTH = -1500;
+const X0_NORTH = FAR_WEST_X.north;
 const PARK_Z = 1000;
 /** North of this the Boulevard runs north-east, up to the Sahara: the box reaches further east. */
 const BEND_Z = -900;
@@ -82,11 +82,13 @@ const Z_SOUTH = 3150;
 const WEST_Z = [Z_SOUTH, 4030, TOWN_SQUARE_Z, 5700] as const;
 const westEnd = (z: number): number => (z < TOWN_SQUARE_Z ? -460 : TOWN_SQUARE_X);
 const inWestBlocks = (x: number, z: number): boolean => x >= X0 && x < westEnd(z) && z >= Z_SOUTH && z < WEST_Z[3];
+/** And south of Harmon, on to Valley View Boulevard, where the road tiles end. */
+const inFarWest = (x: number, z: number): boolean => x >= FAR_WEST_X.south && x < X0 && z >= HARMON_Z && z < WEST_Z[3];
 /** S1's box (its buildings are its own) except the Strip resorts it leaves out, west of x -45 and north of z 3150. */
 const S1_NORTH = 2300;
 const inS1Box = (x: number, z: number): boolean => z >= S1_NORTH && x >= -460 && x < 440;
 const s1Owns = (x: number, z: number): boolean => inS1Box(x, z) && !(x < -45 && z < 3150);
-const mine = (x: number, z: number): boolean => x >= (z < HARMON_Z ? X0_NORTH : X0) && x < (z < BEND_Z ? X1_NORTH : X1) && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z) || REAL_MAP && (inEastBlocks(x, z) || inWestBlocks(x, z));
+const mine = (x: number, z: number): boolean => x >= (z < HARMON_Z ? X0_NORTH : X0) && x < (z < BEND_Z ? X1_NORTH : X1) && z >= Z_NORTH && z < Z_SOUTH && !s1Owns(x, z) || REAL_MAP && (inEastBlocks(x, z) || inWestBlocks(x, z) || inFarWest(x, z));
 /** Half-mile rows from Harmon to past the Strat (the northern row is deeper: the map ends a little past it). */
 const NORTH_ROWS: [string, number, number][] = [['r0', Z_NORTH, -3300], ['r1', -3300, -2500], ['r2', -2500, -1700], ['r3', -1700, -900], ['r4', -900, -100], ['r5', -100, HARMON_Z]];
 /** East of the Strip's blocks (airportPlan.ts): built only near them, so the Strip does not pay for them. */
@@ -95,6 +97,9 @@ const EAST_TILES = [['p1', EAST_BLOCKS.paradise.x0, EAST_BLOCKS.paradise.x1, -90
 const EAST_IDS = new Set(EAST_TILES.map(([id]) => `strip-${id}`));
 const WEST_TILES = WEST_Z.slice(1).map((z1, i) => [`sw${i + 2}`, X0, westEnd(WEST_Z[i]), WEST_Z[i], z1] as const);
 const WEST_IDS = new Set(WEST_TILES.map(([id]) => `strip-${id}`));
+const FAR_WEST_Z = [HARMON_Z, TROPICANA_Z, 2300, ...WEST_Z];
+const FAR_WEST_TILES = FAR_WEST_Z.slice(1).map((z1, i) => [`fw${i + 1}`, FAR_WEST_X.south, X0, FAR_WEST_Z[i], z1] as const);
+const FAR_WEST_IDS = new Set(FAR_WEST_TILES.map(([id]) => `strip-${id}`));
 const NORTH_TILES = NORTH_ROWS.flatMap(([row, z0, z1]) => ([['w', X0_NORTH, -460], ['c', -460, 440], ['e', 440, z1 <= BEND_Z ? X1_NORTH : X1]] as const).map(([col, x0, x1]) => [`${row}-${col}`, x0, x1, z0, z1] as const));
 
 interface Box {
@@ -105,7 +110,7 @@ interface Box {
 }
 /** `floor` is the paving the tile lays; S1 lays its own under its box, except that the resort lots are paved over it. */
 const TILES: { id: string; box: Box; floor: Box }[] = [
-  ...(REAL_MAP ? [...NORTH_TILES, ...EAST_TILES, ...WEST_TILES] : []),
+  ...(REAL_MAP ? [...NORTH_TILES, ...EAST_TILES, ...WEST_TILES, ...FAR_WEST_TILES] : []),
   ...(REAL_MAP ? ([['cc-w', X0, -460, HARMON_Z, PARK_Z], ['cc', -460, 440, HARMON_Z, PARK_Z], ['cc-e', 440, X1, HARMON_Z, PARK_Z]] as const) : []),
   ['trop-w', X0, -460, PARK_Z, TROPICANA_Z],
   ['trop', -460, 440, PARK_Z, TROPICANA_Z],
@@ -123,7 +128,7 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
 /** Stretches of the palm row left open for the footbridges (cars lane): Park Avenue, and the two sides of Tropicana. */
 const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640]];
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
-const COST: Record<string, [number, number]> = { 'strip-sw2': [40000, 2], 'strip-sw3': [30000, 2], 'strip-sw4': [15000, 1], 'strip-r0-w': [60000, 3], 'strip-r0-c': [35000, 2], 'strip-r0-e': [45000, 2], 'strip-r1-w': [40000, 2], 'strip-r1-c': [17000, 1], 'strip-r1-e': [25000, 1], 'strip-r2-w': [23000, 1], 'strip-r2-c': [28000, 2], 'strip-r2-e': [93000, 4], 'strip-r3-w': [14000, 1], 'strip-r3-c': [13000, 1], 'strip-r3-e': [55000, 3], 'strip-r4-w': [25000, 1], 'strip-r4-c': [59000, 3], 'strip-r4-e': [31000, 2], 'strip-r5-w': [16000, 1], 'strip-r5-c': [87000, 4], 'strip-r5-e': [40000, 2], 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1], 'strip-p1': [116000, 5], 'strip-p2': [82000, 4], 'strip-p3': [158000, 7], 'strip-unlv': [290000, 12] };
+const COST: Record<string, [number, number]> = { 'strip-fw1': [40000, 2], 'strip-fw2': [40000, 2], 'strip-fw3': [40000, 2], 'strip-fw4': [40000, 2], 'strip-fw5': [40000, 2], 'strip-fw6': [40000, 2], 'strip-sw2': [40000, 2], 'strip-sw3': [30000, 2], 'strip-sw4': [15000, 1], 'strip-r0-w': [60000, 3], 'strip-r0-c': [35000, 2], 'strip-r0-e': [45000, 2], 'strip-r1-w': [40000, 2], 'strip-r1-c': [17000, 1], 'strip-r1-e': [25000, 1], 'strip-r2-w': [23000, 1], 'strip-r2-c': [28000, 2], 'strip-r2-e': [93000, 4], 'strip-r3-w': [14000, 1], 'strip-r3-c': [13000, 1], 'strip-r3-e': [55000, 3], 'strip-r4-w': [25000, 1], 'strip-r4-c': [59000, 3], 'strip-r4-e': [31000, 2], 'strip-r5-w': [16000, 1], 'strip-r5-c': [87000, 4], 'strip-r5-e': [40000, 2], 'strip-cc-w': [4000, 1], 'strip-cc': [42000, 2], 'strip-cc-e': [8000, 1], 'strip-trop-w': [12000, 1], 'strip-trop': [81000, 3], 'strip-trop-e': [15000, 1], 'strip-nw': [15000, 1], 'strip-n': [250000, 9], 'strip-ne': [7000, 1], 'strip-sw': [633000, 23], 'strip-s': [197000, 8], 'strip-se': [13000, 1], 'strip-p1': [116000, 5], 'strip-p2': [82000, 4], 'strip-p3': [158000, 7], 'strip-unlv': [290000, 12] };
 const SKYLINE_ID = 'strip-skyline';
 const SKYLINE_BOX: Box = { x0: REAL_MAP ? X0_NORTH : X0, x1: REAL_MAP ? EAST_BLOCKS.unlv.x1 : X1, z0: Z_NORTH, z1: 5700 };
 
@@ -204,7 +209,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const yard = lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }));
   if (reachesStrip(floor)) paveStrip(yard, apronTexture(b.res)); // slabs along the Boulevard
   b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(yard), 0, GROUND_NIGHT), -0.035);
-  b.zone(b.def.id === 'strip-unlv' ? 'University of Nevada, Las Vegas' : EAST_IDS.has(b.def.id) ? 'Paradise Road' : b.def.id === 'strip-sw2' ? 'Russell Road' : WEST_IDS.has(b.def.id) ? 'Sunset Road' : 'Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
+  b.zone(b.def.id === 'strip-unlv' ? 'University of Nevada, Las Vegas' : EAST_IDS.has(b.def.id) ? 'Paradise Road' : b.def.id === 'strip-sw2' ? 'Russell Road' : WEST_IDS.has(b.def.id) ? 'Sunset Road' : FAR_WEST_IDS.has(b.def.id) ? 'Valley View Boulevard' : 'Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 
   // lots with stalls, grass, pools and sand, in painter's order: layer, then biggest first
@@ -383,7 +388,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       yield* fn(b, origin);
       yield* road.keepClear(b);
     };
-    registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, ...(EAST_IDS.has(id) || WEST_IDS.has(id) ? { near: EAST_NEAR } : {}), estimate, build });
+    registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, ...(EAST_IDS.has(id) || WEST_IDS.has(id) || FAR_WEST_IDS.has(id) ? { near: EAST_NEAR } : {}), estimate, build });
   };
   add(SKYLINE_ID, SKYLINE_BOX, { vertices: REAL_MAP ? 223000 : 67000, geometryMB: REAL_MAP ? 11 : 3, canvasMB: 12 }, (b, origin) => buildSkyline(b, d, origin));
   for (const t of TILES) add(t.id, t.box, { vertices: COST[t.id][0], geometryMB: COST[t.id][1], canvasMB: 2 }, (b, origin) => buildTile(b, t.box, t.floor, d, origin, road));
