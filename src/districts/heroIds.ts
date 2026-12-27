@@ -269,4 +269,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/133757429', 'way/133757428', 'way/133758151', 'way/1582229506', 'way/133757524', 'way/1421206066', 'way/133758066', 'way/1509415874',
   // AREA15 (heroArea15Plan)
   'way/893881007',
+  // Grand Prix Plaza (heroGrandPrixPlan)
+  'way/1198427833',
 ]);
