@@ -12,8 +12,8 @@ const both = (list) => {
   return g;
 };
 const first = (o, from, way) => new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...way)).intersectObject(o, true)[0];
-/** Its real length, width and height, in metres. */
-const REAL = { cobra: [3.96, 1.73, 1.24], gt40: [4.18, 1.78, 1.03], gt500: [4.75, 1.8, 1.31] };
+/** Its real length, width and height, in metres (the racer's roof is a hand higher here, for his ears). */
+const REAL = { cobra: [3.96, 1.73, 1.24], gt40: [4.18, 1.78, 1.08], gt500: [4.75, 1.8, 1.31] };
 
 for (const s of CLASSICS) {
   const parts = driveParts(s, {}, true);
@@ -74,5 +74,24 @@ test('the roadster is open: nothing over the seats, a floor under them, a screen
     assert.ok(!first(mesh, [x, s.sill + 0.14, z], [0, 1, 0]), `something over the seat at ${x}, ${z}`);
     assert.ok(first(mesh, [x, s.sill + 0.14, z], [0, -1, 0]), `no floor at ${x}, ${z}`);
     assert.ok(first(both(cut.glass), [x, s.cab.fb[1] + 0.15, z], [0, 0, 1]), `no screen before ${x}, ${z}`);
+  }
+});
+
+test('Lou fits: his head under the roof (or over the screen of the open one), his seat over the road', async () => {
+  const { solidsOf } = await import('./lib/districts-headless.mjs');
+  const out = await solidsOf(['heroSandsAir'], '?map=real', ['world/vehicles.ts']);
+  const { driverSeat, buildCar, LOU_TOP } = out.game;
+  const ray = new out.THREE.Raycaster();
+  for (const s of CLASSICS) {
+    const seat = driverSeat(s.name);
+    const { group } = buildCar(s.name, 0xffffff, true, true);
+    group.updateMatrixWorld(true);
+    group.traverse((o) => { if (o.isMesh) o.material.side = out.THREE.DoubleSide; });
+    assert.ok(group.userData.wheelRig, 'its wheels turn');
+    assert.ok(seat.y > 0, `${s.name}: he sits ${seat.y.toFixed(2)} m over the road`);
+    ray.set(new out.THREE.Vector3(seat.x, seat.y + 0.5, seat.z), new out.THREE.Vector3(0, 1, 0));
+    const over = ray.intersectObject(group, true)[0];
+    if (s.classic.roadster) assert.ok(!over && seat.y + LOU_TOP > s.cab.ft[1] + 0.08, 'he looks over the screen');
+    else assert.ok(over && over.point.y > seat.y + LOU_TOP, `${s.name}: the roof is ${(over.point.y - seat.y - LOU_TOP).toFixed(2)} m over his ears`);
   }
 });

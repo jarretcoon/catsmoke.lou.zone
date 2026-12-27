@@ -17,11 +17,15 @@ export interface Door {
   readonly name: string;
   /** From how far away the place text leads to it, yards (a quarter of a mile, when not set). */
   readonly tells?: number;
+  /** Its room is part of the landmark round it (`inside` is that landmark's district), not a row of insides.ts. */
+  readonly landmark?: true;
 }
 
 export const DOORS: readonly Door[] = [
   { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
   { inside: 'inside-metro-station', x: -96, z: 3374.5, glyph: '🚓', color: '#7fa8ff', name: 'Metro station door', tells: 200 },
+  { inside: 'hero-shelby', x: -633.3, z: 4726, glyph: '🏁', color: '#6f9bff', name: 'Shelby museum door', landmark: true },
+  { inside: 'hero-west-air', x: 175.5, z: 3465.6, glyph: '🛩️', color: '#c9b48a', name: 'NetJets lobby door', tells: 260, landmark: true },
   { inside: 'inside-virgin', x: 1703.4, z: 681, glyph: '🎰', color: '#ff5a4d', name: 'Virgin Hotels door' },
   { inside: 'inside-westgate', x: 1846.3, z: -2321.9, glyph: '🏈', color: '#ffd23a', name: 'Westgate door' },
   { inside: 'inside-rio', x: -1387.5, z: -184.1, glyph: '🎭', color: '#ff7ab8', name: 'Rio door' },

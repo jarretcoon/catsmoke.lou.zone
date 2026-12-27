@@ -889,6 +889,7 @@ const RIDER_HEAD_Z = 0.03;
 /** What a rider's head sways beyond LOU_CLEAR as the car drives (his Ride pose is not still: the measured gap to the glass of one seat varied from 3 mm to 30 mm between runs). */
 const RIDER_SWAY = 0.06;
 function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
+  if (s.body?.classic?.roadster) return V(0.42, 0.31, -0.2); // (no roof: he looks over the screen, the hoop behind his head)
   const yMax = s.roof - LOU_CLEAR - LOU_TOP; // the top of his head just under the roof
   const yWant = Math.min(y0, yMax);
   let best: THREE.Vector3 | null = null;

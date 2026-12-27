@@ -8,6 +8,7 @@ import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { boxesAt } from '../../src/districts/parkedBoxes.ts';
 import * as S from '../../src/districts/westAirPlan.ts';
 import { clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
+import { DOORS } from '../../src/realMap/doors.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, roadsIn } from './lib/paved.mjs';
 
@@ -106,4 +107,10 @@ test('WA5 the jet rolls out of the hangar and up without touching the doors, the
   }
   assert.ok(out > 0, `it stands at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}, held by ${c.way}`);
   assert.equal(hard, 0, 'it touched something');
+});
+
+test('WA6 the maps mark the door he walks in by', () => {
+  const mark = DOORS.find((d) => d.inside === S.WEST_AIR.id);
+  assert.ok(mark?.landmark && mark.z === S.DOOR.west && Math.abs(mark.x - S.TERMINAL.x0 - 1.5) < 0.01);
+  assert.ok(way.has(key(mark.x + 1, mark.z)), 'and he gets through it');
 });

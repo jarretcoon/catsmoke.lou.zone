@@ -5,6 +5,7 @@ import test from 'node:test';
 import { inRing } from '../../src/districts/airportPlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import * as S from '../../src/districts/shelbyPlan.ts';
+import { DOORS } from '../../src/realMap/doors.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, roadsIn } from './lib/paved.mjs';
 
@@ -66,6 +67,8 @@ test('SH2 no car stands in a wall, in another car or in a pylon; palms stand in 
 test('SH3 he walks in from the street, all round the hall, to the store and within reach of every car', () => {
   const go = reach(-663.5, 4727, 0.24);
   assert.ok(go(-630, 4726), 'in through the front');
+  const mark = DOORS.find((d) => d.inside === S.SHELBY.id);
+  assert.ok(mark?.landmark && mark.x === S.HALL.x0 && mark.z === S.FRONT.z, 'and the maps show the way in');
   assert.ok(go(-590, 4737) && go(-606, 4746), 'to the back of the hall');
   const desk = b.shopSpots.find((s) => s.catalog === 'shelby-store');
   assert.ok(desk && go(desk.position.x, desk.position.z), 'to the counter');

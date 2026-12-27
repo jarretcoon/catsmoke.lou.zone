@@ -112,11 +112,12 @@ test('the door he is led to stays the same half way between two, and is that of 
 
 test('the doors on the map stand at insides that exist, and the place text leads to them', () => {
   for (const d of DOORS) {
+    assert.ok(d.name.length > 3 && d.name.length < 26, d.name);
+    if (d.landmark) continue; // (its own landmark's test walks through it)
     // (the Sphere's inside is no row of insides.ts: a plan of its own, round its axis)
     const b = d.inside === 'inside-sphere' ? { minX: 955.7 - WALL_OUT, maxX: 955.7 + WALL_OUT, minZ: -704 - WALL_OUT, maxZ: -704 + WALL_OUT } : INSIDES.find((i) => i.id === d.inside)?.bounds;
     assert.ok(b, `${d.inside} is an inside`);
     assert.ok(d.x > b.minX - 2 && d.x < b.maxX + 2 && d.z > b.minZ - 2 && d.z < b.maxZ + 2, `${d.inside}: its door is at it`);
-    assert.ok(d.name.length > 3 && d.name.length < 26, d.name);
   }
   for (const i of INSIDES) assert.equal(DOORS.filter((d) => d.inside === i.id).length, 1, `${i.id} has one door on the maps`);
   const [x, z] = placeFor('?at=bellagio').lou;

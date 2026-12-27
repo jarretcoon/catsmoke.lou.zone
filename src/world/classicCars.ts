@@ -40,11 +40,11 @@ export const COBRA_BODY: BodySpec = {
     mouth: [0.4, 0.36, 0.13, 2.3], stripes: [[0.07, 0.29]], stripe: 0xf2f2ee, scoop: [0.5, 0.075, 0.56, 1.0],
   },
 };
-/** The racer that is forty inches high: the cabin far forward, the engine behind it under louvres. */
+/** The racer that is forty inches high (three more here, for a cat with ears): the cabin far forward, the engine behind it under louvres. */
 export const GT40_BODY: BodySpec = {
   name: 'gt40', half: 0.9, axles: [1.24, -1.18], wheelR: 0.33, wheelW: 0.28, track: 0.7, sill: 0.12,
   top: [[-1.98, 0.66], [-1.9, 0.78], [-1.5, 0.81], [-0.9, 0.78], [-0.2, 0.68], [0.6, 0.64], [1.1, 0.62], [1.5, 0.56], [1.85, 0.44], [2.06, 0.34]],
-  cab: { rb: [-1.42, 0.8], rt: [-0.36, 1.0], ft: [0.16, 1.02], fb: [0.98, 0.63] },
+  cab: { rb: [-1.42, 0.8], rt: [-0.44, 1.11], ft: [0.14, 1.115], fb: [0.98, 0.63] },
   roofHalf: 0.5, glassFrom: -3, pillars: [], doors: [0.72, -0.36], waist: 0.86, round: 0.3, rear: 0.98, rim: 0xb8902e,
   classic: {
     flare: 0.07,
@@ -203,7 +203,7 @@ export function classicPieces(s: BodySpec, t: Tools): Piece[] {
       box(C.shut, 0.3, 0.012, 0.1, k * 0.24, t.topAt(1.42, 0.24) + 0.012, 1.42);
       for (const x of [0.12]) rod(C.chrome, 0.035, [k * x, 0.5, back + 0.12], [k * x, 0.52, back - 0.12], 10);
     }
-    for (let i = 0; i < 5; i++) box(C.shut, 0.62 - i * 0.03, 0.01, 0.05, 0, t.topAt(-1.0 + 0, 0, true) * 0 + 0.965 - i * 0.029, -0.62 - i * 0.12);
+    for (let i = 0; i < 5; i++) box(C.shut, 0.62 - i * 0.03, 0.01, 0.05, 0, t.topAt(-0.62 - i * 0.12, 0, true) + 0.004, -0.62 - i * 0.12);
   } else {
     // the long stripe on the sills, the scoops behind the doors, the scoop on the hood, the tail that kicks up, the bumpers
     for (const k of [1, -1] as const) {
