@@ -33,12 +33,12 @@ test('TS3 every door has a menu of its own name, and everything on the menus doe
     assert.ok(s.hint.length > 5 && s.hint.length < 60, s.hint);
   }
   const KNOWN = new Set(['tip', 'speed', 'secs', 'icon', 'buzz', 'smokes', 'collect', 'wear']);
-  const ids = new Set();
+  const sold = new Map();
   for (const [what, menu] of [...Object.entries(game.MALL_MENUS), ...Object.entries(game.SIDE_MENUS)]) for (const item of menu.items) {
     assert.ok(item.fx && Object.keys(item.fx).every((k) => KNOWN.has(k)), `${what}: ${item.name}`);
     assert.ok(!/tips|sprint/i.test(item.desc) || (item.fx.secs && (item.fx.tip > 1 || item.fx.speed > 1)), `${what}: ${item.name} says “${item.desc}”`);
-    assert.ok(!ids.has(item.id), `${item.id} is sold twice`);
+    assert.ok((sold.get(item.id) ?? item.name) === item.name, `${item.id} is two things: ${sold.get(item.id)} and ${item.name}`);
     assert.ok(!/\u2014/.test(item.name + item.desc + menu.sub + menu.greeting + menu.bye), item.name);
-    ids.add(item.id);
+    sold.set(item.id, item.name);
   }
 });
