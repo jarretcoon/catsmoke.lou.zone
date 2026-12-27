@@ -10,8 +10,12 @@ import { buildCasinoFloor } from '../world/casinos';
 import type { CasinoSpec } from '../world/casinos';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import { Merger } from '../world/southKit.ts';
+import type { CasinoTable } from '../world/casinos';
 import { VICKIE, putFigure } from './fremontFigures.ts';
 import { wayIn } from './insideKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { CIRCA_HALL, D_HALL, FREMONT_HALL, GATE_HALL, PLAZA_HALL, QUEENS_HALL } from './moreFloorPlan.ts';
+import type { HallPlan } from './moreFloorPlan.ts';
 import { dice, picture } from './peppermillKit.ts';
 
 /** Walkers go round 3.5 m off the walls, so that the machine rows along them keep their room. */
@@ -27,6 +31,8 @@ export interface Plan {
   readonly side: 'north' | 'south' | 'east' | 'west';
   readonly at: number;
   readonly outer: number;
+  /** The rest of the floor, through an opening in another wall: where, its pit of tables, and the sign over the opening. */
+  readonly more?: { readonly hall: HallPlan; readonly along: 'x' | 'z'; readonly games: ReadonlyArray<CasinoTable['game']>; readonly text: string; readonly sub: string };
 }
 type Look = Omit<CasinoSpec, 'id' | 'casinoName' | 'minX' | 'maxX' | 'minZ' | 'maxZ' | 'height' | 'entrance' | 'indoors' | 'bare' | 'pickups' | 'slotLabel'>;
 
@@ -36,8 +42,22 @@ export function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: numbe
     id: p.id, casinoName: p.name, minX: -p.hw, maxX: p.hw, minZ: -p.hd, maxZ: p.hd, height: p.H,
     entrance: { side: p.side, at: p.at, width: 6 },
     indoors: true, bare: ['north', 'south', 'west', 'east'], pickups: [], slotLabel: `${p.name} slots`,
+    ...(p.more ? { extraEntrances: [{ ...p.more.hall.way, inner: true }] } : {}),
     ...look,
   });
+  if (p.more) {
+    const { hall, along, games, text, sub } = p.more;
+    const [x0, x1, z0, z1] = hall.rect;
+    const io = look.interior ?? {};
+    moreFloor(b, {
+      ...hall, id: `${p.id}-floor`, casinoName: p.name, slotLabel: `${p.name} slots`,
+      carpet: look.carpet, carpetMap: look.carpetMap, wall: look.wall, ceiling: look.ceiling, ceilingGlow: look.ceilingGlow, light: look.light, felt: look.felt,
+      slots: { accent: look.slots.accent, topper: look.slots.topper, rows: [] },
+      pit: { x: (x0 + x1) / 2, z: (z0 + z1) / 2, along, games },
+      interior: { ceilingY: Math.min(hall.height - 0.6, Math.max(io.ceilingY ?? 0, hall.height - 2)), ceil: io.ceil, trim: io.trim, cove: io.cove, wainscot: io.wainscot, upperWall: io.upperWall, columnWrap: io.columnWrap, seat: io.seat },
+      sign: { text, sub, bg: door.bg, fg: door.fg }, signY: Math.min(4.85, (io.ceilingY ?? 6) - 0.55),
+    });
+  }
   const inner = { north: -p.hd, south: p.hd, east: p.hw, west: -p.hw }[p.side];
   const across = p.side === 'east' || p.side === 'west';
   wayIn(b, { side: p.side, outer: p.outer, inner, at: p.at, width: 5.5, mouth: 6, height: 4.4, wall: door.wall, ceiling: door.ceiling, carpet: door.carpet, name: { text: p.name.toUpperCase(), sub: door.sub, bg: door.bg, fg: door.fg } });
@@ -61,7 +81,7 @@ export const write = (g: CanvasRenderingContext2D, text: string, x: number, y: n
 };
 
 // ---------------------------------------------------------------- Circa: the sportsbook's wall of screens over rows of stadium booths, Vickie in the lobby
-const CIRCA_PLAN: Plan = { id: 'circa', name: 'Circa', hw: 17, hd: 14, H: 10, side: 'south', at: -12.5, outer: 19.6 };
+const CIRCA_PLAN: Plan = { id: 'circa', name: 'Circa', hw: 17, hd: 14, H: 10, side: 'south', at: -12.5, outer: 19.6, more: { hall: CIRCA_HALL, along: 'z', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack'], text: 'MAIN FLOOR', sub: 'tables  •  slots  •  race and sports' } };
 
 /** A wall of television: games, studios and the odds board, as at Circa Sports. */
 function screens(g: CanvasRenderingContext2D, W: number, H: number, seed: number): void {
@@ -180,7 +200,7 @@ function circa(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Four Queens: the flowered carpet, mirrors with rows of bulbs overhead, globe chandeliers, the four queens
-const QUEENS_PLAN: Plan = { id: 'four-queens', name: 'Four Queens', hw: 15, hd: 12, H: 6.2, side: 'north', at: 10.5, outer: -17.4 };
+const QUEENS_PLAN: Plan = { id: 'four-queens', name: 'Four Queens', hw: 15, hd: 12, H: 6.2, side: 'north', at: 10.5, outer: -17.4, more: { hall: QUEENS_HALL, along: 'z', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 /** The floor's great flowers, gold, red and blue on plum. */
 function flowers(): THREE.CanvasTexture {
@@ -293,7 +313,7 @@ function fourQueens(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- The D: the Long Bar with its white letters and row of screens, and the Vintage Vegas slots
-const D_PLAN: Plan = { id: 'the-d', name: 'The D', hw: 15, hd: 11, H: 6.4, side: 'north', at: 10.5, outer: -16.5 };
+const D_PLAN: Plan = { id: 'the-d', name: 'The D', hw: 15, hd: 11, H: 6.4, side: 'north', at: 10.5, outer: -16.5, more: { hall: D_HALL, along: 'z', games: ['blackjack', 'craps', 'roulette', 'blackjack', 'blackjack', 'roulette'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 function dCarpet(): THREE.CanvasTexture {
   return picture(256, 256, (g) => {
@@ -378,7 +398,7 @@ function theD(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Fremont: the carpet of broken shards, the wooden race and sports book, and the food hall
-const FREMONT_PLAN: Plan = { id: 'fremont-casino', name: 'Fremont', hw: 15, hd: 12, H: 6, side: 'south', at: -10.5, outer: 17.6 };
+const FREMONT_PLAN: Plan = { id: 'fremont-casino', name: 'Fremont', hw: 15, hd: 12, H: 6, side: 'south', at: -10.5, outer: 17.6, more: { hall: FREMONT_HALL, along: 'x', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 function shards(): THREE.CanvasTexture {
   return picture(512, 512, (g) => {
@@ -454,7 +474,7 @@ function fremontCasino(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Golden Gate: 1906, the sepia photographs, the first telephone, the dancing dealers and the last Sigma Derby
-const GATE_PLAN: Plan = { id: 'golden-gate', name: 'Golden Gate', hw: 10, hd: 9, H: 5.4, side: 'north', at: 5.5, outer: -14.7 };
+const GATE_PLAN: Plan = { id: 'golden-gate', name: 'Golden Gate', hw: 10, hd: 9, H: 5.4, side: 'north', at: 5.5, outer: -14.7, more: { hall: GATE_HALL, along: 'z', games: ['craps', 'blackjack', 'blackjack', 'roulette'], text: 'MORE GAMES', sub: 'since 1906' } };
 
 function scrolls(): THREE.CanvasTexture {
   return picture(256, 256, (g) => {
@@ -580,7 +600,7 @@ function goldenGate(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Plaza: the bingo room behind its big lit letters, the red quilted chairs and the pink coves
-const PLAZA_PLAN: Plan = { id: 'plaza', name: 'Plaza', hw: 15, hd: 12, H: 7, side: 'east', at: 7, outer: 23.2 };
+const PLAZA_PLAN: Plan = { id: 'plaza', name: 'Plaza', hw: 15, hd: 12, H: 7, side: 'east', at: 7, outer: 23.2, more: { hall: PLAZA_HALL, along: 'x', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack'], text: 'MAIN FLOOR', sub: 'tables  •  slots  •  race and sports' } };
 
 function medallions(): THREE.CanvasTexture {
   return picture(256, 256, (g) => {
@@ -672,13 +692,13 @@ function plaza(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  const budget = { vertices: 70000, geometryMB: 4, canvasMB: 60 };
+  const budget = (thousands: number, geometryMB: number) => ({ vertices: thousands * 1000, geometryMB, canvasMB: 60 });
   return [
-    ...insideDistrict(registry, CIRCA, [circa], budget),
-    ...insideDistrict(registry, FOUR_QUEENS, [fourQueens], budget),
-    ...insideDistrict(registry, THE_D, [theD], budget),
-    ...insideDistrict(registry, FREMONT_CASINO, [fremontCasino], budget),
-    ...insideDistrict(registry, GOLDEN_GATE, [goldenGate], budget),
-    ...insideDistrict(registry, PLAZA, [plaza], budget),
+    ...insideDistrict(registry, CIRCA, [circa], budget(180, 11)),
+    ...insideDistrict(registry, FOUR_QUEENS, [fourQueens], budget(175, 10)),
+    ...insideDistrict(registry, THE_D, [theD], budget(186, 11)),
+    ...insideDistrict(registry, FREMONT_CASINO, [fremontCasino], budget(194, 12)),
+    ...insideDistrict(registry, GOLDEN_GATE, [goldenGate], budget(100, 6)),
+    ...insideDistrict(registry, PLAZA, [plaza], budget(192, 12)),
   ];
 }

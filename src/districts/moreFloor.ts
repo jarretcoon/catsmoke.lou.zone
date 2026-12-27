@@ -1,4 +1,4 @@
-// The rest of a casino floor on the true-size map. Eight of the old map's casinos were small (it had no space for more): here the building behind
+// The rest of a casino floor on the true-size map. Eight of the old map's casinos and downtown's were small (it had no space for more): here the building behind
 // that room is really there and empty, so the floor goes on in a second, far bigger hall: slot islands wall to wall, a pit of tables, a cage, a sports
 // book, a bar and a high-limit corner. The two rooms are joined by a wide opening. Everything in it is built by the same code as every other floor
 // (world/casinos.ts), so each machine and table can be played.
@@ -22,6 +22,8 @@ export interface MoreFloor extends Pick<CasinoSpec, 'id' | 'casinoName' | 'carpe
   pit: { x: number; z: number; along: 'x' | 'z'; games: ReadonlyArray<CasinoTable['game']> };
   /** Over the opening, on the first room's side. */
   sign: { text: string; sub?: string; bg: string; fg: string };
+  /** How high it hangs, where the first room's ceiling is low. */
+  signY?: number;
 }
 
 const ACROSS: Record<Side, Side> = { north: 'south', south: 'north', east: 'west', west: 'east' };
@@ -87,7 +89,7 @@ export function moreFloor(b: WorldBuilder, m: MoreFloor): void {
   const long = Math.min(m.way.width, 4.6);
   const name = neonSign(m.sign.text, m.sign.bg, m.sign.fg, long, long * 0.19, m.sign.sub, 0.1);
   const out = wall - inward * 1.92;
-  name.position.set(upright ? out : m.way.at, 4.85, upright ? m.way.at : out);
+  name.position.set(upright ? out : m.way.at, m.signY ?? 4.85, upright ? m.way.at : out);
   name.rotation.y = side === 'west' ? -Math.PI / 2 : side === 'east' ? Math.PI / 2 : side === 'north' ? Math.PI : 0;
   b.add(name);
   // and the way back, seen from the hall

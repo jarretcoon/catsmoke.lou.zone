@@ -10,6 +10,7 @@ import { basic, mat, mesh } from '../world/props';
 import { Merger } from '../world/southKit.ts';
 import { casino, panel, round, write } from './insideFremontMore.district.ts';
 import type { Plan } from './insideFremontMore.district.ts';
+import { CALIFORNIA_HALL, CORTEZ_HALL, GRAND_HALL, STATION_HALL } from './moreFloorPlan.ts';
 import { dice, picture } from './peppermillKit.ts';
 
 // ---------------------------------------------------------------- El Cortez: since 1941, the red wood ceiling, leaves and leopard underfoot, green neon
@@ -46,7 +47,7 @@ function jungle(): THREE.CanvasTexture {
   });
 }
 
-const CORTEZ_PLAN: Plan = { id: 'el-cortez', name: 'El Cortez', hw: 14, hd: 11, H: 5.4, side: 'west', at: -6.5, outer: -19.2 };
+const CORTEZ_PLAN: Plan = { id: 'el-cortez', name: 'El Cortez', hw: 14, hd: 11, H: 5.4, side: 'west', at: -6.5, outer: -19.2, more: { hall: CORTEZ_HALL, along: 'z', games: ['blackjack', 'roulette', 'blackjack', 'blackjack', 'craps', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 function elCortez(b: WorldBuilder): void {
   const p = CORTEZ_PLAN;
@@ -89,7 +90,7 @@ function elCortez(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Downtown Grand: a warehouse made rich, black ducts, brass columns, caged crystal chandeliers
-const GRAND_PLAN: Plan = { id: 'downtown-grand', name: 'Downtown Grand', hw: 15, hd: 12, H: 6.2, side: 'west', at: -7.5, outer: -19.7 };
+const GRAND_PLAN: Plan = { id: 'downtown-grand', name: 'Downtown Grand', hw: 15, hd: 12, H: 6.2, side: 'west', at: -7.5, outer: -19.7, more: { hall: GRAND_HALL, along: 'z', games: ['blackjack', 'roulette', 'blackjack', 'blackjack', 'craps', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 function rust(): THREE.CanvasTexture {
   return picture(256, 256, (g) => {
@@ -157,7 +158,7 @@ function downtownGrand(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- California: hibiscus underfoot, white panelled pillars, teal felt and a plate from the islands
-const CAL_PLAN: Plan = { id: 'california', name: 'California', hw: 15, hd: 12, H: 4.6, side: 'east', at: 7.5, outer: 21.2 };
+const CAL_PLAN: Plan = { id: 'california', name: 'California', hw: 15, hd: 12, H: 4.6, side: 'east', at: 7.5, outer: 21.2, more: { hall: CALIFORNIA_HALL, along: 'z', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 function hibiscus(): THREE.CanvasTexture {
   return picture(512, 512, (g) => {
@@ -244,7 +245,7 @@ function california(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- Main Street Station: Victorian, amber stained glass overhead and in brick arches, brass chandeliers
-const STATION_PLAN: Plan = { id: 'main-street-station', name: 'Main Street Station', hw: 14, hd: 13, H: 7.2, side: 'east', at: 8.5, outer: 18.7 };
+const STATION_PLAN: Plan = { id: 'main-street-station', name: 'Main Street Station', hw: 14, hd: 13, H: 7.2, side: 'east', at: 8.5, outer: 18.7, more: { hall: STATION_HALL, along: 'z', games: ['blackjack', 'roulette', 'blackjack', 'blackjack', 'craps', 'blackjack'], text: 'MORE GAMES', sub: 'tables  •  slots  •  race and sports' } };
 
 /** An arched window of leaded glass in yellow brick: a pale lattice, a border of small colored panes, an urn of flowers and scrolls. */
 function arch(g: CanvasRenderingContext2D, W: number, H: number): void {
@@ -431,11 +432,11 @@ function mainStreet(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  const budget = { vertices: 80000, geometryMB: 5, canvasMB: 50 };
+  const budget = (thousands: number, geometryMB: number) => ({ vertices: thousands * 1000, geometryMB, canvasMB: 60 });
   return [
-    ...insideDistrict(registry, EL_CORTEZ, [elCortez], budget),
-    ...insideDistrict(registry, DOWNTOWN_GRAND, [downtownGrand], budget),
-    ...insideDistrict(registry, CALIFORNIA, [california], budget),
-    ...insideDistrict(registry, MAIN_STREET, [mainStreet], budget),
+    ...insideDistrict(registry, EL_CORTEZ, [elCortez], budget(140, 8)),
+    ...insideDistrict(registry, DOWNTOWN_GRAND, [downtownGrand], budget(160, 9)),
+    ...insideDistrict(registry, CALIFORNIA, [california], budget(178, 11)),
+    ...insideDistrict(registry, MAIN_STREET, [mainStreet], budget(172, 10)),
   ];
 }

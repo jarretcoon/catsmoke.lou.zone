@@ -10,6 +10,8 @@ import { buildCasinoFloor } from '../world/casinos';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import { abcStoreReal } from './abcStoreReal.ts';
 import { wayIn } from './insideKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { NUGGET_HALL } from './moreFloorPlan.ts';
 
 /** Walkers go round 3.5 m off the walls, so that the machine rows along them keep their room. */
 const round = (hw: number, hd: number): Array<[number, number]> => [[3.5 - hw, 3.5 - hd], [hw - 3.5, 3.5 - hd], [hw - 3.5, hd - 3.5], [3.5 - hw, hd - 3.5]];
@@ -19,6 +21,7 @@ function nugget(b: WorldBuilder): void {
   buildCasinoFloor(b, {
     id: 'golden-nugget', casinoName: 'Golden Nugget', minX: -hw, maxX: hw, minZ: -hd, maxZ: hd, height: 7.8,
     entrance: { side: 'north', at: 13, width: 6 },
+    extraEntrances: [{ ...NUGGET_HALL.way, inner: true }],
     indoors: true, bare: ['north', 'south', 'west', 'east'],
     carpet: ['#7a5a1c', '#e8c872', '#f4ead0'], wall: 0xeaddbb, ceiling: 0xf6eed8, ceilingGlow: 0x5a4a2a, light: 0xffdf9a, felt: 0x1f6a3c,
     slotLabel: 'Golden Nugget slots',
@@ -32,6 +35,14 @@ function nugget(b: WorldBuilder): void {
     pickups: [],
     tourists: [{ pts: round(hw, hd), prop: 'yard-drink' }, { pts: [[-12.5, 10], [12.5, 10]], prop: 'camera' }],
     interior: { ceilingY: 6.2, trim: 0xd8ab3c, cove: 0xffd678, columnWrap: 0xf0e4c4, wainscot: 0xc9a050, upperWall: 0xf2e8cc, seat: 0x8a6a2a, sportsbook: false, highLimit: false, keepOut: [[-8, 8, 12.5, 16], [10, 16, -16, -8]] },
+  });
+  moreFloor(b, {
+    ...NUGGET_HALL, id: 'golden-nugget-floor', casinoName: 'Golden Nugget', slotLabel: 'Golden Nugget slots',
+    carpet: ['#7a5a1c', '#e8c872', '#f4ead0'], wall: 0xeaddbb, ceiling: 0xf6eed8, ceilingGlow: 0x5a4a2a, light: 0xffdf9a, felt: 0x1f6a3c,
+    slots: { accent: '#ffd870', topper: 0xffc83a, rows: [] },
+    pit: { x: -37.2, z: 1, along: 'z', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'craps', 'roulette', 'blackjack'] },
+    interior: { ceilingY: 6.8, trim: 0xd8ab3c, cove: 0xffd678, columnWrap: 0xf0e4c4, wainscot: 0xc9a050, upperWall: 0xf2e8cc, seat: 0x8a6a2a },
+    sign: { text: 'MAIN FLOOR', sub: 'tables  •  slots  •  race and sports', bg: '#2a1c08', fg: '#ffd870' },
   });
   // the shark tank against the back wall, the slide's tube through the middle of it
   const gold = mat(0xd8ab3c, 0.3, 0.85);
@@ -113,7 +124,7 @@ function abcLobby(b: WorldBuilder): void {
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
     ...insideDistrict(registry, ABC_FREMONT, [(b) => abcStoreReal(b, 0, 0, Math.PI, { label: 'ABC Stores (Fremont Street)', w: 12, d: 14 }), abcLobby], { vertices: 30000, geometryMB: 2, canvasMB: 14 }),
-    ...insideDistrict(registry, GOLDEN_NUGGET, [nugget], { vertices: 60000, geometryMB: 3, canvasMB: 60 }),
+    ...insideDistrict(registry, GOLDEN_NUGGET, [nugget], { vertices: 178000, geometryMB: 11, canvasMB: 60 }),
     ...insideDistrict(registry, BINIONS, [binions], { vertices: 50000, geometryMB: 3, canvasMB: 60 }),
   ];
 }
