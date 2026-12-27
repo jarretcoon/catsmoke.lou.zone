@@ -1174,6 +1174,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-stadium": {
+      "shops": 2,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-stand-arena-box": {
       "shops": 1,
       "games": 0,
@@ -2686,6 +2703,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 252346
+    },
+    "inside-stadium": {
+      "shops": 13,
+      "games": 0,
+      "seats": 66,
+      "stools": 0,
+      "rides": 1,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 21,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 199391
     },
     "inside-strat": {
       "shops": 10,
