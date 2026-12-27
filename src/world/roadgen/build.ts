@@ -280,7 +280,6 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     out.collide(id, 'ceiling', 1);
   }
   if (slabs && climbs(net, w)) raise(out, id, courseOf(net, w, piece), slabs, out.raised);
-  if (prim === 'P14') out.collide(id, 'canopy', 2);
   if (w.k === 'rail') addTies(out, id, piece, hs, s);
   if (w.tags.lit === 'yes' && w.k === 'road' && !isUnderground(w)) addPoles(out, id, w, prim, piece, hs, s, segSpec, seed);
 }

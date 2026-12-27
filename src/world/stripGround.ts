@@ -433,6 +433,44 @@ export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring,
   return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
 }
 
+/** An airfield's concrete: slabs of 25 ft with tarred joints, each its own grey, with oil drips where jets stand and tyre rubber (30 m repeat). */
+const RAMP: Picture = {
+  name: 'ramp',
+  size: 512,
+  pixel: (x, y, n) => {
+    const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, 512 / cell);
+    const joint = x % 128 < 2 || y % 128 < 2;
+    const seal = !joint && (x % 128 < 4 || y % 128 < 4);
+    const slab = (rand(`ramp-slab ${x >> 7},${y >> 7}`) - 0.5) * 26;
+    const drift = (at(64, 'ramp-a') - 0.5) * 22 + (at(16, 'ramp-b') - 0.5) * 12;
+    const oil = Math.max(0, at(32, 'ramp-oil') - 0.8) * 130;
+    const v = joint ? -62 : seal ? -20 + drift : slab + drift - oil + n * 13;
+    return [158 + v, 155 + v, 147 + v * 0.98];
+  },
+};
+const RAMP_TILE_M = 30;
+export type PavingKind = 'apron' | 'walk' | 'gravel';
+/** The paved ground round an airport's terminals: the jets' concrete, the walks' slabs and the beds' stones, all under the roads. `lit` is for `b.nightGlow`. */
+export function* airfieldPaving(res: ResourceScope, pieces: readonly { kind: PavingKind; ring: Ring }[], origin: [number, number], y: Readonly<Record<PavingKind, number>>): Generator<string, { meshes: THREE.Mesh[]; lit: THREE.MeshStandardMaterial[] }, void> {
+  const of = { apron: [RAMP, RAMP_TILE_M, 0xffffff, 'concrete'], walk: [APRON, APRON_TILE_M, 0xfff6ea, 'concrete'], gravel: [GRAVEL_STONES, GRAVEL_TILE_M, 0xa8895f, 'dirt'] } as const;
+  const meshes: THREE.Mesh[] = [];
+  const lit: THREE.MeshStandardMaterial[] = [];
+  const flat: Parts = new Map();
+  for (const { kind, ring } of pieces) addFlat(part(flat, kind), local(ring, origin), [], y[kind], lin(of[kind][2]), () => [0, 0]);
+  for (const kind of ['apron', 'walk', 'gravel'] as const) {
+    if (!flat.has(kind)) continue;
+    const [pic, tile, , detail] = of[kind];
+    yield* paintGroundPictures([pic]);
+    // (below the roads, and offset so that they stay on top from far off: buildingKit's SITE_PAVING)
+    const m = addGroundDetail(Object.assign(cover(res, picture(res, pic)), { depthWrite: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 }), { kind: detail, wear: 0.7 });
+    if (kind !== 'gravel') lit.push(lampLit(m));
+    const mesh = flatMesh(flat, kind, res, m, tile, origin, 0);
+    if (mesh) meshes.push(mesh);
+    yield 'ground pictures';
+  }
+  return { meshes, lit };
+}
+
 /** The same in one go. */
 export function stripGround(...args: Parameters<typeof stripGroundSteps>): GroundCover {
   const steps = stripGroundSteps(...args);

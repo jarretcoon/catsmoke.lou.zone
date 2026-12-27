@@ -5,7 +5,10 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { addFlat, addGround, groundLook, lin, part, polyArea } from '../world/buildingGen.ts';
 import type { Area, Part, Parts } from '../world/buildingGen.ts';
 import { createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
+import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { Merger } from '../world/southKit.ts';
+import { airfieldPaving } from '../world/stripGround.ts';
 import { adopt } from './s1Welcome.ts';
 import { clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
 import type { AirportData, Pt, Seg, Tile } from './airportPlan.ts';
@@ -27,7 +30,7 @@ function quad(p: Part, c: readonly Pt[], y: number, col: Rgb): void {
 }
 
 /** A straight piece `w` wide from a to b, each end run on by `over`, in district metres. */
-function strip(p: Part, a: Pt, b: Pt, w: number, y: number, col: Rgb, o: Pt, over = 0): void {
+export function strip(p: Part, a: Pt, b: Pt, w: number, y: number, col: Rgb, o: Pt, over = 0): void {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   if (len < 0.01) return;
   const ux = (b[0] - a[0]) / len;
@@ -37,7 +40,7 @@ function strip(p: Part, a: Pt, b: Pt, w: number, y: number, col: Rgb, o: Pt, ove
   quad(p, [[ax - sx, az - sz], [bx - sx, bz - sz], [bx + sx, bz + sz], [ax + sx, az + sz]], y, col);
 }
 
-function meshOf(b: DistrictBuilder, p: Part, material: THREE.Material, name: string, order: number): void {
+export function meshOf(b: DistrictBuilder, p: Part, material: THREE.Material, name: string, order: number): void {
   if (!p.idx.length) return;
   const g = b.res.geometry(new THREE.BufferGeometry());
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.pos), 3));
@@ -51,7 +54,7 @@ function meshOf(b: DistrictBuilder, p: Part, material: THREE.Material, name: str
   b.add(m);
 }
 
-const flatMaterial = (b: DistrictBuilder): THREE.Material => b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+const flatMaterial = (b: DistrictBuilder): THREE.MeshStandardMaterial => b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
 
 /** Small lamps seen from far off: points that only show at night. */
 function nightPoints(b: DistrictBuilder, pos: number[], col: number[], name: string): void {
@@ -96,7 +99,6 @@ function numberPlate(b: DistrictBuilder, text: string, x: number, z: number, dx:
 }
 
 const PAVED_Y = { apron: -0.028, walk: -0.026, gravel: -0.023 } as const;
-const PAVED_COLOR = { apron: 0x9b978e, walk: 0xb4ada0, gravel: 0x9a8064 } as const;
 
 /** One tile of the airfield: aprons, taxiways, runways, their paint, helipads and lamps. */
 export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, origin: Pt): Generator<string, void, void> {
@@ -110,17 +112,13 @@ export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, o
   };
 
   // concrete and gravel up to the walls, under the airfield's own surfaces and under every road
-  const ground: Part = { pos: [], nrm: [], uv: [], col: [], idx: [] };
-  for (const { kind, ring } of PAVED) {
-    const cut = clipRing(ring, tile);
-    if (cut.length >= 3) addFlat(ground, cut.map((q): Pt => [q[0] - origin[0], q[1] - origin[1]]), [], PAVED_Y[kind], lin(PAVED_COLOR[kind]), () => [0, 0]);
+  const laid = [...data.aprons.map((ring) => ({ kind: 'apron' as const, ring })), ...PAVED].map(({ kind, ring }) => ({ kind, ring: clipRing(ring, tile) })).filter((q) => q.ring.length >= 3);
+  const paving = yield* airfieldPaving(b.res, laid, origin, PAVED_Y);
+  for (const m of paving.meshes) {
+    m.name = 'airport/paving';
+    b.add(m);
   }
-  // (buildingKit's SITE_PAVING: below the roads, and offset so that they stay on top from far off)
-  meshOf(b, ground, b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 1.5 })), 'airport/paving', 0);
-  for (const ring of data.aprons) {
-    const cut = clipRing(ring, tile);
-    if (cut.length >= 3) addFlat(p, cut.map((q): Pt => [q[0] - origin[0], q[1] - origin[1]]), [], -0.015, lin(0x9b978e), () => [0, 0]);
-  }
+  for (const m of paving.lit) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'aprons';
   for (const s of data.stopways) for (const seg of pieces(s.pts, 40).filter(mine)) strip(p, seg.a, seg.b, s.w, -0.012, lin(0x57585c), origin, 1);
   for (const t of data.taxiways) for (const seg of pieces(t.pts, 40).filter(mine)) strip(p, seg.a, seg.b, t.w, -0.01, lin(t.lane ? 0x6c6b69 : 0x5d5e61), origin, t.w * 0.3);
@@ -169,7 +167,7 @@ export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, o
     addFlat(p, ringOf(6.6), [], -0.002, lin(0x66676a), () => [0, 0]);
     for (const [a, c] of [[[hx - 1.8, hz - 2.8], [hx - 1.8, hz + 2.8]], [[hx + 1.8, hz - 2.8], [hx + 1.8, hz + 2.8]], [[hx - 1.8, hz], [hx + 1.8, hz]]] as [Pt, Pt][]) strip(p, a, c, 0.8, -0.001, lin(0xe4e4dc), origin);
   }
-  meshOf(b, p, flatMaterial(b), 'airport/field', 1.6);
+  meshOf(b, p, addGroundDetail(flatMaterial(b), { kind: 'asphalt', wear: 0.6 }), 'airport/field', 1.6);
   nightPoints(b, lampPos, lampCol, 'airport/lamps');
   yield 'airfield';
 }
