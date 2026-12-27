@@ -9,6 +9,7 @@ import { courseOf } from './golfCourses.ts';
 import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
+import { keptCanvas, sharedPicture } from './sharedPicture.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
@@ -70,16 +71,18 @@ export function* paintGroundPictures(which: readonly Picture[] = [YARD, APRON, G
 }
 
 function picture(res: ResourceScope, p: Picture): THREE.CanvasTexture {
-  const canvas = res.canvas(p.size, p.size);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(p.size, p.size);
-  img.data.set(paint(p, p.size).data);
-  g.putImageData(img, 0, 0);
-  const t = res.texture(new THREE.CanvasTexture(canvas));
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  return sharedPicture(res, p, () => {
+    const canvas = keptCanvas(p.size, p.size);
+    const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const img = g.createImageData(p.size, p.size);
+    img.data.set(paint(p, p.size).data);
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  });
 }
 
 /** The noise's corner values, by name and size: a picture asks for each thousands of times. */

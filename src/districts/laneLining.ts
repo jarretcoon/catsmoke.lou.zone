@@ -2,6 +2,7 @@
 // beamed ceiling with its lamps. One picture and what glows in it, 26 ft (8 m) of the way long: the wall in the upper half, the ceiling in the lower.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { keptCanvas, sharedPicture } from '../world/sharedPicture.ts';
 
 /** Metres of the way one picture covers. */
 export const LINING_M = 8;
@@ -84,14 +85,14 @@ function glow(g: G): void {
 }
 
 export function liningMaterial(b: DistrictBuilder): THREE.MeshStandardMaterial {
-  const sheet = (draw: (g: G) => void): THREE.CanvasTexture => {
-    const c = b.res.canvas(W, H);
+  const sheet = (name: string, draw: (g: G) => void): THREE.CanvasTexture => sharedPicture(b.res, name, () => {
+    const c = keptCanvas(W, H);
     draw(c.getContext('2d') as G);
-    const t = b.res.texture(new THREE.CanvasTexture(c));
+    const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     t.wrapS = THREE.RepeatWrapping;
     return t;
-  };
-  return b.res.material(new THREE.MeshStandardMaterial({ map: sheet(paint), emissiveMap: sheet(glow), emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.9, side: THREE.DoubleSide }));
+  });
+  return b.res.material(new THREE.MeshStandardMaterial({ map: sheet('lane lining', paint), emissiveMap: sheet('lane lining lit', glow), emissive: 0xffffff, emissiveIntensity: 0.9, roughness: 0.9, side: THREE.DoubleSide }));
 }
