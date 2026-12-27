@@ -2755,6 +2755,23 @@
       "dead": 0,
       "vertices": 119451
     },
+    "inside-rio": {
+      "shops": 12,
+      "games": 37,
+      "seats": 99,
+      "stools": 147,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 285,
+      "dead": 0,
+      "vertices": 293878
+    },
     "inside-sahara": {
       "shops": 7,
       "games": 28,
@@ -2975,6 +2992,23 @@
       "usable": 413,
       "dead": 0,
       "vertices": 237205
+    },
+    "inside-westgate": {
+      "shops": 11,
+      "games": 55,
+      "seats": 234,
+      "stools": 186,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 3,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 391,
+      "dead": 0,
+      "vertices": 311523
     },
     "inside-whataburger": {
       "shops": 1,

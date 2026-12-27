@@ -43,7 +43,12 @@ export function singer(k: Kit): void {
     ball(k, m, dark, [s * 0.17, 0.05, z + 0.08], [0.07, 0.06, 0.16], 10);
     limb(k, m, c, [s * 0.17, 0.02, z], [s * 0.13, 0.5, z * 0.7 + 0.04], 0.145, 0.082, 12);
     limb(k, m, c, [s * 0.13, 0.5, z * 0.7 + 0.04], [s * 0.1, 0.96, 0], 0.082, 0.115, 12);
-    for (let i = 0; i < 4; i++) ball(k, m, lite, [s * (0.17 + 0.12), 0.1 + i * 0.1, z], [0.014, 0.02, 0.014], 5);
+    ball(k, m, c, [s * 0.13, 0.5, z * 0.7 + 0.04], [0.085, 0.07, 0.085], 12);
+    for (let i = 0; i < 5; i++) {
+      // the studs down the seam, on the cloth
+      const t = 0.12 + i * 0.18;
+      ball(k, m, lite, [s * (0.17 - 0.04 * t + 0.145 - 0.063 * t), 0.02 + 0.48 * t, z * (1 - 0.3 * t) + 0.04 * t], [0.012, 0.018, 0.016], 5);
+    }
   }
   // hips, the big belt, the chest open to the breastbone
   ball(k, m, c, [0, 0.98, 0], [0.19, 0.13, 0.14], 12);

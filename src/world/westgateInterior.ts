@@ -358,7 +358,7 @@ export function buildWestgateLobby(b: WorldBuilder): void {
       for (const s of [-1, 1]) k.box(vcMat(0.3, 0.75), GOLD, x + s * 1.3, 1.8, tz + 0.18, 0.12, 3.6, 0.14);
       k.box(vcMat(0.3, 0.75), GOLD, x, 3.56, tz + 0.18, 2.72, 0.12, 0.14);
       kitDoor(k, x, tz + 0.2, 0, 1.5, 2, 'the theatre is shut until its next show; a plate on it says so');
-      if (i === 1) sheet.quad(k, dark, x, 1.72, tz + 0.27, 1.9, 0.38, 0);
+      if (i === 1) sheet.quad(k, dark, x, 2.06, tz + 0.26, 1.9, 0.38, 0); // (over the handles)
     }
     ropeLine(k, sx - 5, tz + 1.4, sx + 5, tz + 1.4, GOLD);
   });
@@ -462,7 +462,8 @@ export function buildWestgateLobby(b: WorldBuilder): void {
     for (const [x, z] of [[x0 + 1.1, -2317.6], [x0 + 1.1, -2325.9], [x1 - 1.1, -2316.8], [x1 - 1.1, -2327.1]] as const) pottedPalm(k, x, z, 2.8, 0xc8a05a);
   });
   for (const [x, z] of [[x0 + 1.1, -2317.6], [x0 + 1.1, -2325.9], [x1 - 1.1, -2316.8], [x1 - 1.1, -2327.1]]) b.collider(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, 1.2, true);
-  f.finish('westgate-lobby', gateOf(x0, x1, z0, z1, h, [{ side: 'west', at: (PASSAGE.z0 + PASSAGE.z1) / 2, width: PASSAGE.z1 - PASSAGE.z0 }, { side: 'east', at: TO_CASINO.z, width: TO_CASINO.half * 2 }]));
+  // (the passage counts as the lobby: from there it is seen whole)
+  f.finish('westgate-lobby', gateOf(PASSAGE.x0, x1, z0, z1, h, [{ side: 'west', at: (PASSAGE.z0 + PASSAGE.z1) / 2, width: PASSAGE.z1 - PASSAGE.z0 }, { side: 'east', at: TO_CASINO.z, width: TO_CASINO.half * 2 }]));
 }
 /** An upright sheet of a tiled picture that repeats every `tile` metres. */
 function facing(k: Kit, m: THREE.Material, x: number, y: number, z: number, w: number, h: number, ry: number, tile: number): void {

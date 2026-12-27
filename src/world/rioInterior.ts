@@ -621,7 +621,8 @@ export function buildRioCasino(b: WorldBuilder): void {
     hint: 'read the plate',
     say: () => said[turn++ % said.length],
   });
-  const gate = gateOf(x0, x1, z0, z1, h, [{ side: 'south', at: AISLE, width: PASSAGE.x1 - PASSAGE.x0 }, { side: 'east', at: CROSS, width: ACROSS.half * 2 }, { side: 'west', at: CROSS, width: ACROSS.half * 2 }]);
+  // (the passage counts as the casino: from there it is seen whole)
+  const gate = gateOf(x0, x1, z0, PASSAGE.z1, h, [{ side: 'south', at: AISLE, width: PASSAGE.x1 - PASSAGE.x0 }, { side: 'east', at: CROSS, width: ACROSS.half * 2 }, { side: 'west', at: CROSS, width: ACROSS.half * 2 }]);
   f.finish('rio', gate);
   lazyParts(b, 'interior:rio-screens', gate, function* (group) {
     yield* tv.build(group);
