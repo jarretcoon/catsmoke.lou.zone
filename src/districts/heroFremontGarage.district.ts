@@ -127,8 +127,9 @@ function* ground(b: DistrictBuilder): Generator<string> {
       // in on the one side, out on the other: a board over each, a yellow curb between them with the ticket box, both arms up
       const u = S.DRIVE.island - S.RING[0][1];
       for (const [word, tone, m] of [['EXIT', '#ff6a4a', (u0 + u) / 2], ['ENTER', '#7dff8a', (u + u1) / 2]] as const) {
-        hangCell(k.art, k.art.cell(170, 34, A.lane(word, tone)), F, m, 3.1, 4.2, 0.84, 0.1);
-        box(k.plain, F, m - 2.1, m + 2.1, 3.1, 3.94, -0.1, 0.09, 0x22252a);
+        // (up on the beam: what hangs lower over a drive is cut away, laneClear.ts)
+        hangCell(k.art, k.art.cell(170, 34, A.lane(word, tone)), F, m, 5, 4.2, 0.84, 0.2);
+        box(k.plain, F, m - 2.1, m + 2.1, 5, 5.84, 0.02, 0.19, 0x22252a);
       }
       box(k.plain, F, u - 0.45, u + 0.45, 0, 0.18, -5.4, -1.2, 0xe8b820);
       box(k.plain, F, u - 0.22, u + 0.22, 0.18, 1.35, -3, -2.6, 0xd8dade);

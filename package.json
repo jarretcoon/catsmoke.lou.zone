@@ -5,6 +5,7 @@
   "type": "module",
   "packageManager": "bun@1.4.5",
   "scripts": {
+    "postinstall": "node scripts/quiet-chrome.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:check": "vite build --mode check --outDir dist-check --emptyOutDir",
