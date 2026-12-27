@@ -1,4 +1,4 @@
-// What is painted at the Rio's front: the shut doors, the notice before them, the playbills on the wall, the ceiling over the drive, the mosaic of its columns.
+// What is painted at the Rio's front: the doors, the notice beside them, the playbills on the wall, the ceiling over the drive, the mosaic of its columns.
 import type { Ctx } from './heroParisKit.ts';
 import { HEAVY, SANS, SERIF, disc, fill, type } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
@@ -9,7 +9,7 @@ const bars = (g: Ctx, c: string, x: number, y: number, w: number, h: number, t: 
   g.strokeRect(x + t / 2, y + t / 2, w - t, h - t);
 };
 
-/** A drum of a revolving door between two fixed panes, its blinds down, a chain across. */
+/** A revolving door that is not turning, between two fixed panes: its blinds are down, and a plate on it says which doors to use. */
 export const doors: Paint = (g, w, h, dark) => {
   fill(g, dark ? '#3a1d22' : '#20222a', 0, 0, w, h);
   const glass = g.createLinearGradient(0, 0, w, h);
@@ -18,10 +18,10 @@ export const doors: Paint = (g, w, h, dark) => {
   glass.addColorStop(1, dark ? '#573422' : '#525e68');
   g.fillStyle = glass;
   g.fillRect(0, 0, w, h);
-  // paper behind the panes, as on any building site
+  // blinds behind the panes too
   for (const [x, ww] of [[0.03, 0.2], [0.77, 0.2]]) {
-    fill(g, dark ? '#8a6a44' : '#b9a582', w * x, h * 0.24, w * ww, h * 0.73);
-    for (let i = 1; i < 4; i++) fill(g, 'rgba(60,40,20,0.35)', w * x, h * (0.24 + i * 0.18), w * ww, 2);
+    fill(g, dark ? '#7a5a3a' : '#a08c6e', w * x, h * 0.24, w * ww, h * 0.73);
+    for (let i = 1; i < 22; i++) fill(g, 'rgba(60,40,20,0.3)', w * x, h * (0.24 + i * 0.033), w * ww, 2);
   }
   // the drum
   fill(g, dark ? '#2a1712' : '#1a1d24', w * 0.27, h * 0.2, w * 0.46, h * 0.8);
@@ -29,15 +29,10 @@ export const doors: Paint = (g, w, h, dark) => {
   for (const [x, ww] of [[0.3, 0.09], [0.41, 0.08], [0.51, 0.08], [0.61, 0.09]]) fill(g, dark ? '#74563a' : '#9c8a6c', w * x + 3, h * 0.24, w * ww - 4, h * 0.72);
   fill(g, dark ? '#c0924a' : '#d6ad62', w * 0.26, h * 0.17, w * 0.48, h * 0.045);
   for (const x of [0.36, 0.64]) fill(g, dark ? '#e0b060' : '#ecca84', w * x - 4, h * 0.52, 8, h * 0.16);
-  g.strokeStyle = dark ? '#8d8d90' : '#c9ccd2';
-  g.lineWidth = 5;
-  g.setLineDash([9, 5]);
-  g.beginPath();
-  g.moveTo(w * 0.36, h * 0.6);
-  g.quadraticCurveTo(w * 0.5, h * 0.7, w * 0.64, h * 0.6);
-  g.stroke();
-  g.setLineDash([]);
-  fill(g, dark ? '#a07a34' : '#c89a3e', w * 0.485, h * 0.645, w * 0.03, h * 0.045);
+  fill(g, '#7a1420', w * 0.3, h * 0.42, w * 0.4, h * 0.2);
+  bars(g, dark ? '#e0b060' : '#ecca84', w * 0.3, h * 0.42, w * 0.4, h * 0.2, 4);
+  type(g, 'PLEASE USE THE', w / 2, h * 0.475, w * 0.34, h * 0.05, { font: SANS, color: '#ffe8c0' });
+  type(g, 'MIDDLE DOORS', w / 2, h * 0.555, w * 0.35, h * 0.075, { font: HEAVY, color: '#ffffff' });
   // the light over the doors
   fill(g, dark ? '#ffb46a' : '#5a4434', w * 0.02, h * 0.03, w * 0.96, h * 0.1);
   bars(g, dark ? '#a8803e' : '#c79d52', 0, 0, w, h, 9);
@@ -45,13 +40,42 @@ export const doors: Paint = (g, w, h, dark) => {
   fill(g, dark ? '#a8803e' : '#c79d52', 0, h * 0.14, w, 7);
 };
 
+/** The two leaves of the middle doors, shut, the light of the floor behind the glass; a gold ring for a handle on each. */
+export const leaves: Paint = (g, w, h, dark) => {
+  const s = g.createLinearGradient(0, 0, 0, h);
+  s.addColorStop(0, dark ? '#ffcf8c' : '#8f6a48');
+  s.addColorStop(0.6, dark ? '#c8783a' : '#4e3a32');
+  s.addColorStop(1, dark ? '#7a2f1c' : '#2c2326');
+  g.fillStyle = s;
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 9; i++) disc(g, dark ? 'rgba(255,240,200,0.8)' : 'rgba(255,226,170,0.35)', w * (0.07 + i * 0.108), h * (0.1 + (i % 3) * 0.05), w * 0.012);
+  const gold = dark ? '#c0924a' : '#d6ad62';
+  for (const x of [0, 0.5]) bars(g, gold, w * x, 0, w / 2, h, w * 0.022);
+  for (const x of [0.25, 0.75]) fill(g, gold, w * x - 2, 0, 4, h);
+  for (const x of [0.455, 0.545]) {
+    g.strokeStyle = dark ? '#ffd890' : '#f2d596';
+    g.lineWidth = w * 0.014;
+    g.beginPath();
+    g.arc(w * x, h * 0.58, w * 0.026, 0, 7);
+    g.stroke();
+  }
+};
+/** The glass beside and over them. */
+export const pane: Paint = (g, w, h, dark) => {
+  const s = g.createLinearGradient(0, 0, w, h);
+  s.addColorStop(0, dark ? '#e8a860' : '#5a5458');
+  s.addColorStop(1, dark ? '#8a4224' : '#2c2a32');
+  g.fillStyle = s;
+  g.fillRect(0, 0, w, h);
+  bars(g, dark ? '#c0924a' : '#d6ad62', 0, 0, w, h, 6);
+};
 /** The notice on its stand. */
 export const notice: Paint = (g, w, h, dark) => {
   fill(g, dark ? '#e8dcc4' : '#f6f1e6', 0, 0, w, h);
   fill(g, '#b3202e', 0, 0, w, h * 0.2);
-  type(g, 'PLEASE NOTE', w / 2, h * 0.1, w * 0.8, h * 0.12, { font: SANS });
-  for (const [i, t] of ['CASINO', 'ENTRANCE', 'UNDER', 'RENOVATION'].entries()) type(g, t, w / 2, h * (0.3 + i * 0.125), w * 0.86, h * 0.13, { font: HEAVY, color: '#2a1a30' });
-  type(g, 'THANK YOU FOR YOUR PATIENCE', w / 2, h * 0.88, w * 0.86, h * 0.07, { font: SANS, color: '#8a2a34' });
+  type(g, 'COME ON IN', w / 2, h * 0.1, w * 0.8, h * 0.12, { font: SANS });
+  for (const [i, t] of ['NEW CARPET', 'NEW CEILING', 'FOOD HALL', 'SAME MONKEYS'].entries()) type(g, t, w / 2, h * (0.3 + i * 0.125), w * 0.86, h * 0.13, { font: HEAVY, color: '#2a1a30' });
+  type(g, 'MIDDLE DOORS, ALL DAY, ALL NIGHT', w / 2, h * 0.88, w * 0.86, h * 0.07, { font: SANS, color: '#8a2a34' });
   bars(g, '#7d6a4c', 0, 0, w, h, 5);
 };
 

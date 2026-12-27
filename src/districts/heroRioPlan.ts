@@ -106,8 +106,8 @@ export const wingEdge = (s: number, h: number): number => Math.hypot((1 - s) / 0
 /** The roof over the drive: three lanes in, three out, under one span. The post with the fan stands in the middle of its south side. */
 export const PORTE = { x0: -1404, x1: -1371.2, z0: -184, z1: -135.4, under: 7, top: 10.2 } as const;
 export const COLUMNS: readonly P2[] = [[-1397.6, -139], [-1377.6, -139], [-1397.6, -180.8], [-1377.6, -180.8]];
-export const VALET: P2 = [-1385.5, -181];
-export const STAND: P2 = [-1390.4, -181.2];
+export const VALET: P2 = [-1383.1, -180.8];
+export const STAND: P2 = [-1391.7, -181.2];
 /** The carnival at the way in from Flamingo Road, and its little sister beside the I-15. `yaw`: the way one of its two faces looks. */
 export const SIGNS = {
   road: { x: -1327, z: -79, yaw: 1.31, legs: 6.2, screen: [16, 8.6], fan: 1, leg: 5.2 },
