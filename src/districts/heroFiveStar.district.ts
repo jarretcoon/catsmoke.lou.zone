@@ -8,7 +8,8 @@ import { raised, shade } from './civicKit.ts';
 import { Frame, Kit, box, hangCell, solid, solidRing, wall } from './heroChapelKit.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { fill } from './placeKit.ts';
-import type { Paint } from './placeKit.ts';
+import type { Cell, Paint } from './placeKit.ts';
+import { plazaFloors } from './plazaFloor.ts';
 import { raiseDistrict } from './rowKit.ts';
 import * as S from './fiveStarPlan.ts';
 
@@ -19,6 +20,9 @@ const DARK = 0x5a5c5f;
 const PALE = 0xd8d9d7;
 const RIB = 0x6d7073;
 const RED = 0xc8402c;
+
+/** A picture on a front, its middle at (u, y). */
+const hang = (k: Kit, c: Cell, F: Frame, u: number, y: number, w: number, h: number, v: number): void => hangCell(k.art, c, F, u, y - h / 2, w, h, v);
 
 /** A roll-up door of glass: panes in rows, the hangar lit behind them after dark. */
 const rollUp = (cols: number, rows: number): Paint => (g, w, h, dark) => {
@@ -54,6 +58,8 @@ function* house(b: DistrictBuilder): Generator<string> {
   for (const [u, v] of [[8, -8], [17, -15], [28, -9]]) box(k.plain, F, u - 1.1, u + 1.1, H - 0.5, H + 0.6, v - 0.8, v + 0.8, 0xbfc2c3, false);
   solidRing(b, S.RING.map(([x, z]) => [x - O.x, z - O.z] as const), 0, H);
   for (const [i, F2, wide] of [[0, F.turn(W, 0, 1), D], [1, F.turn(W, -D, 2), W], [2, F.turn(0, -D, 3), D]] as const) for (let u = 5.8; u < wide - 1; u += 5.8) box(k.plain, F2, u - 0.03, u + 0.03, 0, H - 0.5, 0, 0.012, shade(GRAY, 0.82 + i * 0.01), false);
+  // the concrete it stands on, wide before the doors
+  plazaFloors(b, [[[-4, 11], [W + 9, 11], [W + 9, -D - 4], [-4, -D - 4]].map(([u, v]): readonly [number, number] => { const [x, z] = F.g(u, v); return [x + O.x, z + O.z]; })], { base: '#b6b4ad', joint: '#807e78', along: [Math.cos(F.yaw), -Math.sin(F.yaw)], slabs: 3, metres: 15 }, -0.004);
   yield 'five star walls';
   // the front: the pale band the name is on, the piers, the big doors
   box(k.plain, F, S.DOORS[0] - 0.5, 36, 9.1, H + 0.02, 0, 0.22, PALE);
@@ -73,26 +79,26 @@ function* house(b: DistrictBuilder): Generator<string> {
   const [a0, a1] = S.BAY;
   box(k.plain, F, a0, a1, 7.1, 9.1, 0, 0.1, PALE, false);
   box(k.plain, F, a0, a1, 3, 4.2, 0, 0.1, PALE, false);
-  hangCell(k.art, pane, F, (a0 + a1) / 2, 5.65, a1 - a0 - 0.2, 2.9, 0.06);
-  hangCell(k.art, pane, F, (a0 + a1) / 2, 1.52, a1 - a0 - 0.2, 2.96, 0.06);
+  hang(k, pane, F, (a0 + a1) / 2, 5.65, a1 - a0 - 0.2, 2.9, 0.06);
+  hang(k, pane, F, (a0 + a1) / 2, 1.52, a1 - a0 - 0.2, 2.96, 0.06);
   // the way in for the crews, its window above, its red blade
   const [w0, w1] = S.WAY_IN;
   const mid = (w0 + w1) / 2;
   box(k.plain, F, w0, w1, 3.6, 9.1, 0, 0.1, PALE, false);
-  hangCell(k.art, k.art.cell(120, 150, rollUp(2, 4)), F, mid, 6.1, 1.9, 2.6, 0.13);
-  hangCell(k.art, k.art.cell(140, 130, sliding), F, mid, 1.3, 2.7, 2.56, 0.05);
+  hang(k, k.art.cell(120, 150, rollUp(2, 4)), F, mid, 6.1, 1.9, 2.6, 0.13);
+  hang(k, k.art.cell(140, 130, sliding), F, mid, 1.3, 2.7, 2.56, 0.05);
   box(k.plain, F, w0 - 0.2, w1 + 0.2, 3, 3.16, 0, 1.5, RED);
   // the lobby's doors, and the balcony over them
   const c = (l0 + l1) / 2;
-  hangCell(k.art, k.art.cell(280, 130, sliding), F, c, 1.45, l1 - l0 - 0.6, 2.86, 0.05);
-  hangCell(k.art, k.art.cell(280, 60, rollUp(7, 1)), F, c, 3.5, l1 - l0 - 0.6, 1.1, 0.05);
+  hang(k, k.art.cell(280, 130, sliding), F, c, 1.45, l1 - l0 - 0.6, 2.86, 0.05);
+  hang(k, k.art.cell(280, 60, rollUp(7, 1)), F, c, 3.5, l1 - l0 - 0.6, 1.1, 0.05);
   box(k.plain, F, l0, l1, 4.5, deck[0], 0, 0.12, PALE, false);
   k.plain.quad(F.p(l0, deck[0], 0), F.p(l1, deck[0], 0), F.p(l1, deck[0], -deck[2]), F.p(l0, deck[0], -deck[2]), 0xb9bab6);
   k.plain.quad(F.p(l0, deck[1], -deck[2]), F.p(l1, deck[1], -deck[2]), F.p(l1, deck[1], 0), F.p(l0, deck[1], 0), 0xd8b98a);
   wall(k.plain, F, l0, 0, l0, -deck[2], deck[0], deck[1], 0xc7884a);
   wall(k.plain, F, l1, -deck[2], l1, 0, deck[0], deck[1], 0xc7884a);
   wall(k.plain, F, l0, -deck[2], l1, -deck[2], deck[0], deck[1], 0xc7884a);
-  hangCell(k.art, k.art.cell(260, 110, rollUp(6, 3)), F, c + 0.8, 7.25, 5, 2.1, -deck[2] + 0.05);
+  hang(k, k.art.cell(260, 110, rollUp(6, 3)), F, c + 0.8, 7.25, 5, 2.1, -deck[2] + 0.05);
   for (const y of [0.35, 0.65, 0.95]) k.metal.bar(F.p(l0, deck[0] + y, 0.04), F.p(l1, deck[0] + y, 0.04), 0.045, 0x2c2f33);
   for (let u = l0 + 0.05; u < l1; u += 1.47) k.metal.bar(F.p(u, deck[0], 0.04), F.p(u, deck[0] + 0.95, 0.04), 0.05, 0x2c2f33);
   box(k.lamp, F, c - 2, c + 2, deck[1] - 0.06, deck[1] - 0.01, -1.4, -1.1, 0xffe0a4);
@@ -117,9 +123,9 @@ function* side(b: DistrictBuilder): Generator<string> {
   solid(b, N, u0, step, 0, out, 0, h);
   solid(b, N, step, u1, 0, out - 0.9, 0, h - 0.7);
   const E = F.at(S.WIDE, -u0);
-  hangCell(k.art, k.art.cell(200, 150, rollUp(4, 4)), E, out / 2 + 0.4, 1.9, 3.7, 3.4, 0.02);
-  hangCell(k.art, k.art.cell(200, 150, rollUp(4, 4)), N, u0 + 2.8, 1.9, 3.6, 3.4, out + 0.02);
-  for (const u of [step + 2, step + 5.6]) hangCell(k.art, k.art.cell(120, 120, rollUp(3, 3)), N, u, 1.9, 2.4, 2, out - 0.88);
+  hang(k, k.art.cell(200, 150, rollUp(4, 4)), E, out / 2 + 0.4, 1.9, 3.7, 3.4, 0.02);
+  hang(k, k.art.cell(200, 150, rollUp(4, 4)), N, u0 + 2.8, 1.9, 3.6, 3.4, out + 0.02);
+  for (const u of [step + 2, step + 5.6]) hang(k, k.art.cell(120, 120, rollUp(3, 3)), N, u, 1.9, 2.4, 2, out - 0.88);
   // yellow posts before the doors
   for (const u of [21.9, 26.2, 35.2]) {
     k.plain.post(...F.g(u, 1.7), 0.09, 0, 1, 0xe6b422, 10);

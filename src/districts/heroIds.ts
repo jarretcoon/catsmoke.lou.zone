@@ -312,4 +312,6 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1125260326',
   // 5 Star Helicopter Tours' hangar (fiveStarPlan)
   'way/172577666',
+  // Atlantic Aviation on Tropicana Avenue, and the roof over its drive (atlanticPlan)
+  'way/297836711', 'way/1459549405', 'way/1377339098',
 ]);

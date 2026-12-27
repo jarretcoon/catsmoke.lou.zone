@@ -102,7 +102,11 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   // the other sightseeing fleet's pads, on Koval Lane
   const koval: Box = { x0: 420, x1: 632, z0: 2900, z1: 3032 };
   add(kept, 'airport-koval-pads', koval, WEST_NEAR, 45000, function* (b, origin) {
-    parkHelicopters(b, origin, helisOn(data.helipads, koval, 0.62), 1);
+    // (the pads before 5 Star's hangar have its own, silver and black)
+    const list = helisOn(data.helipads, koval, 0.62);
+    parkHelicopters(b, origin, list.filter((h) => h.x < 530), 1);
+    yield 'helicopters';
+    parkHelicopters(b, origin, list.filter((h) => h.x >= 530), 3);
     yield 'helicopters';
   });
 

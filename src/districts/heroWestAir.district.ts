@@ -16,6 +16,7 @@ import type { Plant } from './airportPlan.ts';
 import { parkJets } from './airportParked.ts';
 import { SANS_FONT, words } from './boneyardKit.ts';
 import { clear, flagpole, raised, shade } from './civicKit.ts';
+import { boulder } from './heroNorthKit.ts';
 import { FLOOR_Y, Frame, Kit, arc, box, fence, hangCell, sheetOf, solid, solidRing, wall } from './heroChapelKit.ts';
 import { Faces } from './heroFaces.ts';
 import type { P2, P3 } from './heroFaces.ts';
@@ -23,7 +24,7 @@ import { clearing, lanes } from './laneClear.ts';
 import { collector, roof } from './mandalayHeroKit.ts';
 import type { Pt } from './mandalayHeroKit.ts';
 import { fill, type } from './placeKit.ts';
-import type { Paint } from './placeKit.ts';
+import type { Cell, Paint } from './placeKit.ts';
 import { DATE, plant } from './plantingKit.ts';
 import { plazaFloors } from './plazaFloor.ts';
 import { raiseDistrict } from './rowKit.ts';
@@ -42,13 +43,14 @@ const west = (x: number): Frame => new Frame(x - O.x, -O.z, -Math.PI / 2);
 const east = (x: number): Frame => new Frame(x - O.x, -O.z, Math.PI / 2);
 const north = (z: number): Frame => new Frame(-O.x, z - O.z, Math.PI);
 
-const BLOCK = 0x9da0a1;
+const BLOCK = 0xc6c8c8;
 const PORCH = 0x34383e;
 const PALE = 0xd6d7d6;
 const BAND = 0x8b9097;
 const BRONZE = 0x9c8b72;
 const CREAM = 0xcdc8bb;
 const SLATE = 0x3a465c;
+const RIBBED = 0x4b5058;
 const WHITE = 0xeeeeea;
 const STEEL = 0x8f969c;
 const FRAME = 0x23262a;
@@ -61,6 +63,9 @@ const glassOf = (b: DistrictBuilder): Faces => {
 };
 const block = (f: Faces, q: Block, y0: number, y1: number, c: number, under = false): void => box(f, W, q.x0, q.x1, y0, y1, q.z0, q.z1, c, under);
 const shut = (b: DistrictBuilder, q: Block, y1 = q.h): void => solid(b, W, q.x0, q.x1, q.z0, q.z1, 0, y1);
+
+/** A picture on a front, its middle at (u, y). */
+const hang = (k: Kit, c: Cell, F: Frame, u: number, y: number, w: number, h: number, v: number): void => hangCell(k.art, c, F, u, y - h / 2, w, h, v);
 
 /** A flat roof behind a parapet, `d` deep, with the machines that stand on it. */
 function parapet(k: Kit, q: Block, c: number, machines: readonly (readonly [number, number])[], d = 0.7): void {
@@ -122,9 +127,7 @@ const board: Paint = (g, w, h) => {
 
 function* ground(b: DistrictBuilder): Generator<string> {
   const k = Kit.of(b, 'block');
-  // the ramp's concrete in its big slabs, then the asphalt over it
-  plazaFloors(b, [S.RAMP], { base: '#b4b2ab', joint: '#7f7d77', along: [1, 0], slabs: 3, metres: 18 }, -0.006);
-  yield 'campus ramp';
+  // (the ramp's concrete is the airfield's own: airportField.ts)
   const lay = collector();
   const flat = roof(S.ASPHALT.map(([x, z]): Pt => [x - O.x, z - O.z]), SITE_PAVING_Y + 0.014);
   const uv = flat.getAttribute('uv') as THREE.BufferAttribute;
@@ -150,7 +153,7 @@ function* ground(b: DistrictBuilder): Generator<string> {
   // desert beds with their red curbs
   const plants: Plant[] = [];
   for (const [i, [x0, x1, z0, z1]] of S.BEDS.entries()) {
-    box(k.stone, W, x0, x1, 0, 0.09, z0, z1, 0xc2a378, false);
+    box(k.plain, W, x0, x1, 0, 0.09, z0, z1, 0xc6a983, false);
     for (const [a, c, d, e] of [[x0 - 0.18, x1 + 0.18, z0 - 0.18, z0], [x0 - 0.18, x1 + 0.18, z1, z1 + 0.18], [x0 - 0.18, x0, z0, z1], [x1, x1 + 0.18, z0, z1]]) box(k.plain, W, a, c, 0, 0.15, d, e, i > 7 ? 0xb5402f : 0xc6c2b8, false);
     const area = (x1 - x0) * (z1 - z0);
     for (let n = 0, m = Math.min(46, Math.round(area * 0.2)); n < m; n++) {
@@ -163,8 +166,7 @@ function* ground(b: DistrictBuilder): Generator<string> {
     for (let n = 0; n < Math.min(6, area / 30); n++) {
       const [x, z, s] = [x0 + 0.7 + chance(x0 + n, z0, 5) * (x1 - x0 - 1.4), z0 + 0.7 + chance(x0, z0 + n, 6) * (z1 - z0 - 1.4), 0.22 + chance(x1, z0 + n, 7) * 0.3];
       if ([...S.PALMS, ...S.FLAGS, ...S.LAMPS].some((p) => Math.hypot(p[0] - x, p[1] - z) < 0.9)) continue;
-      k.stone.post(...W.g(x, z), s, 0.05, 0.09 + s * 1.1, 0xa98a66, 6, s * 0.55);
-      k.stone.flat(arc(0, 0, s * 0.55, s * 0.55, 0, Math.PI * 2, 6).slice(0, 6).reverse().map(([p, q]): P2 => [x - O.x + p, z - O.z + q]), 0.09 + s * 1.1, true, 0xb99a74);
+      boulder(k.plain, x - O.x, z - O.z, s * 1.3, n * 5 + i, 0xb08e68);
     }
   }
   yield 'campus beds';
@@ -192,6 +194,7 @@ function* yard(b: DistrictBuilder): Generator<string> {
   for (const [x0, x1, z0, z1] of S.SHADES) {
     const [mid, y] = [(z0 + z1) / 2, 3.15];
     box(k.plain, W, x0, x1, y, y + 0.16, z0, z1, WHITE);
+    for (let x = x0 + 1.04; x < x1 - 0.5; x += 1.04) box(k.plain, W, x - 0.03, x + 0.03, y + 0.16, y + 0.2, z0, z1, 0xc3c6c6, false);
     for (let x = x0 + 0.1; x < x1; x += 2.6) box(k.metal, W, x, x + 0.1, y - 0.14, y, z0 + 0.1, z1 - 0.1, 0xb9bdc0);
     for (let i = 0; i < 4; i++) {
       const x = x0 + 2.2 + ((x1 - x0 - 4.4) * i) / 3;
@@ -245,20 +248,20 @@ function* signature(b: DistrictBuilder): Generator<string> {
     box(k.metal, F, mid + s * 3.45 - 0.25, mid + s * 3.45 + 0.25, 0, 3.2, 0, 1.7, PORCH);
     solid(b, F, mid + s * 3.45 - 0.25, mid + s * 3.45 + 0.25, 0, 1.7, 0, 3.6);
   }
-  hangCell(k.art, k.art.cell(300, 150, doors(6)), F, mid, 1.6, 6.3, 3.16, 0.03);
+  hang(k, k.art.cell(300, 150, doors(6)), F, mid, 1.6, 6.3, 3.16, 0.03);
   box(k.lamp, F, mid - 2.6, mid + 2.6, 3.14, 3.19, 0.5, 0.8, 0xfff0cf);
   raised(k, F, words('SIGNATURE', SANS_FONT, 5.4, 0.72), mid, 5.1, 0.02, 0.1, 0xf4f4f0, 0xb9bcc0);
   raised(k, F, words('AVIATION', SANS_FONT, 4.5, 0.6), mid, 4.25, 0.02, 0.1, 0xf4f4f0, 0xb9bcc0);
   const L = west(A.x0);
   box(k.metal, L, 3365.4, 3374.6, 3.3, 3.62, 0, 1.3, PORCH);
-  for (const [z, w] of [[3367.2, 2], [3370, 2], [3372.8, 2], [3390.8, 3.2]]) hangCell(k.art, k.art.cell(120, 110, panesPaint(2, 2, '#e8c890')), L, z, 1.9, w, 1.9, 0.02);
+  for (const [z, w] of [[3367.2, 2], [3370, 2], [3372.8, 2], [3390.8, 3.2]]) hang(k, k.art.cell(120, 110, panesPaint(2, 2, '#e8c890')), L, z, 1.9, w, 1.9, 0.02);
   const N = north(A.z0);
-  for (const x of [132, 136.6, 141.2]) hangCell(k.art, k.art.cell(120, 110, panesPaint(2, 2, '#e8c890')), N, -x, 1.9, 2.4, 1.9, 0.02);
+  for (const x of [132, 136.6, 141.2]) hang(k, k.art.cell(120, 110, panesPaint(2, 2, '#e8c890')), N, -x, 1.9, 2.4, 1.9, 0.02);
   // its ramp side: doors and a band of glass
   const R = east(A.x1);
-  hangCell(k.art, k.art.cell(240, 120, doors(4)), R, -3379, 1.5, 5, 2.96, 0.02);
-  hangCell(k.art, k.art.cell(300, 90, panesPaint(6, 1, '#f0d29c')), R, -3387.4, 1.8, 7, 2.1, 0.02);
-  hangCell(k.art, k.art.cell(300, 90, panesPaint(6, 1, '#f0d29c')), R, -3370.4, 1.8, 7, 2.1, 0.02);
+  hang(k, k.art.cell(240, 120, doors(4)), R, -3379, 1.5, 5, 2.96, 0.02);
+  hang(k, k.art.cell(300, 90, panesPaint(6, 1, '#f0d29c')), R, -3387.4, 1.8, 7, 2.1, 0.02);
+  hang(k, k.art.cell(300, 90, panesPaint(6, 1, '#f0d29c')), R, -3370.4, 1.8, 7, 2.1, 0.02);
   box(k.metal, R, -3383, -3375, 3.2, 3.5, 0, 1.8, PORCH);
   yield 'signature front';
   const [dx, dz] = F.g(mid, 1.1);
@@ -284,15 +287,15 @@ function* ejm(b: DistrictBuilder): Generator<string> {
   parapet(k, L, shade(PALE, 0.94), [[148, 3409], [148, 3438]], 0.35);
   shut(b, L, L.h + 0.35);
   const P = west(L.x0);
-  hangCell(k.art, k.art.cell(220, 120, panesPaint(4, 2, '#e8c890')), P, 3411, 2, 5, 2.4, 0.02);
-  hangCell(k.art, k.art.cell(90, 150, doors(1)), P, 3441, 1.2, 1.2, 2.36, 0.02);
+  hang(k, k.art.cell(220, 120, panesPaint(4, 2, '#e8c890')), P, 3411, 2, 5, 2.4, 0.02);
+  hang(k, k.art.cell(90, 150, doors(1)), P, 3441, 1.2, 1.2, 2.36, 0.02);
   for (const z of [3416, 3423, 3430, 3437]) {
     box(k.metal, P, z - 0.09, z + 0.09, 3.4, 3.7, 0, 0.16, 0x4a4e54);
     box(k.lamp, P, z - 0.07, z + 0.07, 3.34, 3.4, 0.02, 0.14, 0xffe2ad);
   }
   // the big doors to the ramp, shut
   hangarDoors(k, A, 34, 9.6, 0, 6);
-  hangCell(k.art, k.art.cell(90, 150, doors(1)), new Frame(-O.x, A.z1 - O.z, 0), 157, 1.2, 1.2, 2.36, 0.02);
+  hang(k, k.art.cell(90, 150, doors(1)), new Frame(-O.x, A.z1 - O.z, 0), 157, 1.2, 1.2, 2.36, 0.02);
   yield 'ejm low house';
 }
 
@@ -405,8 +408,8 @@ function* terminal(b: DistrictBuilder): Generator<string> {
   parapet(k, A, shade(CREAM, 0.94), [[187, 3477.6], [193, 3477.6], [198, 3478]], 0.5);
   shut(b, A, A.h + 0.5);
   const E = east(A.x1);
-  hangCell(k.art, k.art.cell(360, 130, panesPaint(6, 2, '#ffdf9f')), E, -3477, 1.75, 7, 2.9, 0.02);
-  hangCell(k.art, k.art.cell(240, 90, panesPaint(4, 1, '#ffdf9f')), E, -3477.4, 6.1, 5, 1.6, 0.02);
+  hang(k, k.art.cell(360, 130, panesPaint(6, 2, '#ffdf9f')), E, -3477, 1.75, 7, 2.9, 0.02);
+  hang(k, k.art.cell(240, 90, panesPaint(4, 1, '#ffdf9f')), E, -3477.4, 6.1, 5, 1.6, 0.02);
   box(k.metal, E, -3481.9, -3473.1, 3.5, 4.1, 0, 2.2, BRONZE);
   box(k.metal, E, -3481.9, -3481.5, 0, 3.5, 0, 2.2, BRONZE);
   solid(b, E, -3481.9, -3481.5, 0, 2.2, 0, 4.1);
@@ -420,14 +423,27 @@ function* lobby(b: DistrictBuilder): Generator<string> {
   const k = Kit.of(b, 'block');
   const T = S.TERMINAL;
   const [x0, x1, z0, z1] = [T.x0 + 1.5, T.x1 - 1.5, T.z0 + 0.7, T.z1 - 0.7];
-  plazaFloors(b, [[[x0 - 3, S.DOOR.west - 2.4], [x0, S.DOOR.west - 2.4], [x0, S.DOOR.west + 2.4], [x0 - 3, S.DOOR.west + 2.4]], [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], [[x1, S.DOOR.east - 2.4], [x1 + 3, S.DOOR.east - 2.4], [x1 + 3, S.DOOR.east + 2.4], [x1, S.DOOR.east + 2.4]]], { base: '#5d5a5a', joint: '#474444', along: [1, 0], slabs: 4, metres: 5 }, FLOOR_Y + 0.012);
+  // big tiles of brown-gray stone, no two alike, and the same out to both doors' mats
+  const TILE = [0x6e655d, 0x766c63, 0x675f58, 0x7a7067, 0x6b625b];
+  const lay = (a0: number, a1: number, c0: number, c1: number): void => {
+    sheetOf(k.plain, W, [a0, FLOOR_Y - 0.004, c1], [a1, FLOOR_Y - 0.004, c1], [a1, FLOOR_Y - 0.004, c0], [a0, FLOOR_Y - 0.004, c0], 0x4c4640);
+    const [n, m] = [Math.max(1, Math.round((a1 - a0) / 1.5)), Math.max(1, Math.round((c1 - c0) / 1.5))];
+    const [dx, dz] = [(a1 - a0) / n, (c1 - c0) / m];
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const [p, q] = [a0 + i * dx, c0 + j * dz];
+      sheetOf(k.metal, W, [p + 0.012, FLOOR_Y, q + dz - 0.012], [p + dx - 0.012, FLOOR_Y, q + dz - 0.012], [p + dx - 0.012, FLOOR_Y, q + 0.012], [p + 0.012, FLOOR_Y, q + 0.012], TILE[Math.floor(chance(p, q, 21) * TILE.length)]);
+    }
+  };
+  lay(x0, x1, z0, z1);
+  lay(x0 - 3, x0, S.DOOR.west - 2.2, S.DOOR.west + 2.2);
+  lay(x1, x1 + 3, S.DOOR.east - 2.2, S.DOOR.east + 2.2);
   yield 'lobby floor';
   // the long wall behind the desk: fins of oak and cream
   const S1 = north(z1);
   for (let x = x0 + 0.2, i = 0; x < x1 - 0.6; x += 0.62, i++) box(k.plain, S1, -x - 0.5, -x, 0, i % 3 === 1 ? 7.3 : 7.05, 0, i % 3 === 1 ? 0.26 : 0.1, i % 3 === 1 ? 0xc08c56 : 0xe7e1d4, false);
   const N = new Frame(-O.x, z0 - O.z, 0);
   for (let x = x0 + 0.1, i = 0; x < x1 - 2; x += 2.86, i++) box(k.plain, N, x, x + 2.8, 0, 7.05, 0, 0.05, i % 2 ? 0xd9d3c6 : 0xcfc8ba, false);
-  for (const x of [181, 193]) hangCell(k.art, k.art.cell(300, 170, board), N, x, 2.7, 3.2, 1.8, 0.09);
+  for (const x of [181, 193]) hang(k, k.art.cell(300, 170, board), N, x, 2.7, 3.2, 1.8, 0.09);
   yield 'lobby walls';
   // the curved desk: white marble with an oak top
   const D = S.DESK;
@@ -518,8 +534,8 @@ function* hangar(b: DistrictBuilder): Generator<string> {
     const [d, e] = s < 0 ? [u - half - 3.6, u - half] : [u + half, u + half + 3.6];
     solid(b, F, d, e, -0.1, 1, 0, high);
   }
-  box(k.metal, F, -H.z1, -H.z0, high + 0.4, H.h + 0.55, -t, 0.12, SLATE);
-  for (let y = high + 0.6; y < H.h + 0.4; y += 0.3) box(k.metal, F, -H.z1, -H.z0, y, y + 0.1, 0.12, 0.17, shade(SLATE, 1.25), false);
+  box(k.metal, F, -H.z1, -H.z0, high + 0.4, H.h + 0.55, -t, 0.12, RIBBED);
+  for (let y = high + 0.6; y < H.h + 0.4; y += 0.3) box(k.metal, F, -H.z1, -H.z0, y, y + 0.1, 0.12, 0.17, shade(RIBBED, 1.22), false);
   solid(b, F, -H.z1, -H.z0, -t, 0.15, high, H.h + 0.55);
   hangarDoors(k, H, S.HANGAR_OPEN + 7.2, high, S.HANGAR_OPEN, 2);
   raised(k, F, words('NETJETS', SANS_FONT, 13, 2), u, 11.2, 0.18, 0.16, 0xffffff, 0x9fa6ae);
@@ -533,9 +549,9 @@ function* hangar(b: DistrictBuilder): Generator<string> {
   const L = west(H.x0);
   box(k.plain, L, H.z0, H.z1, 0, 3.4, 0, 0.05, shade(CREAM, 0.86), false);
   for (let z = H.z0 + 7.1; z < H.z1 - 1; z += 7.1) box(k.plain, L, z - 0.03, z + 0.03, 0, H.h - 0.6, 0.05, 0.062, shade(CREAM, 0.76), false);
-  for (const z of [3489, 3500, 3511]) hangCell(k.art, k.art.cell(260, 60, panesPaint(4, 1, '#d9c28d')), L, z, 4.3, 6.4, 1.25, 0.07);
+  for (const z of [3489, 3500, 3511]) hang(k, k.art.cell(260, 60, panesPaint(4, 1, '#d9c28d')), L, z, 4.3, 6.4, 1.25, 0.07);
   raised(k, L, words('NETJETS', SANS_FONT, 17, 2.7), mid, 9.6, 0.02, 0.2, SLATE, shade(SLATE, 0.7), k.plain);
-  hangCell(k.art, k.art.cell(90, 150, doors(1)), L, 3521, 1.2, 1.2, 2.36, 0.07);
+  hang(k, k.art.cell(90, 150, doors(1)), L, 3521, 1.2, 1.2, 2.36, 0.07);
   yield 'hangar land side';
   // within: a pale floor, steel under the roof, lamps, tool chests, a tug and steps
   sheetOf(k.plain, W, [H.x0 + t, 0.012, H.z1 - t], [H.x1 + 0.1, 0.012, H.z1 - t], [H.x1 + 0.1, 0.012, H.z0 + t], [H.x0 + t, 0.012, H.z0 + t], 0xc3c6c7);

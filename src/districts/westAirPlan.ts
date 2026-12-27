@@ -71,7 +71,7 @@ export const WALKS: readonly (readonly P[])[] = [
   [[121.5, 3363], [128, 3363], [128, 3396.5], [121.5, 3396.5]],
   [[163.5, 3461], [174.6, 3461], [174.6, 3470.2], [163.5, 3470.2]],
 ];
-/** The ramp's concrete, on from the old apron up to the new buildings. */
+/** The ramp's concrete, on from the old apron up to the new buildings (airportField.ts lays it with the aprons). */
 export const RAMP: readonly P[] = [[146, 3359.5], [203.9, 3358.2], [205.65, 3412.15], [201.49, 3457.26], [201.7, 3464.7], [203.7, 3530], [176, 3530], [176, 3481], [199, 3481], [199, 3451], [190, 3451], [190, 3443], [152, 3443], [152, 3398], [146, 3398]];
 /** Desert beds: x from, x to, z from, z to. */
 export const BEDS: readonly (readonly [number, number, number, number])[] = [
@@ -95,8 +95,8 @@ export const IRON: readonly (readonly P[])[] = [[[120.4, 3399], [26.4, 3399], [2
 export const GATEHOUSE: Block = { x0: 167.4, x1: 170, z0: 3443.3, z1: 3445.3, h: 2.9 };
 export const BOLLARDS: readonly P[] = [[164.4, 3486], [164.4, 3489.2], [164.4, 3492.4], [164.4, 3495.6], [163, 3462], [163, 3469.4]];
 export const PALMS: readonly (readonly [number, number, number])[] = [
-  [20.2, 3366, 8.5], [20.2, 3380, 9.2], [20.2, 3410, 8.2], [20.2, 3430, 9], [141.4, 3410, 7.6], [141.4, 3417.5, 8], [141.4, 3425, 7.4], [141.4, 3432.5, 8.1], [141.4, 3440, 7.7],
-  [170, 3456, 7.2], [168.6, 3488, 7.8], [168.6, 3497, 8.3], [168.6, 3506, 7.6], [168.6, 3515, 8.2],
+  [20.2, 3366, 8.5], [20.2, 3380, 9.2], [20.2, 3410, 8.2], [20.2, 3430, 9], [141.4, 3410, 5.4], [141.4, 3417.5, 5.8], [141.4, 3425, 5.2], [141.4, 3432.5, 5.9], [141.4, 3440, 5.5],
+  [170, 3456, 5.6], [168.6, 3488, 5.7], [168.6, 3497, 6.2], [168.6, 3506, 5.6], [168.6, 3515, 6.1],
 ];
 /** Where somebody stands or walks. */
 export const PEOPLE: readonly { readonly pts: readonly P[]; readonly prop: 'none' | 'bag' }[] = [
