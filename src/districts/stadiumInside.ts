@@ -279,10 +279,10 @@ export function* buildStadium(b: DistrictBuilder): Generator<string> {
     const [bx, bz] = toWorld(x + Math.sin(t) * -3, z + Math.cos(t) * 3);
     key.position.set(bx, viewer.cat.y + 3.6, bz);
     key.color.setRGB(1, 0.97, 0.92);
-    key.intensity = inside ? (bowl ? 13 : 16) : 0;
+    key.intensity = inside ? (onGrass ? 11 - 4 * night : bowl ? 13 : 16) : 0;
     fill.position.set(viewer.cat.x * 2 - bx, viewer.cat.y + 3, viewer.cat.z * 2 - bz);
     fill.color.setRGB(0.92, 0.95, 1);
-    fill.intensity = inside ? 7 : 0;
+    fill.intensity = inside ? (onGrass ? 6 - 2 * night : 7) : 0;
   });
   yield 'stadium runs';
 }

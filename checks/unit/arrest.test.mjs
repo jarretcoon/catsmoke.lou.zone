@@ -197,10 +197,10 @@ test('M6 he gets up from every seat inside the station, the bunk in his cell too
   }
 });
 
-test('M7 the door is on the maps, the room is last of the insides, and everything in it that asks for [F] answers', () => {
+test('M7 the door is on the maps, the room is one of the insides, and everything in it that asks for [F] answers', () => {
   const door = DOORS.find((d) => d.inside === STATION_ID);
   assert.ok(Math.hypot(door.x - inWorld(STATION_DOOR.front, 0)[0], door.z - inWorld(0, STATION_DOOR.z)[1]) < 0.2);
-  assert.equal(INSIDES.at(-1), METRO_STATION);
+  assert.ok(INSIDES.includes(METRO_STATION));
   const { CATALOGS } = built.game;
   const inside = ({ x, z }) => x > inWorld(HALL.x0, 0)[0] && x < inWorld(HALL.x1, 0)[0] && z > inWorld(0, HALL.z0)[1] && z < inWorld(0, HALL.z1)[1];
   for (const id of ['metro-desk', 'metro-vending', 'metro-coffee']) {

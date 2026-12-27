@@ -67,8 +67,13 @@ export function* buildField(b: DistrictBuilder): Generator<string> {
     return t;
   };
   const turf = paint(b, { map: canvas(128, 128, blades, true), roughness: 1 }, 0.08, 0.42, 1);
-  const chalk = paint(b, { roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.08, 0.36, 1);
-  const words = paint(b, { map: canvas(LETTERS.w, LETTERS.h, letters), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, 0.08, 0.36, 1);
+  const chalk = paint(b, { roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 0.08, 0.8, 1);
+  const words = paint(b, { map: canvas(LETTERS.w, LETTERS.h, letters), roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }, 0.08, 0.8, 1);
+  // (white paint under the light that goes with Lou is a lamp of its own at night: duller then, and glowing evenly instead)
+  b.every((_dt, _time, night) => {
+    chalk.color.setScalar(1 - 0.66 * night);
+    words.color.setScalar(1 - 0.66 * night);
+  });
   const [line, goal] = [FIELD.x, FIELD.z];
 
   // ---- the ground: out to the wall in dark green, the field in ten-yard bands

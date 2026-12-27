@@ -175,7 +175,7 @@ export function paints(b: DistrictBuilder): Paints {
   const night = picture(b, 512, 512, panes(true));
   const streetNight = picture(b, 512, 512, street(true));
   p = {
-    panel: paint(b, { map: picture(b, 512, 512, panels), color: 0x41454d, roughness: 0.36, metalness: 0.72 }),
+    panel: paint(b, { map: picture(b, 512, 512, panels), color: 0x82878f, roughness: 0.4, metalness: 0.5 }),
     glass: lit(b, { map: picture(b, 512, 512, panes(false)), color: 0x39424f, emissiveMap: night, roughness: 0.12, metalness: 0.82 }, 0, 0.34),
     slats: paint(b, { map: picture(b, 512, 512, slats), color: 0xb9bec6, roughness: 0.42, metalness: 0.45, emissive: 0xaeb6c4 }, 0, 0.13, 1),
     street: lit(b, { map: picture(b, 512, 512, street(false)), emissiveMap: streetNight, roughness: 0.16, metalness: 0.55 }, 0, 0.62),
