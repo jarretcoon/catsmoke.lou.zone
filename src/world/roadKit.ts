@@ -39,11 +39,15 @@ export function parseRoadKey(name: string): RoadKey | null {
   return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])) } : null;
 }
 
+/** The freeways and their ramps, on the ground and in the air: Interstate 15 past the Strip is concrete. */
+const FREEWAY = new Set(['P1', 'P2', 'P4', 'P5', 'P6', 'P7', 'P8']);
+export const isConcrete = (k: RoadKey): boolean => FREEWAY.has(k.prim) && k.kind === 'one';
+
 /** The paint of one road section: which lines, where. Pure, so a test can read it without a canvas. */
 export function linesOf(k: RoadKey): Line[] {
   const out: Line[] = [];
   const a = (k.lanes * C.LANE_M) / 2;
-  const freeway = k.prim === 'P1' || k.prim === 'P2' || k.prim === 'P4' || k.prim === 'P5' || k.prim === 'P6' || k.prim === 'P7' || k.prim === 'P8';
+  const freeway = FREEWAY.has(k.prim);
   const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
   if (k.kind === 'plain' || !marked || k.prim === 'P13' || k.prim === 'P14') return out;
   if (k.kind === 'one') {
@@ -334,7 +338,7 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
   for (const name of [...byMaterial.keys()].sort()) {
     const k = parseRoadKey(name);
     if (!k) continue;
-    const layer = layerFor(k.lanes, linesOf(k));
+    const layer = layerFor(k.lanes, linesOf(k), isConcrete(k));
     for (const p of byMaterial.get(name) as MeshPart[]) {
       roads.push(p);
       for (let i = 0; i < p.positions.length; i += 3) looks.push(layer, k.lanes, 0, 0);
