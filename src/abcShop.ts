@@ -28,6 +28,8 @@ export interface ShopFx {
   juice?: boolean;
   /** A coin flip for cash. */
   gamble?: { chance: number; win: number; winMsg: string; loseMsg: string };
+  /** Dollars paid over the counter for the last souvenir he bought. */
+  pawn?: number;
 }
 
 export interface AbcItem {

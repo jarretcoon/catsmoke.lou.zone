@@ -252,4 +252,14 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/116876230', 'way/27998223', 'way/134938481', 'way/134938477', 'way/134938479', 'way/27998220', 'way/133755305',
   // Allure on Sahara Avenue, and the low house with its lobby (heroAllurePlan)
   'way/134935559', 'way/977762386',
+  // the Neon Museum: the La Concha's shell and the house behind it (neonMuseumPlan)
+  'way/543178410', 'way/543178405',
+  // the Mob Museum and the bar in its court (mobMuseumPlan)
+  'way/206128504', 'way/1380168247',
+  // the Gold & Silver Pawn Shop and Pawn Plaza (pawnShopPlan)
+  'way/228527745', 'way/1380168235', 'way/1380483073', 'way/1380483074',
+  // the Historic Fifth Street School, the roof over its gymnasium's porch (fifthStreetPlan)
+  'relation/19562016', 'way/1561244774',
+  // the Lloyd D. George Courthouse, which the map calls the Foley building (courthousePlan)
+  'way/130585560', 'way/206147648',
 ]);
