@@ -308,4 +308,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/205501267',
   // The two Dotty's, on West Sahara and on South Eastern Avenue (heroDottysWestPlan, heroDottysEastPlan)
   'way/943068964', 'way/1001527858',
+  // the building site the private terminals of Signature and NetJets stand on now (westAirPlan)
+  'way/1125260326',
+  // 5 Star Helicopter Tours' hangar (fiveStarPlan)
+  'way/172577666',
 ]);

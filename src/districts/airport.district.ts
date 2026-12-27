@@ -9,6 +9,7 @@ import type { Area } from '../world/buildingGen.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
+import { FENCED_OUT, fieldLine } from './westAirPlan.ts';
 import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, helisOn, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
 import { TUNNEL_BOX, TUNNEL_NEAR, buildTunnel } from './airportTunnelShell.ts';
@@ -108,9 +109,11 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   const walls = areas.filter((a) => a.id === SIGNATURE_ID || a.id === MAVERICK_ID || (HANGAR_IDS as readonly string[]).includes(a.id)).map((a) => a.polys[0].o as Pt[]);
   const ways = unique(roads.flatMap((c) => c.ways));
   let fence: Seg[] | null = null;
-  const runs = (): Seg[] => (fence ??= fenceRuns(data.boundary, ways, walls));
+  // (it runs behind the new terminals on the Boulevard, and stops at their walls)
+  const round = fieldLine(data.boundary);
+  const runs = (): Seg[] => (fence ??= fenceRuns(round, ways, [...walls, ...(FENCED_OUT as unknown as Pt[][])]));
   // (which squares the line passes is known without working the fence out)
-  for (const [key, , box] of squares(pieces([...data.boundary, data.boundary[0]], 40), FENCE_SQUARE, midOf)) {
+  for (const [key, , box] of squares(pieces([...round, round[0]], 40), FENCE_SQUARE, midOf)) {
     add(kept, `airport-fence-${key}`, box, FENCE_NEAR, 20000, (b, origin) => buildFence(b, runs().filter((s) => inBox(box, ...midOf(s))), origin));
   }
 
