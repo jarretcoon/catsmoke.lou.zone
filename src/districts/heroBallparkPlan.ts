@@ -77,6 +77,24 @@ export const FENCE = 1.12;
 /** The gate in the site fence, half its angle: it stands open, and Lou can walk in to the infield. */
 export const GATE = 0.075;
 
+/** The whole building site inside its street fence: the map's outline (way 698245953), less the corner where the footbridges' stairs and lift come down. */
+export const YARD: Ring = [
+  [0, 1664], [7, 1664], [30, 1642], [32, 1616], [60, 1617], [84, 1617], [102, 1606], [104, 1574.5], [298, 1574], [381, 1574], [381, 1586], [387, 1586], [393, 1771], [394, 1945], [281, 1945], [7, 1939], [2, 1932],
+];
+/** That corner, open to everybody. */
+export const CORNER: Ring = [[-1, 1666], [-1, 1636], [-2, 1624], [-3, 1604], [-1, 1595], [1, 1590], [5, 1585], [8, 1583], [12, 1580], [16, 1577], [21, 1575], [105.4, 1574.4], [103.4, 1607], [84.6, 1618.4], [60, 1618.4], [33.2, 1617.4], [31.2, 1642.6], [7.6, 1666]];
+export interface Plot {
+  readonly x0: number;
+  readonly x1: number;
+  readonly z0: number;
+  readonly z1: number;
+}
+/** What the yard keeps room for: the site offices, the crews' cars, the steel and the concrete that wait to be put up. */
+export const OFFICES: Plot = { x0: 112, x1: 184, z0: 1886, z1: 1924 };
+export const CREW: Plot = { x0: 192, x1: 272, z0: 1886, z1: 1926 };
+export const STEEL: Plot = { x0: 22, x1: 84, z0: 1786, z1: 1846 };
+export const PRECAST: Plot = { x0: 24, x1: 92, z0: 1690, z1: 1736 };
+
 /** Towers of teal steel that still hold the arches up: arch, and where along it. */
 export const SHORING: readonly (readonly [arch: number, t: number])[] = [[2, -0.36], [2, 0.36], [3, -0.36], [3, 0.36]];
 

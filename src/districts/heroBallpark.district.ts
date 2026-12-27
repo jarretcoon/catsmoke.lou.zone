@@ -9,7 +9,11 @@ import type { Arch, Crane } from './heroBallparkPlan.ts';
 import { Beams, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
 import { HEAVY, SANS, fill, type } from './placeKit.ts';
+import { yard } from './heroBallparkYard.ts';
+import { YARD } from './heroBallparkPlan.ts';
+import { clearing, lanes } from './laneClear.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
+import { PLANTING_NEAR } from './seenFrom.ts';
 
 const BAYS = 36;
 const Y = new THREE.Vector3(0, 1, 0);
@@ -392,9 +396,24 @@ function* works(b: DistrictBuilder, glow: Glow): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts). */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const road = await lanes();
+  const open = await clearing(registry); // nothing of the yard's in a traffic lane (laneClear.ts)
+  const YARD_ID = 'hero-ballpark-yard';
+  if (!registry.has(YARD_ID)) {
+    const [ex, ez] = [YARD.map(([x]) => x), YARD.map(([, z]) => z)];
+    open.add({
+      id: YARD_ID,
+      bounds: { minX: Math.min(...ex) - 4, maxX: Math.max(...ex), minZ: Math.min(...ez), maxZ: Math.max(...ez) },
+      origin: { x: 200, z: 1760 },
+      version: 1,
+      near: PLANTING_NEAR,
+      estimate: { vertices: 120000, geometryMB: 6, canvasMB: 6 },
+      build: (b) => yard(b, road),
+    });
+  }
   const xs = SITE.map(([x]) => x);
   const zs = SITE.map(([, z]) => z);
-  return raiseDistrict(registry, {
+  const bowlIds = await raiseDistrict(registry, {
     id: 'hero-ballpark',
     zone: 'The A’s ballpark',
     origin: ORIGIN,
@@ -404,4 +423,5 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     estimate: { vertices: 90000, geometryMB: 5, canvasMB: 6 },
     pieces: [bowl, roof, works],
   });
+  return [...bowlIds, YARD_ID];
 }
