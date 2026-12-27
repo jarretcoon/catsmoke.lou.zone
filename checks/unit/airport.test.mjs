@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, ROAD_TILES, SIGNATURE_ID, bareGround, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, rampJets, runwayPaint, yardsOf } from '../../src/districts/airportPlan.ts';
+import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, ROAD_TILES, SIGNATURE_ID, bareGround, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, RAMP_MASTS, rampJets, runwayPaint, yardsOf } from '../../src/districts/airportPlan.ts';
+import { boxesAt } from '../../src/districts/parkedBoxes.ts';
+import { clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
 
 const data = JSON.parse(readFileSync('data/osm/airport.json', 'utf8'));
 const cells = ['00', '01', '02'].flatMap((e) => ['-02', '-01', '+00', '+01'].map((n) => `e+${e}_n${n}.json`));
@@ -56,6 +58,32 @@ test('the business jets stand on the ramp, off every road', () => {
     });
     assert.deepEqual(near, [], `a jet at ${j.x.toFixed(0)},${j.z.toFixed(0)} is on a road`);
   }
+});
+
+test('from every stand on the ramp Lou gets a jet away by doing what the hint says, and the floodlights stand clear', () => {
+  const jets = rampJets(data.aprons, walls);
+  for (const [i, j] of jets.entries()) {
+    for (const o of jets.slice(i + 1)) assert.ok(Math.hypot(j.x - o.x, j.z - o.z) > 24, `two jets at ${j.x.toFixed(0)}, ${j.z.toFixed(0)}`);
+    for (const [x, z] of RAMP_MASTS) assert.ok(Math.hypot(j.x - x, j.z - z) > 11 * j.scale, `a mast in the jet at ${j.x.toFixed(0)}, ${j.z.toFixed(0)}`);
+  }
+  const box = ([minX, maxX, minZ, maxZ, minY, topY]) => ({ minX, maxX, minZ, maxZ, minY, topY });
+  // the houses' walls in pieces, the masts and the other jets
+  const fixed = [
+    ...walls.flatMap((ring) => ring.flatMap((p, i) => {
+      const q = ring[(i + 1) % ring.length];
+      const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2);
+      return Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]).map(([x, z]) => box([x - 1, x + 1, z - 1, z + 1, 0, 12]));
+    })),
+    ...RAMP_MASTS.map(([x, z]) => box([x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 18])),
+  ];
+  const stuck = jets.filter((j) => {
+    const around = [...fixed, ...jets.filter((o) => o !== j).flatMap((o) => boxesAt('jet', o.x, o.z, o.yaw, o.scale)).map(box)].filter((s) => Math.abs(s.minX - j.x) < 260 && Math.abs(s.minZ - j.z) < 260);
+    const c = newCraft('jet', j.x, 0, j.z, j.yaw, j.scale);
+    clearOf(c, around);
+    for (let t = 0; t < 45 && c.speed < 22; t += 1 / 30) stepCraft(c, { ahead: c.way === 'S' ? -1 : 1, turn: c.way === 'A' ? 1 : c.way === 'D' ? -1 : 0, lift: 0 }, 1 / 30, around, () => 0);
+    return c.hurt > 0.1 || c.speed < 22;
+  });
+  assert.deepEqual(stuck.map((j) => `${j.x.toFixed(0)}, ${j.z.toFixed(0)}`), []);
 });
 
 test('the terminals and garages are all in the areas, and a road through one keeps its passage', () => {

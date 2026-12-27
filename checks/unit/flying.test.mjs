@@ -103,7 +103,7 @@ for (const kind of ['jet', 'liner']) {
     const back = fly(c, { ahead: -1 }, 12, [bridge, wall]);
     assert.ok(c.z < -30 && back.impact === 0 && c.pass.size === 0, `back to ${c.z}`);
     const on = fly(c, { ahead: 1 }, 14, [bridge, wall]);
-    assert.ok(on.impact > 0 && c.z < 5.1, `held at ${c.z}`);
+    assert.ok(on.impact === 0 && c.z < 5.1 && c.z > -14, `held at ${c.z}`);
   });
 
   test(`a dive ends the ${kind}, and so does leaving it in the air`, () => {
@@ -202,4 +202,34 @@ test('the helicopter tour starts and ends on its pad, never jumps, leans no hard
   assert.ok(Math.hypot(p.x - pad.x, p.y - pad.y, p.z - pad.z) < 0.05 && p.phase === 'over', 'home again');
   assert.ok(low > 90 && far > 9000, `lowest ${low}, farthest ${far}`);
   assert.ok(said.size > 15, `the pilot talks: ${said.size}`);
+});
+
+test('on the ground a plane does not run into what stands before it: it stops short, swings round, and is off', () => {
+  const wall = { minX: -60, maxX: 60, minZ: 45, maxZ: 60, minY: 0, topY: 15 };
+  for (const [kind, nose] of [['jet', 9.9], ['liner', 19.1]]) {
+    const c = newCraft(kind, 0, 0, 0, 0);
+    const on = fly(c, { ahead: 1 }, 9, [wall]);
+    assert.equal(c.hurt + on.impact, 0, `the ${kind} touched it`);
+    const gap = 45 - c.z - nose;
+    assert.ok(gap > 1.5 && gap < 6 && Math.abs(c.speed) < 0.3, `the ${kind} stands ${gap.toFixed(1)} m short`);
+    const told = (more) => {
+      const d = { ...c, way: null, pass: new Set() };
+      stepCraft(d, { ...NONE, ahead: 1 }, DT, [wall, ...more], flat);
+      return d.way;
+    };
+    assert.ok(['A', 'D'].includes(told([])), 'and he is told what to do');
+    const box = (minX, maxX, minZ, maxZ) => ({ minX, maxX, minZ, maxZ, minY: 0, topY: 15 });
+    const [left, right] = [box(23, 30, -60, 45), box(-30, -23, -60, 45)];
+    assert.deepEqual([told([left]), told([right]), told([left, right])], ['D', 'A', 'S'], 'the side that is free');
+    // he does what he is told: round on the spot, and away
+    for (let t = 0; t < 40 && c.speed < 31; t += DT) stepCraft(c, { ahead: c.way === 'S' ? -1 : 1, turn: c.way === 'A' ? 1 : c.way === 'D' ? -1 : 0, lift: 0 }, DT, [wall], flat);
+    assert.ok(c.hurt === 0 && c.speed > 30, `the ${kind} is away (${c.speed.toFixed(0)} m/s)`);
+  }
+  // backwards the same
+  const b = newCraft('jet', 0, 0, 80, 0);
+  fly(b, { ahead: -1 }, 9, [wall]);
+  assert.ok(b.hurt === 0 && b.z < 80 && b.z - 8.5 > 60, 'nor behind it');
+  // but whoever comes at a wall at speed means it
+  const r = newCraft('jet', 0, 0, -300, 0);
+  assert.ok(fly(r, { ahead: 1 }, 20, [wall]).crashed, 'at speed it is his own doing');
 });

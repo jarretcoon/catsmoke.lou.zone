@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { LIVERIES, LINER } from '../districts/airliner.ts';
 import { FLEETS, HELI, JET } from '../districts/airportAircraft.ts';
-import { boxesAt } from '../districts/airportParked.ts';
+import { boxesAt } from '../districts/parkedBoxes.ts';
 import type { FlyStep, Rideable, RideView } from '../rides';
 import { bus, type Loop } from '../sound/bus';
 import type { LoopKind } from '../sound/loops';
@@ -381,7 +381,9 @@ export function addFlying(b: WorldBuilder): void {
       } else {
         const p = PLANE_FLY[c.kind];
         says.push(`power ${Math.round(c.power * 100)}%`);
-        if (c.ground && c.power > 0.3) says.push(c.speed > p.rotate ? 'hold Space to lift off' : `lifts off at ${Math.round(p.rotate * MPH)} mph`);
+        if (c.ground && c.way && c.speed < -0.2) says.push(c.way === 'S' ? 'backing up' : c.way === 'W' ? 'far enough: [W] is power' : `far enough: hold [W] and [${c.way}]`);
+        else if (c.ground && c.way && c.way !== 'W') says.push(c.way === 'S' ? 'something is in the way: hold [S] to back up' : `something is in the way: hold [${c.way}] to turn`);
+        else if (c.ground && c.power > 0.3) says.push(c.speed > p.rotate ? 'hold Space to lift off' : `lifts off at ${Math.round(p.rotate * MPH)} mph`);
         else if (!c.ground && c.speed < p.stall * 1.12) says.push('TOO SLOW: more power');
         else if (!c.ground && c.y < 90 && c.climb < -0.03 && c.speed > p.stall * 1.9) says.push('too fast to land: hold [S]');
       }

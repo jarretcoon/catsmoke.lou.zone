@@ -298,6 +298,10 @@ export function helisOn(pads: readonly Pt[], box: Box, share: number): Parked[] 
   return pads.filter(([x, z]) => inBox(box, x, z) && chance(x, z, 7) < share).map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 + (chance(x, z, 8) - 0.5) * 0.5, scale: 1, paint: 0 }));
 }
 
+/** The rows of the ramp come in pairs, tail to tail, so that every nose looks into a wide lane. */
+const ROWS = { first: 20, tails: 30, lane: 62 } as const;
+/** The masts of the ramp's floodlights, between two tails. */
+export const RAMP_MASTS: readonly Pt[] = [[139, 3803], [275, 3527], [105, 3711]];
 /** Business jets in rows on the ramp: on the apron, clear of every building by a wing's length, and not every spot taken. */
 export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly (readonly Pt[])[]): Parked[] {
   const out: Parked[] = [];
@@ -306,14 +310,14 @@ export function rampJets(apron: readonly (readonly Pt[])[], buildings: readonly 
     for (let k = 0; k < 8; k++) if (!apron.some((a) => inRing(x + Math.cos((k / 8) * 6.2832) * r, z + Math.sin((k / 8) * 6.2832) * r, a))) return false;
     return !buildings.some((ring) => inRing(x, z, ring) || ring.some((p, i) => nearSeg(x, z, p, ring[(i + 1) % ring.length]) < r + 4));
   };
-  for (let row = 0, z = RAMP_BOX.z0 + 20; z < RAMP_BOX.z1; z += 46, row++) {
+  for (let row = 0, z = RAMP_BOX.z0 + ROWS.first; z < RAMP_BOX.z1; z += row % 2 ? ROWS.lane : ROWS.tails, row++) {
     for (let x = RAMP_BOX.x0 + 18; x < RAMP_BOX.x1; x += 34) {
       const u = chance(x, z);
       const scale = 0.85 + chance(x, z, 1) * 0.35;
       const px = x + (chance(x, z, 2) - 0.5) * 5;
       const pz = z + (chance(x, z, 3) - 0.5) * 4;
       if (u < 0.28 || !clear(px, pz, 14 * scale)) continue;
-      out.push({ x: px, z: pz, yaw: (row % 2 ? Math.PI : 0) + (chance(x, z, 4) - 0.5) * 0.3, scale, paint: Math.floor(chance(x, z, 5) * 4) });
+      out.push({ x: px, z: pz, yaw: (row % 2 ? 0 : Math.PI) + (chance(x, z, 4) - 0.5) * 0.3, scale, paint: Math.floor(chance(x, z, 5) * 4) });
     }
   }
   return out;
