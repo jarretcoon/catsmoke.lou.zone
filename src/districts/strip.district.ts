@@ -16,7 +16,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
-import { GROUND_FLOOR_OFFSET, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { TALL_M, addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
@@ -207,7 +207,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(floor.x0 / YARD_TILE_M, -floor.z1 / YARD_TILE_M);
   // over S1's sand where the two overlap (the resort lots), so it is pushed back less than S1's own floor
-  const yard = lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_OFFSET - 1 }));
+  const yard = lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_UNITS - 5 }));
   if (reachesStrip(floor)) paveStrip(yard, apronTexture(b.res)); // slabs along the Boulevard
   b.floor((floor.x0 + floor.x1) / 2 - ox, (floor.z0 + floor.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(yard), 0, GROUND_NIGHT), -0.035);
   b.zone(b.def.id === 'strip-unlv' ? 'University of Nevada, Las Vegas' : EAST_IDS.has(b.def.id) ? 'Paradise Road' : b.def.id === 'strip-sw2' ? 'Russell Road' : WEST_IDS.has(b.def.id) ? 'Sunset Road' : FAR_WEST_IDS.has(b.def.id) ? 'Valley View Boulevard' : 'Las Vegas Strip', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);

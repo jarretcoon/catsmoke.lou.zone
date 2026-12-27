@@ -9,10 +9,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
+import { forecourtArea } from '../src/districts/forecourts.ts';
+import { HERO_IDS } from '../src/districts/heroIds.ts';
+import { SPHERE_ASPHALT } from '../src/districts/heroSphereLot.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAND = path.join(ROOT, 'data', 'street', 'freeway-land.json');
 export const HOMES = path.join(ROOT, 'data', 'street', 'home-land.json');
+export const OPEN = path.join(ROOT, 'data', 'street', 'open-land.json');
 /** The city that has ground of its own (strip, airport and downtown districts), world metres. */
 const [X0, X1, Z0, Z1] = [-2100, 4700, -7000, 5700];
 const STEP = 5;
@@ -261,8 +266,63 @@ export function homeLand() {
   return tiles;
 }
 
+/** A point on each open plain east of the freeway that nobody has built on or paved (looked at from above, one by one): the blocks between Paradise Road and
+ *  the houses, the land behind Resorts World, the railway's, the corner before the Thomas & Mack Center. (What is the airport's own the airport lays.) */
+export const PLAINS = [[1778, -2939], [2079, 422], [1412, 253], [370, -1980], [460, -3109], [565, -3074], [1144, -656], [2175, 351], [2275, 1421], [692, -3309], [1487, 1230], [2104, 1413], [312, -2282]];
+/** A plain keeps this far from walls, from a landmark's own ground, and from pavement; its stones go back `OUT` of that, under the edges of what is laid beside it. */
+const OPEN_WALL = 11;
+const OPEN_HERO = 30;
+const OPEN_PAVED = 5;
+const OUT = 9;
+const PER_OPEN_PLANT = 220;
+
+/** The plains the map leaves blank: from each point as far as the ground is free. */
+export function openLand() {
+  const size = NX * NZ;
+  const paved = new Float32Array(size).fill(99);
+  const walls = new Float32Array(size).fill(99);
+  const ways = new Map();
+  for (const f of files('chunks')) for (const w of json(f).ways) if (w.k === 'road' || w.k === 'rail') ways.set(`${w.id}@${w.pts[0]}`, w);
+  for (const w of ways.values()) stamp(paved, w.pts, w.k === 'rail' ? 1.5 : w.cls.startsWith('service') ? 3.4 : (Math.max(1, Number(w.tags.lanes) || (DEFAULT_LANES[w.cls] ?? 2)) * LANE) / 2 + 3.2, CLEAR + STEP * 2);
+  const built = new Uint8Array(size);
+  const lots = new Uint8Array(size);
+  const own = ['forecourts', 'forecourts-downtown'].flatMap((f) => json(path.join(ROOT, 'data/street', `${f}.json`))).map(forecourtArea);
+  const areas = new Map([...files('areas').flatMap((f) => json(f).areas), ...own, ...ADDED_LOTS, ...ADDED_LAWNS].map((a) => [a.id, a]));
+  for (const a of areas.values()) for (const p of a.polys) {
+    const wall = a.k === 'building' || a.k === 'part';
+    fill(wall ? built : lots, p.o);
+    if (wall) stamp(walls, [...p.o, p.o[0]], HERO_IDS.has(a.id) ? OPEN_HERO - OPEN_WALL : 0, OPEN_WALL + 1);
+  }
+  fill(lots, json(path.join(ROOT, 'data/osm/airport.json')).boundary);
+  fill(built, SPHERE_ASPHALT);
+  stamp(walls, [...SPHERE_ASPHALT, SPHERE_ASPHALT[0]], 0, OPEN_WALL + 1);
+  const free = (c) => paved[c] > OPEN_PAVED && walls[c] > OPEN_WALL && !built[c] && !lots[c];
+  const field = new Float32Array(size).fill(99);
+  const seen = new Uint8Array(size);
+  const R = Math.ceil((OUT + STEP) / STEP);
+  for (const [px, pz] of PLAINS) {
+    // the free point nearest the one named
+    let [from, best] = [-1, 60];
+    for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
+      const c = (Math.round((pz - Z0) / STEP) + j) * NX + Math.round((px - X0) / STEP) + i;
+      const d = Math.hypot(i, j) * STEP;
+      if (d < best && free(c)) [from, best] = [c, d];
+    }
+    if (from < 0) throw new Error(`no open ground at ${px},${pz}`);
+    if (seen[from]) continue;
+    const cells = [from];
+    seen[from] = 1;
+    for (let k = 0; k < cells.length; k++) {
+      const c = cells[k];
+      for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) field[c + j * NX + i] = Math.min(field[c + j * NX + i], Math.hypot(i, j) * STEP - OUT);
+      for (const n of [c - 1, c + 1, c - NX, c + NX]) if (!seen[n] && free(n)) { seen[n] = 1; cells.push(n); }
+    }
+  }
+  return tilesOf(field, paved, built, lots, PER_OPEN_PLANT);
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  for (const [file, make] of [[LAND, freewayLand], [HOMES, homeLand]]) {
+  for (const [file, make] of [[LAND, freewayLand], [HOMES, homeLand], [OPEN, openLand]]) {
   const tiles = make();
   const text = `[\n${tiles.map((t) => JSON.stringify(t)).join(',\n')}\n]\n`;
   if (process.argv.includes('--check')) { if (fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== text) { console.error(`${path.basename(file)} is out of date`); process.exit(1); } }

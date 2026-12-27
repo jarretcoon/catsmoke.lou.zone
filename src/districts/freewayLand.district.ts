@@ -1,5 +1,5 @@
 // The desert beside the freeways and inside their ramps' loops, and the gardens round and between the houses of the neighbourhoods: stones and shrubs, where the
-// map names nothing and the ground was bare asphalt. scripts/freeway-land.mjs works out where (data/street/freeway-land.json, home-land.json). It lies under whatever else is laid there: roads, lots, aprons, lawns.
+// map names nothing and the ground was bare asphalt; and the open plains between. scripts/freeway-land.mjs works out where (data/street/freeway-land.json, home-land.json, open-land.json). It lies under whatever else is laid there: roads, lots, aprons, lawns.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { Parts, Ring } from '../world/buildingGen.ts';
@@ -10,6 +10,7 @@ import { desertLeaves } from './desertLeaves.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import LAND from '../../data/street/freeway-land.json';
 import HOMES from '../../data/street/home-land.json';
+import PLAINS from '../../data/street/open-land.json';
 
 interface Tile {
   /** Its north-west corner, world metres. */
@@ -43,7 +44,7 @@ function* build(b: DistrictBuilder, t: Tile, origin: [number, number]): Generato
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  const named = [...(LAND as unknown as Tile[]).map((t) => ['freeway-land', t] as const), ...(HOMES as unknown as Tile[]).map((t) => ['home-land', t] as const)];
+  const named = [...(LAND as unknown as Tile[]).map((t) => ['freeway-land', t] as const), ...(HOMES as unknown as Tile[]).map((t) => ['home-land', t] as const), ...(PLAINS as unknown as Tile[]).map((t) => ['open-land', t] as const)];
   const ids = named.map(([name, t]) => `${name}-${t.x / TILE}-${t.z / TILE}`);
   if (registry.has(ids[0])) return ids;
   named.forEach(([, t], i) => {
