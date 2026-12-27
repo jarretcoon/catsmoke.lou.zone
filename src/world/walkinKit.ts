@@ -179,7 +179,7 @@ export class SignSheet {
   }
   /** A plain text sign: background, border and fitted text (optionally a second, smaller line). */
   text(w: number, h: number, s: string, fg: string, bg: string, family = 'Georgia, "Times New Roman", serif', sub?: string, border?: string): Px {
-    return this.add(w, h, (ctx, pw, ph) => {
+    const r = this.add(w, h, (ctx, pw, ph) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, pw, ph);
       if (border) {
@@ -188,11 +188,15 @@ export class SignSheet {
         ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, pw - ctx.lineWidth * 2, ph - ctx.lineWidth * 2);
       }
       ctx.fillStyle = fg;
-      if (sub) {
-        fitText(ctx, s, pw / 2, ph * 0.4, ph * 0.5, pw * 0.88, family, 'bold');
-        fitText(ctx, sub, pw / 2, ph * 0.78, ph * 0.2, pw * 0.88, family, 'normal');
-      } else fitText(ctx, s, pw / 2, ph / 2, ph * 0.62, pw * 0.88, family, 'bold');
+      fitText(ctx, s, pw / 2, ph * (sub ? 0.4 : 0.5), ph * (sub ? 0.5 : 0.62), pw * 0.88, family, 'bold');
     });
+    // (the second line is a job of its own: another weight of the letters, another wait for the browser)
+    if (sub)
+      this.jobs.push([r, (ctx, pw, ph) => {
+        ctx.fillStyle = fg;
+        fitText(ctx, sub, pw / 2, ph * 0.78, ph * 0.2, pw * 0.88, family, 'normal');
+      }]);
+    return r;
   }
   private sign(ctx: CanvasRenderingContext2D, [r, draw]: SignSheet['jobs'][number]): void {
     ctx.save();
