@@ -10,7 +10,7 @@ import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanel
 import type { Stores, Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
-import { MODERN_BANDS, MODERN_PREFIX, TILE_ALL_ROUND, isHotelShop, placeLook } from './s2Places.ts';
+import { MODERN_BANDS, MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
 import { mayReach } from './ringBox.ts';
 
@@ -52,10 +52,10 @@ export function frontStreets(chunks: readonly { ways: readonly NamedWay[] }[], o
   return streetWays(chunks, FRONT_STREETS).map((w) => ({ pts: w.pts.map(([x, z]): [number, number] => [x - origin.x, z - origin.z]) }));
 }
 
-/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the plaza module (s2PlazaBuild.ts) draws, not a walled block with windows. */
+/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the park draws (heroTownSquarePark.district.ts), not a walled block with windows. */
 export const isGazebo = (a: Area): boolean => a.k === 'building' && a.cls === 'gazebo';
 
-/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the plaza draws), and the ground cover west of S1's edge (S1 draws the rest). */
+/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the park draws), and the ground cover west of S1's edge (S1 draws the rest). */
 export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) && !isGazebo(a) : cx < S2_WEST_EDGE);
 
 /** The Mediterranean style: stucco, tile, arcades, balconies, towers on every building that is not a garage or a canopy (those keep the generic look until their own PR). */
@@ -101,7 +101,7 @@ export function townSquareStyle(streets: readonly Street[], stores?: Stores): Fr
         return;
       }
       // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', hipAll: TILE_ALL_ROUND.has(look.name.slice('s2-spanish-'.length)), stores });
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', stores });
     },
   };
 }

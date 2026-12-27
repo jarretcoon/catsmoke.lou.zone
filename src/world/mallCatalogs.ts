@@ -179,6 +179,23 @@ const MENUS = {
     keep('ball', 'Pro Shop', 'A Golf Ball', 'It rolls. That is all he needs from it.', 3, 'LOU’S PICK'),
     drink('transfusion', 'Transfusion', 'Vodka, ginger ale, grape juice. Par for the course.', 13, 180),
   ] },
+  fries: { hint: 'fries, and a powder for each', sub: 'Cheese, barbecue, sour cream, all three', greeting: 'Which flavor? He is pointing at all of them.', bye: 'Shake it well', items: [
+    run('jumbo', 'Fries', 'Jumbo Fries, Cheese', 'He wore the cup home.', 7, 15, 180, '🍟', 'BEST SELLER'),
+    charm('loopy', 'Fries', 'One Very Long Curly Fry', 'Eleven inches. People took pictures.', 5, 1.25, 180, '🌀'),
+    keep('mascot', 'Merch', 'Small Plush Potato', 'It has a face. He has questions.', 12),
+    run('soda', 'Drinks', 'Orange Soda', 'His nose is orange now.', 3, 12, 120, '🥤'),
+  ] },
+  games: { hint: 'four in a row, bean bags, hoops', sub: 'Free to play, a dollar for the bean bags', greeting: 'Red or black? You go first.', bye: 'Good game', items: [
+    charm('four', 'Play', 'Four in a Row', 'He dropped one chip, then sat on the board. A draw.', 2, 1.3, 240, '🔴', 'LOU’S PICK'),
+    charm('cornhole', 'Play', 'Bean Bags, Best of Three', 'He never let go of the bag.', 1, 1.2, 180, '🎯'),
+    run('hoop', 'Play', 'Hoop Lessons', 'Through it, not in it.', 1, 20, 120, '⭕'),
+    keep('beanbag', 'Keep', 'One Bean Bag', 'Nobody saw.', 4),
+  ] },
+  washroom: { hint: 'a sink, a mirror, cool tile', sub: 'Please wash your paws', greeting: 'All four, please.', bye: 'Much better', items: [
+    run('tap', 'Free, Nearly', 'A Drink from the Tap', 'The bowl is right there. He wants the tap.', 1, 12, 120, '🚰', 'LOU’S PICK'),
+    charm('dryer', 'Free, Nearly', 'Under the Hand Dryer', 'He came out twice the size.', 1, 1.25, 180, '💨'),
+    keep('towel', 'Free, Nearly', 'All the Paper Towels', 'There were a hundred and forty.', 1),
+  ] },
 } satisfies Record<string, Menu>;
 
 type MallKind = keyof typeof MENUS;
@@ -189,6 +206,7 @@ const MENU_OF: Readonly<Record<string, MallKind | `side:${SideKind}` | 'bar'>> =
   watches: 'watches', optician: 'optician', bag: 'bag', cosmetics: 'beauty', electronics: 'electronics', mobile_phone: 'phone', musical_instrument: 'music',
   cafe: 'side:coffee', pastry: 'side:sweets', bakery: 'side:sweets', ice_cream: 'side:sweets', restaurant: 'grill', nightclub: 'bar', theatre: 'comedy', cinema: 'cinema',
   supermarket: 'market', alcohol: 'side:liquor', department_store: 'bargains', bed: 'bed', museum: 'raiders', miniature_golf: 'putt', hotel: 'side:motel',
+  fries: 'fries', games: 'games', toilets: 'washroom',
 };
 /** The places whose name says more than the map's word does. */
 const BY_NAME: readonly (readonly [RegExp, MallKind | `side:${SideKind}` | 'bar'])[] = [

@@ -6,8 +6,6 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { lookOf, rng } from '../../src/world/buildingGen.ts';
 import { addMediterranean, dropJogs, mediterraneanLook } from '../../src/world/mediterranean.ts';
-import { PLACE_LOOKS, TILE_ALL_ROUND } from '../../src/districts/s2Places.ts';
-import { boxesTouch, plazaPlan } from '../../src/districts/s2Plaza.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, ...f), 'utf8');
@@ -59,30 +57,4 @@ test('S2-V2b a free-standing building with a tiny jog in a wall gets one clean h
   assert.ok(e.x0 > -376 && e.x1 < -362 && e.z0 > 5191.8 && e.z1 < 5200.2, `the tile stays within an eave of the walls: x ${e.x0.toFixed(1)}..${e.x1.toFixed(1)}, z ${e.z0.toFixed(1)}..${e.z1.toFixed(1)}`);
   assert.ok(dropJogs(kiosk).length === 5, 'the notch is dropped');
   assert.equal(dropJogs(sq(0, 0, 10, 5)).length, 4, 'a plain box is left alone');
-});
-
-test('S2-V3 the restroom by the splash pad is warm cream under tile all round', () => {
-  assert.ok(TILE_ALL_ROUND.has('way/1254246716') && TILE_ALL_ROUND.has('way/1254246719'), 'the restroom and the kiosk are free-standing buildings');
-  const pl = PLACE_LOOKS['way/1254246716'];
-  assert.ok(pl && pl.modern === false && pl.height < 6, 'a Spanish single-storey look');
-  assert.ok(((pl.wall >> 16) & 255) > 220 && ((pl.wall >> 8) & 255) > 200 && (pl.wall & 255) < ((pl.wall >> 16) & 255), 'warm cream stucco (red over blue), not cold grey');
-  const src = read(['src', 'districts', 's2Frontage.ts']);
-  assert.ok(/hipAll:\s*TILE_ALL_ROUND\.has\(/.test(src), 'the dressing passes it on');
-});
-
-test('S2-V4 white-globe lamps stand at the corners of the splash pad, off the pad and the park edge, the same every time', () => {
-  const read2 = (dir) => ['e-01_n-01', 'e-01_n-02', 'e+00_n-01', 'e+00_n-02'].map((c) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'osm', dir, 'south', `${c}.json`), 'utf8')));
-  const all = read2('areas').flatMap((c) => c.areas);
-  const plan = plazaPlan(all);
-  assert.ok(plan, 'the plaza plan exists');
-  assert.ok(plan.lamps.length >= 3 && plan.lamps.length <= 4, `${plan.lamps.length} lamps at the pad`);
-  for (const l of plan.lamps) {
-    assert.ok(!boxesTouch({ x0: l.x - 0.3, x1: l.x + 0.3, z0: l.z - 0.3, z1: l.z + 0.3 }, plan.pad), 'a lamp is off the pad');
-    assert.ok(l.x > plan.park.x0 && l.x < plan.park.x1 && l.z > plan.park.z0 && l.z < plan.park.z1, 'a lamp is inside the park');
-    assert.ok(Math.hypot(l.x - plan.gazebo.x, l.z - plan.gazebo.z) > plan.gazebo.r + 1, 'a lamp is clear of the gazebo');
-  }
-  assert.deepEqual(plan.lamps, plazaPlan(all).lamps);
-  const src = read(['src', 'districts', 's2PlazaBuild.ts']);
-  assert.ok(/for \(const lp of plan\.lamps\)/.test(src) && /SphereGeometry\(0\.3/.test(src), 'the builder draws a globe on every post');
-  assert.ok(/for \(let s = 0; s < 4; s\+\+\)/.test(src), 'a bench seat is four slats');
 });

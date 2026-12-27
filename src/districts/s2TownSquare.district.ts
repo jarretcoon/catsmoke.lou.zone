@@ -67,8 +67,7 @@ import { stringSpans } from './s2StringsPlan.ts';
 import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, shopperWalks, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
-import { plazaPlan } from './s2Plaza.ts';
-import { plantPlaza } from './s2PlazaBuild.ts';
+import { HERO_IDS } from './heroIds.ts';
 import { plantSigns } from './s2Signs.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -90,7 +89,7 @@ export interface S2Data {
 
 let loaded: Promise<S2Data> | null = null;
 function chunks(): Promise<S2Data> {
-  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas: [...areas, { areas: withTraced([]) }] })); // the traced footprints (s2Places.ts) ride with the OSM ones
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas: [...areas, { areas: withTraced([]) }].map((c) => ({ ...c, areas: c.areas.filter((a) => !HERO_IDS.has(a.id)) })) })); // the traced footprints (s2Places.ts) ride with the OSM ones
   return loaded;
 }
 
@@ -298,10 +297,6 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   yield 'shoppers steered';
   if (shoppers.length || onWest.walkways.length) plantLife(b, { ...onWest, walkways: [...onWest.walkways, ...shoppers] });
   yield 'shoppers';
-  // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
-  const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
-  if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
-  yield 'plaza';
   plantMonuments(b, monuments, { x: cx, z: cz });
   yield 'monuments';
 

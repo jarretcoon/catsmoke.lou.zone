@@ -1,5 +1,5 @@
 // The one picture behind every shop window of Town Square (world/shopCells.ts says where the cells are): lit rooms seen through the glass, in one-point perspective, with the trade's own
-// stock in them. There are no doors in it on purpose: these shops cannot be walked into, so nothing here looks as if they could.
+// stock in them. The doors are not in this picture: each store's own glass door stands in the wall beside it (s2Stores.ts), and he shops there.
 import { SHEET, TRADES } from '../world/shopCells.ts';
 import type { Trade } from '../world/shopCells.ts';
 import { makeRng } from '../streaming/rng.ts';
