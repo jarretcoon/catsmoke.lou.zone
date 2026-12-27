@@ -11,7 +11,9 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { HANGAR_IDS, MAVERICK_ID, SIGNATURE_ID, chance, inRing, rampJets } from './airportPlan.ts';
 import type { AirportData, Pt } from './airportPlan.ts';
-import { bizJetGeometry, helicopterGeometry } from './airportAircraft.ts';
+import { buildMaverick } from './airportMaverick.ts';
+import { parkHelicopters, parkJets } from './airportParked.ts';
+import { helisOn } from './airportPlan.ts';
 import './airportCatalog.ts';
 
 /** The terminal's front: along its south-west wall from the north corner, `s` metres, then `out` metres away from it. */
@@ -24,7 +26,6 @@ const PORCH: Pt[] = [[133, 3843], [132, 3846], [130, 3851], [128, 3857], [124, 3
 const PIERS: Pt[] = [[121.9, 3848.6], [127.9, 3855.9]];
 const DOOR_S = 19.6;
 const HANGAR_HEIGHT: Record<string, number> = { 'way/172577644': 15, 'way/172577645': 9, 'way/172577647': 8, 'way/172577648': 15, 'way/457939133': 11 };
-const PAINTS = [0x1f2f52, 0x8c1f24, 0xb0883a, 0x2f3338];
 
 export interface Kit {
   b: DistrictBuilder;
@@ -83,7 +84,7 @@ export function lid(k: Kit, m: THREE.Material, ring: readonly Pt[], y: number, d
   k.mg.add(g, m);
 }
 
-function solid(b: DistrictBuilder, ring: readonly Pt[], o: Pt, top: number): void {
+export function solid(b: DistrictBuilder, ring: readonly Pt[], o: Pt, top: number): void {
   for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring.map((q): Pt => [q[0] - o[0], q[1] - o[1]]), h: [] })) b.collider(x0, x1, z0, z1, 0, top, true);
 }
 
@@ -138,7 +139,7 @@ function logo(k: Kit, at: Pt, n: Pt, y: number, h: number): void {
 }
 
 /** A glass door of two leaves in a frame, its counter behind it: F opens the desk. */
-function door(k: Kit, at: Pt, n: Pt, catalog: string, label: string, hint: string): void {
+export function door(k: Kit, at: Pt, n: Pt, catalog: string, label: string, hint: string): void {
   const t: Pt = [-n[1], n[0]];
   const frame = k.mat(0xc9ccd0, 0.35, 0.7);
   const glass = k.mat(0x2b3f4c, 0.1, 0.6);
@@ -254,32 +255,6 @@ function garden(k: Kit, open: (x: number, z: number, r: number) => boolean): voi
   }
 }
 
-function maverick(k: Kit, ring: readonly Pt[]): void {
-  const { b } = k;
-  const white = ribbed(b, '#e4e2dc', '#c4c2bc', '#f2f0ea');
-  const red = k.mat(0x9e2027, 0.6, 0.2);
-  const glass = b.res.material(new THREE.MeshStandardMaterial({ color: 0x223442, roughness: 0.1, metalness: 0.65, emissive: 0xffd7a0, emissiveIntensity: 0, side: THREE.DoubleSide }));
-  b.nightGlow(glass, 0.02, 0.5);
-  let front: { a: Pt; c: Pt; n: Pt; len: number } | null = null;
-  for (const e of edges(ring)) {
-    panel(k, white, e.a, e.c, 0, 6, e.n);
-    panel(k, red, e.a, e.c, 4.3, 5.4, e.n, 3.2, 0.05);
-    if (e.n[0] < -0.7 && e.len > 20 && (!front || e.len > front.len)) front = e;
-  }
-  lid(k, k.mat(0xb4b1a8, 0.95), ring, 6);
-  solid(b, ring, k.o, 6);
-  if (front) {
-    const { a, c, n, len } = front;
-    const at = (s: number): Pt => [a[0] + ((c[0] - a[0]) * s) / len, a[1] + ((c[1] - a[1]) * s) / len];
-    const mid = len / 2;
-    panel(k, glass, at(2), at(mid - 2), 0.5, 3.2, n, 3.2, 0.06);
-    panel(k, glass, at(mid + 2), at(len - 2), 0.5, 3.2, n, 3.2, 0.06);
-    door(k, [at(mid)[0] + n[0] * 0.05, at(mid)[1] + n[1] * 0.05], n, 'ap-maverick-desk', 'Maverick Helicopters front desk', 'caps and little helicopters');
-    signs(k, [lettering('MAVERICK HELICOPTERS', [at(mid)[0] + n[0] * 0.16, at(mid)[1] + n[1] * 0.16], n, 4.35, Math.min(18, len - 4), 1)]);
-  }
-  b.building(93 - k.o[0], 4006 - k.o[1], 20, 80, '#e4e2dc', 'Helicopters');
-}
-
 /** A hangar: tall ribbed walls, a shallow roof, and on the ramp side its doors, shut. */
 function hangar(k: Kit, ring: readonly Pt[], height: number, data: AirportData): void {
   const { b, o } = k;
@@ -308,36 +283,6 @@ function hangar(k: Kit, ring: readonly Pt[], height: number, data: AirportData):
   b.building(cx - o[0], cz - o[1], 40, 36, '#b9b2a4', 'Hangar');
 }
 
-/** Turns a box of an aircraft's own frame into world-aligned bounds round (x, z). */
-function around(b: DistrictBuilder, o: Pt, x: number, z: number, yaw: number, x0: number, x1: number, z0: number, z1: number, minY: number, topY: number): void {
-  const c = Math.cos(yaw);
-  const s = Math.sin(yaw);
-  const xs: number[] = [];
-  const zs: number[] = [];
-  for (const [px, pz] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]) {
-    xs.push(x - o[0] + px * c + pz * s);
-    zs.push(z - o[1] - px * s + pz * c);
-  }
-  b.collider(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs), minY, topY, true);
-}
-
-function instanced(k: Kit, g: THREE.BufferGeometry, m: THREE.Material, at: readonly { x: number; z: number; yaw: number; scale: number }[], tints?: readonly number[]): void {
-  if (!at.length) return;
-  const mesh = new THREE.InstancedMesh(k.b.res.geometry(g), m, at.length);
-  const matrix = new THREE.Matrix4();
-  const turn = new THREE.Quaternion();
-  const up = new THREE.Vector3(0, 1, 0);
-  at.forEach((p, i) => {
-    matrix.compose(new THREE.Vector3(p.x - k.o[0], 0, p.z - k.o[1]), turn.setFromAxisAngle(up, p.yaw), new THREE.Vector3(p.scale, p.scale, p.scale));
-    mesh.setMatrixAt(i, matrix);
-    if (tints) mesh.setColorAt(i, new THREE.Color(tints[i]));
-  });
-  mesh.computeBoundingSphere();
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  k.b.add(mesh);
-}
-
 /** The private terminal's corner of the field. `rings` are every building outline nearby (the jets keep a wing's length off them). */
 export function* buildSignature(b: DistrictBuilder, data: AirportData, areas: readonly Area[], origin: Pt, open: (x: number, z: number, r: number) => boolean): Generator<string, void, void> {
   const k = kit(b, origin);
@@ -347,7 +292,7 @@ export function* buildSignature(b: DistrictBuilder, data: AirportData, areas: re
   yield 'terminal';
   garden(k, open);
   const mav = ringOf(MAVERICK_ID);
-  if (mav) maverick(k, mav);
+  if (mav) buildMaverick(k, mav);
   yield 'helicopter base';
   for (const id of HANGAR_IDS) {
     const ring = ringOf(id);
@@ -358,23 +303,9 @@ export function* buildSignature(b: DistrictBuilder, data: AirportData, areas: re
 
   const walls = areas.filter((a) => a.k === 'building').map((a) => a.polys[0].o as Pt[]);
   const jets = rampJets(data.aprons, walls);
-  const jet = bizJetGeometry();
-  const paint = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.3 }));
-  const trim = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.3 }));
-  instanced(k, jet.body, paint, jets);
-  instanced(k, jet.fixed, paint, jets);
-  instanced(k, jet.accent, trim, jets, jets.map((j) => PAINTS[j.paint]));
-  for (const j of jets) {
-    const s = j.scale;
-    around(b, origin, j.x, j.z, j.yaw, -1.2 * s, 1.2 * s, -10.2 * s, 8.6 * s, 0, 3.3 * s);
-    around(b, origin, j.x, j.z, j.yaw, -8.3 * s, 8.3 * s, -3.4 * s, 0.4 * s, 1, 1.7 * s);
-  }
+  parkJets(b, origin, jets);
   yield 'jets';
-  const helis = data.helipads
-    .filter(([x, z]) => x > 25 && x < 200 && z > 3860 && z < 4150 && chance(x, z, 7) < 0.6)
-    .map(([x, z]) => ({ x, z, yaw: -Math.PI / 2 + (chance(x, z, 8) - 0.5) * 0.5, scale: 1 }));
-  instanced(k, helicopterGeometry(), paint, helis);
-  for (const h of helis) around(b, origin, h.x, h.z, h.yaw, -1.3, 1.3, -7.4, 3, 0, 3.7);
+  parkHelicopters(b, origin, helisOn(data.helipads, { x0: 25, x1: 200, z0: 3860, z1: 4150 }, 0.6), 0);
   // two floods over the ramp
   const mast = new Merger();
   const steel = k.mat(0x8a9096, 0.5, 0.5);

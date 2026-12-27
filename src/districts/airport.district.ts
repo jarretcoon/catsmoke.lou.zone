@@ -9,10 +9,11 @@ import type { Area } from '../world/buildingGen.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
-import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
+import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, helisOn, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
 import { TUNNEL_BOX, TUNNEL_NEAR, buildTunnel } from './airportTunnelShell.ts';
 import { flyAirliners, parkAirliners } from './airportPlanes.ts';
+import { parkHelicopters } from './airportParked.ts';
 import { buildBeds } from './airportBeds.ts';
 import { buildTown, clearOfRoads } from './airportTown.ts';
 import { GANTRIES, buildGantries } from './airportWayfinding.ts';
@@ -88,6 +89,13 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
 
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
   add(kept, 'airport-west', WEST_BOX, WEST_NEAR, 90000, (b, origin) => buildSignature(b, data, areas, origin, open));
+
+  // the other sightseeing fleet's pads, on Koval Lane
+  const koval: Box = { x0: 420, x1: 632, z0: 2900, z1: 3032 };
+  add(kept, 'airport-koval-pads', koval, WEST_NEAR, 45000, function* (b, origin) {
+    parkHelicopters(b, origin, helisOn(data.helipads, koval, 0.62), 1);
+    yield 'helicopters';
+  });
 
   const walls = areas.filter((a) => a.id === SIGNATURE_ID || a.id === MAVERICK_ID || (HANGAR_IDS as readonly string[]).includes(a.id)).map((a) => a.polys[0].o as Pt[]);
   const ways = unique(roads.flatMap((c) => c.ways));

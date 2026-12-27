@@ -9,10 +9,11 @@ import { addGroundDetail } from '../world/groundDetail';
 import { viewer, type WorldBuilder } from '../world/builder';
 import type { StripResult, TrafficCar } from '../world/strip';
 import { lifeMode } from '../world/lifeMath.ts';
+import { parkedAircraft } from '../world/parkedAircraft.ts';
 import { trafficCalls } from '../world/trafficCalls';
 import { car as buildCar, type CarKind } from '../world/props';
 import { SIGN_X, SIGN_Z } from '../realScale.ts';
-import { BAGGAGE_AT } from './airportHallFacts.ts';
+import { BAGGAGE_AT, TOUR_PAD } from './airportHallFacts.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
@@ -38,6 +39,26 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
     if (flight || Math.hypot(viewer.cat.x - BAGGAGE_AT[0], viewer.cat.z - BAGGAGE_AT[1]) > 140) return;
     flight = true;
     void import('./stripFlight.ts').then((m) => m.addStripFlight(b));
+  });
+
+  // the helicopter tour, once he comes near its base (heliTour.ts)
+  let tour = false;
+  b.every(() => {
+    if (tour || Math.hypot(viewer.cat.x - TOUR_PAD.x, viewer.cat.z - TOUR_PAD.z) > 220) return;
+    tour = true;
+    void import('./heliTour.ts').then((m) => m.addHeliTour(b));
+  });
+
+  // the helicopters and planes he can take, once he comes near one (flying.ts)
+  let wings = false;
+  b.every(() => {
+    if (wings) return;
+    for (const a of parkedAircraft) {
+      if (Math.hypot(viewer.cat.x - a.x, viewer.cat.z - a.z) > 90) continue;
+      wings = true;
+      void import('./flying.ts').then((m) => m.addFlying(b));
+      return;
+    }
   });
 
   const cars: TrafficCar[] = REAL_PLACES.map((p, i) => {
