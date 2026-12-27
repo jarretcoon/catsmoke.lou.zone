@@ -137,3 +137,44 @@ test('districts and their pieces go out of the way and all come back; the room i
   parts.hideBehind(camera, true);
   assert.ok(gone.visible, 'nothing known: everything is drawn');
 });
+
+test('a district is asked after with a box as large as it is: a mile of road is not 600 m high, and what moves in it has its sphere', () => {
+  const parts = new PartCull();
+  const asked = [];
+  const add = (...meshes) => {
+    const g = new THREE.Group();
+    g.add(...meshes);
+    g.updateMatrixWorld(true);
+    parts.add(g, { minX: 0, maxX: 1200, minZ: 0, maxZ: 10 });
+    parts.measure();
+    return g;
+  };
+  const road = new THREE.Mesh(new THREE.BoxGeometry(1200, 0.2, 10));
+  const flat = add(road);
+  const wheel = new THREE.Mesh(new THREE.BoxGeometry(100, 1, 1));
+  wheel.userData.dynamic = true;
+  const turning = add(wheel);
+  const holder = new THREE.Mesh(new THREE.BoxGeometry(100, 1, 1));
+  holder.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+  const holds = add(holder);
+  const room = add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1)));
+  parts.sight = { room: { mount: room, spaces: [] }, behind: () => (b, moves) => (asked.push([b.clone(), moves]), b.max.y < 20) };
+  parts.hideBehind(new THREE.PerspectiveCamera());
+  assert.equal(flat.visible, false, 'the road lies below the window');
+  assert.deepEqual([turning.visible, holds.visible], [true, true], 'a wheel may stand upright by now, and so may what carries something');
+  assert.ok(asked[0][0].max.x >= 600 && asked[0][0].min.x <= -600 && asked[0][0].max.y >= 0.1, 'all of the road is in its box');
+  assert.equal(asked[1][1], true);
+  parts.showBehind();
+  // a moving thing that goes up takes the box with it
+  const lift = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+  lift.userData.dynamic = true;
+  const shaft = add(lift);
+  parts.hideBehind(new THREE.PerspectiveCamera());
+  assert.equal(shaft.visible, false);
+  parts.showBehind();
+  lift.position.y = 90;
+  lift.updateMatrixWorld(true);
+  for (let i = 0; i < 8; i++) parts.measure();
+  parts.hideBehind(new THREE.PerspectiveCamera());
+  assert.equal(shaft.visible, true, 'it is up at the window now');
+});
