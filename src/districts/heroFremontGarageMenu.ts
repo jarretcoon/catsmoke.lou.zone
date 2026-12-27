@@ -3,8 +3,8 @@ import { CATALOGS } from '../shopCatalogs.ts';
 import type { ShopCatalog } from '../abcShop.ts';
 
 type Fx = NonNullable<ShopCatalog['items'][number]['fx']>;
-const eat = (id: string, cat: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => ({ id, cat, name, desc: `${desc} ${tip > 1 ? `Tips ×${tip}` : `Speed ×${speed}`} for ${secs} s.`, price, fx: { food: { tipMult: tip, speedMult: speed, secs, icon } } as Fx, ...(tag ? { tag } : {}) });
-const keep = (id: string, cat: string, name: string, desc: string, price: number, tag?: string) => ({ id, cat, name, desc: `${desc} Collectible.`, price, fx: { collect: true } as Fx, ...(tag ? { tag } : {}) });
+const eat = (id: string, cat: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => ({ id, cat, name, desc: `${desc} ${tip > 1 ? `Tips ×${tip}` : `Speed ×${speed}`} for ${secs} s.`, price, fx: { tip, speed, secs, icon } satisfies Fx, ...(tag ? { tag } : {}) });
+const keep = (id: string, cat: string, name: string, desc: string, price: number, tag?: string) => ({ id, cat, name, desc: `${desc} Collectible.`, price, fx: { collect: true } satisfies Fx, ...(tag ? { tag } : {}) });
 const add = (id: string, title: string, sub: string, greeting: string, bye: string, items: ShopCatalog['items']): void => {
   CATALOGS[id] ??= { title, sub, greeting, bye, items };
 };

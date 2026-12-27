@@ -3,8 +3,8 @@ import { CATALOGS } from '../shopCatalogs.ts';
 import type { ShopCatalog } from '../abcShop.ts';
 
 type Fx = NonNullable<ShopCatalog['items'][number]['fx']>;
-const keep = (id: string, name: string, desc: string, price: number, tag?: string) => ({ id, cat: 'Registration', name, desc: `${desc} Collectible.`, price, fx: { collect: true } as Fx, ...(tag ? { tag } : {}) });
-const eat = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string) => ({ id, cat: 'Expo Hall', name, desc: `${desc} ${tip > 1 ? `Tips ×${tip}` : `Speed ×${speed}`} for ${secs} s.`, price, fx: { food: { tipMult: tip, speedMult: speed, secs, icon } } as Fx });
+const keep = (id: string, name: string, desc: string, price: number, tag?: string) => ({ id, cat: 'Registration', name, desc: `${desc} Collectible.`, price, fx: { collect: true } satisfies Fx, ...(tag ? { tag } : {}) });
+const eat = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string) => ({ id, cat: 'Expo Hall', name, desc: `${desc} ${tip > 1 ? `Tips ×${tip}` : `Speed ×${speed}`} for ${secs} s.`, price, fx: { tip, speed, secs, icon } satisfies Fx });
 
 CATALOGS['bay-center'] ??= {
   title: 'Mandalay Bay Convention Center',
