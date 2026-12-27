@@ -235,6 +235,12 @@ export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
 
 /** Mown grass, and the pictures of grass and stones painted a short step at a time ahead of their first use. */
 export const grassTexture = (res: ResourceScope): THREE.CanvasTexture => picture(res, GRASS);
+/** Mown grass on a box or a plane whose corners run from 0 to 1, `w` by `d` metres: one stripe of the mower, `tint` for its shade. */
+export function mownStripe(res: ResourceScope, w: number, d: number, tint: number): THREE.MeshStandardMaterial {
+  const map = grassTexture(res);
+  map.repeat.set(w / GRASS_TILE_M, d / GRASS_TILE_M);
+  return res.material(new THREE.MeshStandardMaterial({ map, color: tint, roughness: 1 }));
+}
 export const paintLawns = (): Generator<string, void, void> => paintGroundPictures([GRASS, GRAVEL_STONES]);
 
 /** A ground-cover material: painter's order (it writes no depth), one unit nearer than the floor under it. */

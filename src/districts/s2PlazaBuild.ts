@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
+import { mownStripe } from '../world/stripGround.ts';
 import { adopt } from './s1Welcome.ts';
 import type { PlazaPlan } from './s2Plaza.ts';
 
@@ -34,8 +35,6 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
   const yellow = mat(0xe2c34a, 0.6);
   const green = mat(0x4e8b5c, 0.7);
   const nozzle = mat(0x8c9096, 0.4, 0.6);
-  const turfA = mat(0x3f6c36, 1);
-  const turfB = mat(0x47763b, 1);
   const water = b.res.material(new THREE.MeshStandardMaterial({ color: 0xd4ecf7, roughness: 0.15, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
   const umbrella = UMBRELLAS.map((c) => mat(c, 0.9));
   const bulb = glowMat(0xfff3d6, 0xffe2a8, 3.4);
@@ -56,6 +55,7 @@ export function plantPlaza(b: DistrictBuilder, plan: PlazaPlan, origin: { x: num
     const [lx0, lz0] = L(plan.lawn.x0, plan.lawn.z0);
     const [lx1, lz1] = L(plan.lawn.x1, plan.lawn.z1);
     const n = Math.max(2, Math.round((lx1 - lx0) / 3));
+    const [turfA, turfB] = [0xb4c4a4, 0xe2eed2].map((tint) => mownStripe(b.res, (lx1 - lx0) / n, lz1 - lz0, tint));
     for (let i = 0; i < n; i++) {
       const a = lx0 + ((lx1 - lx0) * i) / n;
       const c = lx0 + ((lx1 - lx0) * (i + 1)) / n;
