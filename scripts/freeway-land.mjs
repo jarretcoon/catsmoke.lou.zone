@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAND = path.join(ROOT, 'data', 'street', 'freeway-land.json');
+export const HOMES = path.join(ROOT, 'data', 'street', 'home-land.json');
 /** The city that has ground of its own (strip, airport and downtown districts), world metres. */
-const [X0, X1, Z0, Z1] = [-2100, 2900, -7000, 5700];
+const [X0, X1, Z0, Z1] = [-2100, 4700, -7000, 5700];
 const STEP = 5;
 export const TILE = 400;
 /** Metres of stone beside the pavement. */
@@ -168,7 +169,12 @@ export function freewayLand() {
   const R = Math.ceil((SLIVER + 5) / STEP);
   for (let c = 0; c < size; c++) if (beside[c] < 0 && paved[c] > SLIVER) for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) if (di * di + dj * dj <= R * R) wide[Math.min(size - 1, Math.max(0, c + dj * NX + di))] = 1;
   for (let c = 0; c < size; c++) if (beside[c] < 0 && !wide[c]) beside[c] = 2.5;
-  const rings = outlines(beside).map((r) => simple(r, 0.7)).filter((r) => r.length > 2 && Math.abs(area(r)) > 60);
+  return tilesOf(beside, paved, built, lots, PER_PLANT);
+}
+
+/** What lies where `field` is below zero, cut into tiles, and its shrubs: one to so many square metres. */
+function tilesOf(field, paved, built, lots, perPlant) {
+  const rings = outlines(field).map((r) => simple(r, 0.7)).filter((r) => r.length > 2 && Math.abs(area(r)) > 60);
   const sign = Math.sign(area(rings.reduce((a, b) => (Math.abs(area(b)) > Math.abs(area(a)) ? b : a))));
   const outer = rings.filter((r) => Math.sign(area(r)) === sign);
   const holes = rings.filter((r) => Math.sign(area(r)) !== sign);
@@ -182,12 +188,12 @@ export function freewayLand() {
     }).filter(([o]) => Math.abs(area(o.flatMap((v, i) => (i % 2 ? [] : [[v, o[i + 1]]])))) > 30);
     if (!polys.length) continue;
     const plants = [];
-    const every = Math.sqrt(PER_PLANT);
+    const every = Math.sqrt(perPlant);
     for (let j = 0; j * every < TILE; j++) for (let i = 0; i * every < TILE; i++) {
       const [gx, gz] = [Math.round(x / every) + i, Math.round(z / every) + j];
       const [px, pz] = [x + (i + hash(gx, gz * 3 + 1)) * every, z + (j + hash(gx * 5 + 2, gz)) * every];
       const c = Math.round((pz - Z0) / STEP) * NX + Math.round((px - X0) / STEP);
-      if (px < X0 || px > X1 || pz < Z0 || pz > Z1 || beside[c] > -2 || paved[c] < CLEAR || built[c] || lots[c] || hash(gx + 9, gz + 4) < 0.25) continue;
+      if (px < X0 || px > X1 || pz < Z0 || pz > Z1 || field[c] > -2 || paved[c] < CLEAR || built[c] || lots[c] || hash(gx + 9, gz + 4) < 0.25) continue;
       plants.push(r1(px), r1(pz));
     }
     tiles.push({ x, z, polys, plants });
@@ -195,10 +201,72 @@ export function freewayLand() {
   return tiles;
 }
 
+/** A house by its ground plan: square metres, and how many more of them within a short walk make a neighbourhood. */
+const HOUSE_M2 = [60, 430];
+const NEIGHBOURS = 7;
+const WALK = 90;
+/** The gardens reach so far from the last house; a gap between two houses twice `GAP` wide is garden too. */
+const GARDEN = 13;
+const GAP = 27;
+const PER_GARDEN_PLANT = 150;
+
+/** The ground of the neighbourhoods: round the houses and between them. The map draws the houses and the streets and nothing else, so each house stood on a
+ *  patch of its own in a field of asphalt. */
+export function homeLand() {
+  const size = NX * NZ;
+  const paved = new Float32Array(size).fill(99);
+  const freeway = new Float32Array(size).fill(99);
+  const ways = new Map();
+  for (const f of files('chunks')) for (const w of json(f).ways) if (w.k === 'road') ways.set(`${w.id}@${w.pts[0]}`, w);
+  for (const w of ways.values()) {
+    const lanes = Math.max(1, Number(w.tags.lanes) || (DEFAULT_LANES[w.cls] ?? 2));
+    stamp(paved, w.pts, w.cls === 'service' ? 3.4 : (lanes * LANE) / 2 + 3.2, CLEAR + STEP * 2);
+    if (BESIDE[w.cls]) stamp(freeway, w.pts, (lanes * LANE) / 2 + 3, 30);
+  }
+  const built = new Uint8Array(size);
+  const lots = new Uint8Array(size);
+  const houses = new Map();
+  for (const f of files('areas')) for (const a of json(f).areas) {
+    if (!['building', 'parking', 'water', 'golf', 'pitch'].includes(a.k)) continue;
+    for (const p of a.polys) fill(a.k === 'building' ? built : lots, p.o);
+    const m2 = Math.abs(area(a.polys[0].o));
+    if (a.k !== 'building' || !/^(yes|house|detached|residential|semidetached_house|bungalow)$/.test(a.cls) || a.tags.name || a.tags.shop || a.tags.amenity || a.tags.office || a.tags.tourism) continue;
+    if (m2 < HOUSE_M2[0] || m2 > HOUSE_M2[1] || Number(a.tags['building:levels'] ?? 1) > 2) continue;
+    const o = a.polys[0].o;
+    houses.set(a.id, { o, x: o.reduce((s, q) => s + q[0], 0) / o.length, z: o.reduce((s, q) => s + q[1], 0) / o.length });
+  }
+  const list = [...houses.values()];
+  const near = new Float32Array(size).fill(99);
+  let homes = 0;
+  const round = new Map(list.map((h) => [h, list.filter((q) => q !== h && Math.hypot(q.x - h.x, q.z - h.z) < WALK)]));
+  const home = new Set(list.filter((h) => round.get(h).length >= NEIGHBOURS));
+  // the last row along a street has fewer round it: it belongs to the neighbourhood behind it
+  for (const h of home) for (const q of round.get(h)) if (round.get(q).length >= NEIGHBOURS / 2) home.add(q);
+  for (const h of list) {
+    if (!home.has(h)) continue;
+    homes++;
+    stamp(near, [...h.o, h.o[0]], 0, GAP + STEP);
+  }
+  // out by GAP and back in by the rest: what lies between two houses closes up, and the edge keeps a garden's width
+  const inside = new Float32Array(size);
+  for (let c = 0; c < size; c++) inside[c] = near[c] < GAP && freeway[c] > 14 ? 999 : 0;
+  const [A, B] = [STEP, STEP * Math.SQRT2];
+  const pass = (c, ns) => { if (inside[c]) for (const [n, d] of ns) if (inside[n] + d < inside[c]) inside[c] = inside[n] + d; };
+  for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const c = j * NX + i; pass(c, [[c - 1, A], [c - NX, A], [c - NX - 1, B], [c - NX + 1, B]]); }
+  for (let j = NZ - 2; j > 0; j--) for (let i = NX - 2; i > 0; i--) { const c = j * NX + i; pass(c, [[c + 1, A], [c + NX, A], [c + NX + 1, B], [c + NX - 1, B]]); }
+  const field = new Float32Array(size);
+  for (let c = 0; c < size; c++) field[c] = GAP - GARDEN - inside[c];
+  const tiles = tilesOf(field, paved, built, lots, PER_GARDEN_PLANT);
+  tiles.homes = homes;
+  return tiles;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const tiles = freewayLand();
+  for (const [file, make] of [[LAND, freewayLand], [HOMES, homeLand]]) {
+  const tiles = make();
   const text = `[\n${tiles.map((t) => JSON.stringify(t)).join(',\n')}\n]\n`;
-  if (process.argv.includes('--check')) { if (fs.readFileSync(LAND, 'utf8').replace(/\r\n/g, '\n') !== text) { console.error('data/street/freeway-land.json is out of date'); process.exit(1); } }
-  else fs.writeFileSync(LAND, text);
-  console.log(`${tiles.length} tiles, ${tiles.reduce((s, t) => s + t.polys.length, 0)} pieces, ${tiles.reduce((s, t) => s + t.plants.length / 2, 0)} plants, ${Math.round(text.length / 1024)} KB`);
+  if (process.argv.includes('--check')) { if (fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') !== text) { console.error(`${path.basename(file)} is out of date`); process.exit(1); } }
+  else fs.writeFileSync(file, text);
+  console.log(`${tiles.length} tiles, ${tiles.reduce((s, t) => s + t.polys.length, 0)} pieces, ${tiles.reduce((s, t) => s + t.plants.length / 2, 0)} plants, ${Math.round(text.length / 1024)} KB${tiles.homes ? `, ${tiles.homes} houses` : ''}`);
+  }
 }

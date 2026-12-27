@@ -2,7 +2,7 @@
 // a strip mall's raised sign bays and awnings, a motel's outside walkway with its railing and doors' shade, an office's entrance slab, a warehouse's
 // painted stripe. The map gives footprints only (buildingGen.ts), so without this a street of them is a row of beige boxes. All of it goes into the
 // `gear` part (plain painted, a colour per vertex), which every district draws already: no extra draw call. A pure function of the building's id.
-import { addFlat, lin, part } from './buildingGen.ts';
+import { addFlat, lin, part, ringArea } from './buildingGen.ts';
 import type { Look, Parts, Ring } from './buildingGen.ts';
 
 type Rgb = [number, number, number];
@@ -93,19 +93,59 @@ function room(o: Ring): number {
   return best;
 }
 
+/** When the first corner that points into the ring runs into a wall across from it, as the ring moves in: how far that is, the corner, and the wall (by its first corner). */
+function parting(o: Ring): { d: number; corner: number; edge: number } {
+  const one = inset(o, 1);
+  const best = { d: Infinity, corner: 0, edge: 0 };
+  for (let i = 0; i < o.length; i++) {
+    const h = (i + o.length - 1) % o.length, k = (i + 1) % o.length;
+    if ((o[i][0] - o[h][0]) * (o[k][1] - o[i][1]) - (o[i][1] - o[h][1]) * (o[k][0] - o[i][0]) >= 0) continue; // points out
+    const v = [one[i][0] - o[i][0], one[i][1] - o[i][1]];
+    for (let e = 0; e < o.length; e++) {
+      const f = (e + 1) % o.length;
+      if (e === i || f === i) continue;
+      const len = Math.hypot(o[f][0] - o[e][0], o[f][1] - o[e][1]) || 1, u = [(o[f][0] - o[e][0]) / len, (o[f][1] - o[e][1]) / len], n = [u[1], -u[0]];
+      const d = -((o[i][0] - o[e][0]) * n[0] + (o[i][1] - o[e][1]) * n[1]) / (v[0] * n[0] + v[1] * n[1] + 1);
+      if (!(d > 1e-4) || d >= best.d) continue;
+      // on the wall itself, not on its line beyond its ends
+      const along = (q: readonly number[]): number => q[0] * u[0] + q[1] * u[1], at = along(o[i]) + along(v) * d;
+      const [s, t] = [e, f].map((c) => along(o[c]) + (along(one[c]) - along(o[c])) * d);
+      if (at > s - 1e-3 && at < t + 1e-3) Object.assign(best, { d, corner: i, edge: e });
+    }
+  }
+  return best;
+}
+/** The ring without walls that have shrunk away and without wings that have closed (out along a line and back along it). */
+function tidy(o: Ring): Ring {
+  const r = [...o];
+  for (let i = 0, still = 0; r.length > 2 && still < r.length; i = (i + 1) % r.length) {
+    const a = r[(i + r.length - 1) % r.length], b = r[i], c = r[(i + 1) % r.length], l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const back = l1 > 0.05 && l2 > 0.05 && ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / (l1 * l2) < -0.98 && Math.abs((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) / Math.max(l1, l2) < 0.12;
+    if (l2 <= 0.05 || back) {
+      r.splice(i, 1);
+      i = (i + r.length - 2) % r.length;
+      still = 0;
+    } else still++;
+  }
+  return r.length > 2 ? r : [];
+}
+
 /** A house: a hipped tile roof with eaves (as steep all round, up to a short ridge), a garage door and a front door. */
 export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () => number): void {
   const tile = lin(look.roof), p = part(parts, 'gear');
   const PITCH = 0.38, EAVE = 0.5, RISE = 2.6; // slope, overhang, and the highest a ridge stands over the walls
-  const x0 = Math.min(...o.map((q) => q[0])), x1 = Math.max(...o.map((q) => q[0])), z0 = Math.min(...o.map((q) => q[1])), z1 = Math.max(...o.map((q) => q[1]));
-  let ring = inset(o, -EAVE), y = H - EAVE * PITCH + 0.04;
-  // up the slope: each ring runs as far in as its shortest wall allows, that wall drops out, and the rest go on to the ridge
-  for (let step = 0; step < 6 && ring.length >= 3; step++) {
-    let d = Math.min(room(ring), (EAVE * PITCH + RISE - (y - H)) / PITCH), next = inset(ring, d);
-    if (!(d > 0.02)) break;
-    const good = (): boolean => simple(next) && next.every((q) => q[0] > x0 && q[0] < x1 && q[1] > z0 && q[1] < z1);
-    for (let tries = 0; tries < 4 && !good(); tries++) next = inset(ring, (d *= 0.6)); // two wings of the house met: the rest stays a low flat top
-    if (!good()) break;
+  // up the slope, all walls at once: a wall that has shrunk to nothing drops out, a wing that has closed is a ridge, and where a corner between two wings runs
+  // into the wall across from it the roof goes on as two
+  const top = H + RISE;
+  const rest: [Ring, number][] = [[tidy(inset(o, -EAVE)), H - EAVE * PITCH + 0.04]];
+  for (let step = 0; rest.length && step < 40; step++) {
+    const [ring, y] = rest.pop()!;
+    if (ring.length < 3 || ringArea(ring) < 0.02) continue; // closed: a ridge
+    const split = parting(ring), d = Math.min(room(ring), split.d, (top - y) / PITCH), next = inset(ring, d);
+    if (!(d > 1e-3) || !simple(ring)) {
+      addFlat(p, ring, [], y, tile, () => [0, 0]);
+      continue;
+    }
     for (let i = 0; i < ring.length; i++) {
       const j = (i + 1) % ring.length, a = ring[i], b = ring[j], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       const n: Rgb = [((b[1] - a[1]) / len) * 0.355, 0.935, (-(b[0] - a[0]) / len) * 0.355], base = p.pos.length / 3;
@@ -117,11 +157,14 @@ export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () =
       }
       p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
-    y += d * PITCH;
-    ring = next.filter((q, i) => Math.hypot(next[(i + 1) % next.length][0] - q[0], next[(i + 1) % next.length][1] - q[1]) > 0.08);
-    if (d < 0.05) break;
+    const up = y + d * PITCH, N = next.length;
+    if (up > top - 1e-3) addFlat(p, tidy(next), [], up, tile, () => [0, 0]);
+    else if (split.d > d + 1e-6) rest.push([tidy(next), up]);
+    else {
+      const from = (i: number, j: number): Ring => Array.from({ length: ((j - i + N) % N) + 1 }, (_, k) => next[(i + k) % N]);
+      rest.push([tidy(from(split.edge + 1, split.corner)), up], [tidy(from(split.corner, split.edge)), up]);
+    }
   }
-  if (ring.length >= 3) addFlat(p, ring, [], y, tile, () => [0, 0]);
   // the garage takes the first wall wide enough, the front door the next one
   const doors: [number, number, number, Rgb][] = [[4.7, 5.6, 2.25, lin(rnd() < 0.7 ? 0xe8e4da : 0xb9a78e)], [0.95, 2.4, 2.08, lin([0x5a3a28, 0x2f4a5c, 0x7a2a22, 0x3d4a38][Math.floor(rnd() * 4)])]];
   for (let i = 0; i < o.length && doors.length; i++) {
