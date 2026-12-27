@@ -45,6 +45,23 @@ export class Faces {
     this.paint(c, 3);
   }
 
+  /** A flat piece of any number of corners in a fan, seen from the front, each with its place on the picture. */
+  fan(pts: readonly P3[], uv: readonly P2[], c = 0xffffff): void {
+    const n = this.corners;
+    for (let i = 2; i < pts.length; i++) this.index.push(n, n + i - 1, n + i);
+    for (const [i, p] of pts.entries()) {
+      this.pos.push(...p);
+      this.uv.push(...uv[i]);
+    }
+    this.paint(c, pts.length);
+  }
+
+  /** Moves the corners drawn last to these places on the picture. */
+  place(uv: readonly P2[]): void {
+    this.uv.length -= uv.length * 2;
+    for (const p of uv) this.uv.push(...p);
+  }
+
   private paint(c: number, n: number): void {
     this.tint.setHex(c);
     for (let i = 0; i < n; i++) this.col.push(this.tint.r, this.tint.g, this.tint.b);

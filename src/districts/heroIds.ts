@@ -212,4 +212,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // the Downtown Las Vegas Events Center: its stage, the sheds behind it, its bars, and the tent that is up on other nights (heroEventsCenter)
   'way/1509389720', 'way/1509389721', 'way/1509389722', 'way/1509389723', 'way/1509389724', 'way/1509389725', 'way/1509389726',
   'way/983804135',
+  // Graceland; A Little White Wedding Chapel with its tunnel; Bliss; the Chapel of the Flowers (heroChapelsPlan)
+  'way/810514599', 'way/364846587', 'way/364846586', 'way/364846588', 'way/364845197',
+  'way/1372464384', 'way/316303726', 'way/364845143', 'way/364845145',
 ]);
