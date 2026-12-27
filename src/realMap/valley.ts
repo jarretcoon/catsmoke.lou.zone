@@ -56,6 +56,7 @@ const CITY = /* glsl */ `
     float lit = 0.0;
     float litFar = 0.0;
     vec3 glow = vec3(1.0, 0.72, 0.42);
+    float low = (1.0 - smoothstep(60.0, 140.0, cameraPosition.y)) * (1.0 - smoothstep(0.06, 0.2, cameraPosition.y / max(1.0, length(vGdWorld.xz - cameraPosition.xz))));
     float fine = 1.0 - smoothstep(2.0, 7.0, px);
     // every quarter of the block is laid out one way or the other
     vec2 part = floor(in0 / (HALF * 0.5));
@@ -103,7 +104,6 @@ const CITY = /* glsl */ `
       lit = 0.8 * vaLamps(vec2(p.x, p.y + bend), hc, 1.0, pw, 0.42) + 1.5 * vaLamps(vec2(p.x, p.y + bend + ROW * 0.5), vec2(68.0, ROW), 1.5, pw, 0.85);
       litFar = 0.0042;
       // from a middle floor a far block is not its ground but what stands on it, roof behind roof and tree before wall, each patch as small as a pixel still shows
-      float low = (1.0 - smoothstep(60.0, 140.0, cameraPosition.y)) * (1.0 - smoothstep(0.06, 0.2, cameraPosition.y / max(1.0, length(vGdWorld.xz - cameraPosition.xz))));
       if (low > 0.0) {
         vec2 patch0 = floor(g / (LOT * exp2(ceil(max(log2(w * 1.4 / LOT), vec2(0.0))))));
         float s1 = gdHash(patch0 + 3.0);
@@ -132,6 +132,14 @@ const CITY = /* glsl */ `
       far = vec3(0.37, 0.355, 0.335);
       lit = 2.2 * vaLamps(p, vec2(30.0, 34.0), 2.0, pw, 0.6) * (1.0 - roof);
       litFar = 0.012;
+      // (the same: pale fronts and roofs, the lots before them, trees along the curbs)
+      if (low > 0.0) {
+        vec2 patch0 = floor(g / (24.0 * exp2(ceil(max(log2(w * 1.4 / 24.0), vec2(0.0))))));
+        float s1 = gdHash(patch0 + 3.0);
+        vec3 stands = s1 < 0.22 ? vec3(0.15, 0.20, 0.10) : s1 < 0.48 ? vec3(0.27, 0.265, 0.26) : s1 < 0.78 ? vec3(0.55, 0.50, 0.43) : vec3(0.40, 0.36, 0.32);
+        far = mix(far, stands * (0.8 + 0.35 * gdHash(patch0 + 11.0)), low * 0.85);
+        litFar += 0.12 * low * step(0.88, gdHash(patch0 + 21.0));
+      }
       glow = vec3(1.0, 0.9, 0.74);
     } else if (kind < 0.96) {
       // ---- a park, a golf course, a school's fields
