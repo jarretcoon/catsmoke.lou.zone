@@ -22,7 +22,7 @@ import { laneMap } from '../world/laneMap.ts';
 import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
-import { atResortFronts, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
+import { type CrowdLane, atResortFronts, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
 import { PLANTING } from './plantingPlan.ts';
 import { standingIn } from './landmarkSolids.ts';
 import { DECK, ROOF_ROUNDS } from './heroBlvdPlan.ts';
@@ -122,7 +122,7 @@ export interface RoadsPastTheEdge {
 }
 
 /** (airportRoads.district.ts lays the airport's tiles with it too, and cityEdgeRoads.district.ts what lies past the edge.) `closed`: the streets that end at a closure, where nobody drives or walks. */
-export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes, closed: ReadonlySet<number>, past?: RoadsPastTheEdge): Generator<string, void, void> {
+export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], shared: Lanes, closed: ReadonlySet<number>, past?: RoadsPastTheEdge, noWalk: readonly CrowdLane[] = []): Generator<string, void, void> {
   const cx = (tile.x0 + tile.x1) / 2;
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
@@ -272,7 +272,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const beside = yield* onSidewalkSteps(closed.size ? life.walkways.filter((w) => !onClosed(w.id, closed)) : life.walkways, drawn, cx, cz);
   const steered = yield* steerSteps([...beside, ...over], solids, life.lanes);
   yield 'walks steered';
-  const walkways = offLanes(steered, life.lanes, crossings);
+  const walkways = offLanes(steered, [...life.lanes, ...noWalk], crossings); // (`noWalk`: strips nobody walks on either)
   yield 'walks';
   plantLife(b, { walkways: [...walkways, ...rounds], traffic });
   yield 'life';
