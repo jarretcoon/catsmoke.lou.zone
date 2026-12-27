@@ -137,7 +137,7 @@ export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg:
 }
 
 /** An upright box (for piers, abutments, poles, gate posts). yaw in radians about +y; (cx, cz) at the centre of the base. */
-export function box(m: Mesh, cx: number, y0: number, cz: number, w: number, h: number, d: number, yaw: number): void {
+export function box(m: Mesh, cx: number, y0: number, cz: number, w: number, h: number, d: number, yaw: number, metres = false): void {
   const c = Math.cos(yaw);
   const s = Math.sin(yaw);
   const hw = w / 2;
@@ -149,9 +149,10 @@ export function box(m: Mesh, cx: number, y0: number, cz: number, w: number, h: n
   for (let i = 0; i < 4; i++) {
     const a = p[i];
     const b = p[(i + 1) % 4];
+    const u = metres ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 1;
     const i0 = m.v(a[0], y0, a[1], 0, 0);
-    const i1 = m.v(b[0], y0, b[1], 1, 0);
-    const i2 = m.v(b[0], y1, b[1], 1, h);
+    const i1 = m.v(b[0], y0, b[1], u, 0);
+    const i2 = m.v(b[0], y1, b[1], u, h);
     const i3 = m.v(a[0], y1, a[1], 0, h);
     m.quad(i0, i3, i2, i1);
   }
@@ -180,6 +181,35 @@ export function post(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1
     m.quad(lo[i], hi[i], hi[j], lo[j]);
   }
   for (let i = 1; i < N - 1; i++) m.tri(hi[0], hi[i + 1], hi[i]); // the cap shares the ring's vertices: 16 vertices a post, not 24
+}
+
+/** A round concrete column, open at both ends (it stands on the ground and goes up into what it holds); u and v are metres. */
+export function column(m: Mesh, cx: number, y0: number, cz: number, r: number, h: number): void {
+  const N = 12;
+  let was = [0, 0];
+  for (let i = 0; i <= N; i++) {
+    const a = (i / N) * Math.PI * 2;
+    const [x, z, u] = [cx + r * Math.cos(a), cz + r * Math.sin(a), a * r];
+    const now = [m.v(x, y0, z, u, 0), m.v(x, y0 + h, z, u, h)];
+    if (i) m.quad(was[0], was[1], now[1], now[0]);
+    was = now;
+  }
+}
+
+/**
+ * The beam across the heads of a bridge's columns: `deep` metres along the bridge, from `-half` to `half` across it (`across` is the unit vector that way), its
+ * foot `foot` half as wide where the ends lean in; `top` is its upper side at the middle and `lean` what that rises by a metre across. No top: the deck lies on it.
+ */
+export function capBeam(m: Mesh, cx: number, cz: number, across: readonly [number, number], half: number, foot: number, deep: number, h: number, top: number, lean: number): void {
+  const [ax, az] = across;
+  const at = (o: number, d: number, y: number, u: number, w: number): number => m.v(cx + ax * o - az * d, y + lean * o, cz + az * o + ax * d, u, w);
+  const e = deep / 2;
+  for (const s of [1, -1]) {
+    // a long side, and the end on its left hand
+    m.quad(at(-foot * s, e * s, top - h, half - foot, 0), at(foot * s, e * s, top - h, half + foot, 0), at(half * s, e * s, top, 2 * half, h), at(-half * s, e * s, top, 0, h));
+    m.quad(at(foot * s, e * s, top - h, 0, 0), at(foot * s, -e * s, top - h, deep, 0), at(half * s, -e * s, top, deep, h), at(half * s, e * s, top, 0, h));
+  }
+  m.quad(at(-foot, -e, top - h, 0, 0), at(foot, -e, top - h, 2 * foot, 0), at(foot, e, top - h, 2 * foot, deep), at(-foot, e, top - h, 0, deep));
 }
 
 /** A square bar of thickness `t` from one point to another, at any slant (a gate arm, a board of a crossbuck), `t2` thick the other way: level and square to the bar. */

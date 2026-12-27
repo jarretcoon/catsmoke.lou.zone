@@ -4,7 +4,8 @@
 // the side below them is shut up to the lower of the two.
 import { DECK_THICK_M, PARAPET_H, PARAPET_W, PIER_SPACING_M, PIER_W } from './consts.ts';
 import { arcLengths, atT, dist, left, pointAt, rowsOf, type Cuts, type Piece, type Row } from './geom.ts';
-import { box, type Out } from './mesh.ts';
+import { box, capBeam, column, type Mesh, type Out } from './mesh.ts';
+import { overhang } from './section.ts';
 import type { ChunkWay, Raised, XZ } from './types.ts';
 
 /** Lower than this a road lies on the ground like any other. */
@@ -257,6 +258,27 @@ export function standsInLane(slabs: Slabs, id: number, x: number, z: number, top
   return [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([dx, dz]) => slabs.at(x + dx, z + dz, id).some((o) => o.deep > 0 && o.y < top - 1));
 }
 
+/** A beam across the columns is this deep, and leaves this much room over a road below it (16 ft); under a deck lower than that there is none. */
+const CAP_M = 1.05;
+const CAP_CLEAR_M = 4.9;
+const CAP_FROM_M = 3.3;
+/** How thick the columns of a deck `wide` metres across are, as a radius. */
+export const columnOf = (wide: number): number => Math.min(PIER_W / 2 - 0.05, Math.max(0.35, wide * 0.08));
+
+/**
+ * The columns under a deck and the beam across their heads. `q`: the middle of the deck there, across it, the ground and the girder's underside; `feet`: how far across
+ * from the middle each column stands. Where the beam would hang into a road below there is none, and the columns go up into the girder.
+ */
+export function pier(m: Mesh, q: { x: number; z: number; lat: readonly [number, number] | XZ; y: number; top: number }, wide: number, tilt: number, feet: readonly number[], blocked: (x: number, z: number, y: number) => boolean): void {
+  const r = columnOf(wide);
+  const half = Math.max(wide / 2 - overhang(wide)[0], Math.max(...feet.map(Math.abs)) + r + 0.1);
+  const steps = Math.ceil((half * 2) / 1.2);
+  const low = q.y + q.top - CAP_M;
+  const beam = q.top > CAP_FROM_M && Array.from({ length: steps + 1 }, (_, i) => (i / steps - 0.5) * 2 * half).every((o) => !blocked(q.x + q.lat[0] * o, q.z + q.lat[1] * o, low - CAP_CLEAR_M));
+  for (const o of feet) column(m, q.x + q.lat[0] * o, q.y, q.z + q.lat[1] * o, r, q.top + tilt * o + (beam ? 0.1 - CAP_M : 0.06));
+  if (beam) capBeam(m, q.x, q.z, [q.lat[0], q.lat[1]], half, Math.min(half, Math.max(...feet.map(Math.abs)) + r + 0.15), 2 * r + 0.3, CAP_M + 0.06, q.y + q.top + 0.06, tilt);
+}
+
 /**
  * What holds a deck up: piers no further apart than PIER_SPACING_M, and an abutment at an end that goes on as a road on its own bank of earth. An end
  * that goes on as another deck has a pier like any other, or none when the other deck has it. None of them stands in the lanes of a road underneath: it moves along the deck, and where
@@ -290,7 +312,7 @@ export function support(out: Out, id: string, c: Course, lo: number, hi: number,
       const clear = Array.from({ length: parts + 1 }, (_, i) => ((i / parts) * 2 - 1) * (wide / 2)).every((o) => !inLane(e.x + e.lat[0] * o, e.z + e.lat[1] * o, e.top, 0.8));
       if (clear) {
         const eid = `${id}/abutment#${k}`;
-        box(out.mesh(eid, 'abutment'), e.x, e.y, e.z, 1.6, e.top, wide, e.yaw);
+        box(out.mesh(eid, 'abutment'), e.x, e.y, e.z, 1.6, e.top, wide, e.yaw, true);
         out.entity({ id: eid, kind: 'abutment', prim: 'P2', role: 'solid', at: [e.p.p[0], e.y, e.p.p[1]] });
         out.collide(eid, 'abutment', 0);
         const w = wide / 2;
@@ -299,24 +321,27 @@ export function support(out: Out, id: string, c: Course, lo: number, hi: number,
       }
     }
     // the first spot, nearest its even place, with both columns clear; or else with one
-    const feet = (q: ReturnType<typeof place>): XZ[] => [-0.3, 0.3].map((f) => [q.x + q.lat[0] * (hi - lo) * f, q.z + q.lat[1] * (hi - lo) * f]);
-    let best: { q: ReturnType<typeof place>; feet: XZ[] } | null = null;
+    const feet = [-0.3, 0.3].map((f) => (hi - lo) * f);
+    let best: { q: ReturnType<typeof place>; feet: number[] } | null = null;
     for (let d = 0; d <= SHIFT_M && best?.feet.length !== 2; d += 1.5) {
       for (const sign of d ? [1, -1] : [1]) {
         const to = sa + d * sign;
         if (to < 0 || to > len) continue;
         const q = place(to);
-        const free = feet(q).filter(([x, z]) => !inLane(x, z, q.top, PIER_W / 2 + 0.3));
+        const free = feet.filter((o) => !inLane(q.x + q.lat[0] * o, q.z + q.lat[1] * o, q.top, PIER_W / 2 + 0.3));
         if (free.length > (best?.feet.length ?? 0)) best = { q, feet: free };
       }
     }
     if (!best) return;
     const eid = `${id}/pier#${k}`;
     const m = out.mesh(eid, 'pier');
-    for (const [x, z] of best.feet) {
-      box(m, x, best.q.y, z, PIER_W, best.q.top, PIER_W, best.q.yaw);
-      const [dx, dz] = [best.q.p.d[0] * 0.1, best.q.p.d[1] * 0.1];
-      into.walls.push(x - dx, z - dz, x + dx, z + dz, PIER_W / 2, best.q.y, best.q.y + best.q.top, best.q.y, best.q.y + best.q.top);
+    const q = best.q;
+    pier(m, q, hi - lo, c.tilt, best.feet, (x, z, y) => slabs.at(x, z, c.w.id).some((o) => o.deep > -0.5 && o.y > y && o.y < q.y + q.top - 1));
+    const r = columnOf(hi - lo);
+    for (const o of best.feet) {
+      const [x, z] = [q.x + q.lat[0] * o, q.z + q.lat[1] * o];
+      const [dx, dz] = [q.p.d[0] * 0.1, q.p.d[1] * 0.1];
+      into.walls.push(x - dx, z - dz, x + dx, z + dz, r, q.y, q.y + q.top, q.y, q.y + q.top);
     }
     out.entity({ id: eid, kind: 'pier', prim: 'P2', role: 'solid', at: [best.q.p.p[0], best.q.y, best.q.p.p[1]] });
     out.collide(eid, 'pier', 0);

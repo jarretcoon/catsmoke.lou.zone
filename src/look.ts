@@ -166,7 +166,7 @@ export class EnvLighting {
     u.top.value.copy(a.top);
     u.horizon.value.copy(a.horizon);
     // Desert floor by day, warm sodium/neon bounce at night.
-    u.ground.value.setHex(0x2a2018).lerp(new THREE.Color(0x8a7458), a.day);
+    u.ground.value.setHex(0x2a2018).lerp(new THREE.Color(0x857b6e), a.day);
     u.glow.value.setRGB(0.55, 0.2, 0.42).multiplyScalar(a.night * 0.9).add(new THREE.Color(1.0, 0.45, 0.2).multiplyScalar(a.sunset * 0.6));
 
     this.sun.visible = a.sunDir.y > -0.02 && a.day > 0.05;

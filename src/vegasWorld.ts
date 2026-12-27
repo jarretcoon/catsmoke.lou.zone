@@ -408,7 +408,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
 
     // At night the Strip lights itself: warm neon bounce from below, violet sky above
     hemi.color.setHex(trueSize ? 0x74748f : 0x8a8fe0).lerp(tmpC.setHex(0xdff0ff), day).lerp(tmpC.setHex(0xffb58a), sunset);
-    hemi.groundColor.setHex(0x7a4a3a).lerp(tmpC.setHex(0x7a6a58), day);
+    // (what comes back off the ground at true size is asphalt and concrete more than sand: a bridge's underside is grey, not brown)
+    hemi.groundColor.setHex(trueSize ? 0x705145 : 0x7a4a3a).lerp(tmpC.setHex(trueSize ? 0x746d64 : 0x7a6a58), day);
     // The env map (look.ts) now adds sky and neon fill, so the flat hemisphere light steps back:
     // more contrast between lit and shaded sides, deeper night shadows.
     hemi.intensity = THREE.MathUtils.lerp(0.8, 0.78, day);
