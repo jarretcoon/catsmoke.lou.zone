@@ -140,12 +140,12 @@ interface Range {
 
 const RANGES: Range[] = [
   { a0: 0, a1: 360, r: 1480, depth: 50, peak: 60, rock: 0x6a5e58, haze: 0.7, seed: 1 }, // far low ring: always a horizon
-  { a0: 148, a1: 248, r: 1260, depth: 230, peak: 215, rock: 0x5e5048, haze: 0.4, seed: 2 }, // Spring Mountains
-  { a0: 162, a1: 214, r: 1060, depth: 130, peak: 105, rock: 0x7a5040, haze: 0.34, seed: 3, redBand: true }, // Red Rock escarpment
-  { a0: 210, a1: 254, r: 1420, depth: 150, peak: 260, rock: 0x585058, haze: 0.52, seed: 4, summit: 232, snow: 205 }, // Mt Charleston
-  { a0: 248, a1: 300, r: 1400, depth: 120, peak: 150, rock: 0x5a5048, haze: 0.58, seed: 5 }, // Sheep Range
-  { a0: -38, a1: 38, r: 1050, depth: 150, peak: 140, rock: 0x6e5646, haze: 0.32, seed: 6, summit: -6 }, // Frenchman / Sunrise Mountain
-  { a0: 55, a1: 140, r: 1340, depth: 120, peak: 115, rock: 0x5e5250, haze: 0.56, seed: 7 }, // McCullough Range
+  { a0: 148, a1: 248, r: 1260, depth: 230, peak: 135, rock: 0x5e5048, haze: 0.4, seed: 2 }, // Spring Mountains
+  { a0: 162, a1: 214, r: 1060, depth: 130, peak: 88, rock: 0x7a5040, haze: 0.34, seed: 3, redBand: true }, // Red Rock escarpment
+  { a0: 210, a1: 254, r: 1420, depth: 150, peak: 150, rock: 0x585058, haze: 0.52, seed: 4, summit: 232, snow: 150 }, // Mt Charleston
+  { a0: 248, a1: 300, r: 1400, depth: 120, peak: 112, rock: 0x5a5048, haze: 0.58, seed: 5 }, // Sheep Range
+  { a0: -38, a1: 38, r: 1050, depth: 150, peak: 92, rock: 0x6e5646, haze: 0.32, seed: 6, summit: -6 }, // Frenchman / Sunrise Mountain
+  { a0: 55, a1: 140, r: 1340, depth: 120, peak: 84, rock: 0x5e5250, haze: 0.56, seed: 7 }, // McCullough Range
 ];
 
 function valueNoise(seed: number): (x: number) => number {
@@ -183,22 +183,24 @@ export function buildMountains(b: WorldBuilder): void {
     const a1 = THREE.MathUtils.degToRad(rg.a1);
     const span = a1 - a0;
     const full = rg.a1 - rg.a0 >= 359;
-    const cols = Math.max(24, Math.round((span * rg.r) / 11));
-    const rows = 5;
+    // the far ring is a low line in the haze; a range that is looked at has a point every five metres and slopes with spurs and gullies
+    const cols = Math.max(24, Math.round((span * rg.r) / (full ? 11 : 5)));
+    const rows = full ? 5 : 14;
     const base = pos.length / 3;
     const rowLen = rows + 2; // front rows 0..rows (crest), then one back row
     const crest = (u: number) => {
-      const x = u * cols * 0.09;
+      const x = ((u * span * rg.r) / 11) * (full ? 0.09 : 0.042);
       // ridged multi-octave noise: sharp crests, rounded valleys
       let h = 0;
       let amp = 1;
       let f = 1;
       let norm = 0;
-      for (let o = 0; o < 4; o++) {
+      for (let o = 0; o < (full ? 4 : 6); o++) {
         const v = 1 - Math.abs(2 * n1(x * f + o * 17.3) - 1);
-        h += v * v * amp;
+        // long shoulders with a few summits: only the first two octaves make peaks, the rest just roughen the line
+        h += (full ? v * v : o < 2 ? v * (0.45 + 0.55 * v) : v) * amp;
         norm += amp;
-        amp *= 0.5;
+        amp *= full ? 0.5 : 0.42;
         f *= 2.1;
       }
       h /= norm;
@@ -216,21 +218,40 @@ export function buildMountains(b: WorldBuilder): void {
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const top = crest(u);
+      const arc = u * span * rg.r;
+      /** 1 on the back of a spur, 0 in the gully beside it: wide ones from the crest down, each parting into narrower ones towards its foot. */
+      const spur = (t: number): number => {
+        const lean = (n2(arc / 130 + 40) - 0.5) * 210 * (1 - t); // they do not run straight down
+        const wide = 1 - Math.abs(2 * n1((arc + lean) / 74 + 90) - 1);
+        const narrow = 1 - Math.abs(2 * n2((arc + lean * 1.5) / 27 + t * 1.1) - 1);
+        const fine = 1 - Math.abs(2 * n1((arc + lean * 1.9) / 12 + t * 3.1 + 30) - 1);
+        const k = Math.min(1, 1.6 * (1 - t));
+        return wide * (1 - 0.34 * k) + narrow * 0.24 * k + fine * 0.1 * k;
+      };
       for (let j = 0; j < rowLen; j++) {
         let r: number;
         let y: number;
         if (j <= rows) {
           const t = j / rows;
-          r = rg.r - rg.depth / 2 + rg.depth * 0.55 * t + (j > 0 && j < rows ? (n2(i * 0.31 + j * 7.1) - 0.5) * rg.depth * 0.16 : 0);
-          // concave slope with gullies cut into the middle rows
-          const gully = j > 0 && j < rows ? (n2(i * 0.47 + j * 3.3) - 0.5) * 0.18 : 0;
-          y = j === 0 ? -35 : top * (Math.pow(t, 1.35) + gully);
+          if (full) {
+            r = rg.r - rg.depth / 2 + rg.depth * 0.55 * t + (j > 0 && j < rows ? (n2(i * 0.31 + j * 7.1) - 0.5) * rg.depth * 0.16 : 0);
+            // concave slope with gullies cut into the middle rows
+            const gully = j > 0 && j < rows ? (n2(i * 0.47 + j * 3.3) - 0.5) * 0.18 : 0;
+            y = j === 0 ? -35 : top * (Math.pow(t, 1.35) + gully);
+          } else {
+            // the slope: gentle where the gravel fans out at the foot, steep under the crest; a spur stands out of it, the gully between two is cut in
+            const cut = Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03)), 0.7);
+            const s = spur(t);
+            r = rg.r - rg.depth / 2 + rg.depth * 0.55 * t - (s - 0.45) * rg.depth * 0.24 * cut;
+            y = j === 0 ? -35 : top * Math.pow(t, 1.3) * (1 + (s - 0.55) * 0.5 * cut) + (n2(i * 0.9 + j * 5.7) - 0.5) * top * 0.03 * cut;
+          }
         } else {
           r = rg.r + rg.depth / 2;
           y = -35;
         }
         pos.push(ca * r, y, sa * r);
-        hz.push(Math.min(0.95, rg.haze + (j === 0 ? 0.3 : j === 1 ? 0.14 : 0)));
+        const low = j <= rows ? 1 - (j / rows) * (full ? 1 : 3.4) : 0; // the haze lies in the valley
+        hz.push(Math.min(0.95, rg.haze + (full ? (j === 0 ? 0.3 : j === 1 ? 0.14 : 0) : 0.3 * Math.max(0, low))));
         col.push(0, 0, 0);
       }
     }
@@ -259,8 +280,9 @@ export function buildMountains(b: WorldBuilder): void {
       // are applied in the shader from the real sky (setMountainsSky), so the ranges light up with the time of day.
       const lit = Math.max(0, nrm.getX(v) * L.x + nrm.getY(v) * L.y + nrm.getZ(v) * L.z);
       tmp.copy(rock).multiplyScalar(0.78 + 0.32 * lit);
-      if (j <= 1) tmp.lerp(bajada, 0.45);
-      if (rg.redBand && j >= 1 && j <= 3) tmp.lerp(red, 0.2 + 0.2 * lit);
+      if (j <= rows * 0.2) tmp.lerp(bajada, 0.45);
+      if (!full) tmp.multiplyScalar(0.9 + 0.2 * n1(y / 7 + n2(v * 0.011) * 2)); // the beds of the rock, level across every spur
+      if (rg.redBand && j >= rows * 0.2 && j <= rows * 0.65) tmp.lerp(red, 0.2 + 0.2 * lit);
       if (rg.snow !== undefined && y > rg.snow + (n2(v * 0.37) - 0.5) * 30) tmp.lerp(snowC, Math.min(1, (y - rg.snow) / 40 + 0.45) * (0.6 + 0.4 * lit));
       col[(base + v) * 3] = tmp.r;
       col[(base + v) * 3 + 1] = tmp.g;

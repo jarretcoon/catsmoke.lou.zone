@@ -84,7 +84,7 @@ export function grain(g: Paint2D, base: string, amp: number, seed: number): void
   g.fillStyle = base;
   g.fillRect(0, 0, w, h);
   const N = 128;
-  const tile = g.canvas.ownerDocument.createElement('canvas');
+  const tile = document.createElement('canvas');
   tile.width = tile.height = N;
   const t = tile.getContext('2d')!;
   const px = t.createImageData(N, N);

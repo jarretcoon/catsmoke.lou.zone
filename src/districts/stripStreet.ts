@@ -22,6 +22,8 @@ import type { Stripe } from './stripCrossings.ts';
 
 /** Curbs this near a footbridge's end have the rail instead of bollards. */
 const RAIL_R = 34;
+/** The bollards are the county's, along its part of the Strip: north of Sahara Avenue, in the city, the curbs are bare. */
+const BOLLARDS_END_Z = -3010;
 
 
 
@@ -246,7 +248,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
       else for (const f of [0.25, 0.75]) b.collider(s.x + dx * f - 0.3, s.x + dx * f + 0.3, s.z + dz * f - 0.3, s.z + dz * f + 0.3, s.y, s.y + 1.1, true);
       return;
     }
-    if (s.k % 2) return;
+    if (s.k % 2 || s.z + oz < BOLLARDS_END_Z) return;
     const body = new THREE.CylinderGeometry(0.11, 0.125, 1.0, 6);
     mg.at(post, body, s.x, s.y + 0.5, s.z);
     for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);
