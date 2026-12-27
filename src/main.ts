@@ -2959,7 +2959,7 @@ function describeNow(): string {
   const act = crowd.nearestPerformer(p, 12);
   const doing = driving.active ? `driving a car at ${Math.round(Math.abs(driving.speed) * 2.237)} mph` : riding ? (riding.stateText ?? `on ${riding.label}`).toLowerCase() : restaurants.cat.state === 'eating' ? 'eating' : '';
   return describeSurroundings({
-    place: `${world.getZoneName(p.x, p.z)}, ${world.getDaylightLabel()}`,
+    place: `${placeName(world.getZoneName(p.x, p.z))}, ${world.getDaylightLabel()}`,
     doing,
     inReach,
     tourists,
@@ -3073,6 +3073,12 @@ let toDoor: Door | null = null;
 let doorLight: DoorLight | null = null;
 if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = new m.DoorLight(scene)));
 
+/** The place's name, or where the real-size map has none the street's; from the air he is over it. */
+function placeName(zone: string): string {
+  const { x, y, z } = catHolder.position;
+  const name = /^Las Vegas Boulevard( South)?$/.test(zone) && realBase ? realBase.nameAt(x, z) : zone; // (the south end's own box is much wider than the street)
+  return riding?.fly && y > 25 ? `Over ${name.replace(/^Off /, '')}` : name;
+}
 function trackZone(): void {
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
@@ -3085,7 +3091,7 @@ function trackZone(): void {
   }
   if (onRealMap) toDoor = chooseDoor(catHolder.position.x, catHolder.position.z, z, toDoor);
   const door = toDoor ? doorHint(catHolder.position.x, catHolder.position.z, toDoor) : '';
-  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
+  zoneEl.textContent = `${placeName(z)} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
 // ---------------------------------------------------------------- loop

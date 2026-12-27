@@ -1,13 +1,14 @@
 // The drawing behind the radar and the phone's Map in `?map=real`: public/realmap.json (scripts/real-map-draw.mjs) painted in the world frame.
 // Erasable TypeScript only (Node imports this file as it is).
+import { StreetNames } from './streetNames.ts';
 
 export interface RealMapData {
   /** The ground the whole-Strip view shows: [minX, minZ, maxX, maxZ], world metres. */
   box: number[];
   /** How far the drawing goes, the same way: to the edge of the city. */
   reach: number[];
-  /** [width in metres, x0, z0, x1, z1, ...] */
-  roads: [number, number[]][];
+  /** [width in metres, [x0, z0, x1, z1, ...], which of `streets` it is] */
+  roads: [number, number[], number?][];
   /** Closed rings, [x0, z0, x1, z1, ...] */
   water: number[][];
   green: number[][];
@@ -16,6 +17,9 @@ export interface RealMapData {
   /** The airfield's taxiways and runways, like the roads. */
   taxi: [number, number[]][];
   runways: [number, number[]][];
+  /** The fence round it, a ring. */
+  airfield: number[];
+  streets: string[];
 }
 
 export interface MapName {
@@ -43,6 +47,8 @@ export interface MapBase {
   readonly labels: ReadonlyArray<MapName>;
   /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
   readonly streets: ReadonlyArray<MapName>;
+  /** What the ground at (x, z) is called where no place there has a name: its street. */
+  nameAt(x: number, z: number): string;
   /** Paint the ground, roads and buildings that touch `view` (all of them without one). The context's transform is already world metres; `k` is canvas pixels per metre. */
   paint(g: CanvasRenderingContext2D, k: number, view?: MapView): void;
 }
@@ -219,6 +225,7 @@ export function mapBase(data: RealMapData): MapBase {
     return { squares, color };
   });
   const roads = new Map<number, Squares>();
+  let names: StreetNames | null = null;
   const taxi = new Squares();
   for (const [, pts] of data.taxi) taxi.add(pts, false);
   const [minX, minZ, maxX, maxZ] = data.box;
@@ -233,6 +240,7 @@ export function mapBase(data: RealMapData): MapBase {
     frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
+    nameAt: (x, z) => (names ??= new StreetNames(data)).at(x, z),
     paint(g, k, view) {
       g.fillStyle = GROUND;
       g.fillRect(x0, z0, x1 - x0, z1 - z0);

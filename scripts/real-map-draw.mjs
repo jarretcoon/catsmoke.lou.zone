@@ -45,11 +45,23 @@ const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8,
 // the roads past the border (edgePlan.ts) are drawn as they are laid, the map's own where a tile lays them
 const edge = JSON.parse(readFileSync('data/street/edge-roads.json', 'utf8'));
 const laid = new Map([...WAYS.filter((w) => w.pts.some(([x, z]) => onRoadTile(x, z))), ...edge.ways].map((w) => [w.id, w]));
+/** What people call it: a street without its side of town ("South Las Vegas Boulevard"), a freeway by its number. */
+const called = ({ cls, tags }) => {
+  if (/^motorway/.test(cls)) return tags.ref ? tags.ref.split(';')[0].trim().replace(' ', '-') : tags.name;
+  return tags.name?.replace(/^(North|South|East|West) (?=.+ )/, '');
+};
+const streets = [];
+const nameAt = (w) => {
+  const name = called(w);
+  if (!name) return [];
+  if (!streets.includes(name)) streets.push(name);
+  return [streets.indexOf(name)];
+};
 const roads = [...laid.values()]
   .filter((w) => w.k === 'road')
   .map((w) => [w.cls.replace(/_link$/, ''), w])
   .filter(([cls]) => cls in WIDTH)
-  .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2))]);
+  .map(([cls, w]) => [Number(w.tags.lanes) ? Math.min(28, Math.round(3.6 * Number(w.tags.lanes))) : WIDTH[cls], flat(thin(w.pts, 2)), ...nameAt(w)]);
 
 // (the harbour round New York-New York's statue is a lawn since 2013; the map still has it as water)
 const areas = read('areas', 'areas').filter((a) => a.id !== 'way/115544403');
@@ -74,7 +86,7 @@ const taxi = airport.taxiways.map((t) => [t.w, flat(thin(t.pts, 2))]);
 const runways = airport.runways.map((r) => [r.width, flat([r.a, r.b])]);
 const airfield = [...airport.runways.map(strip), ...airport.aprons.map((a) => a.ring ?? a)].map(flat);
 
-const drawn = { roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: [...airfield, ...rings(['parking'], 2500)], buildings: rings(['building'], 400), taxi, runways };
+const drawn = { roads, water: rings(['water'], 150), green: rings(['grass', 'golf'], 2500), lots: [...airfield, ...rings(['parking'], 2500)], buildings: rings(['building'], 400), taxi, runways, airfield: flat(thin(airport.boundary, 4)), streets };
 /** How far the drawing goes: [minX, minZ, maxX, maxZ], to the next hundred metres. */
 const reach = [Infinity, Infinity, -Infinity, -Infinity];
 for (const pts of [...roads.map(([, p]) => p), ...drawn.buildings]) pts.forEach((v, i) => {
