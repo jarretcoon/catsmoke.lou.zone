@@ -35,7 +35,9 @@ test('NO2 every shop has a menu of its own, and Lou walks from the court to ever
     assert.ok(c?.items.length && c.sub.includes('North'), `${s.key} has a menu`);
     for (const i of c.items) assert.ok(!ids.has(i.id) && ids.add(i.id), `${i.id} twice`);
   }
-  for (const s of spots) assert.ok(s.hint && s.label, s.catalog);
+  // (and the door opens the menu of the name over it; the coffee has two doors)
+  for (const s of spots) assert.ok(s.hint && s.label && out.game.CATALOGS[s.catalog], `${s.label} opens ${s.catalog}`);
+  assert.deepEqual(spots.map((s) => s.catalog).sort(), [...shops.map((s) => `north-${s.key}`), 'north-starbucks'].sort());
   // half-metre steps from the food court
   const STEP = 0.5;
   const key = (i, j) => i * 100000 + j;
