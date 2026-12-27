@@ -181,7 +181,7 @@ function* canopies(b: DistrictBuilder, glow: Glow): Generator<string> {
   tint(b, stone, 0xd3bd94);
   const s = boards(b);
   words(s, O, 'CASINO', [DOOR.x, DOOR.h + 0.14, DOOR.z - 0.25], -1, 0, 0.3, { color: '#7a1c1a', font: SERIF });
-  words(s, O, 'LOBBY', [HOTEL_DOOR.x, HOTEL_DOOR.h + 0.14, HOTEL_DOOR.z - 0.25], -1, 0, 0.3, { color: '#7a1c1a', font: SERIF });
+  words(s, O, 'LOBBY', [HOTEL_DOOR.x, HOTEL_DOOR.h + 0.14, HOTEL_DOOR.z - 0.25], -1, 0, 0.3, { color: '#f0dcae', font: SERIF });
   yield 'doors';
 
   // the names: red neon on the tall block, the round-cornered plate in the casino's gable, script over the hotel's arch
