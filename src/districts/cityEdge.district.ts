@@ -108,29 +108,29 @@ function portal(b: DistrictBuilder, f: Faces, s: Square, [x, z, deg, half, ...pi
   const far = end + RAMP;
   // the road over it: up one side, across, down the other
   for (const [c0, c1, y0, y1] of [[-far, -end, 0.02, DECK], [-end, end, DECK, DECK], [end, far, DECK, 0.02]]) {
-    f.face([at(-LID_HALF, c0, y0), at(-LID_HALF, c1, y1), at(LID_HALF, c1, y1), at(LID_HALF, c0, y0)].reverse(), [[c0, -LID_HALF], [c1, -LID_HALF], [c1, LID_HALF], [c0, LID_HALF]].reverse() as [number, number][], [1, 1, 1], K.road, UP);
+    f.face([at(-LID_HALF, c0, y0), at(-LID_HALF, c1, y1), at(LID_HALF, c1, y1), at(LID_HALF, c0, y0)], [[c0, -LID_HALF], [c1, -LID_HALF], [c1, LID_HALF], [c0, LID_HALF]], [1, 1, 1], K.road, UP);
     for (const e of [-1, 1]) {
       const on = e * LID_HALF;
       // the rail at its edge, both faces and its top
       const [p, q] = e < 0 ? [[c0, y0], [c1, y1]] : [[c1, y1], [c0, y0]];
-      f.face([at(on, p[0], p[1]), at(on, q[0], q[1]), at(on, q[0], q[1] + 1), at(on, p[0], p[1] + 1)].reverse(), [[p[0], 0], [q[0], 0], [q[0], 1], [p[0], 1]].reverse() as [number, number][], grey, K.concrete);
-      f.face([at(on - e * 0.25, p[0], p[1]), at(on - e * 0.25, q[0], q[1]), at(on - e * 0.25, q[0], q[1] + 1), at(on - e * 0.25, p[0], p[1] + 1)], [[p[0], 0], [q[0], 0], [q[0], 1], [p[0], 1]], grey, K.concrete);
-      f.face([at(on, p[0], p[1] + 1), at(on, q[0], q[1] + 1), at(on - e * 0.25, q[0], q[1] + 1), at(on - e * 0.25, p[0], p[1] + 1)].reverse(), [[p[0], 0], [q[0], 0], [q[0], 0.25], [p[0], 0.25]].reverse() as [number, number][], grey, K.plain);
-      if (y0 === y1) f.face([at(on, p[0], BEAM), at(on, q[0], BEAM), at(on, q[0], DECK), at(on, p[0], DECK)].reverse(), [[p[0], 0], [q[0], 0], [q[0], DECK - BEAM], [p[0], DECK - BEAM]].reverse() as [number, number][], grey, K.concrete);
+      f.face([at(on, p[0], p[1]), at(on, q[0], q[1]), at(on, q[0], q[1] + 1), at(on, p[0], p[1] + 1)], [[p[0], 0], [q[0], 0], [q[0], 1], [p[0], 1]], grey, K.concrete);
+      f.face([at(on - e * 0.25, q[0], q[1]), at(on - e * 0.25, p[0], p[1]), at(on - e * 0.25, p[0], p[1] + 1), at(on - e * 0.25, q[0], q[1] + 1)], [[q[0], 0], [p[0], 0], [p[0], 1], [q[0], 1]], grey, K.concrete);
+      f.face([at(on, p[0], p[1] + 1), at(on, q[0], q[1] + 1), at(on - e * 0.25, q[0], q[1] + 1), at(on - e * 0.25, p[0], p[1] + 1)], [[p[0], 0], [q[0], 0], [q[0], 0.25], [p[0], 0.25]], grey, K.plain);
+      if (y0 === y1) f.face([at(on, p[0], BEAM), at(on, q[0], BEAM), at(on, q[0], DECK), at(on, p[0], DECK)], [[p[0], 0], [q[0], 0], [q[0], DECK - BEAM], [p[0], DECK - BEAM]], grey, K.concrete);
       else {
         // the bank the ramp lies on, and round its corner under the bridge
         const foot = (h: number): number => e * (LID_HALF + h);
-        f.face([at(foot(p[1]), p[0], -0.05), at(foot(q[1]), q[0], -0.05), at(on, q[0], q[1]), at(on, p[0], p[1])].reverse(), [[p[0], 0], [q[0], 0], [q[0], 9], [p[0], 9]].reverse() as [number, number][], rock, K.gravel);
+        f.face([at(foot(p[1]), p[0], -0.05), at(foot(q[1]), q[0], -0.05), at(on, q[0], q[1]), at(on, p[0], p[1])], [[p[0], 0], [q[0], 0], [q[0], 9], [p[0], 9]], rock, K.gravel);
         const side = c0 < 0 ? -1 : 1;
         const corner = [at(foot(DECK), side * end, -0.05), at(on, side * half, -0.05), at(on, side * end, DECK)];
-        f.face(e * side > 0 ? corner.reverse() : corner, [[0, 0], [4, 0], [2, 9]], rock, K.gravel);
+        f.face(e * side < 0 ? corner.reverse() : corner, [[0, 0], [4, 0], [2, 9]], rock, K.gravel);
       }
     }
   }
-  f.face([at(-LID_HALF, -end, BEAM), at(-LID_HALF, end, BEAM), at(LID_HALF, end, BEAM), at(LID_HALF, -end, BEAM)], [[-end, 0], [end, 0], [end, 40], [-end, 40]], dark.map((c) => c * 0.6), K.concrete, [0, -1, 0]);
+  f.face([at(-LID_HALF, end, BEAM), at(-LID_HALF, -end, BEAM), at(LID_HALF, -end, BEAM), at(LID_HALF, end, BEAM)], [[end, 0], [-end, 0], [-end, 40], [end, 40]], dark.map((c) => c * 0.6), K.concrete, [0, -1, 0]);
   for (const e of [-1, 1]) {
     const slope = [at(-LID_HALF, e * half, -0.05), at(LID_HALF, e * half, -0.05), at(LID_HALF, e * end, BEAM), at(-LID_HALF, e * end, BEAM)];
-    f.face(e < 0 ? slope.reverse() : slope, [[-LID_HALF, 0], [LID_HALF, 0], [LID_HALF, 6.6], [-LID_HALF, 6.6]], dark, K.concrete);
+    f.face(e > 0 ? slope.reverse() : slope, [[-LID_HALF, 0], [LID_HALF, 0], [LID_HALF, 6.6], [-LID_HALF, 6.6]], dark, K.concrete);
     b.raised.push({ floors: [], walls: [...world(-LID_HALF - DECK, e * end), ...world(BANK, e * half), 0.3, 0, SOLID_TOP, 0, SOLID_TOP] });
   }
   function world(on: number, to: number): number[] { return [x + u[0] * on + r[0] * to, z + u[1] * on + r[1] * to]; }

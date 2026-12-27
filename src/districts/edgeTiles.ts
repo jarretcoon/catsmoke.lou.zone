@@ -19,9 +19,9 @@ export const EDGE_TILES: readonly StripTile[] = [
   one('south-2', -460, 440, 5700, 6005),
   one('south-3', 135, 440, 6005, 6900),
   ...line('south-rac', [440, 1000, 1700], 6900, 7205),
-  one('south-4', 1700, 2005, 6100, 6900),
-  one('beltway-east', 1700, 2612, 5700, 6100),
-  one('south-5', 2612, 3150, 5700, 6005),
+  one('south-4', 1700, 2005, 6150, 6900),
+  one('beltway-east', 1700, 2710, 5700, 6150),
+  one('south-5', 2710, 3150, 5700, 6005),
   ...line('southeast', [3150, 4100, 4850], 5700, 6005),
   // east of Eastern Avenue
   ...row('east', 4850, 5155, [-185, 600, 1450, 2300, 3165, 4030, 4900, 5700, 6005]),

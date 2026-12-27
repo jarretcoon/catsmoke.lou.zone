@@ -139,7 +139,7 @@ export const HAND = handLaid();
 /** Where the freeways' last bridge stands: the middle of the road under it, the way out of town, and half the room between its abutments. */
 export const PORTALS = [
   { name: 'i15-south', at: [-733, 6225], out: [0, 1], half: 66 },
-  { name: 'i215-east', at: [2566, 6010], out: [0.79, 0.613], half: 62 },
+  { name: 'i215-east', at: [2615, 6048], out: [0.79, 0.613], half: 62 },
   { name: 'i215-west', at: [-2070, 5172], out: [-0.937, -0.349], half: 44 },
   { name: 'us95-west', at: [590, -6789], out: [-0.982, -0.19], half: 46 },
   { name: 'us95-east', at: [4262, -5895], out: [0.86, 0.51], half: 32 },
@@ -267,6 +267,8 @@ const WHOLE = [563006389, 563006392, 676714645, 676714647];
 const DONE = [[750, -4200], [2325, -7000], [2145, -7000], [2123, -7000]];
 /** Where the streets laid by hand are closed. */
 const HAND_STOPS = [{ name: 'D Street', last: [2312, -7109], dir: [-0.24, -0.97], half: 7.3 }, { name: 'South Martin Luther King Junior Boulevard', last: [975, -4610], dir: [0.41, -0.91], half: 7.3 }];
+/** The exit to Warm Springs Road off the airport connector: it would come out under the foot of the Beltway's last bridge, so it is not laid. */
+const NO_EXIT = 549264016;
 /** Big streets that are closed before they get anywhere: another road is in the way, or the map has only a corner of them. */
 const SHORT = [
   { near: [2100, -7000], m: 6 }, // F Street, under the freeway
@@ -289,6 +291,8 @@ export function assemble() {
   const open = ['beltway-west', 'i15-south', 'interchange', 'south-2', 'beltway-east', 'i15-north'].map((n) => EDGE_TILES.find((t) => t.id === `edge-roads-${n}`));
   const crosses = (w, t) => w.pts.some((p) => inside(t, p)) || w.pts.some((p, i) => { const q = w.pts[i + 1]; if (!q) return false; for (let k = 1; k < 8; k++) if (inside(t, [p[0] + ((q[0] - p[0]) * k) / 8, p[1] + ((q[1] - p[1]) * k) / 8])) return true; return false; });
   for (const w of WAYS) if (w.k === 'road' && (freeway(w.cls) || w.tags.name === 'George Crockett Road' || (w.cls === 'primary_link' && w.pts.some((p) => p[1] > 5700 && p[1] < 6100 && p[0] < 2400))) && open.some((t) => crosses(w, t))) ways.set(w.id, w);
+  ways.delete(NO_EXIT);
+  NOT_LAID.add(NO_EXIT);
   // an exit that leads nowhere we lay is not laid either
   for (let more = true; more;) {
     more = false;
@@ -378,8 +382,50 @@ export function assemble() {
   }
   // the railroads run on as far as the squares go
   for (const w of WAYS) if (w.k === 'rail' && !w.tags.tunnel && EDGE_TILES.some((t) => crosses(w, t))) ways.set(w.id, w);
+  // a freeway's way has a point every thousand feet out there, and a road is only level from one point on: it would come down off its bridge all that way
+  for (const w of ways.values()) if (w.k === 'road' && freeway(w.cls)) {
+    const more = upToBank(closer(w) ?? w);
+    if (!more) ways.delete(w.id);
+    else if (more !== w) ways.set(w.id, more);
+  }
   const own = [...ways.values()].filter((w) => byId.get(w.id) !== w);
   return { ways: own, whole: [...ways.keys()].filter((id) => byId.get(id) === ways.get(id)), inner: [...inner], closed: [...closed], ends };
+}
+/** The way with a point every 60 ft or so in its stretches that lie wholly past the border (a stretch that crosses it is as the map has it), or null. */
+function closer(w) {
+  const [nodes, pts] = [[w.nodes[0]], [w.pts[0]]];
+  for (let i = 1; i < w.pts.length; i++) {
+    const [a, b] = [w.pts[i - 1], w.pts[i]];
+    const n = Math.floor(dist(a, b) / 18);
+    const at = (k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+    const all = Array.from({ length: n + 1 }, (_, k) => at(k));
+    const out = n > 1 && all.some((p) => onEdgeTile(...p)) && !all.some((p) => onRoadTile(...p));
+    if (out) for (let k = 1; k < n; k++) { nodes.push(nodeId++); pts.push(r2(at(k))); }
+    nodes.push(w.nodes[i]);
+    pts.push(b);
+  }
+  return pts.length > w.pts.length ? { ...w, nodes, pts } : null;
+}
+/** The way without what lies behind the bank of earth past a freeway's last bridge (its asphalt ends there), or null if that is all of it. */
+function upToBank(w) {
+  for (const { at: [x, z], out: [u, v], half } of PORTALS) {
+    const l = Math.hypot(u, v);
+    const on = w.pts.map(([px, pz]) => ((px - x) * u + (pz - z) * v) / l);
+    const by = (i) => Math.abs((w.pts[i][1] - z) * u - (w.pts[i][0] - x) * v) / l < half + 12;
+    if (!on.some((a, i) => a > PAST_M && a < 400 && by(i))) continue;
+    if (on.every((a) => a > PAST_M)) return null;
+    const [nodes, pts] = [[], []];
+    for (let i = 0; i < on.length; i++) {
+      if (i && on[i - 1] > PAST_M !== on[i] > PAST_M) {
+        const t = (PAST_M - on[i - 1]) / (on[i] - on[i - 1]);
+        nodes.push(nodeId++);
+        pts.push(r2([w.pts[i - 1][0] + (w.pts[i][0] - w.pts[i - 1][0]) * t, w.pts[i - 1][1] + (w.pts[i][1] - w.pts[i - 1][1]) * t]));
+      }
+      if (on[i] <= PAST_M) { nodes.push(w.nodes[i]); pts.push(w.pts[i]); }
+    }
+    return { ...w, nodes, pts };
+  }
+  return w;
 }
 /** How much further than its square a big street is laid, for the square's far side to cut. */
 const FAR_M = 420;
