@@ -199,7 +199,7 @@ Object.assign(CATALOGS, {
     bye: 'Towels are to your left',
     items: [
       drink('cbb-colada', 'Frozen Piña Colada', 'In a real pineapple. He keeps the hat. 🍹 for 2 min.', 24, 120, {}, 'LOU’S PICK'),
-      drink('cbb-rose', 'Glass of Rosé', 'The pink of the awnings. 🍹 for 2 min.', 22, 120),
+      drink('cbb-rose', 'Glass of Rosé', 'Pink, cold, and gone before the ice is. 🍹 for 2 min.', 22, 120),
       drink('cbb-lemonade', 'Mint Lemonade (no booze)', 'Cold, sharp, gone. 🍹 for 30 s.', 11, 30),
       food('cbb-roll', 'Lobster Roll', 'He gives back the bun. Tips ×1.4 for 4 min.', 34, 1.4, 1, 240, '🦞'),
       food('cbb-fruit', 'Plate of Cut Fruit', 'He eats the melon and the toothpick. Tips ×1.15 for 2 min.', 18, 1.15, 1, 120, '🍉'),
