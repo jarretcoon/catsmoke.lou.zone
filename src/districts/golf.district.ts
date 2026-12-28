@@ -15,6 +15,7 @@ import { APRON_TILE_M, GRASS_TILE_M, GRAVEL_TILE_M, MOWN_TILE_M, SAND_TILE_M, go
 import { FORECOURT, clubhouse } from './golfClub.ts';
 import { COURSES, type Course } from '../world/golfCourses.ts';
 import { farPalm, grove, pampas, type GroveKind, type GroveTree, type NearPart } from './groves.ts';
+import { Foliage, foliageMaterial } from './foliage.ts';
 import { LEAVES, PINES, leafTree, leafage, pine } from './heroWynnTrees.ts';
 import { clearing } from './laneClear.ts';
 import { GROUND_Y } from './s1Frontage.ts';
@@ -129,6 +130,64 @@ function* ground(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: numbe
 
 const [FAN, DATE, LEAF, PINE, SHRUB] = [0, 1, 2, 4, 7];
 
+/** One tree of leaf sprays, one unit high, its paint divided by what the grove tints it with. */
+function sprays(needles: boolean, seed: number): THREE.BufferGeometry {
+  const H = 9;
+  const f = new Foliage();
+  for (const [k, tall] of [[0, 1.06], [0.31, 0.97]] as const) {
+    if (needles) f.pine(0, 0, 0, H * tall, seed + k);
+    else f.broadleaf(0, 0, 0, H * tall, seed + k);
+  }
+  const g = f.geometry().scale(1 / H, 1 / H, 1 / H);
+  const list = (needles ? PINES : LEAVES).map((c) => new THREE.Color(c));
+  const mean = (['r', 'g', 'b'] as const).map((p) => list.reduce((s, c) => s + c[p], 0) / list.length);
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
+  const [r, u, l] = needles ? [1.3, 1.2, 0.95] : [0.72, 0.76, 0.7];
+  for (let i = 0; i < col.count; i++) col.setXYZ(i, (col.getX(i) / mean[0]) * r, (col.getY(i) / mean[1]) * u, (col.getZ(i) / mean[2]) * l);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** A pine from afar, one unit high: seven ragged skirts of branches on a trunk. */
+function farPine(seed: number): THREE.BufferGeometry {
+  const [pos, nor, uv, col]: number[][] = [[], [], [], []];
+  const put = (x: number, y: number, z: number, n: readonly [number, number, number], u: number, v: number, c: number, c2 = c, c3 = c): void => {
+    pos.push(x, y, z);
+    nor.push(...n);
+    uv.push(u, v);
+    col.push(c, c2, c3);
+  };
+  for (let i = 0; i < 4; i++) {
+    const [a, e] = [(i * Math.PI) / 2, ((i + 1) * Math.PI) / 2];
+    const n = [Math.cos(a + 0.78), 0, Math.sin(a + 0.78)] as const;
+    for (const [q, y] of [[a, 0], [a, 0.3], [e, 0], [e, 0], [a, 0.3], [e, 0.3]] as const) put(Math.cos(q) * 0.022, y, Math.sin(q) * 0.022, n, 0.5, 0.5, 0.85, 0.5, 0.45);
+  }
+  const TIERS = 7;
+  for (let t = 0; t < TIERS; t++) {
+    const s = t / (TIERS - 1);
+    const [y, r, tall] = [0.13 + s * 0.7, 0.225 * (1 - s) ** 0.85 + 0.035, 0.24 - s * 0.07];
+    const N = 9;
+    const rim = Array.from({ length: N }, (_, i) => {
+      const [a, wild] = [(i / N) * 6.2832 + t * 0.7 + seed, Math.sin(i * 12.9 + t * 7.7 + seed * 3.1)];
+      const out = r * (0.86 + wild * 0.24);
+      return [Math.cos(a) * out, y - 0.02 + wild * 0.018, Math.sin(a) * out] as const;
+    });
+    rim.forEach((p, i) => {
+      const q = rim[(i + 1) % N];
+      const m = Math.hypot(p[0] + q[0], p[2] + q[2]) || 1;
+      const n = [((p[0] + q[0]) / m) * 0.8, 0.6, ((p[2] + q[2]) / m) * 0.8] as const;
+      const c = 0.62 + ((i * 5 + t * 3) % 4) * 0.09;
+      put(p[0], p[1], p[2], n, i / N, 0, c * 0.86);
+      put(0, y + tall, 0, n, (i + 0.5) / N, 1, c * 1.2);
+      put(q[0], q[1], q[2], n, (i + 1) / N, 0, c * 0.86);
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.computeBoundingSphere();
+  return g;
+}
+
 function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number): Generator<string> {
   const plain = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
   const leaves = b.res.material(new THREE.MeshStandardMaterial({ map: leafage(b), vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
@@ -154,8 +213,10 @@ function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number
   yield 'fan palms';
   for (const [kind, shape] of [[LEAF, leafTree], [PINE, pine]] as const) {
     if (!used.has(kind)) continue;
-    of.set(kind, [1, 4].map((seed) => {
-      kinds.push({ near: [{ geo: shape(seed, true), mat: leaves, cast: true }], far: { geo: shape(seed, false), mat: leaves } });
+    of.set(kind, [1, 4, 6].map((seed) => {
+      // near by: sprays of leaves round a small dark heart, as on the Wynn's hill; from afar the clumps
+      const slim = new THREE.Matrix4().makeScale(kind === PINE ? 0.3 : 0.5, 0.84, kind === PINE ? 0.3 : 0.5);
+      kinds.push({ near: [{ geo: shape(seed, false), mat: leaves, matrix: slim, cast: false, tint: kind === PINE ? [0.1, 0.16, 0.06] : [0.2, 0.28, 0.08] }, { geo: sprays(kind === PINE, seed), mat: foliageMaterial(b), cast: true }], far: { geo: kind === PINE ? farPine(seed) : shape(seed, false), mat: leaves } });
       return { at: kinds.length - 1, h: 1 };
     }));
     yield 'trees';
@@ -178,7 +239,7 @@ function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number
     } else {
       const wide = h * (0.75 + stir * 0.35);
       const list = kind === PINE ? PINES : LEAVES;
-      trees.push({ kind: sizes[i % 2].at, x, y: 0, z, yaw, near: [wide, h, wide], far: [wide, h, wide], tint: list[i % list.length] });
+      trees.push({ kind: sizes[i % sizes.length].at, x, y: 0, z, yaw, near: [wide, h, wide], far: [wide, h, wide], tint: list[(i * 5) % list.length] });
     }
     const r = kind === DATE ? 0.35 : 0.28;
     b.collider(x - r, x + r, z - r, z + r, 0, h, true);

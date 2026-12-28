@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { BIKES, HARLEY } from '../../src/districts/harleyPlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { frontageOf } from '../../src/districts/s1Frontage.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const areas = new Map();
@@ -17,6 +18,9 @@ const at = (x, z, r, skip = () => false) => solids.filter((c) => !skip(c) && c.m
 
 test('HD1 the store and the Recharge Zone stand on their mapped outlines, and only here', () => {
   for (const w of HARLEY.ways) assert.ok(HERO_IDS.has(w), w);
+  // (the Boulevard's own houses are made from the same map: none of them here)
+  const plain = frontageOf({ x0: 0, x1: 200, z0: 3480, z1: 3600 }, { x: 0, z: 0 }, [{ areas: HARLEY.ways.map((w) => areas.get(w)) }]);
+  assert.equal(plain.stats.buildings, 0);
   for (const [ring, way] of [[HARLEY.store, HARLEY.ways[0]], [HARLEY.zoneHall, HARLEY.ways[1]]]) {
     const o = areas.get(way).polys[0].o;
     // (the store's glass front stands back under its roofs, which is what the map draws there)

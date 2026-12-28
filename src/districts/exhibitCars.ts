@@ -41,7 +41,7 @@ export function* showCars(b: DistrictBuilder, origin: { readonly x: number; read
   const far: FarCar[] = [];
   for (const kind of new Set(cars.map((c) => c.kind))) {
     const list = cars.filter((c) => c.kind === kind);
-    const model = car(kind, 0xffffff);
+    const model = car(kind, 0xffffff, kind === 'moto'); // (the bikes of the street have somebody on them)
     yield `the ${kind}'s body`;
     const drawn: THREE.InstancedMesh[] = [];
     for (const [i, part] of (model.group.children as THREE.Mesh[]).entries()) {

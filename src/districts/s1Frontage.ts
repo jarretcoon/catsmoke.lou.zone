@@ -207,6 +207,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
     }
     if (style?.include && !style.include(a, cx, cz)) continue;
     if (a.k === 'building' || a.k === 'part') {
+      if (HERO_IDS.has(a.id)) continue; // (a landmark of its own stands there)
       if (cx < tile.x0 || cx >= tile.x1 || cz < tile.z0 || cz >= tile.z1) continue;
       if (superseded(a)) {
         stats.superseded++;
