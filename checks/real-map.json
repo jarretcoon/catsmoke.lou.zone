@@ -766,6 +766,23 @@
       "dead": 0,
       "vertices": 116341
     },
+    "hero-luv-it": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-mardi-gras": {
       "shops": 0,
       "games": 0,
@@ -1327,6 +1344,23 @@
       "dead": 0,
       "vertices": 142
     },
+    "hero-shopfronts-diamond": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 160
+    },
     "hero-shopfronts-encore": {
       "shops": 4,
       "games": 0,
@@ -1360,23 +1394,6 @@
       "usable": 0,
       "dead": 0,
       "vertices": 1190
-    },
-    "hero-shopfronts-gordo": {
-      "shops": 1,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 160
     },
     "hero-shopfronts-green-valley": {
       "shops": 1,
@@ -1666,6 +1683,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 27742
+    },
+    "hero-silver-city": {
+      "shops": 6,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-silver-sevens": {
       "shops": 0,
@@ -2075,6 +2109,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-taco-corner": {
+      "shops": 6,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-the-park": {
       "shops": 13,
       "games": 0,
@@ -2211,6 +2262,23 @@
       "dead": 0,
       "vertices": 40192
     },
+    "hero-veer": {
+      "shops": 1,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-venetian": {
       "shops": 0,
       "games": 0,
@@ -2232,6 +2300,23 @@
       "shops": 0,
       "games": 0,
       "seats": 14,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
+    "hero-viva-arepas": {
+      "shops": 5,
+      "games": 0,
+      "seats": 0,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,

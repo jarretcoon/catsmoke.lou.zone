@@ -345,10 +345,12 @@ test('S2-14 a retail pad gets a flat canopy over each wall long enough for a sho
   assert.ok(Math.max(...ys) < 5.2 && Math.min(...ys) >= 2.9, 'the canopy sits below the roofline, high enough to walk under');
 });
 
-test('S2-15 the street palms are the Boulevard Washingtonia fan (one model for the whole strip, one trunk picture), not a second palm of our own', () => {
+test('S2-15 the street palms are the Boulevard Washingtonia fan (the sidewalk palm of world/props.ts, one model and one trunk picture), not a second palm of our own', () => {
   const src = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's2Trees.ts'), 'utf8').replace(/\/\/.*$/gm, '');
-  assert.match(src, /fanPalmInto\(mg, fans,/, 'street palms are drawn by s1FanPalm.ts fanPalmInto');
-  assert.match(src, /fanPalmMats\(b\)/, 'with its materials, owned by the district scope');
+  assert.match(src, /fanPalmInto\(mg,/, 'street palms are drawn by s1FanPalm.ts fanPalmInto');
+  const fan = fs.readFileSync(path.join(ROOT, 'src', 'districts', 's1FanPalm.ts'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(fan, /palmPieces\([^)]*'fan'\)/, 'made of the pieces every sidewalk palm has');
+  assert.doesNotMatch(fan, /new (?:THREE\.)?Mesh|Material\(|CanvasTexture/, 'with no material or picture of its own');
   assert.ok(!fs.existsSync(path.join(ROOT, 'src', 'districts', 's2FanPalm.ts')), 'the second fan palm is gone');
 });
 

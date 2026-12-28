@@ -6,7 +6,7 @@ import { Merger } from '../world/southKit.ts';
 import { palmPieces } from '../world/props.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Tree } from './s1TreeSelect.ts';
-import { fanPalmInto, fanPalmMats } from './s1FanPalm.ts';
+import { fanPalmInto } from './s1FanPalm.ts';
 import { hillWoods } from './heroWynnTrees.ts';
 
 /** A planted tree: `canary` palms are the stout Canary Island palms of the entrance monuments (S2/town-square-las-vegas/13); every other palm is a fan palm like the street palms in the photos. */
@@ -38,12 +38,11 @@ export function* plantStreetTrees(b: DistrictBuilder, trees: readonly PlantedTre
   if (!trees.length) return;
   const mg = new Merger();
   // the Boulevard's Washingtonia fans (s1FanPalm.ts): ring-scarred grey trunk, straw skirt, a crown of 34 green fronds
-  const fans = fanPalmMats(b);
   let up = 0;
   for (const t of trees) {
     if (++up % 6 === 0) yield 'trees';
     if (t.palm && t.canary) canaryInto(mg, t);
-    else if (t.palm) fanPalmInto(mg, fans, t.x, t.z, t.h + 2, t.seed, 0.2);
+    else if (t.palm) fanPalmInto(mg, t.x, t.z, t.h + 2, t.seed, 0.2);
     b.collider(t.x - 0.3, t.x + 0.3, t.z - 0.3, t.z + 0.3, 0, t.h, true);
   }
   adopt(b, yield* mg.flushing(b));
