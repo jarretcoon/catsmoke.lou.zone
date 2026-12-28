@@ -168,9 +168,12 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
    * from its door, which opens on the lot (held below too). The Grand Bazaar's way in is from the Boulevard's walk, along its south row of stalls: straight from the street behind
    * them it is through a stall. Topgolf's doors look at its lot, away from the nearest street, which lies past the building (held below). The Dotty's on
    * West Sahara looks at its lot in the same way: from the avenue he comes up the lot, not along the wall under the roof on piers (held below). The Chapel of the
-   * Flowers' door is in its court, behind the wing along the street: people come up the drive beside the wing (held below).
+   * Flowers' door is in its court, behind the wing along the street: people come up the drive beside the wing (held below). Turnberry Place has a wall along
+   * Paradise Road: people come to Tower Three through the gate and up the drives (held below).
    */
-  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name]);
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name, 'Turnberry Place Tower Three Front Desk']);
+  const gate = [[1602, -2501.4], [1580, -2503], [1566, -2504], [1556, -2504], [1552, -2490], [1547, -2480], [1540, -2472], [1555, -2457], [1551, -2446], [1553.4, -2436], [1553.4, -2433.4]];
+  for (let i = 0; i + 1 < gate.length; i++) assert.deepEqual(inTheWay(got, gate[i], gate[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way through the gate of Turnberry Place to Tower Three');
   assert.deepEqual(inTheWay(got, [26.5, 118.5], [41.8, 118.5]).map(([id]) => id), [], 'the way into the Grand Bazaar');
   assert.deepEqual(inTheWay(got, [-371.2, -1318.8], [-377, -1313]).map(([id]) => id), [], 'the lot before Diamond');
   assert.deepEqual(inTheWay(got, [790, 997.7], [770.2, 987.2]).map(([id]) => id), [], 'the lot before Topgolf');
