@@ -94,7 +94,7 @@ function* jockey(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   belt(plain, low, J.lobbyTop - 0.7, J.lobbyTop + 0.3, 0.25, 0xe2d6c8);
   belt(plain, low, 0, 0.9, 0.08, 0x8f7f72);
   footprintColliders(b, low, 0, J.lobbyTop);
-  for (const i of [0, 2]) { const [F, l] = side(low, i); for (let u = -l / 2 + 2.6; u < l / 2 - 2; u += 5.2) { const [wx, wz] = F.g(u, 0); if (i === 0 && Math.hypot(wx - (J.door.x - O.x), wz - (J.door.z - O.z)) < 8) continue; box(plain, F, u - 1.5, u + 1.5, 1.5, 4.6, 0, 0.1, 0xe2d6c8, false); glass.quad(F.p(u - 1.35, 1.65, 0.11), F.p(u + 1.35, 1.65, 0.11), F.p(u + 1.35, 4.45, 0.11), F.p(u - 1.35, 4.45, 0.11), 0xffffff, u * 8, u * 8 + 2, 0, 1); } }
+  for (const i of [0, 2]) { const [F, l] = side(low, i); for (let u = -l / 2 + 2.6; u < l / 2 - 2; u += 5.2) { const [wx, wz] = F.g(u, 0); if (i === 0 && Math.hypot(wx - (J.door.x - O.x), wz - (J.door.z - O.z)) < 8) continue; box(plain, F, u - 1.5, u + 1.5, 1.5, 4.6, 0, 0.1, 0xe2d6c8, false); glass.quad(F.p(u - 1.35, 1.65, 0.11), F.p(u + 1.35, 1.65, 0.11), F.p(u + 1.35, 4.45, 0.11), F.p(u - 1.35, 4.45, 0.11), 0xffffff, Math.round(u) * 8, Math.round(u) * 8 + 2, 0, 1); } }
   glass.mesh(b, flatsPaint(b, { ...bare, foot: J.foot, top, walls: [] }));
   plain.mesh(b, washed(b, { roughness: 0.9, vertexColors: true }, 0.12));
   const D = new Frame(J.door.x - O.x, J.door.z - O.z, Math.PI);
@@ -125,7 +125,7 @@ function* hgv(b: DistrictBuilder, blocked: Blocked): Generator<string> {
     const white = H.hues[i] === 0xf2eeea;
     box(plain, F, -l / 2, l / 2, 0, o.foot, -0.2, 0.3, white ? 0xe9e4de : H.brown);
     box(plain, F, -l / 2 - 0.1, l / 2 + 0.1, o.top - 0.2, o.top + 1, -0.3, 0.42, white ? 0xffffff : 0xe6e0da);
-    if (l > 8 && i !== 9) for (let u = -l / 2 + 2.4; u < l / 2 - 1.6; u += 4.3) { box(plain, F, u - 1, u + 1, 0.7, 4.7, 0.3, 0.36, 0xf4f2ec, false); glass.quad(F.p(u - 0.88, 0.8, 0.37), F.p(u + 0.88, 0.8, 0.37), F.p(u + 0.88, 4.6, 0.37), F.p(u - 0.88, 4.6, 0.37), 0xffffff, u * 8, u * 8 + 2, 0, 1.3); }
+    if (l > 8 && i !== 9) for (let u = -l / 2 + 2.4; u < l / 2 - 1.6; u += 4.3) { box(plain, F, u - 1, u + 1, 0.7, 4.7, 0.3, 0.36, 0xf4f2ec, false); glass.quad(F.p(u - 0.88, 0.8, 0.37), F.p(u + 0.88, 0.8, 0.37), F.p(u + 0.88, 4.6, 0.37), F.p(u - 0.88, 4.6, 0.37), 0xffffff, Math.round(u) * 8, Math.round(u) * 8 + 2, 0, 1.3); }
   }
   plain.prism(ring, 0, o.foot, H.brown);
   footprintColliders(b, ring, 0, o.top);
@@ -183,7 +183,7 @@ function* parkTower(b: DistrictBuilder, n: 0 | 1): Generator<string> {
   plain.prism(ring, 0, o.foot, 0xc4b59d);
   for (const y of [1.5, 3, 4.5]) belt(plain, ring, y, y + 0.06, 0.03, 0xa99b85);
   belt(plain, ring, o.foot - 0.7, o.foot, 0.5, 0xe2d6c2);
-  for (let i = 0; i < ring.length; i++) { const [F, l] = side(ring, i); if (l > 3.4) for (let u = -l / 2 + 1.7; u < l / 2 - 1.2; u += 3.4) { box(plain, F, u - 0.95, u + 0.95, 0.7, 4.7, 0, 0.12, 0xe2d6c2, false); glass.quad(F.p(u - 0.8, 0.85, 0.13), F.p(u + 0.8, 0.85, 0.13), F.p(u + 0.8, 4.55, 0.13), F.p(u - 0.8, 4.55, 0.13), 0xffffff, u * 8, u * 8 + 2, 0, 1.2); } }
+  for (let i = 0; i < ring.length; i++) { const [F, l] = side(ring, i); if (l > 3.4) for (let u = -l / 2 + 1.7; u < l / 2 - 1.2; u += 3.4) { box(plain, F, u - 0.95, u + 0.95, 0.7, 4.7, 0, 0.12, 0xe2d6c2, false); glass.quad(F.p(u - 0.8, 0.85, 0.13), F.p(u + 0.8, 0.85, 0.13), F.p(u + 0.8, 4.55, 0.13), F.p(u - 0.8, 4.55, 0.13), 0xffffff, Math.round(u) * 8, Math.round(u) * 8 + 2, 0, 1.2); } }
   if (n === 1) { // the drive that ends at this wall goes in under it
     const [F] = side(ring, 2);
     const art = Kit.of(b, 'block'); // (the court's piece, the last, finishes it)

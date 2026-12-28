@@ -159,7 +159,7 @@ function* carriage(b: DistrictBuilder, blocked: Blocked): Generator<string> {
       box(k.lamp, F, -5, 5, o.top + 2.3, o.top + 2.42, 0.6, 0.8, 0xffe2b8, false);
     }
     // tall panes at the foot
-    if (l > 8) for (let u = -l / 2 + 2.4; u < l / 2 - 1.6; u += 4.3) { if (i === 12 && Math.abs(u) < 5) continue; box(plain, F, u - 1.3, u + 1.3, 0.8, 3.4, 0, 0.08, 0xf6efe6, false); glass.quad(F.p(u - 1.15, 0.95, 0.09), F.p(u + 1.15, 0.95, 0.09), F.p(u + 1.15, 3.25, 0.09), F.p(u - 1.15, 3.25, 0.09), 0xffffff, u * 8, u * 8 + 2, 0, 0.8); }
+    if (l > 8) for (let u = -l / 2 + 2.4; u < l / 2 - 1.6; u += 4.3) { if (i === 12 && Math.abs(u) < 5) continue; box(plain, F, u - 1.3, u + 1.3, 0.8, 3.4, 0, 0.08, 0xf6efe6, false); glass.quad(F.p(u - 1.15, 0.95, 0.09), F.p(u + 1.15, 0.95, 0.09), F.p(u + 1.15, 3.25, 0.09), F.p(u - 1.15, 3.25, 0.09), 0xffffff, Math.round(u) * 8, Math.round(u) * 8 + 2, 0, 0.8); }
   }
   roof(b, clockwise(ring), o.top + 3, std(b, { color: 0xc9c2b4, roughness: 0.95 }));
   for (const z of [812, 860]) plain.box(0, o.top + 4.4, z - O.z, 8, 2.8, 7, 0, 0xe4d9cd);
