@@ -57,6 +57,22 @@ test('none reaches a street or its sidewalk', () => {
   assert.deepEqual(bad.map((l) => l.join()), []);
 });
 
+test("nobody parks on the terrace round a resort's pool", () => {
+  const south = JSON.parse(fs.readFileSync('data/street/forecourts-south.json', 'utf8'));
+  const size = (o) => Math.abs(o.reduce((s, [x, z], i) => { const [p, q] = o[(i + 1) % o.length]; return s + x * q - p * z; }, 0)) / 2;
+  const pools = [...new Map(areas.filter((a) => a.k === 'water' && a.cls === 'swimming_pool').map((a) => [a.id, a])).values()].flatMap((a) => a.polys.map((p) => p.o)).filter((o) => size(o) > 180);
+  assert.ok(pools.length > 40, `${pools.length} big pools`);
+  const bad = [];
+  for (const lot of [...LOTS, ...south]) {
+    const o = forecourtArea(lot).polys[0].o;
+    for (const pool of pools) {
+      if (Math.hypot(pool[0][0] - lot[0], pool[0][1] - lot[1]) > 260) continue;
+      if (pool.some((p) => inRing(p, o) || o.some((q, i) => { const r = o[(i + 1) % o.length]; const [dx, dz] = [r[0] - q[0], r[1] - q[1]]; const s = Math.max(0, Math.min(1, ((p[0] - q[0]) * dx + (p[1] - q[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(p[0] - q[0] - dx * s, p[1] - q[1] - dz * s) < 18; }))) { bad.push(lot.slice(0, 2).map(Math.round).join()); break; }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test('cars stand in the painted stalls: a row against each long edge', () => {
   let seen = 0;
   for (const lot of LOTS.filter((l) => l[4] === 18 && l[3] > 60).slice(0, 12)) seen += carsInStalls(lot);
