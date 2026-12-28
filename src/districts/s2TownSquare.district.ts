@@ -51,6 +51,8 @@ import { plantAmc } from './s2Amc.ts';
 import { monumentPalms, monumentSigns, monumentsOf } from './s2Monument.ts';
 import { TENANTS } from './s2Tenants.ts';
 import { placeTenants } from './s2TenantSigns.ts';
+import { placeSort, storeDoors, tenantSort } from './s2Stores.ts';
+import { mallStore } from '../world/mallCatalogs.ts';
 import { plantMonuments } from './s2MonumentBuild.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { plantLotLamps } from './s1LotLights.ts';
@@ -65,8 +67,7 @@ import { stringSpans } from './s2StringsPlan.ts';
 import { FRONT_STREETS, S2_IDS, S2_WEST_EDGE, S2_Z, addPavement, buildingRings, frontStreets, furnitureOf, lanternsOf, shopperWalks, streetTrees, streetWays, tileOf, townSquareStyle } from './s2Frontage.ts';
 import { PLACES, placeSigns, signFronts, withTraced } from './s2Places.ts';
 import { plantEntrances } from './s2Entrances.ts';
-import { plazaPlan } from './s2Plaza.ts';
-import { plantPlaza } from './s2PlazaBuild.ts';
+import { HERO_IDS } from './heroIds.ts';
 import { plantSigns } from './s2Signs.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -88,7 +89,7 @@ export interface S2Data {
 
 let loaded: Promise<S2Data> | null = null;
 function chunks(): Promise<S2Data> {
-  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas: [...areas, { areas: withTraced([]) }] })); // the traced footprints (s2Places.ts) ride with the OSM ones
+  loaded ??= Promise.all([Promise.all(Object.keys(CHUNKS).sort().map((k) => CHUNKS[k]())), Promise.all(Object.keys(AREAS).sort().map((k) => AREAS[k]()))]).then(([roads, areas]) => ({ roads, areas: [...areas, { areas: withTraced([]) }].map((c) => ({ ...c, areas: c.areas.filter((a) => !HERO_IDS.has(a.id)) })) })); // the traced footprints (s2Places.ts) ride with the OSM ones
   return loaded;
 }
 
@@ -199,8 +200,22 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     onWest = { walkways: offLanes(past, life.lanes, painted), traffic };
   }
 
+  // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
+  const flatAreas = data.areas.flatMap((c) => c.areas);
+  const shopStreets = streetWays(data.roads, FRONT_STREETS).map((w) => w.pts);
+  const allSigns = placeSigns(flatAreas, PLACES, shopStreets);
+  yield 'named signs';
+  const homeOf = (s: { x: number; home?: number }): number => s.home ?? s.x;
+  const here = allSigns.filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
+  // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
+  const monuments = monumentsOf(flatAreas).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
+  // a fascia sign for every shop of the map (s2TenantSigns.ts), clear of the named places' and the monuments' signs
+  const shopSigns = placeTenants(flatAreas, TENANTS, [...allSigns, ...monuments.flatMap(monumentSigns)], shopStreets).filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
+  yield 'shop signs';
   const streets = frontStreets(data.roads, { x: cx, z: cz });
-  const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets));
+  // the stores open: a door in every front, the tenant's own where one has its sign over it (s2Stores.ts)
+  const homes = storeDoors([...here.filter((s) => !s.door).map((s) => ({ ...placeSort(s.id), sign: s })), ...shopSigns.map((s) => ({ ...tenantSort(s.id), sign: s }))], { x: cx, z: cz });
+  const front = frontageOf(t, { x: cx, z: cz }, data.areas, [], [], onRoad, townSquareStyle(streets, homes.doors));
   yield 'fronts';
   addPavement(front.parts, data.roads, t, { x: cx, z: cz }, buildingRings(data.areas));
   yield 'frontage';
@@ -231,20 +246,16 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], c.from ?? 0, c.top, true);
   yield 'frontage colliders';
 
-  // the wall signs of the named places, all in one picture (s2Signs.ts); a sign belongs to the district its centre is in
-  const flatAreas = data.areas.flatMap((c) => c.areas);
-  const shopStreets = streetWays(data.roads, FRONT_STREETS).map((w) => w.pts);
-  const allSigns = placeSigns(flatAreas, PLACES, shopStreets);
-  yield 'named signs';
-  const homeOf = (s: { x: number; home?: number }): number => s.home ?? s.x;
-  const here = allSigns.filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
-  // the entrance monuments' lettering joins the district's one sign picture (s2Monument.ts)
-  const monuments = monumentsOf(flatAreas).filter((m) => m.wallX >= t.x0 && m.wallX < t.x1);
-  // a fascia sign for every shop of the map (s2TenantSigns.ts), clear of the named places' and the monuments' signs
-  const shopSigns = placeTenants(flatAreas, TENANTS, [...allSigns, ...monuments.flatMap(monumentSigns)], shopStreets).filter((s) => homeOf(s) >= t.x0 && homeOf(s) < t.x1);
-  yield 'shop signs';
   plantSigns(b, [...here, ...monuments.flatMap(monumentSigns), ...shopSigns], { x: cx, z: cz });
-  plantEntrances(b, here, { x: cx, z: cz });
+  const inRow = homes.stores();
+  // a sign on a plain wall: a pair of glass doors of its own under it
+  const own = homes.homeless().map((r) => ({ ...r.sign, door: { x: r.sign.x - r.sign.nx * 0.12, z: r.sign.z - r.sign.nz * 0.12, w: 3, h: 2.9, color: 0x2e3a44, canopy: true, sill: 0 }, who: r }));
+  plantEntrances(b, [...here, ...own], { x: cx, z: cz });
+  const entrances = [...here.filter((q) => q.door).map((q) => ({ ...q, who: placeSort(q.id) })), ...own];
+  for (const s of [...inRow, ...entrances.map((q) => ({ name: q.who.name, sort: q.who.sort, x: q.door!.x, z: q.door!.z, nx: q.nx, nz: q.nz }))]) {
+    const sells = mallStore(s.sort, s.name);
+    if (sells) b.shopSpots.push({ ...sells, position: new THREE.Vector3(s.x + s.nx * 1.3, 0, s.z + s.nz * 1.3), radius: 2.4, label: s.name });
+  }
   plantAmc(b, here.find((s) => s.id === 'amc'), { x: cx, z: cz });
   yield 'signs';
 
@@ -286,10 +297,6 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   yield 'shoppers steered';
   if (shoppers.length || onWest.walkways.length) plantLife(b, { ...onWest, walkways: [...onWest.walkways, ...shoppers] });
   yield 'shoppers';
-  // Town Square Park's lawn plaza (s2Plaza.ts): the gazebo, tables, benches, balustrade and splash pad, by rule from the map's park, lawn, gazebo and playground
-  const plaza = plazaPlan(data.areas.flatMap((c) => c.areas));
-  if (plaza && plaza.gazebo.x >= t.x0 && plaza.gazebo.x < t.x1) plantPlaza(b, plaza, { x: cx, z: cz });
-  yield 'plaza';
   plantMonuments(b, monuments, { x: cx, z: cz });
   yield 'monuments';
 

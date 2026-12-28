@@ -563,7 +563,7 @@ export class Phone {
     // one at a time, a few seconds apart, so they read like texts and not a wall
     if (this.playT - this.lastTextAt < 6) return;
     for (const tr of TRIGGERS) {
-      if (this.saved.fired.includes(tr.id)) continue;
+      if (this.saved.fired.includes(tr.id) || (tr.real && !isRealMap(location.search))) continue;
       if (!tr.when(s, zone, this.playT, stars)) continue;
       this.saved.fired.push(tr.id);
       this.lastTextAt = this.playT;

@@ -308,4 +308,24 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/205501267',
   // The two Dotty's, on West Sahara and on South Eastern Avenue (heroDottysWestPlan, heroDottysEastPlan)
   'way/943068964', 'way/1001527858',
+  // the building site the private terminals of Signature and NetJets stand on now (westAirPlan)
+  'way/1125260326',
+  // 5 Star Helicopter Tours' hangar (fiveStarPlan)
+  'way/172577666',
+  // Atlantic Aviation on Tropicana Avenue, and the roof over its drive (atlanticPlan)
+  'way/297836711', 'way/1459549405', 'way/1377339098',
+  // the Las Vegas Sands' hangar on Haven Street (sandsAirPlan)
+  'way/531156752',
+  // the Shelby museum on Ensworth Street (shelbyPlan)
+  'way/172591730',
+  // Town Square Park: its lawn, ponds, stands, bandstand and children's park (townSquareParkPlan)
+  'way/206891151', 'way/1254246718', 'way/1254246717', 'relation/18042613', 'way/1254246713', 'way/1254246719', 'way/1254246716', 'way/206895115',
+  // The Ogden, Newport Lofts, Soho Lofts downtown (downtownTowersPlan)
+  'way/204144588', 'way/226572663', 'way/364846591',
+  // Turnberry Place: its four towers, the Stirling Club, the pool house, the garage deck (turnberryPlan)
+  'way/134677416', 'way/134677417', 'way/134677425', 'way/134677429', 'way/134678078', 'way/134678384', 'way/1265036420',
+  // Elara (its outline and the two parts of it), Marriott's Grand Chateau, Polo Towers (harmonTowersPlan)
+  'relation/5342155', 'way/1582512320', 'way/1582512321', 'way/276427203', 'way/27897911',
+  // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
+  'way/320330805', 'way/331347623',
 ]);

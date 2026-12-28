@@ -88,6 +88,10 @@ const SPEC: Record<string, VehicleSpec> = {
   taxi: { ...CAR_FEEL, name: 'taxi', vmax: 47, acc: 8, brake: 13, grip: 14.5, steer: 0.47, wheelbase: 2.8, mass: 1650, lean: 1.1, reverse: 9, engine: 'car', horn: 'car' },
   suv: { ...CAR_FEEL, name: 'SUV', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2100, lean: 1.35, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'car' },
   sport: { ...CAR_FEEL, name: 'sports car', vmax: 62, acc: 13, brake: 16, grip: 17.5, steer: 0.45, wheelbase: 2.6, mass: 1400, lean: 0.8, reverse: 9, fadeV: 18, hbYaw: 2.8, engine: 'sport', horn: 'sport' },
+  // the Shelby museum's: a roadster with far too much engine that steps out on the handbrake, a racer that sticks, a fastback with a heavy nose
+  cobra: { ...CAR_FEEL, name: 'Cobra', vmax: 66, acc: 15, brake: 14, grip: 16, steer: 0.46, wheelbase: 2.29, mass: 1150, lean: 1, reverse: 9, fadeV: 18, hbYaw: 3.3, hbSlip: 1, engine: 'sport', horn: 'sport' },
+  gt40: { ...CAR_FEEL, name: 'GT40', vmax: 74, acc: 14.5, brake: 17, grip: 19, steer: 0.44, wheelbase: 2.41, mass: 1050, lean: 0.5, reverse: 8, fadeV: 22, hbYaw: 2.5, engine: 'sport', horn: 'sport' },
+  gt500: { ...CAR_FEEL, name: 'GT500', vmax: 58, acc: 11.5, brake: 12.5, grip: 14.5, steer: 0.45, wheelbase: 2.74, mass: 1550, lean: 1.3, reverse: 9, fadeV: 17, hbYaw: 3, engine: 'sport', horn: 'sport' },
   // a cargo van: an SUV's brakes and grip, a longer wheelbase and a heavier, taller body
   van: { ...CAR_FEEL, name: 'van', vmax: 44, acc: 6.4, brake: 11.5, grip: 12.5, steer: 0.46, wheelbase: 3.4, mass: 2900, lean: 1.7, reverse: 8, hbSlip: 0.7, engine: 'car', horn: 'car' },
   // a full-size crew-cab pickup: an SUV's grip, more weight, a longer wheelbase

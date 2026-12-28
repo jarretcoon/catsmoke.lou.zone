@@ -10,6 +10,7 @@
 // cabin opened up and its wheels turning. The cab, the police cruiser and the sports car have bodies of their own here too.
 import * as THREE from 'three';
 import type { LampSpot } from './lifeMath.ts';
+import { classicPaint, classicPieces, eyesOf, scoopAt, type Classic, type Tools } from './classicCars.ts';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type P2 = readonly [number, number]; // [z, y]
@@ -44,6 +45,8 @@ export interface BodySpec {
   bed?: { to: number; floor: number };
   /** The colour of the wheels, when they are not bright alloys. */
   rim?: number;
+  /** A car from the sixties: its fenders, face and stripes (classicCars.ts). */
+  classic?: Classic;
 }
 
 export const BODIES: readonly BodySpec[] = [
@@ -240,7 +243,8 @@ function halfAt(s: BodySpec, z: number): number {
   const d = Math.min(z - tailZ(s), noseZ(s) - z);
   const t = Math.max(0, 1 - d / 0.55);
   const swell = Math.max(...s.axles.map((a) => Math.max(0, 1 - Math.abs(z - a) / (s.wheelR + 0.34))));
-  return s.half * (0.978 + 0.022 * Math.min(1, swell * 1.8) - 0.17 * t * t * t);
+  const waist = s.classic?.flare ?? 0.022;
+  return s.half * (1 - waist + waist * Math.min(1, swell * 1.8) - 0.17 * t * t * t);
 }
 
 /** The underside at z: the sill, lifted over each wheel in an arch a little bigger than the tyre. */
@@ -411,6 +415,8 @@ function shell(s: BodySpec, twoTone = false): Record<'paint' | 'glass' | 'black'
   const { rb, rt, ft, fb } = s.cab;
   return sortCells(whole, rows.length, n, ['paint', 'glass', 'black', 'roof'], (r, i) => {
     const z = (zs[r] + zs[r + 1]) / 2;
+    // (an open car has its screen and nothing else)
+    if (s.classic?.roadster) return z > ft[0] - 0.01 ? 'glass' : null;
     const tall = Math.min(rows[r][4][1] - rows[r][0][1], rows[r + 1][4][1] - rows[r + 1][0][1]);
     const cell = Math.min(i, n - 2 - i); // 0 the belt, 1 and 2 the side panes, 3 the rail, 4 and 5 the rounded edge, 6 and 7 the top
     if (cell === 1 || cell === 2) {
@@ -532,8 +538,9 @@ function paintParts(s: BodySpec, cut: Cut = {}): Record<'paint' | 'second' | 'da
   }
   // the mirrors' shells, and a fin of an aerial on the roof
   const mz = fb[0] - 0.16;
-  for (const k of [1, -1]) parts.push(indexed(new THREE.SphereGeometry(1, 8, 5).scale(0.115, smallCar(s) ? 0.072 : 0.1, 0.06).translate(k * (s.half + 0.075), along(s.top, mz) + 0.1, mz)));
-  if (!s.bed && s.glassFrom < rb[0]) parts.push(indexed(new THREE.ConeGeometry(0.05, 0.07, 4).scale(0.35, 1, 1.5).translate(0, along(cabLine(s), rt[0] + 0.22) + 0.045, rt[0] + 0.22)));
+  if (s.classic) parts.push(...classicPaint(s, { topAt: topOf(s) }));
+  for (const k of [1, -1]) parts.push(indexed(new THREE.SphereGeometry(1, 8, 5).scale(s.classic ? 0.07 : 0.115, s.classic ? 0.05 : smallCar(s) ? 0.072 : 0.1, 0.06).translate(k * (s.half + 0.075), along(s.top, mz) + 0.1, mz)));
+  if (!s.bed && !s.classic && s.glassFrom < rb[0]) parts.push(indexed(new THREE.ConeGeometry(0.05, 0.07, 4).scale(0.35, 1, 1.5).translate(0, along(cabLine(s), rt[0] + 0.22) + 0.045, rt[0] + 0.22)));
   return all;
 }
 
@@ -595,10 +602,22 @@ function band(path: ReadonlyArray<readonly [number, number]>, k: number, face: n
   return sheet(path.map(([x, z], i) => [[k * x, low(i), z], [k * x, high(i), z]] as const), k * face < 0);
 }
 
-/** A piece of a body that is not paint or glass, and its colour. */
+/** A piece of a body that is not paint or glass, and its colour; `own` is drawn in just that colour (a painted stripe). */
 export interface Piece {
   color: number;
   g: THREE.BufferGeometry;
+  own?: boolean;
+}
+
+/** The height of the body's skin at x over z: the hood and the deck, or (`over`) the roof. */
+function topOf(s: BodySpec): Tools['topAt'] {
+  const line = cabLine(s);
+  return (z, x, over = false) => {
+    if (over) return along(line, z) + 0.018;
+    const pts = section(s, z, false);
+    for (let i = pts.length - 1; i > 0; i--) if (x <= pts[i - 1][0]) return scoopAt(s, z, x) + pts[i][1] + ((pts[i - 1][1] - pts[i][1]) * (x - pts[i][0])) / Math.max(1e-6, pts[i - 1][0] - pts[i][0]);
+    return pts[0][1];
+  };
 }
 
 /** One wheel, its axle through the origin along x and its face to the side `k`: a rounded tyre, a dished alloy with five pairs of spokes, a hub. */
@@ -680,6 +699,10 @@ function detailPieces(s: BodySpec, wheels = true): Piece[] {
     put(C.shut, bar(new THREE.Vector3(k * 0.08, fb[1] + 0.05, fb[0] + 0.005), new THREE.Vector3(k * 0.08 + 0.5 * k, fb[1] + 0.035, fb[0] - 0.02), 0.014));
   }
 
+  if (s.classic) {
+    parts.push(...classicPieces(s, { half: (z) => halfAt(s, z), topAt: topOf(s), patch: (k, z0, z1, y0, y1, out) => flankPatch(s, k, z0, z1, y0, y1, out, 10, 3), sheet, nose: noseZ(s), tail: tailZ(s), C }));
+    return parts;
+  }
   // the face and the tail: lamps wrapped round the corners in black bezels, grille, bumpers, plates
   for (const [end, face] of [[noseZ(s), 1], [tailZ(s), -1]] as const) {
     const top = along(s.top, end), w = halfAt(s, end), z = end + face * (CAP + 0.004);
@@ -774,7 +797,8 @@ export function carShape(look: number): { paint: THREE.BufferGeometry; detail: T
 }
 
 /** The pieces of the car Lou takes: the same body in parts for its own materials (vehicles.ts), the wheels left out when it gets ones that turn. */
-export function driveParts(s: BodySpec, cut: Cut, wheels: boolean): { paint: THREE.BufferGeometry[]; second: THREE.BufferGeometry[]; dark: THREE.BufferGeometry[]; glass: THREE.BufferGeometry[]; pieces: Piece[] } {
+export function driveParts(s: BodySpec, how: Cut, wheels: boolean): { paint: THREE.BufferGeometry[]; second: THREE.BufferGeometry[]; dark: THREE.BufferGeometry[]; glass: THREE.BufferGeometry[]; pieces: Piece[] } {
+  const cut = s.classic?.roadster ? { ...how, open: true } : how; // (it has no lid to close)
   return { ...paintParts(s, cut), glass: glassParts(s), pieces: detailPieces(s, wheels) };
 }
 
@@ -801,6 +825,10 @@ export function screenAt(s: BodySpec, y: number, face: 1 | -1): number {
 
 /** Where the lamps and plates of a body's face (`face` 1) or tail (-1) are, for the flat ones laid over its own: x, y and z of the left one's middle and its half sizes. */
 export function faceSpots(s: BodySpec, face: 1 | -1): { x: number; y: number; z: number; w: number; h: number; plateY: number; plateZ: number } {
+  if (s.classic) {
+    const [ex, ey, ez, er] = eyesOf(s)[0], [tx, ty, tw, th] = s.classic.tails[0];
+    return face > 0 ? { x: ex, y: ey, z: ez + 0.006, w: er * 0.8, h: er * 0.8, plateY: s.sill + 0.05, plateZ: noseZ(s) + 0.058 } : { x: tx, y: ty, z: tailZ(s) - 0.066, w: tw * 0.9, h: th * 0.9, plateY: s.name === 'gt500' ? 0.54 : 0.44, plateZ: tailZ(s) - 0.068 };
+  }
   const end = face > 0 ? noseZ(s) : tailZ(s), top = along(s.top, end), w = halfAt(s, end), inner = face > 0 ? 0.6 : 0.5;
   return { x: w * ((inner + 0.935) / 2), y: top - (face > 0 ? 0.09 : 0.14), z: end + face * (CAP + 0.0155), w: w * ((0.935 - inner) / 2), h: face > 0 ? 0.042 : 0.066, plateY: face > 0 ? s.sill + 0.17 : top - 0.34, plateZ: end + face * (CAP + 0.029) };
 }

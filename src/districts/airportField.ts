@@ -13,6 +13,7 @@ import { airfieldPaving } from '../world/stripGround.ts';
 import { adopt } from './s1Welcome.ts';
 import { clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
 import type { AirportData, Pt, Seg, Tile } from './airportPlan.ts';
+import { RAMP, fieldLine } from './westAirPlan.ts';
 
 type Rgb = [number, number, number];
 
@@ -113,7 +114,8 @@ export function* buildField(b: DistrictBuilder, tile: Tile, data: AirportData, o
   };
 
   // concrete and gravel up to the walls, under the airfield's own surfaces and under every road
-  const laid = [{ kind: 'field' as const, ring: data.boundary }, ...data.aprons.map((ring) => ({ kind: 'apron' as const, ring })), ...PAVED].map(({ kind, ring }) => ({ kind, ring: clipRing(ring, tile) })).filter((q) => q.ring.length >= 3);
+  // (the field stops at the new terminals on the Boulevard, whose car parks are their own, and their piece of the ramp is laid with the aprons)
+  const laid = [{ kind: 'field' as const, ring: fieldLine(data.boundary) as Pt[] }, { kind: 'apron' as const, ring: RAMP as unknown as Pt[] }, ...data.aprons.map((ring) => ({ kind: 'apron' as const, ring })), ...PAVED].map(({ kind, ring }) => ({ kind, ring: clipRing(ring, tile) })).filter((q) => q.ring.length >= 3);
   const paving = yield* airfieldPaving(b.res, laid, origin, PAVED_Y);
   for (const m of paving.meshes) {
     m.name = 'airport/paving';

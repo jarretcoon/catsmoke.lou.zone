@@ -6,6 +6,7 @@ import type { CarKind } from './props';
 import { rainOnPaint } from './carRain';
 import { cabinSeats, HEAD_FLOOR } from './cabinSeats';
 import { carPaintMaterial } from './carPaint';
+import { COBRA_BODY, GT40_BODY, GT500_BODY } from './classicCars.ts';
 import { BODIES, CAB_BODY, COUPE_BODY, CROSSOVER_BODY, CRUISER_BODY, PIECE_COLORS, cabinSide, driveParts, faceSpots, flankPatch, roofOver, screenAt, wheelPieces, type BodySpec } from './carShape';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
 import { limoKit, truckKit, ojaiKit } from './carKitSpecs';
@@ -547,6 +548,10 @@ const SPECS: Record<BodyKind, Spec> = {
   limo: { L: 7.6, W: 2.04, clear: 0.36, nose: 1.2, belt: 1.4, deck: 1.4, roof: 1.95, ws0: 2.45, ws1: 1.55, rw1: -3.55, rw0: -3.62, wr: 0.42, wf: 2.55, wb: -2.7, tumble: 0.05, posts: [-2.4, -1.3, -0.2, 0.85], taper: 0.06, seat: [0.42, 1.0, 1.7], seatR: -0.45, seatMore: [-2.6] },
   suv: streetSpec(BODIES[1]),
   sport: streetSpec(COUPE_BODY, { noBench: true }),
+  // the Shelby museum's three (classicCars.ts)
+  cobra: streetSpec(COBRA_BODY, { noBench: true }),
+  gt40: streetSpec(GT40_BODY, { noBench: true }),
+  gt500: streetSpec(GT500_BODY),
   // Animal Control: a pickup with a box of kennels on its bed
   van: streetSpec(BODIES[3]),
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
@@ -629,7 +634,7 @@ function streetBody(p: Parts, b: BodySpec, kind: BodyKind, open: boolean, apart:
   }
   // the high brake lamp, at the top of the rear window or over a van's doors
   const by = b.cab.rt[1] - 0.1;
-  p.raw(lamps, aquad(V(0, by, screenAt(b, by, -1) - 0.03), ...BACK(0.17, 0.014), R.brake));
+  if (!b.classic) p.raw(lamps, aquad(V(0, by, screenAt(b, by, -1) - 0.03), ...BACK(0.17, 0.014), R.brake));
   for (const g of parts.paint) p.raw(paintMat(0xffffff), g);
   for (const g of parts.second) p.raw(secondPaint, g);
   for (const g of parts.glass) p.raw(open ? clearGlass() : GLASS(), g);
@@ -645,8 +650,9 @@ function streetBody(p: Parts, b: BodySpec, kind: BodyKind, open: boolean, apart:
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     p.raw(lamps, g);
   };
-  for (const { color, g } of parts.pieces) {
-    if (color === C.head) lens(g, R.headLens);
+  for (const { color, g, own } of parts.pieces) {
+    if (own) p.raw(std(color, 0.4), g);
+    else if (color === C.head) lens(g, R.headLens);
     else if (color === C.tail || color === 0x8a0f16) lens(g, R.tailLens);
     else if (color === C.amber) lens(g, R.amberLens);
     else if (color === C.ink) g.dispose(); // (its plate has letters)
@@ -883,6 +889,7 @@ const RIDER_HEAD_Z = 0.03;
 /** What a rider's head sways beyond LOU_CLEAR as the car drives (his Ride pose is not still: the measured gap to the glass of one seat varied from 3 mm to 30 mm between runs). */
 const RIDER_SWAY = 0.06;
 function louSeatAt(s: Spec, y0: number, z0: number): THREE.Vector3 {
+  if (s.body?.classic?.roadster) return V(0.42, 0.31, -0.2); // (no roof: he looks over the screen, the hoop behind his head)
   const yMax = s.roof - LOU_CLEAR - LOU_TOP; // the top of his head just under the roof
   const yWant = Math.min(y0, yMax);
   let best: THREE.Vector3 | null = null;
@@ -1591,7 +1598,11 @@ function bigGrille(p: Parts, s: Spec, trim: THREE.Material, bright: THREE.Materi
 
 const carGeoCache = new Map<string, CarGeo>();
 
-function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
+/** An open car has no closed build. */
+const opened = (kind: BodyKind, open: boolean): boolean => open || !!SPECS[kind].body?.classic?.roadster;
+
+function geoFor(kind: BodyKind, wide = false, apart = false): CarGeo {
+  const open = opened(kind, wide);
   const key = `${kind}${open ? '|open' : ''}${apart ? '|apart' : ''}`;
   const cached = carGeoCache.get(key);
   if (cached) return cached;
@@ -1704,7 +1715,8 @@ function geoFor(kind: BodyKind, open = false, apart = false): CarGeo {
   return geo;
 }
 
-function assemble(kind: BodyKind, color: number, color2?: number, open = false, apart = false): THREE.Group {
+function assemble(kind: BodyKind, color: number, color2?: number, wide = false, apart = false): THREE.Group {
+  const open = opened(kind, wide);
   const g = geoFor(kind, open, apart);
   const group = new THREE.Group();
   const list: Array<[THREE.Material, THREE.BufferGeometry]> = [

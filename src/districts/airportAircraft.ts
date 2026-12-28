@@ -42,11 +42,12 @@ export interface Fleet {
   readonly ink: string;
   readonly numberInk: string;
 }
-/** The two sightseeing fleets by the Strip, Maverick's beside the private terminal and Papillon's on Koval Lane; and what comes for Lou at five stars (chaos.ts). */
+/** The two sightseeing fleets by the Strip, Maverick's beside the private terminal and Papillon's on Koval Lane; what comes for Lou at five stars (chaos.ts), and 5 Star's by its hangar. */
 export const FLEETS: readonly Fleet[] = [
   { name: 'Maverick', number: 'N711LV', body: 0xaab1b9, belly: COAL, stripe: 0xc4202a, ink: '#c4202a', numberInk: '#e8eaec' },
   { name: 'Papillon', number: 'N702CT', body: 0xa91320, belly: 0x8c0f1a, stripe: 0xcaa23c, ink: '#f0dca0', numberInk: '#f0dca0' },
   { name: 'POLICE', number: 'N911LV', body: 0xe9ebec, belly: 0x11161d, stripe: 0xc7a03a, ink: '#1a2d52', numberInk: '#e8eaec' },
+  { name: '5 STAR', number: 'N355LV', body: 0xc6cace, belly: 0x25282d, stripe: 0x14161a, ink: '#14161a', numberInk: '#e8eaec' },
 ];
 
 /** What does not turn. `open` leaves the windows out and fits the cabin: the one Lou flies; else they are dark glass. */

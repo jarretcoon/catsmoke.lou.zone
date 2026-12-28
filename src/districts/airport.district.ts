@@ -9,6 +9,7 @@ import type { Area } from '../world/buildingGen.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
+import { FENCED_OUT, fieldLine } from './westAirPlan.ts';
 import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, helisOn, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
 import { TUNNEL_BOX, TUNNEL_NEAR, buildTunnel } from './airportTunnelShell.ts';
@@ -101,16 +102,22 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   // the other sightseeing fleet's pads, on Koval Lane
   const koval: Box = { x0: 420, x1: 632, z0: 2900, z1: 3032 };
   add(kept, 'airport-koval-pads', koval, WEST_NEAR, 45000, function* (b, origin) {
-    parkHelicopters(b, origin, helisOn(data.helipads, koval, 0.62), 1);
+    // (the pads before 5 Star's hangar have its own, silver and black)
+    const list = helisOn(data.helipads, koval, 0.62);
+    parkHelicopters(b, origin, list.filter((h) => h.x < 530), 1);
+    yield 'helicopters';
+    parkHelicopters(b, origin, list.filter((h) => h.x >= 530), 3);
     yield 'helicopters';
   });
 
   const walls = areas.filter((a) => a.id === SIGNATURE_ID || a.id === MAVERICK_ID || (HANGAR_IDS as readonly string[]).includes(a.id)).map((a) => a.polys[0].o as Pt[]);
   const ways = unique(roads.flatMap((c) => c.ways));
   let fence: Seg[] | null = null;
-  const runs = (): Seg[] => (fence ??= fenceRuns(data.boundary, ways, walls));
+  // (it runs behind the new terminals on the Boulevard, and stops at their walls)
+  const round = fieldLine(data.boundary);
+  const runs = (): Seg[] => (fence ??= fenceRuns(round, ways, [...walls, ...(FENCED_OUT as unknown as Pt[][])]));
   // (which squares the line passes is known without working the fence out)
-  for (const [key, , box] of squares(pieces([...data.boundary, data.boundary[0]], 40), FENCE_SQUARE, midOf)) {
+  for (const [key, , box] of squares(pieces([...round, round[0]], 40), FENCE_SQUARE, midOf)) {
     add(kept, `airport-fence-${key}`, box, FENCE_NEAR, 20000, (b, origin) => buildFence(b, runs().filter((s) => inBox(box, ...midOf(s))), origin));
   }
 
@@ -130,7 +137,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   }
 
   const cover = areas.filter((a) => {
-    if (!isCover(a)) return false;
+    // (a claimed place lays its own ground: the private terminals stand where the map still has a building site)
+    if (!isCover(a) || HERO_IDS.has(a.id)) return false;
     const [x, z] = centroid(a.polys[0].o);
     return inTown(x, z) && !ownedByOthers(x, z);
   });

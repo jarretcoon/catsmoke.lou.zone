@@ -9,6 +9,7 @@ import { signMeshes } from '../world/buildingKit.ts';
 import type { Sign } from '../world/namedPlaces.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
+import { KEEP_CLEAR } from './westAirPlan.ts';
 import { HANGAR_IDS, MAVERICK_ID, RAMP_MASTS, SIGNATURE_ID, chance, inRing, rampJets } from './airportPlan.ts';
 import type { AirportData, Pt } from './airportPlan.ts';
 import { buildMaverick } from './airportMaverick.ts';
@@ -302,7 +303,7 @@ export function* buildSignature(b: DistrictBuilder, data: AirportData, areas: re
   adopt(b, k.mg.flush(b));
 
   const walls = areas.filter((a) => a.k === 'building').map((a) => a.polys[0].o as Pt[]);
-  const jets = rampJets(data.aprons, walls);
+  const jets = rampJets(data.aprons, [...walls, ...(KEEP_CLEAR as unknown as Pt[][])]);
   parkJets(b, origin, jets);
   yield 'jets';
   parkHelicopters(b, origin, helisOn(data.helipads, { x0: 25, x1: 200, z0: 3860, z1: 4150 }, 0.6), 0);

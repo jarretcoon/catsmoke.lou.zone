@@ -183,7 +183,7 @@ export const SERIF = "bold 100px Georgia, 'Times New Roman', serif";
 
 /** One line of type as big as fits a box given by its middle and size. */
 export function type(g: Ctx, text: string, cx: number, cy: number, w: number, h: number, s: Type = {}): void {
-  const font = s.font ?? SANS;
+  const font = (s.font ?? SANS).replace(/(#|[\d.]+)px/, '100px'); // (measured at 100, whatever size the caller wrote)
   g.save();
   g.translate(cx, cy);
   if (s.turn) g.rotate(s.turn);
