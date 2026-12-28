@@ -4,7 +4,10 @@
 //     'way/27858544', // Luxor pyramid (src/districts/<file>)
 //
 // Until a landmark is listed, the generic version stands in for it.
+import { CHAIN_IDS } from './chainIds.ts';
+
 export const HERO_IDS: ReadonlySet<string> = new Set<string>([
+  ...CHAIN_IDS, // the chain restaurants, drugstores and corner stores (chains)
   'way/135457469', // The Strat tower (heroStrat)
   'way/135456188', // The Strat casino base (heroStrat)
   'way/543641711', // The Strat hotel (heroStrat)
@@ -364,3 +367,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
+
+const CHAINS: ReadonlySet<string> = new Set(CHAIN_IDS);
+/** Whether a landmark lays its own ground round itself. The chains stand on what is laid round any shop. */
+export const ownsGround = (id: string): boolean => HERO_IDS.has(id) && !CHAINS.has(id);
