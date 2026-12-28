@@ -41,6 +41,8 @@ export const districtId = (p: { id: string }): string => `chain-${p.id.replace('
 
 /** These sell to cars as well: a window in the long side. */
 const DRIVE = new Set(['mcdonalds', 'carlsjr', 'wendys', 'jackbox', 'tacobell', 'deltaco', 'chickfila', 'starbucks', 'dunkin', 'dutchbros', 'panda', 'dairyqueen', 'robertos', 'walgreens', 'cvs']);
+/** ...but this one stands on the sidewalk before Treasure Island. */
+const NO_LANE = new Set(['way/543638212']);
 const SKIN = [0xf0d0b0, 0xc68e63, 0x8a5a3c, 0xe0b088].map((c) => `#${c.toString(16)}`);
 const CLOTH = ['#2f4f8c', '#a8303a', '#3c6a4a', '#d8d2c4', '#6a4a7a', '#c8862a'];
 const GOODS = ['#d8303a', '#f2c42c', '#2f7ac0', '#3f9a5a', '#f08a2a', '#f4f2ea', '#7a4aa8', '#5ab8c8'];
@@ -250,7 +252,7 @@ function* build(b: DistrictBuilder, p: ChainPlace, L: ChainLook, road: Lanes): G
   // the other walls: windows round the corner, a board where there is room, the window for cars on the longest
   const others = p.free.map((i) => [i, ...side(i)] as const).filter(([, , l]) => l > 4.5).sort((a, c) => c[2] - a[2]);
   const back = others.find(([, G]) => Math.cos(G.yaw - F.yaw) < -0.7)?.[0];
-  const cars = DRIVE.has(p.chain) ? (others.find(([i]) => i !== back) ?? others[0]) : undefined;
+  const cars = DRIVE.has(p.chain) && !NO_LANE.has(p.id) ? (others.find(([i]) => i !== back) ?? others[0]) : undefined;
   let boards = 0;
   for (const [i, G, l] of others) {
     const w = l / 2 - 0.5;

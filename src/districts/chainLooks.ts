@@ -78,12 +78,9 @@ const smile = (g: Ctx, color: string, x: number, y: number, r: number, thick: nu
   g.stroke();
 };
 /** A plain board with a name on it. */
-const named = (text: string, bg: string, fg: string, font: string, o: { edge?: string; sub?: string; subFont?: string } = {}): Paint => (g, w, h) => {
-  fill(g, o.edge ?? bg, 0, 0, w, h);
-  const e = o.edge ? h * 0.05 : 0;
-  fill(g, bg, e, e, w - 2 * e, h - 2 * e);
-  type(g, text, w / 2, h * (o.sub ? 0.4 : 0.52), w * 0.88, h * (o.sub ? 0.5 : 0.62), { font, color: fg });
-  if (o.sub) type(g, o.sub, w / 2, h * 0.8, w * 0.72, h * 0.2, { font: o.subFont ?? ARIAL, color: fg });
+const named = (text: string, bg: string, fg: string, font: string): Paint => (g, w, h) => {
+  fill(g, bg, 0, 0, w, h);
+  type(g, text, w / 2, h * 0.52, w * 0.88, h * 0.62, { font, color: fg });
 };
 
 // ---- the signs
@@ -239,12 +236,33 @@ const mikes: Paint = (g, w, h) => {
   type(g, 'Jersey Mike’s', w / 2, h * 0.37, w * 0.88, h * 0.52, { font: "italic 900 100px 'Arial Black', Arial, sans-serif", color: '#d8202c' });
   type(g, 'SUBS', w / 2, h * 0.86, w * 0.34, h * 0.2, { font: BLACK, color: '#ffffff' });
 };
-const robertos: Paint = (g, w, h) => {
-  fill(g, '#f8d23a', 0, 0, w, h);
-  fill(g, '#1f7a3c', 0, 0, w, h * 0.08);
-  fill(g, '#c81e28', 0, h * 0.92, w, h * 0.08);
-  type(g, 'ROBERTO’S', w / 2, h * 0.4, w * 0.86, h * 0.42, { font: BLACK, color: '#c81e28' });
-  type(g, 'TACO SHOP • OPEN 24 HOURS', w / 2, h * 0.76, w * 0.84, h * 0.16, { font: ARIAL, color: '#1f5a2c' });
+const robertos: Paint = (g, w, h, dark) => {
+  fill(g, dark ? '#cfc9bd' : '#f1ece2', 0, 0, w, h);
+  // the man under the sombrero
+  const [x, y, r] = [h * 0.56, h * 0.42, h * 0.36];
+  poly(g, '#17120f', [[x - r * 0.42, y - r * 0.02], [x - r * 0.3, y - r * 0.94], [x, y - r * 1.02], [x + r * 0.3, y - r * 0.94], [x + r * 0.42, y - r * 0.02]]);
+  poly(g, '#f1ece2', [[x - r * 0.3, y - r * 0.12], [x - r * 0.22, y - r * 0.82], [x + r * 0.22, y - r * 0.82], [x + r * 0.3, y - r * 0.12]]);
+  oval(g, '#17120f', x, y + r * 0.02, r * 1.26, r * 0.3);
+  oval(g, '#f1ece2', x, y - r * 0.02, r * 1.12, r * 0.18);
+  oval(g, '#17120f', x, y + r * 0.62, r * 0.46, r * 0.56);
+  oval(g, '#f1ece2', x, y + r * 0.44, r * 0.34, r * 0.3);
+  for (const s of [-1, 1]) { fill(g, '#17120f', x + s * r * 0.17 - r * 0.11, y + r * 0.34, r * 0.22, r * 0.13); oval(g, '#17120f', x + s * r * 0.17, y + r * 0.66, r * 0.2, r * 0.08, s * 0.3); }
+  type(g, 'Roberto’s', h * 1.1 + (w - h * 1.1) * 0.47, h * 0.28, (w - h * 1.1) * 0.86, h * 0.46, { font: HAND, color: '#b8161e' });
+  type(g, 'TACO SHOP', h * 1.1 + (w - h * 1.1) * 0.5, h * 0.6, (w - h * 1.1) * 0.74, h * 0.22, { font: BLACK, color: '#b8161e' });
+  type(g, 'OPEN 24 HRS', h * 1.1 + (w - h * 1.1) * 0.5, h * 0.85, (w - h * 1.1) * 0.62, h * 0.16, { font: ARIAL, color: '#1f7a3c' });
+};
+const capriottis: Paint = (g, w, h) => {
+  fill(g, '#15161a', 0, 0, w, h);
+  type(g, 'Capriotti’s', w / 2, h * 0.41, w * 0.84, h * 0.62, { font: COOPER, color: '#f4eecb' });
+  poly(g, '#c8242c', [[w * 0.32, h * 0.68], [w * 0.95, h * 0.68], [w * 0.92, h * 0.79], [w * 0.95, h * 0.9], [w * 0.32, h * 0.9], [w * 0.35, h * 0.79]]);
+  type(g, 'SANDWICH SHOP', w * 0.64, h * 0.8, w * 0.52, h * 0.15, { font: GEORGIA, color: '#f8f2e4' });
+};
+const rebel: Paint = (g, w, h, dark) => {
+  fill(g, dark ? '#c4bba6' : '#eadfc8', 0, 0, w, h);
+  oval(g, '#1c1f4a', w / 2, h / 2, w * 0.47, h * 0.47);
+  oval(g, '#d8262c', w / 2, h / 2, w * 0.42, h * 0.4);
+  oval(g, '#1c1f4a', w * 0.51, h * 0.49, w * 0.395, h * 0.34);
+  type(g, 'Rebel', w / 2, h * 0.5, w * 0.66, h * 0.52, { font: "italic 900 100px Georgia, 'Times New Roman', serif", color: '#ffffff' });
 };
 const walgreens: Paint = (g, w, h) => {
   fill(g, '#f7f3ea', 0, 0, w, h);
@@ -287,15 +305,16 @@ const circlek: Paint = (g, w, h) => {
   }
 };
 const terribles: Paint = (g, w, h) => {
-  fill(g, '#f7c81e', 0, 0, w, h);
-  fill(g, '#1a1614', 0, h * 0.86, w, h * 0.14);
-  // the cowboy: a black hat, a mustache
-  const [x, y, r] = [h * 0.52, h * 0.5, h * 0.3];
-  oval(g, '#f0c49a', x, y, r * 0.62, r * 0.72);
-  oval(g, '#17120f', x, y - r * 0.5, r * 1.2, r * 0.2);
-  poly(g, '#17120f', [[x - r * 0.6, y - r * 0.5], [x - r * 0.45, y - r * 1.2], [x, y - r * 1.02], [x + r * 0.45, y - r * 1.2], [x + r * 0.6, y - r * 0.5]]);
-  for (const s of [-1, 1]) { oval(g, '#17120f', x + s * r * 0.3, y + r * 0.28, r * 0.36, r * 0.13, s * 0.35); disc(g, '#17120f', x + s * r * 0.24, y - r * 0.12, r * 0.07); }
-  type(g, 'Terrible’s', h + (w - h) * 0.46, h * 0.46, (w - h) * 0.88, h * 0.5, { font: "italic 900 100px 'Arial Black', Arial, sans-serif", color: '#c8141e' });
+  fill(g, '#d3202c', 0, 0, w, h);
+  for (const y of [0, 0.89]) { fill(g, '#1f4f9e', 0, h * y, w, h * 0.11); fill(g, '#f4f2ee', 0, h * (y ? 0.86 : 0.11), w, h * 0.03); }
+  // the bad guy: a black hat, a mustache
+  const [x, y, r] = [h * 0.56, h * 0.54, h * 0.34];
+  oval(g, '#f0c49a', x, y + r * 0.1, r * 0.56, r * 0.62);
+  fill(g, '#17120f', x - r * 0.5, y - r * 1.12, r, r * 0.68);
+  oval(g, '#17120f', x, y - r * 0.4, r * 1.32, r * 0.17);
+  fill(g, '#d3202c', x - r * 0.5, y - r * 0.6, r, r * 0.1);
+  for (const s of [-1, 1]) { poly(g, '#17120f', [[x, y + r * 0.2], [x + s * r * 0.42, y + r * 0.24], [x + s * r * 0.74, y + r * 0.06], [x + s * r * 0.46, y + r * 0.42], [x, y + r * 0.36]]); disc(g, '#17120f', x + s * r * 0.22, y - r * 0.08, r * 0.08); }
+  type(g, 'TERRIBLE’S', h + (w - h) * 0.47, h * 0.52, (w - h) * 0.9, h * 0.56, { font: "900 100px 'Trebuchet MS', 'Arial Black', Arial, sans-serif", color: '#ffffff', edge: '#1f4f9e', edgeW: 0.09 });
 };
 const arco: Paint = (g, w, h) => {
   fill(g, '#f5f6f7', 0, 0, w, h);
@@ -325,17 +344,17 @@ export const LOOKS: Readonly<Record<string, ChainLook>> = {
   dutchbros: { name: 'Dutch Bros. Coffee', h: 4.4, wall: 0x8a9094, foot: [0x5c6266, 1], head: [0x12488c, 0.8], line: 0xffffff, awning: [0x12488c], tower: [3.2, 7.4, 0x12488c], room: 'coffee', inside: '#1d5aa8', board: [2.8, 1.2, dutch], post: [2.8, 1.7, dutch], catalog: 'chain-dutch', hint: 'something blue and very awake' },
   starbucks: { name: 'Starbucks', h: 4.9, wall: 0xb49a7c, foot: [0x5a4a40, 0.9], head: [0x2b211c, 0.6], awning: [0x1f4a38], tower: [4.6, 6, 0x5c4636], room: 'coffee', inside: '#6a4a32', board: [4.4, 1.3, starbucks], post: [2.2, 2.2, starbucks], catalog: 'tv-starbucks', hint: 'a tall one for a small cat' },
   subway: { name: 'Subway', h: 4.6, wall: 0xe2d6b8, foot: [0x8a7a60, 0.8], head: [0x0a7a3c, 0.6], line: 0xffc60a, room: 'counter', inside: '#2a8a48', board: [4, 1.1, subway], post: [3, 1.2, subway], catalog: 'street-subway', hint: 'a footlong, half for later' },
-  robertos: { name: 'Roberto’s Taco Shop', h: 3.7, wall: 0xeed6a2, foot: [0xa8482c, 0.9], head: [0xf0e4c8, 0.3], roof: 0xa84a30, room: 'counter', inside: '#c8642a', board: [4.2, 1.2, robertos], post: [3.2, 1.5, robertos], catalog: 'chain-robertos', hint: 'carne asada fries at any hour' },
+  robertos: { name: 'Roberto’s Taco Shop', h: 3.7, wall: 0xe8dcc4, foot: [0x8a4636, 0.9], head: [0xf0e4c8, 0.3], roof: 0xc08a62, room: 'counter', inside: '#c8642a', board: [4.2, 1.45, robertos], post: [3.4, 1.3, robertos], catalog: 'chain-robertos', hint: 'carne asada fries at any hour' },
   dominos: { name: 'Domino’s', h: 4.6, wall: 0xdcd8d0, foot: [0x5a6068, 0.8], head: [0x0b648f, 0.6], line: 0xe31837, awning: [0x0b648f], room: 'counter', inside: '#d02a3a', board: [4, 1.2, dominos], post: [3, 1.3, dominos], catalog: 'chain-dominos', hint: 'a large, to carry' },
   jerseymikes: { name: 'Jersey Mike’s Subs', h: 4.7, wall: 0xd8cbb0, foot: [0x7a6a58, 0.8], head: [0x1c3f8c, 0.5], awning: [0xd8202c, 0xf6f4ee], room: 'counter', inside: '#2a4a98', board: [4, 1.2, mikes], post: [3, 1.4, mikes], catalog: 'chain-mikes', hint: 'number thirteen, Mike’s way' },
-  capriottis: { name: 'Capriotti’s', h: 4.6, wall: 0xdcc8a0, foot: [0x7a5a44, 0.8], head: [0x8a1f28, 0.5], awning: [0x1f6a3c], room: 'counter', inside: '#a83a2a', board: [4.2, 1.2, named('CAPRIOTTI’S', '#8a1f28', '#fff2d8', GEORGIA, { sub: 'SANDWICH SHOP' })], post: [3, 1.4, named('CAPRIOTTI’S', '#8a1f28', '#fff2d8', GEORGIA, { sub: 'SANDWICH SHOP' })], catalog: 'chain-capriottis', hint: 'Thanksgiving on a roll' },
+  capriottis: { name: 'Capriotti’s', h: 4.6, wall: 0xdedbd4, foot: [0x9a9690, 0.8], head: [0xa8262c, 0.4], line: 0x2c4a3a, awning: [0x4c4a46], room: 'counter', inside: '#a83a2a', board: [4.2, 1.35, capriottis], post: [3, 1.2, capriottis], catalog: 'chain-capriottis', hint: 'Thanksgiving on a roll' },
   walgreens: { name: 'Walgreens', h: 6, wall: 0xe0cda8, foot: [0xa8684a, 1.1], head: [0xb87a56, 0.6], tower: [7.4, 8.4, 0xe8dac0], room: 'aisles', inside: '#d8202c', board: [5.8, 1.7, walgreens], post: [4, 1.9, walgreens], catalog: 'walgreens-polo', hint: 'sunscreen, smokes and snacks' },
   cvs: { name: 'CVS Pharmacy', h: 6, wall: 0xe2d6c0, foot: [0x9a8a78, 1.1], head: [0xcc1a1a, 0.5], line: 0xffffff, tower: [7, 7.8, 0xd2bf9c], room: 'aisles', inside: '#c82020', board: [6, 1.3, cvs], post: [4, 1.4, cvs], catalog: 'cvs-parkmgm', hint: 'aspirin, water and a long receipt' },
   seveneleven: { name: '7-Eleven', h: 4.4, wall: 0xe8e0d2, foot: [0x8a8a86, 0.6], head: [0xf4f2ec, 1], stripes: [0xf07a1c, 0xe01a22, 0x0f7a46], room: 'aisles', inside: '#f07a1c', board: [4.6, 1.15, seven], post: [2.3, 2.3, seven], catalog: 'street-seven', hint: 'a cold cup the size of Lou' },
   ampm: { name: 'ampm', h: 4.5, wall: 0xdcd6ca, foot: [0x7a7c80, 0.7], head: [0x1d3f9a, 0.9], line: 0xf08a1a, room: 'aisles', inside: '#f08a1a', board: [3.4, 1.4, ampm], post: [2.8, 1.8, ampm], catalog: 'street-corner', hint: 'cold drinks, chips and lottery talk' },
   circlek: { name: 'Circle K', h: 4.4, wall: 0xe0d8c8, foot: [0x7a6a60, 0.7], head: [0xda291c, 0.9], line: 0xff8a1f, room: 'aisles', inside: '#da291c', board: [4.4, 1.1, circlek], post: [2.4, 2.8, circlek], catalog: 'chain-circlek', hint: 'a cold one and a hot dog that has seen things' },
-  rebel: { name: 'Rebel', h: 4.5, wall: 0xdccdb0, foot: [0x7a6a58, 0.8], head: [0xb8141c, 0.8], line: 0x17181b, room: 'aisles', inside: '#b8141c', board: [3.8, 1.2, named('REBEL', '#b8141c', '#ffffff', "italic 900 100px 'Arial Black', Arial, sans-serif", { edge: '#17181b' })], post: [3, 1.6, named('REBEL', '#b8141c', '#ffffff', "italic 900 100px 'Arial Black', Arial, sans-serif", { edge: '#17181b', sub: 'FOOD STORE' })], catalog: 'chain-rebel', hint: 'ice, jerky, a video poker machine' },
-  terribles: { name: 'Terrible’s', h: 4.6, wall: 0xe0cfa6, foot: [0x7a5a40, 0.9], head: [0xc8141e, 0.8], line: 0xf7c81e, room: 'aisles', inside: '#e0a020', board: [4.8, 1.3, terribles], post: [3.8, 1.5, terribles], catalog: 'chain-terribles', hint: 'the best bad guy in the West' },
+  rebel: { name: 'Rebel', h: 4.5, wall: 0xeadfc8, foot: [0xb8242c, 0.7], head: [0xd8ccb2, 0.5], line: 0xb8242c, tower: [5.2, 6, 0xf0e8d6], room: 'aisles', inside: '#b8141c', board: [3.2, 1.7, rebel], post: [3, 1.7, rebel], catalog: 'chain-rebel', hint: 'ice, jerky, a video poker machine' },
+  terribles: { name: 'Terrible’s', h: 4.6, wall: 0xe4d8bc, foot: [0xa8927a, 0.9], head: [0xc8202c, 0.7], line: 0x1f4f9e, tower: [6, 6.2, 0xeadfc6], room: 'aisles', inside: '#d3202c', board: [4.9, 1.4, terribles], post: [4.2, 1.35, terribles], catalog: 'chain-terribles', hint: 'the best bad guy in the West' },
   arco: { name: 'ARCO', h: 4.4, wall: 0xe0dcd2, foot: [0x7a7c80, 0.7], head: [0x1d4f9e, 0.8], line: 0xe8742a, room: 'aisles', inside: '#1d4f9e', board: [3.8, 1.1, arco], post: [3, 1.4, arco], catalog: 'street-corner', hint: 'cold drinks, chips and lottery talk' },
   dollartree: { name: 'Dollar Tree', h: 5.6, wall: 0xdccfb4, foot: [0x7a6c5a, 0.9], head: [0x5a4a3a, 0.5], tower: [9, 7.4, 0xe8dcc2], room: 'aisles', inside: '#1f8a4c', board: [6.4, 1.5, named('DOLLAR TREE', '#168048', '#ffffff', BLACK)], post: [3.6, 1.6, named('DOLLAR TREE', '#168048', '#ffffff', BLACK)], catalog: 'chain-dollar', hint: 'everything is about a dollar' },
 };
