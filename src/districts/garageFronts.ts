@@ -19,7 +19,7 @@ const [EDGE_OUT, COLUMN_OUT, PORTAL_OUT, STAIR_OUT] = [0.22, 0.32, 0.55, 0.75];
 const PARAPET_M = 1.1;
 /** A portal is as high as the lanes are kept clear (laneBoxes.ts HEADROOM), and a hand more. */
 const OPEN_M = 4.55;
-const HALL_M = 9;
+const HALL_M = 1.6;
 
 const TONES = [0xe4ddcf, 0xd9cdb4, 0xd2ccc0, 0xe0d2b8, 0xcfc6b6];
 const ACCENTS = [0x1f5b8a, 0x2f6b46, 0x9a3a28, 0x3a4450, 0x8a6a2a];
@@ -146,7 +146,7 @@ function without(spans: readonly Span[], cuts: readonly Span[]): Span[] {
 }
 
 /** A way in: piers and a lintel with the name, the hall behind, and the grille that is down. */
-function portal(w: Wall, s: number, half: number, open: boolean, top: number, deep: number, deck: number, accent: number, tone: Col, lines: string[], signs: NameSign[]): void {
+function portal(w: Wall, s: number, half: number, open: boolean, top: number, accent: number, tone: Col, lines: string[], signs: NameSign[]): void {
   const [s0, s1] = [s - half, s + half];
   const paint = lin(accent);
   for (const [a, b] of [[s0 - 0.75, s0], [s1, s1 + 0.75]]) w.box('paint', a, b, 0, top, -0.1, PORTAL_OUT, tone);
@@ -154,19 +154,21 @@ function portal(w: Wall, s: number, half: number, open: boolean, top: number, de
   signs.push(w.board('board', lines, s, OPEN_M + 0.12, PORTAL_OUT + 0.02, half * 2 - 0.5, top - OPEN_M - 0.24, hex(accent), 'fff6dc'));
   if (open) return; // (the lane's own lining is its hall: laneLining.ts)
   // the hall
+  const deep = HALL_M;
   const lampAt = [0.3, 0.7];
   w.quad('paint', [w.p(s0, 0.02, 0), w.p(s1, 0.02, 0), w.p(s1, 0.02, -deep), w.p(s0, 0.02, -deep)], [0, 1, 0], FLOOR);
   w.quad('paint', [w.p(s0, OPEN_M, 0), w.p(s0, OPEN_M, -deep), w.p(s1, OPEN_M, -deep), w.p(s1, OPEN_M, 0)], [0, -1, 0], INSIDE);
   for (const [e, k] of [[s0, 1], [s1, -1]] as const) w.quad('paint', k > 0 ? [w.p(e, 0, 0), w.p(e, 0, -deep), w.p(e, OPEN_M, -deep), w.p(e, OPEN_M, 0)] : [w.p(e, 0, -deep), w.p(e, 0, 0), w.p(e, OPEN_M, 0), w.p(e, OPEN_M, -deep)], [w.u[0] * k, 0, w.u[1] * k], INSIDE);
-  const far = half * 2 / PIC_M;
-  w.face('wall/garage', s0, s1, 0, OPEN_M, -deep, INSIDE, [[far, 0], [0, 0], [0, OPEN_M / (2 * deck)], [far, OPEN_M / (2 * deck)]]);
+  // (the end of the driveway's own lining stands just behind: what is seen of the deck is the picture's, between two of its columns)
+  const [u0, u1, v0, v1] = [0.32 / PIC_M, 5.68 / PIC_M, 1.12 / 6.8, 2.96 / 6.8];
+  w.face('wall/garage', s0, s1, 0, OPEN_M, -deep, INSIDE, [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]);
   for (const f of lampAt) w.quad('underside', [w.p(s - 1.1, OPEN_M - 0.05, -deep * f + 0.15), w.p(s - 1.1, OPEN_M - 0.05, -deep * f - 0.15), w.p(s + 1.1, OPEN_M - 0.05, -deep * f - 0.15), w.p(s + 1.1, OPEN_M - 0.05, -deep * f + 0.15)], [0, -1, 0], tone);
   // the grille
   const n = Math.max(4, Math.round((half * 2) / 0.55));
-  for (let i = 1; i < n; i++) w.box('steel', s0 + ((s1 - s0) * i) / n - 0.025, s0 + ((s1 - s0) * i) / n + 0.025, 0, OPEN_M, -1.42, -1.36, STEEL, true);
-  for (let y = 0.1; y < OPEN_M; y += 0.72) w.box('steel', s0, s1, y, y + 0.06, -1.4, -1.33, STEEL);
-  w.box('steel', s - 1.35, s + 1.35, 2.05, 2.85, -1.34, -1.24, DARK);
-  signs.push(w.board('board', ['LOT FULL'], s, 2.12, -1.22, 2.5, 0.66, '1a1a1c', 'ff4a34'));
+  for (let i = 1; i < n; i++) w.box('steel', s0 + ((s1 - s0) * i) / n - 0.025, s0 + ((s1 - s0) * i) / n + 0.025, 0, OPEN_M, -0.62, -0.56, STEEL, true);
+  for (let y = 0.1; y < OPEN_M; y += 0.72) w.box('steel', s0, s1, y, y + 0.06, -0.6, -0.53, STEEL);
+  w.box('steel', s - 1.35, s + 1.35, 2.05, 2.85, -0.54, -0.44, DARK);
+  signs.push(w.board('board', ['LOT FULL'], s, 2.12, -0.42, 2.5, 0.66, '1a1a1c', 'ff4a34'));
 }
 
 /** The walls and all that stands on them of every plain car park among `groups`; `near` knows the street (streetNames.ts, `surroundings`). */
@@ -211,9 +213,7 @@ export function garageFronts(parts: Parts, groups: readonly Group[], [ox, oz]: r
         const top = Math.min(deck * 2 - 0.42, H + PARAPET_M);
         const lintel = Math.max(top, OPEN_M + 1.1);
         for (const { s, half, open } of here) {
-          let deep = HALL_M;
-          while (deep > 2.5 && !([-half, 0, half] as const).every((k) => solid(...w.at(s + k, -deep - 0.5)))) deep -= 0.5;
-          portal(w, s, half, open, lintel, deep, deck, accent, tone, lines, signs);
+          portal(w, s, half, open, lintel, accent, tone, lines, signs);
         }
         if (w.len < 1.2) continue;
         // where something else stands against the wall, nothing sticks out
