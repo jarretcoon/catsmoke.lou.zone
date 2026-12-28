@@ -172,10 +172,9 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   let medians = 0;
   for (const [id, p] of net.pair) {
     const w = net.byId.get(id);
-    const partner = net.byId.get(p.id);
     const specs = specsOf(w, 'P9', net);
-    const pw = specsOf(partner, 'P9', net)[0].width;
     specs.forEach((s, i) => {
+      const pw = specsOf(net.byId.get(p.by[i]), 'P9', net)[0].width;
       assert.ok(Math.abs(s.median - Math.max(C.MEDIAN_MIN_M, p.gap[i] - (s.width + pw) / 2)) < 1e-9);
       assert.ok(Math.abs(s.width - s.lanes * C.LANE_M) < 1e-9 || w.tags.width, `${id}: width of ${s.lanes} lanes`);
       medians++;
@@ -194,6 +193,21 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   assert.ok(Math.abs(zm0 - (20 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
   const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 230).map((v) => v[2])); // past the rounded bend
   assert.ok(zm1 > zm0 + 0.5, `the second segment, where the carriageways drift apart, draws a different median (z ${zm1} against ${zm0})`);
+});
+
+test('C3b a median is as wide as the gap beside it, wherever the map cuts the two sides into pieces', () => {
+  // one side in one piece, the other in three, cut where the first one is not
+  const tags = { name: 'Pieces Blvd', oneway: 'yes', lanes: '3' };
+  const west = way(1, [[0, 0], [100, 0], [200, 0], [300, 0], [400, 0]], tags, 'primary');
+  const east = [way(2, [[400, 14], [260, 14]], tags, 'primary'), way(3, [[260, 14], [130, 14]], tags, 'primary'), way(4, [[130, 14], [0, 14]], tags, 'primary')];
+  const net = buildNet([west, ...east], []);
+  assert.deepEqual(net.pair.get(1).gap, [14, 14, 14, 14]);
+  assert.deepEqual(net.pair.get(1).by, [4, 3, 3, 2], 'each stretch goes by the piece beside it');
+  for (const s of specsOf(west, 'P9', net)) assert.ok(Math.abs(s.median - (14 - 3 * C.LANE_M)) < 1e-9, `a median of ${s.median} m`);
+  // it swelled to a hundred yards and lay on the other side's sidewalk
+  const d = synth([west, ...east], { origin: { x: 0, z: 0 } });
+  const med = ownParts(d, 'way/1').find((p) => p.material === 'median');
+  assert.ok(Math.max(...[...vertices(d, med)].map((v) => Math.abs(v[2]))) < 7 + C.MEDIAN_LAP_M + 1e-3);
 });
 
 // ---------------------------------------------------------------- C4 clearances and grades

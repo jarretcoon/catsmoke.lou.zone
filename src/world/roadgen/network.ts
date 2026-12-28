@@ -16,8 +16,9 @@ export interface Net {
   h: Map<number, number>;
   /** The same for rail ways: a road and a rail way that meet at a node (a level crossing) never lift each other. */
   hr: Map<number, number>;
-  /** Dual carriageway partner (same name, opposite direction): way id and per-segment centre-to-centre distance. */
-  pair: Map<number, { id: number; gap: number[] }>;
+  /** Dual carriageway partner (same name, opposite direction): way id, and for each segment the piece of the other side beside it and the centre-to-centre
+   *  distance to that. (The map cuts the two sides at different places: measured to one piece all along, the gap grew past that piece's end.) */
+  pair: Map<number, { id: number; gap: number[]; by: number[] }>;
   /** Couplet partner (a one-way arterial of another name running the other way alongside). */
   couplet: Map<number, { id: number; gap: number[] }>;
   /** Where a road and a rail way meet on one level: the node, its place, and how far from it the track still lies in the road. */
@@ -461,6 +462,20 @@ export const heightsOf = (net: Net, w: ChunkWay): number[] => {
 
 // ---------------------------------------------------------------- pairs
 
+/** For each segment of `a` the nearest of the other side's pieces, and how far it is. */
+function besideEach(a: ChunkWay, best: { id: number; gap: number[] }, facing: readonly ChunkWay[]): { gap: number[]; by: number[] } {
+  const gap = [...best.gap];
+  const by = gap.map(() => best.id);
+  for (const b of facing) {
+    if (b.id === best.id) continue;
+    for (let i = 0; i < gap.length; i++) {
+      const g = minDistToPolyline(mid(a.pts[i], a.pts[i + 1]), b.pts);
+      if (g < gap[i] - 1e-6) [gap[i], by[i]] = [g, b.id];
+    }
+  }
+  return { gap, by };
+}
+
 const ARTERIAL = new Set(['primary', 'secondary', 'tertiary', 'trunk']);
 export const MAX_MEDIAN_PAIR_M = 120;
 export const MAX_COUPLET_PAIR_M = 260;
@@ -473,6 +488,8 @@ function findPairs(net: Net): void {
     const ca = chords.get(a)!;
     const ends = [mid(a.pts[0], a.pts[1]), mid(a.pts[a.pts.length - 2], a.pts[a.pts.length - 1])];
     let bestSame: { id: number; gap: number[]; mean: number } | undefined;
+    const facing: ChunkWay[] = [];
+    const mine = boxes.get(a)!;
     let bestOther: { id: number; gap: number[]; mean: number } | undefined;
     for (const b of oneWay) {
       if (b.id === a.id) continue;
@@ -482,6 +499,8 @@ function findPairs(net: Net): void {
       const maxGap = sameName ? MAX_MEDIAN_PAIR_M : MAX_COUPLET_PAIR_M;
       if (!sameName && (!a.tags.name || !b.tags.name || a.cls === 'motorway')) continue;
       const box = boxes.get(b)!;
+      // (a piece that lies beside a part of it only is no partner for the whole, but it is what that part goes by)
+      if (sameName && box[0] < mine[2] + maxGap && box[2] > mine[0] - maxGap && box[1] < mine[3] + maxGap && box[3] > mine[1] - maxGap) facing.push(b);
       if (ends.some(([x, z]) => x < box[0] - maxGap || x > box[2] + maxGap || z < box[1] - maxGap || z > box[3] + maxGap)) continue; // (an end of it is too far off already)
       const g = pairGaps(a, b, maxGap);
       if (!g) continue;
@@ -492,7 +511,7 @@ function findPairs(net: Net): void {
         else bestOther = { id: b.id, gap: g, mean };
       }
     }
-    if (bestSame) net.pair.set(a.id, { id: bestSame.id, gap: bestSame.gap });
+    if (bestSame) net.pair.set(a.id, { id: bestSame.id, ...besideEach(a, bestSame, facing) });
     else if (bestOther && ARTERIAL.has(a.cls)) net.couplet.set(a.id, { id: bestOther.id, gap: bestOther.gap });
   }
 }
