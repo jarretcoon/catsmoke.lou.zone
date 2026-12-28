@@ -2,6 +2,7 @@
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { mallStore } from '../world/mallCatalogs.ts';
+import { inRing } from './airportPlan.ts';
 import { ROMAN_FONT, words } from './boneyardKit.ts';
 import { raised } from './civicKit.ts';
 import { Frame, Kit, box, hangCell, local, plate, solid } from './heroChapelKit.ts';
@@ -180,6 +181,46 @@ function* veranda(b: DistrictBuilder, k: Kit): Generator<string> {
   f.mesh(b, washed(b, { roughness: 0.85, vertexColors: true }, 0.18));
 }
 
+/** The older halls: terracotta under a white cornice, tall windows on the garden and awnings on the fairway side, sun panels on the roof. */
+function* oldHalls(b: DistrictBuilder, k: Kit): Generator<string> {
+  const f = new Faces();
+  const ring = local(W.old, O);
+  const H = W.oldTop;
+  f.prism(ring, 0, H, TERRA, false, 0xeeeae1);
+  belt(f, ring, 0, 1, 0.1, STONE);
+  belt(f, ring, H - 1, H + 0.6, 0.3, WHITE);
+  belt(f, ring, 5.7, 6.1, 0.14, WHITE);
+  footprintColliders(b, ring, 0, H);
+  yield 'wynn old halls';
+  const pane = panes(k, 110, 130, 3);
+  const dock = k.art.cell(110, 100, (g, w, h) => { fill(g, '#b9b4a8', 0, 0, w, h); for (let y = 0; y < h; y += 9) fill(g, '#a39e92', 0, y, w, 2); });
+  for (let i = 0; i < ring.length; i++) {
+    const [F, l] = wallOf(ring[i], ring[(i + 1) % ring.length]);
+    if (l < 6) continue;
+    const [nx, nz] = [Math.sin(F.yaw), Math.cos(F.yaw)];
+    const lane = nz > 0.4 && F.z + O.z > -1000; // the backs, on the lane to Sands Avenue
+    const n = Math.floor(l / 7.6) || 1;
+    for (let j = 0; j < n; j++) {
+      const u = -l / 2 + (l / n) * (j + 0.5);
+      if (lane) { if (j % 2 === 0) hangCell(k.art, dock, F, u, 0.05, 4.4, 4.2, 0.16); continue; }
+      for (const y of [1.1, 6.3]) hangCell(k.art, pane, F, u, y, 4.4, y > 2 ? 3.7 : 4.2, 0.08);
+      if (nx > 0.35) awning(f, F, u - 2.5, u + 2.5, 8.7, 10.2, 0.1, 1.5, 7);
+      box(f, F, u - l / n / 2 - 0.28, u - l / n / 2 + 0.28, 1, H - 1, 0, 0.2, WHITE, false);
+    }
+    if (i % 12 === 11) yield 'wynn old halls windows';
+  }
+  // sun panels in rows, wherever a whole row fits on the roof
+  const rim = ring.map(([x, z]): [number, number] => [x, z]);
+  const R = new Frame(690 - O.x, -1080 - O.z, 0.285);
+  for (let u = -190; u < 200; u += 32) for (let v = -390; v < 190; v += 15) {
+    const [a, c] = [u + 28, v + 11];
+    if ([[u - 3, v - 3], [a + 3, v - 3], [a + 3, c + 3], [u - 3, c + 3], [(u + a) / 2, v - 3], [(u + a) / 2, c + 3]].some(([p, q]) => !inRing(...R.g(p, q), rim))) continue;
+    f.flat([R.g(u, v), R.g(a, v), R.g(a, c), R.g(u, c)], H + 0.55, true, (u + v) % 2 ? 0x5c6670 : 0x66707a);
+  }
+  f.mesh(b, washed(b, { roughness: 0.9, vertexColors: true }, 0.16));
+  yield 'wynn old halls roof';
+}
+
 function* round(b: DistrictBuilder, k: Kit): Generator<string> {
   const f = new Faces();
   const { r, top } = W.drum;
@@ -290,6 +331,7 @@ function* garden(b: DistrictBuilder, blocked: Blocked): Generator<string> {
 function* wynn(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const k = Kit.of(b, 'block');
   yield* house(b, k);
+  yield* oldHalls(b, k);
   yield* veranda(b, k);
   yield* round(b, k);
   yield* pavilion(b, k);
@@ -302,5 +344,5 @@ function* wynn(b: DistrictBuilder, blocked: Blocked): Generator<string> {
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   const [clear, tidy] = await Promise.all([lanes(), clearing(registry)]);
   const blocked: Blocked = (x, z, r) => clear.blocks(x, z, r) || clear.paved(x, z, 0.9);
-  return raiseDistrict(tidy, { id: W.id, zone: W.zone, origin: O, site: W.site, seenFrom: 800, paving: null, estimate: { vertices: 60000, geometryMB: 4, canvasMB: 20 }, pieces: [(b: DistrictBuilder) => wynn(b, blocked)] });
+  return raiseDistrict(tidy, { id: W.id, zone: W.zone, origin: O, site: W.site, seenFrom: 800, paving: null, estimate: { vertices: 121000, geometryMB: 6, canvasMB: 20 }, pieces: [(b: DistrictBuilder) => wynn(b, blocked)] });
 }

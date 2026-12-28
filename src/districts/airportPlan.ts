@@ -54,9 +54,9 @@ export const ROAD_TILES: readonly Tile[] = [
   ...grid('east-roads-n', [1300, 2200], [-2200, -1420, -500, 600]),
 ];
 
-/** The blocks east of the Strip's that strip.district.ts lays the same way: along Paradise Road, the university, and behind the convention center (its two
- *  great car parks reach past the Strip's own blocks, and so do the backs of the streets north of it, as far as downtown's). */
-export const EAST_BLOCKS: Readonly<Record<'paradise' | 'unlv' | 'convention', Box>> = { convention: { x0: 1950, x1: 2300, z0: -3700, z1: -900 }, paradise: { x0: 1300, x1: 2200, z0: -900, z1: 1450 }, unlv: { x0: 2200, x1: 3150, z0: 395, z1: 1450 } };
+/** The blocks east of the Strip's that strip.district.ts lays the same way: along Paradise Road, the university, and the convention center's two
+ *  great car parks, which reach past the Strip's own blocks. (Each block is laid with asphalt from edge to edge: no wider than what is mapped in it.) */
+export const EAST_BLOCKS: Readonly<Record<'paradise' | 'unlv' | 'bronze' | 'orange', Box>> = { bronze: { x0: 1950, x1: 2226, z0: -1450, z1: -1330 }, orange: { x0: 1950, x1: 2392, z0: -1838, z1: -1620 }, paradise: { x0: 1300, x1: 2200, z0: -900, z1: 1450 }, unlv: { x0: 2200, x1: 3150, z0: 395, z1: 1450 } };
 export const inEastBlocks = (x: number, z: number): boolean => Object.values(EAST_BLOCKS).some((q) => x >= q.x0 && x < q.x1 && z >= q.z0 && z < q.z1);
 
 /** S1 (x -460 to 440 from z 2,300 to the Beltway) and the strip's blocks (west of x 1,300, north of z 3,150) lay their own ground cover. */

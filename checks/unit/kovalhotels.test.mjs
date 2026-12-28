@@ -24,7 +24,7 @@ const inside = (x, z, r) => { let hit = false; for (let i = 0, j = r.length - 1;
 const JOINTS = new Set(['Westin podium', 'Westin deck', 'Westin canopy', 'Wynn halls', 'Wynn wing']);
 const RINGS = [['Platinum tower', PLATINUM.flats.walls.map(([p]) => p), PLATINUM.ways[1]], ['Platinum car park', PLATINUM.garage, PLATINUM.ways[0]], ['Carriage House', CARRIAGE_HOUSE.flats.walls.map(([p]) => p), CARRIAGE_HOUSE.way],
   ['Westin tower', WESTIN.rooms.map(([p]) => p), WESTIN.ways[1]], ['Westin podium', WESTIN.podium, WESTIN.ways[0]], ['Westin deck', WESTIN.deck, WESTIN.ways[0]], ['Westin canopy', WESTIN.canopy, WESTIN.ways[0]],
-  ['Wynn veranda', WYNN_CONVENTION.face, WYNN_CONVENTION.ways[0]], ['Wynn halls', WYNN_CONVENTION.body, WYNN_CONVENTION.ways[0]], ['Wynn wing', WYNN_CONVENTION.link, WYNN_CONVENTION.ways[0]]];
+  ['Wynn veranda', WYNN_CONVENTION.face, WYNN_CONVENTION.ways[0]], ['Wynn halls', WYNN_CONVENTION.body, WYNN_CONVENTION.ways[0]], ['Wynn wing', WYNN_CONVENTION.link, WYNN_CONVENTION.ways[0]], ['Wynn old halls', WYNN_CONVENTION.old, WYNN_CONVENTION.ways[3]]];
 test('KH1 the hotels stand where the map has them, and only this district draws them', () => {
   for (const w of [...PLATINUM.ways, CARRIAGE_HOUSE.way, ...WESTIN.ways, ...WYNN_CONVENTION.ways]) assert.ok(HERO_IDS.has(w), w);
   const tower = areas.get(PLATINUM.ways[1]).polys[0].o;
