@@ -415,8 +415,8 @@ function* lobby(b: DistrictBuilder, k: Kit, f: Faces, glass: Faces): Generator<s
     fill(g, dark ? '#5c3a20' : '#6a4426', 0, 0, cw * 0.4, ch);
     for (let i = 0; i < 14; i++) fill(g, 'rgba(0,0,0,0.25)', (i * cw * 0.4) / 14, 0, 2, ch);
     for (let r = 0; r < 3; r++) { fill(g, dark ? '#ffcf8a' : '#d8a860', cw * 0.03, ch * (0.47 + r * 0.13), cw * 0.34, 4); for (let i = 0; i < 30; i++) fill(g, ['#8a4a1c', '#c8832a', '#5a2a12', '#d8b060', '#3a6a4a'][(i * 3 + r) % 5], cw * (0.035 + i * 0.0111), ch * (0.38 + r * 0.13), 7, ch * 0.09); }
-    type(g, 'JASON ALDEAN’S', cw * 0.2, ch * 0.15, cw * 0.35, ch * 0.13, { font: HEAVY, color: '#f2c94a' });
-    type(g, 'KITCHEN + BAR', cw * 0.2, ch * 0.28, cw * 0.25, ch * 0.07, { font: HEAVY, color: '#ffffff' });
+    type(g, 'JASON ALDEAN’S', cw * 0.2, ch * 0.25, cw * 0.34, ch * 0.1, { font: HEAVY, color: '#f2c94a' });
+    type(g, 'KITCHEN + BAR', cw * 0.2, ch * 0.345, cw * 0.22, ch * 0.055, { font: HEAVY, color: '#ffffff' });
     for (const x of [0.43, 0.52]) { fill(g, '#2a2c30', cw * x, ch * 0.36, cw * 0.075, ch * 0.64); fill(g, '#9a9ea6', cw * x + 5, ch * 0.39, cw * 0.034, ch * 0.61); fill(g, '#9a9ea6', cw * x + 7 + cw * 0.034, ch * 0.39, cw * 0.034, ch * 0.61); disc(g, '#ffb040', cw * x + cw * 0.0375, ch * 0.31, 5); }
     type(g, '▲ LEVEL 4', cw * 0.51, ch * 0.2, cw * 0.12, ch * 0.07, { font: '600 #px Arial', color: '#2a1a10' });
     const sea = g.createLinearGradient(0, 0, 0, ch); sea.addColorStop(0, '#0c5a86'); sea.addColorStop(1, '#052a48');

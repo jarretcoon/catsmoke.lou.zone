@@ -82,8 +82,8 @@ export function* bonanzaInside(b: DistrictBuilder, k: Kit): Generator<string> {
   wall(TO_BACK.x0, A.z0, A.x0, A.z0);
   wall(TO_BACK.x1, A.z0, TO_BACK.x1, B.z1);
   wall(TO_BACK.x0, B.z1, TO_BACK.x0, A.z0);
-  const jewels = wall(B.x1, B.z1, TO_BACK.x1, B.z1);
-  wall(TO_BACK.x0, B.z1, B.x0, B.z1);
+  const jewels = wall(TO_BACK.x1, B.z1, B.x1, B.z1);
+  wall(B.x0, B.z1, TO_BACK.x0, B.z1);
   const backWest = wall(B.x0, B.z0, B.x0, B.z1);
   const north = wall(B.x1, B.z0, B.x0, B.z0);
   const games = wall(B.x1, B.z1, B.x1, B.z0);
@@ -169,6 +169,18 @@ export function* bonanzaInside(b: DistrictBuilder, k: Kit): Generator<string> {
   for (const [F, u, text, bg, fg] of [[west, 9, '3 T-SHIRTS FOR $10', '#c8141e', '#ffffff'], [west, -9, 'WORLD’S LARGEST GIFT SHOP', '#5a2a14', '#ffe08a'], [south, 0, 'WESTERN HATS', '#5a2a14', '#ffe08a'], [east1, 0, '99¢ MAGNETS', '#ffe34a', '#c8141e'], [games, 0, 'CASINO GAMES & SUPPLIES', '#14502c', '#ffe08a'], [jewels, 0, 'INDIAN JEWELRY 50% OFF', '#1c5a6a', '#ffffff'], [north, 5, 'MOCCASINS & SWEATSHIRTS', '#5a2a14', '#ffe08a'], [backWest, 0, 'BELTS • BUCKLES • HATS', '#5a2a14', '#ffe08a']] as const) hangCell(art, word(text, bg, fg), F, u, 3.66, 3.6, 0.6, 0.08);
   yield 'bonanza walls inside';
 
+  /** What stands on top of the shelves: a cowboy hat, or a plush bear sitting up. */
+  const toy = (x: number, z: number, c: number, hat: boolean, yaw: number): void => {
+    if (hat) { k.plain.post(x, z, 0.19, 1.68, 1.705, c, 8, 0.2); k.plain.post(x, z, 0.1, 1.7, 1.83, c, 8, 0.075); k.plain.post(x, z, 0.103, 1.71, 1.74, 0x2a1c12, 8, 0.101); return; }
+    const [s, q] = [Math.sin(yaw), Math.cos(yaw)];
+    k.plain.post(x, z, 0.1, 1.68, 1.86, c, 6, 0.075);
+    k.plain.post(x, z, 0.075, 1.85, 1.99, c, 6, 0.06);
+    for (const e of [-1, 1]) {
+      k.plain.post(x + q * 0.06 * e, z - s * 0.06 * e, 0.028, 1.97, 2.02, c, 5, 0.02);
+      k.plain.post(x + q * 0.07 * e + s * 0.1, z - s * 0.07 * e + q * 0.1, 0.04, 1.68, 1.74, c, 5, 0.03);
+    }
+    k.plain.post(x + s * 0.07, z + q * 0.07, 0.03, 1.88, 1.92, 0xf4ead8, 5, 0.02);
+  };
   // rows of shelves back to back, a paper sign on each end
   const row = (x: number, z: number, len: number, alongZ: boolean, n: number): void => {
     const F = new Frame(x - O.x, z - O.z, alongZ ? Math.PI / 2 : 0);
@@ -182,7 +194,7 @@ export function* bonanzaInside(b: DistrictBuilder, k: Kit): Generator<string> {
     }
     for (const s of [-1, 1]) { const E = F.turn((len / 2) * s, 0, s); hangCell(art, magnets, E, 0, 0.3, 0.94, 1.2, 0.05); }
     // plush animals and hats on top
-    for (let i = 0; i < len * 1.6; i++) { const [px, pz] = F.g(-len / 2 + 0.3 + i / 1.7, ((i * 7) % 3) * 0.22 - 0.22); const c = [0xf4b0c8, 0x8a5a34, 0xf2e8d0, 0x2a66cc, 0xf2c230, 0x4a9a5a][(i * 5 + n) % 6]; k.plain.post(px, pz, 0.13, 1.68, 1.86, c, 7, 0.09); k.plain.post(px, pz, 0.085, 1.86, 2.0, c, 7, 0.05); }
+    for (let i = 0; i < len * 1.6; i++) { const [px, pz] = F.g(-len / 2 + 0.3 + i / 1.7, ((i * 7) % 3) * 0.22 - 0.22); const c = [0xf4b0c8, 0x8a5a34, 0xf2e8d0, 0x2a66cc, 0xf2c230, 0x4a9a5a][(i * 5 + n) % 6]; toy(px, pz, c, (i + n) % 3 === 0, F.yaw); }
   };
   for (const [i, [x, z, l]] of ([[1298.4, -3249.9, 7.2], [1301.9, -3249.9, 7.2], [1305.3, -3249.9, 7.2], [1298.4, -3241.4, 6.4], [1301.9, -3241.4, 6.4], [1298.4, -3227.4, 8.4], [1301.9, -3227.4, 8.4]] as const).entries()) row(x, z, l, true, i);
   for (const [i, [x, z, l]] of ([[1304.6, -3286.4, 8.4], [1315.6, -3286.4, 9], [1304.6, -3282.6, 8.4], [1315.6, -3282.6, 9], [1304.6, -3278.8, 8.4], [1315.6, -3278.8, 9], [1304.6, -3275, 8.4], [1315.6, -3275, 9]] as const).entries()) row(x, z, l, false, i);
