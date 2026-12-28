@@ -12,5 +12,5 @@ import { kickTo } from './insideNorthKit.ts';
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   const parts = [buildPalaceDoors, buildPalaceOyster, buildPalaceCasino, buildPalaceBingo, buildPalaceSports, buildPalaceFood, buildPalaceLounge, buildPalaceWalk, buildPalaceLobby, kickTo(-131.2, -3147.9)];
-  return insideDistrict(registry, PALACE_STATION, parts, { vertices: 260000, geometryMB: 16, canvasMB: 30 });
+  return insideDistrict(registry, PALACE_STATION, parts, { vertices: 252000, geometryMB: 18, canvasMB: 32 });
 }

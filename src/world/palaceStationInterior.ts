@@ -118,6 +118,22 @@ export const travertine = (): THREE.MeshStandardMaterial =>
 
 // ---------------------------------------------------------------- the pieces the house repeats
 
+/** A box of which only the sides that can be seen are made: Right, Left, Top, Bottom, Front (+z), bacK. A house full of small pieces has thousands of hidden ones. */
+export function slab(k: Kit, seen: string, m: THREE.Material, color: number, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, rx = 0, rz = 0): void {
+  const whole = new THREE.BoxGeometry(w, h, d);
+  const g = new THREE.BufferGeometry();
+  const sides = [...seen].map((c) => 'RLTBFK'.indexOf(c));
+  for (const name of ['position', 'normal', 'uv'] as const) {
+    const a = whole.getAttribute(name);
+    const n = a.itemSize * 4;
+    const out = new Float32Array(sides.length * n);
+    for (const [i, s] of sides.entries()) out.set((a.array as Float32Array).subarray(s * n, (s + 1) * n), i * n);
+    g.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  g.setIndex(sides.flatMap((_, i) => [0, 2, 1, 2, 3, 1].map((q) => i * 4 + q)));
+  k.add(g, m, color, x, y, z, ry, rx, rz);
+}
+
 /** Eight corners of a rectangle with its corners cut by `c`, clockwise from above. */
 const eight = (hw: number, hd: number, c: number): [number, number][] => [[-hw + c, -hd], [hw - c, -hd], [hw, -hd + c], [hw, hd - c], [hw - c, hd], [-hw + c, hd], [-hw, hd - c], [-hw, -hd + c]];
 const tint = new THREE.Color();
@@ -176,7 +192,7 @@ export function slatLamp(k: Kit, x: number, y: number, z: number, r = 1.75, tall
     const [[ax, az], [bx, bz]] = [p[n], p[(n + 1) % 8]];
     const len = Math.hypot(bx - ax, bz - az);
     k.at(x + (ax + bx) / 2, 0, z + (az + bz) / 2, -Math.atan2(bz - az, bx - ax), () => {
-      const bar = (u: number, v: number, w: number, h: number): void => k.box(m, BRONZE, u, v, 0, w, h, 0.045);
+      const bar = (u: number, v: number, w: number, h: number): void => slab(k, w > h ? 'TBFK' : 'RLFK', m, BRONZE, u, v, 0, w, h, 0.045);
       for (const v of [top, top - tall * 0.42, low]) bar(0, v, len + 0.04, 0.05);
       for (const u of [-0.5, -0.22 + rnd() * 0.1, 0.16 + rnd() * 0.12]) bar(u * len, (top + low) / 2, 0.045, tall);
       bar((rnd() - 0.5) * len * 0.4, top - tall * (0.16 + rnd() * 0.1), len * 0.45, 0.04);
@@ -219,7 +235,7 @@ export function ribColumn(k: Kit, x: number, z: number, h: number, w = 1.24): vo
       // above the tip they climb to the left, below it they fall
       const mid = tip + (i * 0.2 + 0.1) * up;
       if ((mid - tip) * up < half + 0.04 || mid < 0.2 + half || mid > h - half) continue;
-      k.box(vcMat(0.65), i % 2 ? 0xd8ae7c : 0xb98a58, 0, mid, 0.045, Math.hypot(in0 * 2, half * 2) - 0.09, 0.075, 0.05, 0, 0, -Math.atan(slope) * up);
+      slab(k, 'TBF', vcMat(0.65), i % 2 ? 0xd8ae7c : 0xb98a58, 0, mid, 0.045, Math.hypot(in0 * 2, half * 2) - 0.09, 0.075, 0.05, 0, 0, -Math.atan(slope) * up);
     }
   });
 }
@@ -227,8 +243,8 @@ export function ribColumn(k: Kit, x: number, z: number, h: number, w = 1.24): vo
 /** A high stool with a back, its sitter looking along `rot`. The seat is 0.86 up. */
 export function highStool(k: Kit, x: number, z: number, rot: number, seat: number, back: number, leg = 0x2a1a14): void {
   k.at(x, 0, z, rot, () => {
-    for (const s of [-1, 1]) for (const t of [-1, 1]) k.box(vcMat(0.6), leg, s * 0.18, 0.39, t * 0.18, 0.045, 0.78, 0.045);
-    k.box(vcMat(0.6), leg, 0, 0.26, 0.18, 0.36, 0.035, 0.03);
+    for (const s of [-1, 1]) for (const t of [-1, 1]) slab(k, 'RLFK', vcMat(0.6), leg, s * 0.18, 0.39, t * 0.18, 0.045, 0.78, 0.045);
+    slab(k, 'TFK', vcMat(0.6), leg, 0, 0.26, 0.18, 0.36, 0.035, 0.03);
     k.box(vcMat(0.65), seat, 0, 0.81, 0, 0.46, 0.1, 0.44);
     k.box(vcMat(0.65), back, 0, 1.08, -0.235, 0.46, 0.5, 0.07, 0, -0.08);
     kitSeat(k, 'stool', 0, 0, 0.86, 0);
@@ -260,13 +276,14 @@ export function throat(b: WorldBuilder, along: 'x' | 'z', from: number, to: numb
   }
 }
 
-/** A name on a dark board, hung in a way through: `rot` the way it looks. */
-export function nameBoard(k: Kit, sheet: SignSheet, px: Px, x: number, z: number, rot: number, w: number, y = 3.66): void {
+/** A name on a dark board, hung in a way through: `rot` the way it looks. `rear`: what is on its back. */
+export function nameBoard(k: Kit, sheet: SignSheet, px: Px, x: number, z: number, rot: number, w: number, y = 3.66, rear?: Px): void {
   const h = (w * px[3]) / px[2];
   k.at(x, y, z, rot, () => {
     k.box(vcMat(0.6), COAL, 0, 0, 0, w + 0.3, h + 0.22, 0.1);
     k.box(glowMat(), AMBER, 0, -h / 2 - 0.09, 0.055, w + 0.2, 0.025, 0.01);
     sheet.quad(k, px, 0, 0.02, 0.056, w, h);
+    if (rear) sheet.quad(k, rear, 0, 0.02, -0.056, w, h, Math.PI);
   });
 }
 
@@ -329,6 +346,7 @@ export function buildPalaceCasino(b: WorldBuilder): void {
     lounge: board('HIGH LIMIT', 'NOT YOU. OH, HELLO, SIR.', '#ffe0a8', '#2a1810'),
     hotel: board('HOTEL LOBBY', 'FRONT DESK  •  STARBUCKS  •  THE LONG WALK'),
     out: board('DOORS TO SAHARA', 'LEAVING ALREADY?'),
+    rear: board('PALACE STATION', 'ALL ABOARD. CATS RIDE FREE.', '#ffd27a', '#5a1018'),
   };
   // the stadium's screens: two games side by side over two more, a hand of cards in each
   const shoe = [0, 1].map((q) => f.sheet.add(330, 190, (g, w, hh) => {
@@ -479,12 +497,12 @@ export function buildPalaceCasino(b: WorldBuilder): void {
   for (const [x, z] of COLUMNS) f.draw((k) => ribColumn(k, x, z, CY - 0.1));
   f.draw((k, _p, sheet) => {
     // the names over the ways out
-    nameBoard(k, sheet, names.bingo, TO_BINGO.x, z0 + 0.68, 0, 4.6);
-    nameBoard(k, sheet, names.out, TO_DOOR.x, z0 + 0.68, 0, 4.6);
-    nameBoard(k, sheet, names.book, x1 - 0.68, TO_SPORTS.z, -Math.PI / 2, 4.8);
-    nameBoard(k, sheet, names.food, x1 - 0.68, TO_FOOD.z, -Math.PI / 2, 4.8);
-    nameBoard(k, sheet, names.lounge, TO_LOUNGE.x, z1 - 0.68, Math.PI, 4.6);
-    nameBoard(k, sheet, names.hotel, x0 + 0.68, TO_WALK.z, Math.PI / 2, 3.9);
+    nameBoard(k, sheet, names.bingo, TO_BINGO.x, z0 + 0.68, 0, 4.6, 3.66, names.rear);
+    nameBoard(k, sheet, names.out, TO_DOOR.x, z0 + 0.68, 0, 4.6, 3.66, names.rear);
+    nameBoard(k, sheet, names.book, x1 - 0.68, TO_SPORTS.z, -Math.PI / 2, 4.8, 3.66, names.rear);
+    nameBoard(k, sheet, names.food, x1 - 0.68, TO_FOOD.z, -Math.PI / 2, 4.8, 3.66, names.rear);
+    nameBoard(k, sheet, names.lounge, TO_LOUNGE.x, z1 - 0.68, Math.PI, 4.6, 3.66, names.rear);
+    nameBoard(k, sheet, names.hotel, x0 + 0.68, TO_WALK.z, Math.PI / 2, 3.9, 3.66, names.rear);
     // posters where the walls are long
     for (const [i, [x, z, ry]] of ([[-161.6, z0 + 0.86, 0], [-146.6, z0 + 0.86, 0], [x0 + 0.86, -3122.5, Math.PI / 2], [x0 + 0.86, -3107.5, Math.PI / 2]] as const).entries()) k.at(x, 2.65, z, ry, () => {
       k.box(vcMat(0.5), BRONZE, 0, 0, 0, 1.76, 1.76, 0.08);
@@ -552,7 +570,7 @@ function splitStone(k: Kit, u0: number, u1: number, y0: number, y1: number, z: n
   const r = seeded(seed);
   for (let y = y0; y < y1 - 0.02; y += 0.115) for (let u = u0; u < u1 - 0.02;) {
     const w = Math.min(u1 - u, 0.24 + r() * 0.42);
-    k.box(vcMat(0.9), [0xe9e4da, 0xd8d0c2, 0xf2eee6, 0xc9bfae][Math.floor(r() * 4)], u + w / 2, y + 0.055, z + r() * 0.03, w - 0.012, 0.105, 0.08);
+    slab(k, 'TF', vcMat(0.9), [0xe9e4da, 0xd8d0c2, 0xf2eee6, 0xc9bfae][Math.floor(r() * 4)], u + w / 2, y + 0.055, z + r() * 0.03, w - 0.012, 0.105, 0.08);
     u += w;
   }
 }
@@ -682,7 +700,7 @@ export function buildPalaceOyster(b: WorldBuilder): void {
     k.box(vcMat(0.3, 0.8), 0xc8a050, x0 - 0.06, 0.2, mz, 0.05, 0.05, z1 - z0);
     // the wall: white tile, a steel shelf, the orders on their rail; a mural of the line on its back
     k.box(vcMat(0.4), 0xf2f0ea, x1 + 0.15, 1.7, mz, 0.26, 3.4, z1 - z0);
-    for (let j = 0; j < 9; j++) for (let i = 0; i < 14; i++) k.box(vcMat(0.35), (i * 5 + j * 3) % 7 ? 0xf8f6f0 : 0xe6e2d8, x1 + 0.01, 1.25 + j * 0.2, z0 + 0.36 + i * 0.41 + (j % 2) * 0.1, 0.02, 0.18, 0.38);
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 14; i++) slab(k, 'LT', vcMat(0.35), (i * 5 + j * 3) % 7 ? 0xf8f6f0 : 0xe6e2d8, x1 + 0.01, 1.25 + j * 0.2, z0 + 0.36 + i * 0.41 + (j % 2) * 0.1, 0.02, 0.18, 0.38);
     k.box(vcMat(0.3, 0.7), 0xc4c8cc, x1 - 0.2, 1.95, mz, 0.36, 0.04, 5);
     for (let i = 0; i < 16; i++) k.cyl(vcMat(0.4), [0xf4f0e6, 0xc8ccd0, 0xb8402a][i % 3], x1 - 0.2, 2.04, z0 + 0.7 + i * 0.3, 0.09, 0.07, 0.14, 10);
     k.box(vcMat(0.3, 0.8), 0xc4c8cc, x1 - 0.02, 2.5, mz, 0.05, 0.05, 4.6);
@@ -789,7 +807,7 @@ export function buildPalaceOyster(b: WorldBuilder): void {
   front((k, _p, sheet) => {
     k.box(vcMat(0.7), 0x1a1210, 0, 1.95, 0, W, 3.9, 0.12);
     // the band of red leather, padded, wider above the doors
-    for (let j = 0; j < 2; j++) for (let i = 0; i < 12; i++) k.box(vcMat(0.5), (i + j) % 3 ? 0x97121f : 0x8a0f1c, -W / 2 + 0.4 + i * 0.8, 3.12 + j * 0.44, 0.62, 0.775, 0.415, 0.16);
+    for (let j = 0; j < 2; j++) for (let i = 0; i < 12; i++) slab(k, 'RBF', vcMat(0.5), (i + j) % 3 ? 0x97121f : 0x8a0f1c, -W / 2 + 0.4 + i * 0.8, 3.12 + j * 0.44, 0.62, 0.775, 0.415, 0.16);
     k.box(vcMat(0.6), 0x4a0810, 0, 3.34, 0.55, W, 0.94, 0.12);
     sheet.quad(k, charcoal, -0.5, 3.36, 0.715, 4.7, 0.9);
     k.box(glowMat(), 0xff6a5a, -0.5, 2.88, 0.66, 4.7, 0.03, 0.03);

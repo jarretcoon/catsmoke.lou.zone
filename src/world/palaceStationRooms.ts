@@ -8,7 +8,7 @@ import { Fitout, carpet, type BarLook } from './newFloorKit';
 import { mat } from './props';
 import { looksUsable } from './usable';
 import { cable, floorRect, gateOf, pottedPalm, tableLamp, type Side } from './walkinKit';
-import { AMBER, BRONZE, COAL, NAME, OAK, SANS, TRAVERTINE, WALNUT, highStool, nameBoard, ribColumn, seeded, shirt, sill, sitter, slatLamp, throat, tray, travertine, triangles } from './palaceStationInterior';
+import { AMBER, BRONZE, COAL, NAME, OAK, SANS, TRAVERTINE, WALNUT, highStool, nameBoard, ribColumn, seeded, shirt, sill, sitter, slab, slatLamp, throat, tray, travertine, triangles } from './palaceStationInterior';
 import { BINGO, CASINO, FOOD, HOTEL_PASSAGE, LOBBY, LOUNGE, SPORTS, TO_BINGO, TO_FOOD, TO_HOTEL, TO_LOBBY, TO_LOUNGE, TO_SPORTS, TO_WALK, WALK } from '../realMap/palaceStationFacts.ts';
 import './palaceStationCatalogs';
 
@@ -82,11 +82,11 @@ const packets = (k: Kit, x: number, z: number, i: number): void => {
   for (let j = 0; j < 4; j++) {
     const y = 0.5 + j * 0.52;
     k.box(vcMat(0.5), 0xe8e2d6, x, y, z - 0.04, 0.86, 0.03, 0.34);
-    for (let q = 0; q < 5; q++) k.box(vcMat(0.6), [0xc8202a, 0xf2c23a, 0x2a6ae8, 0x2a9a4a, 0xf4f4f0, 0xe87a24, 0x7a2ad8][(q * 3 + j * 2 + i) % 7], x - 0.33 + q * 0.165, y + 0.15, z - 0.02, 0.13, 0.2 + ((q + j) % 3) * 0.05, 0.16);
+    for (let q = 0; q < 5; q++) slab(k, 'RLTF', vcMat(0.6), [0xc8202a, 0xf2c23a, 0x2a6ae8, 0x2a9a4a, 0xf4f4f0, 0xe87a24, 0x7a2ad8][(q * 3 + j * 2 + i) % 7], x - 0.33 + q * 0.165, y + 0.15, z - 0.02, 0.13, 0.2 + ((q + j) % 3) * 0.05, 0.16);
   }
 };
 /** A shop with such windows: they are deep, so he cannot walk into the glass. */
-function window(f: Fitout, x: number, z: number, rot: number, w: number, h: number, sign: Parameters<Fitout['shop']>[6], use: { catalog: string; label: string; hint: string }, goods: typeof toys): void {
+function windowShop(f: Fitout, x: number, z: number, rot: number, w: number, h: number, sign: Parameters<Fitout['shop']>[6], use: { catalog: string; label: string; hint: string }, goods: typeof toys): void {
   f.shop(x, z, rot, w, h, 0x3a2a24, sign, use.catalog, use.label, use.hint, 0xffecd0, undefined, goods);
   const at = by(x, z, rot);
   for (const s of [-1, 1]) f.b.collider(...foot(at, s * 1.16, s * (w / 2), 0, 0.8), 0, 2.9, true);
@@ -106,7 +106,7 @@ function planter(f: Fitout, x: number, z: number, pot: number): void {
     const r = seeded(Math.abs(Math.round(x * 7 + z * 3)) + 9);
     for (let i = 0; i < 16; i++) {
       const [a, tall] = [i * 2.4, 0.7 + r() * 0.9];
-      k.box(vcMat(0.7), i % 3 ? 0x2f6a34 : 0x7aa04a, x + Math.cos(a) * 0.18, 0.66 + tall / 2, z + Math.sin(a) * 0.18, 0.09, tall, 0.015, a, Math.sin(a) * 0.16, -Math.cos(a) * 0.16);
+      slab(k, 'FK', vcMat(0.7), i % 3 ? 0x2f6a34 : 0x7aa04a, x + Math.cos(a) * 0.18, 0.66 + tall / 2, z + Math.sin(a) * 0.18, 0.09, tall, 0.015, a, Math.sin(a) * 0.16, -Math.cos(a) * 0.16);
     }
   });
 }
@@ -266,16 +266,16 @@ export function buildPalaceBingo(b: WorldBuilder): void {
         const uv = g.getAttribute('uv');
         for (let q = 0; q < 4; q++) uv.setXY(q, (card[0] + uv.getX(q) * card[2]) / sheet.size[0], 1 - (card[1] + (1 - uv.getY(q)) * card[3]) / sheet.size[1]);
         k.add(g, sheet.lit(), 0xffffff, u, 0.775, z + s * 0.26, s > 0 ? 0 : Math.PI);
-        k.box(vcMat(0.4), [0x7a2ad8, 0xd82a8a, 0x2a9a4a, 0x2a6ae8][(i + r) % 4], u + 0.28, 0.83, z + s * 0.2, 0.045, 0.12, 0.045);
+        slab(k, 'RLTFK', vcMat(0.4), [0x7a2ad8, 0xd82a8a, 0x2a9a4a, 0x2a6ae8][(i + r) % 4], u + 0.28, 0.83, z + s * 0.2, 0.045, 0.12, 0.045);
       }
     });
     f.draw((k, ppl) => {
       for (let i = 0; i < 5; i++) for (const s of [-1, 1]) {
         const u = x - 2.2 + i * 1.1;
         k.at(u, 0, z + s * 0.8, s > 0 ? Math.PI : 0, () => {
-          k.box(vcMat(0.7), 0xa8182a, 0, 0.42, 0, 0.5, 0.12, 0.48);
+          slab(k, 'RLTFK', vcMat(0.7), 0xa8182a, 0, 0.42, 0, 0.5, 0.12, 0.48);
           k.box(vcMat(0.7), 0xa8182a, 0, 0.84, -0.24, 0.5, 0.78, 0.09, 0, -0.08);
-          k.box(vcMat(0.5), 0x2a1a18, 0, 0.18, 0, 0.42, 0.34, 0.4);
+          slab(k, 'RLFK', vcMat(0.5), 0x2a1a18, 0, 0.18, 0, 0.42, 0.34, 0.4);
           kitSeat(k, 'chair', 0, 0, 0.48, 0);
         });
         if ((++who * 7) % 19 < 8) sitter(ppl, u, z + s * 0.78, s > 0 ? Math.PI : 0, who * 5, 0.02);
@@ -501,10 +501,10 @@ export function buildPalaceFood(b: WorldBuilder): void {
   const eat = f.sheet.text(500, 80, 'FOOD HALL', '#ffffff', '#c8641c', SANS, 'EAT FIRST. BET LATER. EAT AGAIN.');
   f.draw((k, _p, sheet) => {
     nameBoard(k, sheet, back2, x0 + 0.2, TO_FOOD.z, Math.PI / 2, 3.8, 4.28);
-    k.box(vcMat(0.6), COAL, x1 - 0.47, 3.4, TO_FOOD.z, 0.1, 1.2, 6.6);
-    sheet.quad(k, eat, x1 - 0.53, 3.4, TO_FOOD.z, 6.2, 0.99, -Math.PI / 2);
+    k.box(vcMat(0.6), COAL, x1 - 0.47, 2.7, TO_FOOD.z, 0.1, 1.2, 6.6);
+    sheet.quad(k, eat, x1 - 0.53, 2.7, TO_FOOD.z, 6.2, 0.99, -Math.PI / 2);
     // a lane of warm drums down the middle, slats of oak between them
-    for (let i = 0; i < 6; i++) drum(k, -106.5 + i * 4.2, 3.5, TO_FOOD.z, 0.72, 0.44, [0xc8641c, 0x2f7f94, 0xb01824][i % 3], h - 0.28);
+    for (let i = 0; i < 6; i++) drum(k, -106.5 + i * 4.2, 3.85, TO_FOOD.z, 0.72, 0.44, [0xc8641c, 0x2f7f94, 0xb01824][i % 3], h - 0.28);
     for (let i = 0; i < 24; i++) k.box(vcMat(0.7), OAK, x0 + 1.4 + i * 1.18, h - 0.16, TO_FOOD.z, 0.1, 0.26, 5.6);
   });
   for (const [x, z] of [[-109.8, -3101.8], [-109.8, -3088.2], [-83.2, -3101.8], [-83.2, -3088.2]] as const) planter(f, x, z, 0x5a4438);
@@ -676,7 +676,7 @@ export function buildPalaceLobby(b: WorldBuilder): void {
   const f = new Fitout(b, NAME, [1024, 512]);
   f.desk(-234, z1 - 1.9, Math.PI, 12, { body: OAK, top: 0x2a2428, line: AMBER, back: WALNUT, shirt: 0xf4f4f0, vest: 0x2f4a5a }, { text: 'PALACE STATION', sub: 'FRONT DESK  •  CHECK IN, CHECK OUT, CHECK THE COUCH', fg: '#ffe0a8', bg: '#2a1810', family: 'Georgia, serif' });
   f.food(-236, z0 + 0.46, 0, 9, 3.8, 0x17402e, { text: 'STARBUCKS COFFEE', fg: '#ffffff', bg: '#00664a', family: 'Arial, sans-serif', sub: 'THEY WILL SPELL HIS NAME WRONG' }, 'pst-starbucks', 'Starbucks (Palace Station)', 'an espresso, a latte, whipped cream in a cup', 0xffe6c0, [0xb8783c, 0xf0dcb0], { shirt: 0x17171b, vest: 0x00664a });
-  window(f, x1 - 0.46, -3082, -Math.PI / 2, 8, 3.8, { text: 'STATION GIFTS', fg: '#ffe0a8', bg: '#7a1420', sub: 'TRAINS  •  DICE  •  THINGS WITH THE LOGO ON' }, { catalog: 'pst-gifts', label: 'Station Gifts (Palace Station)', hint: 'a tin locomotive, an Oyster Bar mug, a hat' }, toys);
+  windowShop(f, x1 - 0.46, -3082, -Math.PI / 2, 8, 3.8, { text: 'STATION GIFTS', fg: '#ffe0a8', bg: '#7a1420', sub: 'TRAINS  •  DICE  •  THINGS WITH THE LOGO ON' }, { catalog: 'pst-gifts', label: 'Station Gifts (Palace Station)', hint: 'a tin locomotive, an Oyster Bar mug, a hat' }, toys);
   // a rug and two sofas face to face under the big lamp
   const [cx, cz] = [-234, -3084.6];
   f.draw((k) => {
@@ -811,7 +811,7 @@ export function buildPalaceWalk(b: WorldBuilder): void {
     sheet.quad(k, plate, tx, 0.42, n + 0.716, 1.3, 0.39);
   });
   // a shop halfway, posters in lit frames, benches under them
-  window(f, -206, s - 0.06, Math.PI, 8, 3.3, { text: 'SUNDRIES', fg: '#fff1dc', bg: '#2f6f82', sub: 'WHATEVER HE FORGOT' }, { catalog: 'pst-sundries', label: 'Sundries (Palace Station)', hint: 'smokes, jerky, a small comb' }, packets);
+  windowShop(f, -206, s - 0.06, Math.PI, 8, 3.3, { text: 'SUNDRIES', fg: '#fff1dc', bg: '#2f6f82', sub: 'WHATEVER HE FORGOT' }, { catalog: 'pst-sundries', label: 'Sundries (Palace Station)', hint: 'smokes, jerky, a small comb' }, packets);
   const way = (t: string, sub: string) => f.sheet.text(330, 56, t, '#ffe0a8', '#1f1b22', SANS, sub);
   const hotel = way('HOTEL LOBBY', 'BEDS ARE THIS WAY');
   const ads = ([['THE OYSTER BAR', 'THE LINE IS HALF THE MEAL', '#10263a', '#ffffff', '🦪'], ['PALACE BINGO', 'BRING YOUR OWN TROLL', '#a3161f', '#ffe2a8', '🎱'], ['THE CHARCOAL ROOM', 'IT IS ALL STEAK', '#2a0f0c', '#ffb0a0', '🥩'], ['LOST CAT', 'NOT LOST. AT THE BAR.', '#f0e6d0', '#2a1a14', '🐈']] as const).map(([t, sub, bg, fg, icon]) => f.sheet.add(250, 250, (g, w, hh) => {
