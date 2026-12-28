@@ -1,6 +1,6 @@
 // The Boneyard of the Neon Museum: the old signs of Las Vegas on their gravel, after photographs by day and by night. Where each stands is in
 // neonMuseumPlan.ts, what they are made of in boneyardKit.ts, the hand-drawn outlines in boneyardPens.ts. A few still burn; the rest stand in coloured floodlight.
-import { BLOCK_FONT, HAND_FONT, NARROW_FONT, ROMAN_FONT, SANS_FONT, SLAB_FONT, Stand, corners, drawn, words } from './boneyardKit.ts';
+import { BLOCK_FONT, HAND_FONT, NARROW_FONT, ROMAN_FONT, SANS_FONT, SLAB_FONT, Stand, corners, drawn, mirrored, words } from './boneyardKit.ts';
 import type { Cut, Yard } from './boneyardKit.ts';
 import * as pens from './boneyardPens.ts';
 import type { Frame } from './heroChapelKit.ts';
@@ -143,7 +143,6 @@ function guitar(t: Tools): void {
   y.box(S, 1.3, 1.6, 0, 7, -0.16, 0.16, STEEL);
   y.box(S, -2.2, 2.2, 0, 0.35, -0.9, 0.9, 0x9b958a);
 }
-const mirrored = (c: Cut): Cut => ({ parts: c.parts.map((p) => ({ rings: p.rings.map((r) => r.map(([x, y]) => [-x, y] as const).reverse()), pts: p.pts.map(([x, y]) => [-x, y] as const), tris: p.tris.map(([a, b, d]) => [a, d, b]) })) });
 
 // ---- the east side
 
@@ -533,27 +532,6 @@ function sparks(t: Tools): void {
   }
 }
 
-/** The Silver Slipper: 5 m from toe to heel, on its post. */
-function slipper(t: Tools): void {
-  const S = stand(t, 'slipper');
-  const y = t.y.lit({ c: 0xd8e4ff, power: 0.7, reach: 7 });
-  const [w, h, up] = [4.9, 3.33, 2.35];
-  for (const q of [0, 1]) {
-    const Q = q ? new Stand(S.F, 0, 0, { turn: Math.PI }) : S;
-    const flip = (c: Cut): Cut => (q ? mirrored(c) : c);
-    const shoe = flip(drawn('slipper', w, h, pens.slipper));
-    y.cut(Q, shoe, { face: 0xe6e9ee, edge: 0xb9bec8, d: 0.5, bulbs: 0.12, lamp: 1 }, 0, up);
-    y.cut(Q, flip(drawn('slipper-mouth', w, h, pens.slipperMouth, 200)), { face: 0x6a2c7a, d: 0.02 }, 0, up, 0.5);
-    y.outline(Q, shoe, 0.52, 0.03, 0xe9f0ff, 0.03, 0, up);
-    // the bow on its toe
-    const s = q ? 1 : -1;
-    for (const m of [-1, 1]) y.cut(Q, corners([[[0, 0], [m * 0.75, 0.42], [m * 0.8, -0.28]]], 1, 1, true), { face: 0xf0a2c8, edge: 0xb05a88, d: 0.16 }, s * 1.05, up - 0.15, 0.46);
-  }
-  y.box(S, -0.16, 0.16, 0, 1.3, -0.16, 0.16, STEEL);
-  y.box(S, 1.95, 2.1, 0, 0.9, -0.1, 0.1, STEEL);
-  y.box(S, -1.6, 1.6, 0, 0.3, -0.7, 0.7, 0x9b958a);
-}
-
 /** Treasure Island's skull, 6 m from chin to crown, set down on the gravel to stare over the path at the sky. */
 function skull(t: Tools): void {
   const S = stand(t, 'skull', { lean: 0.3, tip: 0.13, y: 2.62 });
@@ -655,13 +633,13 @@ const TAN: readonly Letter[] = [
 const PIECES: readonly (readonly [SignName, (t: Tools) => void])[] = [
   ['concha', concha], ['planet', planet], ['guitar', guitar], ['letters', (t) => letters(t, 'letters', TAN, SLAB_FONT, 0xffa860)], ['sahara', sahara], ['horseshoe', horseshoe], ['moulin', moulin], ['nugget', nugget],
   ['yucca', yucca], ['duck', duck], ['barn', barn], ['blackjack', blackjack], ['rose', rose], ['center', center], ['arrow', arrow], ['plume', plume], ['chapel', chapel], ['hotel', hotel], ['mart', mart],
-  ['jackpot', jackpot], ['ernie', ernie], ['loose', (t) => letters(t, 'loose', LOOSE, SLAB_FONT, 0x7a7aff)], ['jerry', jerry], ['stardust', stardust], ['riviera', riviera], ['liberace', liberace], ['sparks', sparks], ['slipper', slipper], ['skull', skull], ['lamp', lamp], ['star', star],
+  ['jackpot', jackpot], ['ernie', ernie], ['loose', (t) => letters(t, 'loose', LOOSE, SLAB_FONT, 0x7a7aff)], ['jerry', jerry], ['stardust', stardust], ['riviera', riviera], ['liberace', liberace], ['sparks', sparks], ['skull', skull], ['lamp', lamp], ['star', star],
 ];
 
 /** The light that lies on the ground before each. */
 export const FLOODS: Readonly<Partial<Record<SignName, number>>> = {
   concha: 0xff4438, planet: 0x6a4cff, guitar: 0xff3a2a, sahara: 0x4a7bff, horseshoe: 0xffa83a, moulin: 0xff5fa8, nugget: 0xffb020, yucca: 0x30ff80, barn: 0xff2f4c, blackjack: 0xff7a2a, rose: 0x5b8cff, center: 0xff4a4a, plume: 0xff66b4,
-  chapel: 0xb07aff, hotel: 0xff5f8f, mart: 0x7aa8ff, ernie: 0xff6a6a, loose: 0x7a7aff, jerry: 0xff4040, stardust: 0xff2f22, liberace: 0xff5ad0, sparks: 0x5a7dff, slipper: 0xc8d8ff, skull: 0xb06aff, star: 0x3f6cff,
+  chapel: 0xb07aff, hotel: 0xff5f8f, mart: 0x7aa8ff, ernie: 0xff6a6a, loose: 0x7a7aff, jerry: 0xff4040, stardust: 0xff2f22, liberace: 0xff5ad0, sparks: 0x5a7dff, skull: 0xb06aff, star: 0x3f6cff,
 };
 /** All the signs, one a step. `y`, `art`: what they are drawn with; the caller makes the meshes. */
 export function* boneyard(y: Yard, art: Sheet, F: Frame): Generator<string> {

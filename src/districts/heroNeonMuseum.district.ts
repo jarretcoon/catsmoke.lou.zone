@@ -179,7 +179,6 @@ const SAYS: Readonly<Record<string, readonly string[]>> = {
   horseshoe: ['Binion’s Horseshoe', 'Benny Binion took over the old Apache in 1951: good food cheap, good whiskey cheap, and a good gamble.'],
   nugget: ['Golden Nugget', 'In 1946 it wore more bulbs than any front on Fremont Street. When the hotel went white and gold in the 1980s, the yellow came here.'],
   yucca: ['Yucca Motel', 'A small motel on the Boulevard with some of the finest glass bending in the yard. Look at the leaves after dark.'],
-  slipper: ['Silver Slipper', 'It turned on a pole across from the Desert Inn. They say Howard Hughes bought the place because the slipper lit his bedroom.'],
   lamp: ['Aladdin', 'The lamp from 1966. A year later Elvis got married a few floors away from it.'],
   rose: ['Desert Rose Motel', 'Small motels bought big signs: a driver had three seconds to make up his mind.'],
   concha: ['La Concha Motel', 'Paul Revere Williams drew the motel in 1961. The lobby you came in by was cut in eight and driven four miles to stand here.'],

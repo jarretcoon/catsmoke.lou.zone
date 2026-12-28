@@ -360,7 +360,8 @@ export function rim(glow: Glow, pts: readonly THREE.Vector2[], y: number, color:
 
 export interface Site {
   id: string;
-  zone: string;
+  /** What the place is called on the screen; null: it goes by what is round it. */
+  zone: string | null;
   origin: Place;
   site: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number };
   /** How far beyond the property it must stay loaded, so a tower shows from far off. */
@@ -376,7 +377,7 @@ export interface Site {
 
 function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   const { x0, x1, z0, z1 } = s.site;
-  b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
+  if (s.zone !== null) b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
   if (s.paving !== null) {
     const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...SITE_PAVING }) : s.paving(b, SITE_PAVING);
     b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving, SITE_PAVING_Y);

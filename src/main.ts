@@ -85,6 +85,7 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
+import { NEON_TIP, readSign } from './neonTrail.ts';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { parkedAircraft } from './world/parkedAircraft';
@@ -2168,6 +2169,17 @@ function pickInteract() {
   return { shop, game };
 }
 
+/** He reads one of the old neon signs on the Boulevard: its story, and the first time a tip and how many he has read. */
+function readNeon(id: string, story: string): void {
+  const { fresh, line } = readSign(S.stats, id);
+  if (!fresh) return showToast(story, 5200);
+  S.cash += NEON_TIP;
+  sfx.playCash();
+  showToast(`${story} ${line} A tourist takes his picture under it (+$${NEON_TIP}).`, 7000);
+  goals.check(S);
+  save();
+}
+
 function vipProgress(): string {
   return `$${Math.min(500, S.stats.casinoWon)}/$500 won at the tables, or ${swag()}/5 Swag`;
 }
@@ -2188,7 +2200,10 @@ function triggerInteract(): void {
   if (restaurants.interact(catHolder.position)) return;
   const { shop, game } = pickInteract();
   if (shop) {
-    if (shop.kind === 'talk') return showToast(shop.say?.() ?? shop.label, 4600);
+    if (shop.kind === 'talk') {
+      const said = shop.say?.() ?? shop.label;
+      return shop.sign ? readNeon(shop.sign, said) : showToast(said, 4600);
+    }
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);

@@ -43,6 +43,8 @@ export interface GameStats {
   /** Times he sat down on a bench, lounger, pool edge or steps (src/world/seats.ts), and which spots ("x,z" metres). */
   seatsTaken: number;
   seatsVisited: string[];
+  /** The old neon signs on the Boulevard he has read (src/neonTrail.ts). */
+  signsFound: string[];
   /** Degen Points spent on Legend perks (src/legend.ts). The rank is the total earned; what he can spend is earned − spent. */
   degenSpent: number;
 }
@@ -149,6 +151,7 @@ export function defaultState(): GameState {
       missionsDone: [],
       seatsTaken: 0,
       seatsVisited: [],
+      signsFound: [],
       degenSpent: 0,
     },
     perks: [],
