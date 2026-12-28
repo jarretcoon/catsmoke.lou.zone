@@ -102,12 +102,14 @@ export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
   const [sl, sr] = sidewalks(w, prim);
   const oneway = w.tags.oneway === 'yes' || prim === 'P1' || prim === 'P2' || w.cls.endsWith('_link');
   const pair = prim === 'P9' ? net.pair.get(w.id) : undefined;
-  const partner = pair ? net.byId.get(pair.id) : undefined;
-  const pw = partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
+  const across = (i: number): number => {
+    const partner = pair && net.byId.get(pair.by[i]);
+    return partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
+  };
   const out: SegSpec[] = [];
   for (let i = 0; i < w.pts.length - 1; i++) {
     let median = 0;
-    if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + pw) / 2);
+    if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + across(i)) / 2);
     else if (prim === 'P9') median = MEDIAN_DEFAULT_M;
     out.push({ lanes, width, median, oneway, centreTurn: w.tags['lanes:both_ways'] === '1', sidewalkL: sl, sidewalkR: sr });
   }

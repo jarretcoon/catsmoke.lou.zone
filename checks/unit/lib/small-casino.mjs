@@ -23,7 +23,8 @@ const at = (d, s, out) => [d.x + d.out[1] * s + d.out[0] * out, d.z - d.out[0] *
 /**
  * `o`: name; hero and room: [file, district id]; row; outlines: [[ring, map id]]; claims: other map ids; box: [x0, x1, z0, z1] round all of it; posts:
  * [[what, x, z, radius]]; doors: [{ d, start (metres before it), into: [[name, x, z]] }]; rooms: [{ x0, x1, z0, z1, h, name }]; inHouse: [[ring, height]] for
- * those rooms; ways: boxes [x0, x1, z0, z1] between rooms; catalogs; games; seats; floor (square metres).
+ * those rooms; ways: boxes [x0, x1, z0, z1] between rooms; catalogs; games; seats; floor (square metres); alley: how far the map itself lets an alley run
+ * under the outline (metres).
  */
 export async function smallCasino(test, o) {
   const [x0, x1, z0, z1] = o.box;
@@ -56,8 +57,11 @@ export async function smallCasino(test, o) {
     assert.ok(some > 40, `the streets are known here (${some})`);
     assert.deepEqual((o.posts ?? []).filter(([, x, z, r]) => street(x, z, r)).map(([n, x, z]) => `${n} at ${x.toFixed(1)}, ${z.toFixed(1)}`), []);
     const bad = [];
-    for (const c of hero.colliders) {
-      if (c.minY > 2.5 || c.topY < 0.2) continue;
+    const alley = o.alley ?? 0;
+    for (const s of hero.colliders) {
+      if (s.minY > 2.5 || s.topY < 0.2) continue;
+      const c = { minX: s.minX + alley, maxX: s.maxX - alley, minZ: s.minZ + alley, maxZ: s.maxZ - alley };
+      if (c.maxX <= c.minX || c.maxZ <= c.minZ) continue;
       const [nx, nz] = [Math.max(1, Math.ceil((c.maxX - c.minX) / 0.7)), Math.max(1, Math.ceil((c.maxZ - c.minZ) / 0.7))];
       for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
         const [x, z] = [c.minX + ((c.maxX - c.minX) * i) / nx, c.minZ + ((c.maxZ - c.minZ) * j) / nz];

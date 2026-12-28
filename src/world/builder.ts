@@ -63,6 +63,8 @@ export interface ShopSpot {
   gaming?: boolean;
   /** 'talk': somebody to talk to; what they say this time. */
   say?: () => string;
+  /** 'talk': one of the old neon signs on the Boulevard, by its name in the plan (src/neonTrail.ts keeps which he has read). */
+  sign?: string;
 }
 
 export interface Zone {

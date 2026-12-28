@@ -17,6 +17,7 @@ import { fill } from './placeKit.ts';
 import { BED, DATE, FAN, HEDGE, SHRUB, plant } from './plantingKit.ts';
 import { raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import type { Stander } from './standers.ts';
 import { WYNN_CONVENTION as W } from './wynnConventionPlan.ts';
 
 type Blocked = (x: number, z: number, r: number) => boolean;
@@ -307,7 +308,8 @@ function* pavilion(b: DistrictBuilder, k: Kit): Generator<string> {
   solid(b, bar, -2.7, 2.7, -2.7, 2.7, 0, 1.14);
   for (let i = 0; i < 10; i++) f.box(x - 1 + (i % 5) * 0.5, 1.6, z - 0.25 + Math.floor(i / 5) * 0.5, 0.1, 0.34, 0.1, 0, [0x2d6b3a, 0x8f5a1c, 0xd8d2c0, 0x6d1f2f, 0x2d6b3a][i % 5]);
   f.box(x, 1.36, z, 2.8, 0.1, 1.2, 0, 0xcaa15c); f.box(x, 0.7, z, 2.6, 1.3, 1, 0, 0x5d4128);
-  const folk: { x: number; y: number; z: number; yaw: number; pose: 'talk' }[] = [];
+  const BAR = { top: 0xf2f0ea, vest: 0x17181c } as const;
+  const folk: Stander[] = [{ x: x + 0.3, y: 0.07, z: z + 1.4, yaw: 0, pose: 'free', look: BAR }, { x: x - 0.4, y: 0.07, z: z - 1.4, yaw: Math.PI, pose: 'free', look: BAR }]; // two behind the bar
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2 + 0.3;
     const [tx, tz] = [x + Math.cos(a) * 14, z + Math.sin(a) * 14];

@@ -26,9 +26,9 @@ const TILE_W = 12.8;
 const TILE_H = 25.6;
 
 /** Glass, slab edges and mullions per skin, and which rooms are lit at night. */
-const LOOK: Record<Skin, { glass: string[]; slab: string; slabPx: number; mullion: string; night: string; lit: number; nightSlab: string }> = {
+const LOOK: Record<Skin, { glass: string[]; slab: string; slabPx: number; mullion: string; night: string; lit: number; nightSlab: string; metal?: number }> = {
   cosmo: { glass: ['#243b5a', '#2c4869', '#375879', '#1e314b'], slab: '#bfc8d3', slabPx: 10, mullion: '#4a5c7c', night: '#ffd9a0', lit: 0.14, nightSlab: '#10182c' },
-  aria: { glass: ['#4f7f98', '#5f91a8', '#7aabbd', '#456f88'], slab: '#dde8ea', slabPx: 5, mullion: '#a9c2c8', night: '#dfeaff', lit: 0.16, nightSlab: '#1a2a44' },
+  aria: { glass: ['#628e82', '#709e90', '#8cb6a8', '#568074'], slab: '#e6ebe6', slabPx: 9, mullion: '#a9c2bc', metal: 0.16, night: '#dfeaff', lit: 0.16, nightSlab: '#1a2a44' },
   vdara: { glass: ['#3a5878', '#476a8c', '#314a66', '#557a9c'], slab: '#eef1f4', slabPx: 9, mullion: '#7b90a6', night: '#ffd28c', lit: 0.13, nightSlab: '#202a38' },
 };
 
@@ -69,7 +69,7 @@ function facade(b: DistrictBuilder, skin: Skin): THREE.MeshStandardMaterial {
     g.fillStyle = 'rgba(0,0,0,0.3)';
     for (let col = 0; col < 8; col++) g.fillRect(col * 32 + 1.6, 0, 0.6, 256);
   };
-  return mat(b, { map: picture(b, 256, 256, paint(false), 3), emissiveMap: picture(b, 256, 256, paint(true), 2), emissive: 0xffffff, roughness: 0.22, metalness: 0.35 }, 0.8, true);
+  return mat(b, { map: picture(b, 256, 256, paint(false), 3), emissiveMap: picture(b, 256, 256, paint(true), 2), emissive: 0xffffff, roughness: 0.22, metalness: look.metal ?? 0.35 }, 0.8, true); // (the less metal, the less of the blue sky in it)
 }
 
 /** The longest edge of a ring that faces `d` (and passes `where`), or undefined. */

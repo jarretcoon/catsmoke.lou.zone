@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWater } from '../src/realMap/water.ts';
+import { GARDEN } from '../src/districts/ariaBasePlan.ts';
 import { PLANTING } from '../src/districts/plantingPlan.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -76,7 +77,8 @@ export function poolDecks(withBlocked = true) {
   const guard = createWater(map);
   const bodies = map.bodies.map((b) => ({ n: b.n, r: pairs(b.r) }));
   for (const b of bodies) water.add(b.r, b.r);
-  const inWall = (x, z) => walls.at(x, z).some((r) => inRing(x, z, r));
+  // (the map draws ARIA's pool garden as one with the building round it: it is open)
+  const inWall = (x, z) => walls.at(x, z).some((r) => inRing(x, z, r)) && !inRing(x, z, GARDEN);
   const wet = (x, z) => water.at(x, z).some((r) => inRing(x, z, r));
   const onLane = (x, z) =>
     lanes.at(x, z).some(([a, b]) => {
