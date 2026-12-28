@@ -200,15 +200,15 @@ const MENUS = {
   front: { hint: 'a key card and a bowl of mints', sub: 'Check-in is at four', greeting: 'Welcome! One cat, one night?', bye: 'Elevators are on your left', items: [
     run('fmints', 'At the Desk', 'The Whole Bowl of Mints', 'He is minty now. It will not last.', 2, 15, 150, '🍬', 'LOU’S PICK'),
     charm('upgrade', 'At the Desk', 'A Free Upgrade', 'He winked. It worked.', 20, 1.35, 240, '🛎️'),
-    charm('late', 'At the Desk', 'Late Checkout', 'He was never going to leave at eleven.', 12, 1.25, 240, '😴'),
+    charm('latecheckout', 'At the Desk', 'Late Checkout', 'He was never going to leave at eleven.', 12, 1.25, 240, '😴'),
     keep('keycard', 'At the Desk', 'A Key Card', 'It opens a room somebody else is in.', 5),
-    keep('robe', 'At the Desk', 'A Hotel Robe', 'Four sizes too big. He kept it.', 35),
+    keep('hotelrobe', 'At the Desk', 'A Hotel Robe', 'Four sizes too big. He kept it.', 35),
   ] },
   badges: { hint: 'a lanyard, a tote bag, free coffee', sub: 'Registration A to L, and cats', greeting: 'Name and company? …Just “Lou”.', bye: 'Lunch is in Hall B', items: [
-    run('urn', 'Registration', 'Coffee from the Urn', 'It has been there since six.', 1, 25, 150, '☕', 'LOU’S PICK'),
-    charm('badge', 'Registration', 'A Speaker’s Badge', 'He is on at three. He does not know the topic.', 15, 1.35, 240, '🎤'),
-    keep('lanyard', 'Registration', 'A Lanyard', 'He bats at the end of it.', 3),
-    keep('tote', 'Registration', 'A Tote Bag of Tote Bags', 'He sat in it at once.', 6),
+    run('convurn', 'Registration', 'Coffee from the Urn', 'It has been there since six.', 1, 25, 150, '☕', 'LOU’S PICK'),
+    charm('convbadge', 'Registration', 'A Speaker’s Badge', 'He is on at three. He does not know the topic.', 15, 1.35, 240, '🎤'),
+    keep('convlanyard', 'Registration', 'A Lanyard', 'He bats at the end of it.', 3),
+    keep('convtote', 'Registration', 'A Tote Bag of Tote Bags', 'He sat in it at once.', 6),
   ] },
   washroom: { hint: 'a sink, a mirror, cool tile', sub: 'Please wash your paws', greeting: 'All four, please.', bye: 'Much better', items: [
     run('tap', 'Free, Nearly', 'A Drink from the Tap', 'The bowl is right there. He wants the tap.', 1, 12, 120, '🚰', 'LOU’S PICK'),
