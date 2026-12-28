@@ -57,6 +57,9 @@ export function corners(rings: readonly (readonly P2[])[], w: number, h: number,
   return { parts: [part(first, holes)] };
 }
 
+/** The same outline seen from behind. */
+export const mirrored = (c: Cut): Cut => ({ parts: c.parts.map((p) => ({ rings: p.rings.map((r) => r.map(([x, y]) => [-x, y] as const).reverse()), pts: p.pts.map(([x, y]) => [-x, y] as const), tris: p.tris.map(([a, b, d]) => [a, d, b]) })) });
+
 const cuts = new Map<string, Cut>();
 /** What `pen` fills or strokes in a box of `w` by `h` metres, traced once for each `key`. `texels` on the longer side; `eps`: how far a corner may be off. */
 export function drawn(key: string, w: number, h: number, pen: (g: Ctx, cw: number, ch: number) => void, texels = 300, eps = 0.6): Cut {
@@ -132,9 +135,12 @@ export class Yard {
   private power = 0;
   private reach = 9;
   readonly b: DistrictBuilder;
+  /** Restored signs: new paint and all their bulbs. */
+  private readonly fresh: boolean;
 
-  constructor(b: DistrictBuilder) {
+  constructor(b: DistrictBuilder, fresh = false) {
     this.b = b;
+    this.fresh = fresh;
   }
 
   get corners(): number {
@@ -327,13 +333,13 @@ export class Yard {
 
   /** Once, at the end: the two meshes. */
   *finish(): Generator<string> {
-    const { b } = this;
+    const { b, fresh } = this;
     const dusk = { value: 0 };
     b.every((_dt, _t, night) => {
       dusk.value = night;
     });
     const dark = picture(b, 4, 4, (g) => ((g.fillStyle = '#000'), g.fillRect(0, 0, 4, 4)));
-    for (const [s, map, glow, rough] of [[this.tin, picture(b, 512, 512, tinArt), dark, 0.62], [this.sock, picture(b, 512, 512, (g) => sockets(g, false)), picture(b, 512, 512, (g) => sockets(g, true)), 0.5]] as const) {
+    for (const [s, map, glow, rough] of [[this.tin, picture(b, 512, 512, fresh ? freshTin : tinArt), dark, fresh ? 0.42 : 0.62], [this.sock, picture(b, 512, 512, (g) => sockets(g, false, fresh)), picture(b, 512, 512, (g) => sockets(g, true, fresh)), 0.5]] as const) {
       if (!s.size) continue;
       yield 'boneyard paint';
       const g = new THREE.BufferGeometry();
@@ -420,20 +426,41 @@ function tinArt(g: Ctx): void {
   g.fillRect(0, 0, 8, 8);
 }
 
-/** A face with 8 by 8 bulbs in their holes, a few gone; `on`: only what shines after dark. */
-function sockets(g: Ctx, on: boolean): void {
+/** Painted sheet metal from this year: a seam and its rivets now and then, and a little dust. */
+function freshTin(g: Ctx): void {
+  const n = 512;
+  seed = 4711;
+  g.fillStyle = '#fbfaf8';
+  g.fillRect(0, 0, n, n);
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(150,144,136,${0.02 + roll() * 0.04})`;
+    g.fillRect(roll() * n, roll() * n, 8 + roll() * 60, 6 + roll() * 60);
+  }
+  g.fillStyle = 'rgba(70,66,62,0.22)';
+  g.fillRect(0, 0, n, 1.5);
+  g.fillRect(0, 0, 1.5, n);
+  for (let i = 0; i < 8; i++) {
+    g.fillRect(i * 64 + 30, 8, 3, 3);
+    g.fillRect(8, i * 64 + 30, 3, 3);
+  }
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 8, 8);
+}
+
+/** A face with 8 by 8 bulbs in their holes, a few gone unless it is `fresh`; `on`: only what shines after dark. */
+function sockets(g: Ctx, on: boolean, fresh: boolean): void {
   const n = 512;
   const step = n / 8;
   seed = 90210;
   g.fillStyle = on ? '#2c2c2c' : '#f6f3ee';
   g.fillRect(0, 0, n, n);
-  if (!on) for (let i = 0; i < 70; i++) {
+  if (!on && !fresh) for (let i = 0; i < 70; i++) {
     g.fillStyle = roll() < 0.6 ? `rgba(140,96,64,${0.05 + roll() * 0.13})` : `rgba(120,116,112,${0.05 + roll() * 0.12})`;
     g.fillRect(roll() * n, roll() * n, 4 + roll() * 44, 8 + roll() * 70);
   }
   seed = 777;
   for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-    const [x, y, gone] = [(i + 0.5) * step, (j + 0.5) * step, roll() < 0.14];
+    const [x, y, gone] = [(i + 0.5) * step, (j + 0.5) * step, roll() < 0.14 && !fresh];
     const r = step * 0.2;
     if (on) {
       if (gone) continue;

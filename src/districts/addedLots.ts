@@ -5,6 +5,7 @@ import type { Area } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import FORECOURTS from '../../data/street/forecourts.json' with { type: 'json' };
 import { forecourtArea } from './forecourts.ts';
+import { YARD } from './heroFunCityPlan.ts';
 import type { Forecourt } from './forecourts.ts';
 import { plantedChunk } from './planted.ts';
 
@@ -33,12 +34,15 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('silver-sevens', [1712.5, 93], [1752.6, 93], [1753.4, 104], [1749.4, 109], [1749, 116], [1752.6, 130], [1757.4, 149], [1759.6, 156], [1771, 160], [1776, 169], [1728, 169], [1726, 158], [1719.4, 134], [1713.6, 108]),
   // the Double Down Saloon: the yard between its door and Paradise Road
   rows('double-down', ...box(2026, 1034, 2044, 1062)),
+  // the Strip Gun Club: the yard before its front
+  rows('gun-club', ...YARD),
   // AREA15: the staff's cars behind it
   lot('area15-north', [-838, -2034], [-752, -2026.5], [-750.6, -2011], [-836.6, -2018.5]),
   // north of Sahara Avenue
   lot('north-1', [1396, -3437], [1441, -3437], [1455, -3402], [1398, -3398]),
   lot('north-2', [1410, -3380], [1437, -3376], [1422, -3346], [1410, -3344]),
-  lot('north-3', ...box(1420, -3468, 1466, -3453)),
+  // the Aztec Inn's court, between its two wings and the back of the casino
+  rows('north-3', [1426.2, -3483.2], [1471.4, -3483.2], [1471.4, -3471.2], [1477.2, -3471], [1476.2, -3452.5], [1424.6, -3455.7]),
   lot('north-4', [1713, -3791], [1738, -3782], [1722, -3748], [1701, -3758]),
   lot('north-5', ...box(1672, -3938, 1748, -3915)),
   // the outlets' third car park, south of the two the map has

@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { clearOf, createLaneIndex } from '../../src/world/laneBoxes.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { CHAPELS } from '../../src/districts/heroChapelsPlan.ts';
+import { WAY as BELLS_WAY } from '../../src/districts/heroFunCityPlan.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
@@ -170,9 +171,10 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
    * West Sahara looks at its lot in the same way: from the avenue he comes up the lot, not along the wall under the roof on piers (held below). The Chapel of the
    * Flowers' door is in its court, behind the wing along the street: people come up the drive beside the wing (held below). Turnberry Place has a wall along
    * Paradise Road: people come to Tower Three through the gate and up the drives (held below). Atomic Golf's bays look at its field, on the far side of the
-   * building from the street: people come to them through the lobby (stripicons.test.mjs SI3 walks it).
+   * building from the street: people come to them through the lobby (stripicons.test.mjs SI3 walks it). The Chapel of the Bells' door is in its long side: from
+   * the sidewalk people come up the drive, not along the wall (held below).
    */
-  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name, 'Turnberry Place Tower Three Front Desk', 'Atomic Golf']);
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name, 'Turnberry Place Tower Three Front Desk', 'Atomic Golf', 'Chapel of the Bells']);
   const gate = [[1602, -2501.4], [1580, -2503], [1566, -2504], [1556, -2504], [1552, -2490], [1547, -2480], [1540, -2472], [1555, -2457], [1551, -2446], [1553.4, -2436], [1553.4, -2433.4]];
   for (let i = 0; i + 1 < gate.length; i++) assert.deepEqual(inTheWay(got, gate[i], gate[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way through the gate of Turnberry Place to Tower Three');
   assert.deepEqual(inTheWay(got, [26.5, 118.5], [41.8, 118.5]).map(([id]) => id), [], 'the way into the Grand Bazaar');
@@ -184,6 +186,7 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
   for (let i = 0; i + 1 < round.length; i++) assert.deepEqual(inTheWay(got, round[i], round[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way round the footbridge to Spanish Steps');
   const court = CHAPELS.flowers.way;
   for (let i = 0; i + 1 < court.length; i++) assert.deepEqual(inTheWay(got, court[i], court[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way through the court of the Chapel of the Flowers');
+  for (let i = 0; i + 1 < BELLS_WAY.length; i++) assert.deepEqual(inTheWay(got, BELLS_WAY[i], BELLS_WAY[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the drive to the Chapel of the Bells');
   const shut = [];
   const say = ([id, c]) => `${id} at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)}`;
   for (const d of doors) {

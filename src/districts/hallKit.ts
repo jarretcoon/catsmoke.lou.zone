@@ -361,6 +361,8 @@ const TINTS = {
   under: [0xdbe6f2, 0xfff0d6, 0.85],
   soffit: [0xd3e2f2, 0xf4f1ec, 0.8],
   white: [0xf0f0ed, 0xe8dfcb, 0.32],
+  /** A gallery's ceiling, with a few small lamps under it. */
+  porch: [0xdad9d2, 0xb98a52, 0.2],
   bright: [0xe9eceb, 0xe9f4ff, 0.8],
   floor: [0xb9b6ad, 0x9a917f, 0.45],
   stair: [0xd9dcdb, 0xb9b4a6, 0.5],

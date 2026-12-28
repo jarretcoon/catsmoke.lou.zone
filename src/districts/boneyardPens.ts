@@ -6,7 +6,7 @@ export type P = readonly [number, number];
 export type Pen = (g: Ctx, w: number, h: number) => void;
 
 /** Strokes in a box of `bw` by `bh`: M, L, C (two handles and an end), Q, Z, numbers apart by spaces. */
-function path(g: Ctx, d: string): void {
+export function path(g: Ctx, d: string): void {
   g.beginPath();
   for (const [, op, rest] of d.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {
     const n = rest.trim() ? rest.trim().split(/[\s,]+/).map(Number) : [];
@@ -21,7 +21,7 @@ function path(g: Ctx, d: string): void {
     }
   }
 }
-const boxed = (g: Ctx, w: number, h: number, bw: number, bh: number): void => {
+export const boxed = (g: Ctx, w: number, h: number, bw: number, bh: number): void => {
   g.scale(w / bw, h / bh);
   g.lineCap = g.lineJoin = 'round';
 };
