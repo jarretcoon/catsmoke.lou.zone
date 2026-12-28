@@ -11,7 +11,7 @@ import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 import { EAST_BLOCKS } from '../src/districts/airportPlan.ts';
 import { DOWNTOWN_DIRT } from '../src/districts/downtownDirt.ts';
 import { BY_HAND_LATER, DOWNTOWN_BOX, STRIP_EDGE_X, STRIP_EDGE_Z, downtownOwns } from '../src/districts/downtownPlan.ts';
-import { HERO_IDS } from '../src/districts/heroIds.ts';
+import { ownsGround } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
 import { DEPTHS, MIN_LENGTH_M } from '../src/districts/forecourts.ts';
 import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
@@ -55,7 +55,7 @@ const APRON = 4.6; // the slabs round a building, and the way to its doors
 const BIG_POOL_M2 = 180;
 for (const a of areas.values()) if (a.k === 'water' && a.cls === 'swimming_pool') for (const p of a.polys) if (polyArea(p) > BIG_POOL_M2) ring(p.o, 22);
 for (const a of [...areas.values(), ...ADDED_LOTS, ...ADDED_LAWNS, ...DOWNTOWN_DIRT]) {
-  const r = a.k === 'building' || a.k === 'part' ? (HERO_IDS.has(a.id) || BY_HAND_LATER.has(a.id) ? 24 : APRON) : 2.6;
+  const r = a.k === 'building' || a.k === 'part' ? (ownsGround(a.id) || BY_HAND_LATER.has(a.id) ? 24 : APRON) : 2.6;
   for (const p of a.polys) ring(p.o, r);
 }
 // the airfield's own concrete, its helicopter pads among it
@@ -122,7 +122,7 @@ function fit(p, q, turn, off) {
   ring([[x - hx - dx, z - hz - dz], [x + hx - dx, z + hz - dz], [x + hx + dx, z + hz + dz], [x - hx + dx, z - hz + dz]], 2.6);
   return true;
 }
-const buildings = [...areas.values()].filter((a) => a.k === 'building' && !HERO_IDS.has(a.id)).sort((p, q) => (p.id < q.id ? -1 : 1));
+const buildings = [...areas.values()].filter((a) => a.k === 'building' && !ownsGround(a.id)).sort((p, q) => (p.id < q.id ? -1 : 1));
 for (const a of buildings) for (const poly of a.polys) {
   const size = polyArea(poly);
   const c = centroid(poly.o);

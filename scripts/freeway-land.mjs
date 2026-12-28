@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 import { forecourtArea } from '../src/districts/forecourts.ts';
-import { HERO_IDS } from '../src/districts/heroIds.ts';
+import { ownsGround } from '../src/districts/heroIds.ts';
 import { SPHERE_ASPHALT } from '../src/districts/heroSphereLot.ts';
 import { SOUTH_BOX } from '../src/districts/southPlan.ts';
 
@@ -294,7 +294,7 @@ export function openLand() {
   for (const a of areas.values()) for (const p of a.polys) {
     const wall = a.k === 'building' || a.k === 'part';
     fill(wall ? built : lots, p.o);
-    if (wall) stamp(walls, [...p.o, p.o[0]], HERO_IDS.has(a.id) ? OPEN_HERO - OPEN_WALL : 0, OPEN_WALL + 1);
+    if (wall) stamp(walls, [...p.o, p.o[0]], ownsGround(a.id) ? OPEN_HERO - OPEN_WALL : 0, OPEN_WALL + 1);
   }
   fill(lots, json(path.join(ROOT, 'data/osm/airport.json')).boundary);
   fill(built, SPHERE_ASPHALT);
