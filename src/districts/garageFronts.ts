@@ -19,7 +19,7 @@ const [EDGE_OUT, COLUMN_OUT, PORTAL_OUT, STAIR_OUT] = [0.22, 0.32, 0.55, 0.75];
 const PARAPET_M = 1.1;
 /** A portal is as high as the lanes are kept clear (laneBoxes.ts HEADROOM), and a hand more. */
 const OPEN_M = 4.55;
-const HALL_M = 1.6;
+const HALL_M = 1.68;
 
 const TONES = [0xe4ddcf, 0xd9cdb4, 0xd2ccc0, 0xe0d2b8, 0xcfc6b6];
 const ACCENTS = [0x1f5b8a, 0x2f6b46, 0x9a3a28, 0x3a4450, 0x8a6a2a];
@@ -150,8 +150,8 @@ function portal(w: Wall, s: number, half: number, open: boolean, top: number, ac
   const [s0, s1] = [s - half, s + half];
   const paint = lin(accent);
   for (const [a, b] of [[s0 - 0.75, s0], [s1, s1 + 0.75]]) w.box('paint', a, b, 0, top, -0.1, PORTAL_OUT, tone);
-  w.box('paint', s0, s1, OPEN_M, top, -0.1, PORTAL_OUT, paint);
-  signs.push(w.board('board', lines, s, OPEN_M + 0.12, PORTAL_OUT + 0.02, half * 2 - 0.5, top - OPEN_M - 0.24, hex(accent), 'fff6dc'));
+  w.box('paint', s0 - 0.75, s1 + 0.75, OPEN_M, top, -0.1, PORTAL_OUT + 0.04, paint);
+  signs.push(w.board('board', lines, s, OPEN_M + 0.12, PORTAL_OUT + 0.06, Math.min(6.4, half * 2 + 1.2), top - OPEN_M - 0.24, hex(accent), 'fff6dc'));
   if (open) return; // (the lane's own lining is its hall: laneLining.ts)
   // the hall
   const deep = HALL_M;
@@ -165,10 +165,10 @@ function portal(w: Wall, s: number, half: number, open: boolean, top: number, ac
   for (const f of lampAt) w.quad('underside', [w.p(s - 1.1, OPEN_M - 0.05, -deep * f + 0.15), w.p(s - 1.1, OPEN_M - 0.05, -deep * f - 0.15), w.p(s + 1.1, OPEN_M - 0.05, -deep * f - 0.15), w.p(s + 1.1, OPEN_M - 0.05, -deep * f + 0.15)], [0, -1, 0], tone);
   // the grille
   const n = Math.max(4, Math.round((half * 2) / 0.55));
-  for (let i = 1; i < n; i++) w.box('steel', s0 + ((s1 - s0) * i) / n - 0.025, s0 + ((s1 - s0) * i) / n + 0.025, 0, OPEN_M, -0.62, -0.56, STEEL, true);
-  for (let y = 0.1; y < OPEN_M; y += 0.72) w.box('steel', s0, s1, y, y + 0.06, -0.6, -0.53, STEEL);
-  w.box('steel', s - 1.35, s + 1.35, 2.05, 2.85, -0.54, -0.44, DARK);
-  signs.push(w.board('board', ['LOT FULL'], s, 2.12, -0.42, 2.5, 0.66, '1a1a1c', 'ff4a34'));
+  for (let i = 1; i < n; i++) w.box('steel', s0 + ((s1 - s0) * i) / n - 0.025, s0 + ((s1 - s0) * i) / n + 0.025, 0, OPEN_M, -1.42, -1.36, STEEL, true);
+  for (let y = 0.1; y < OPEN_M; y += 0.72) w.box('steel', s0, s1, y, y + 0.06, -1.4, -1.33, STEEL);
+  w.box('steel', s - 1.35, s + 1.35, 2.05, 2.85, -1.34, -1.24, DARK);
+  signs.push(w.board('board', ['LOT FULL'], s, 2.12, -1.22, 2.5, 0.66, '1a1a1c', 'ff4a34'));
 }
 
 /** The walls and all that stands on them of every plain car park among `groups`; `near` knows the street (streetNames.ts, `surroundings`). */

@@ -229,7 +229,9 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   const ceilMat = mat(s.ceiling, 0.8, 0, s.ceilingGlow ? { emissive: s.ceilingGlow, emissiveIntensity: 0.35 } : {});
   b.box(cx, s.height, cz, w, 0.8, d, ceilMat, false, true);
 
-  b.light(s.light, 26, Math.max(w, d) * 0.9, cx, s.height - 1.4, cz, 0.85);
+  // (under a low ceiling the lamp hangs at the ceiling and burns lower, or whoever stands below it is all glare)
+  const drop = s.height < 4.4 ? 0.4 : 1.4;
+  b.light(s.light, 26 * Math.min(1, Math.max(0.45, (s.height - drop - 1.7) / 1.6)), Math.max(w, d) * 0.9, cx, s.height - drop, cz, 0.85);
 
   // Slot rows: the cabinets themselves are instanced by the interior kit; one collider per row here.
   let first: THREE.Vector3 | null = null;

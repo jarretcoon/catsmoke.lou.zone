@@ -11,6 +11,8 @@ import { isPlainGarage, plan } from '../src/world/realBuildings.ts';
 
 export const DOORS = 'data/street/garage-doors.json';
 const FOLDERS = ['downtown', 'south', 'strip', 'strat'];
+/** Half a way in: a lane and what lines it (src/districts/laneOpenings.ts). */
+const HALF_M = 1.85;
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function read(kind, key) {
@@ -52,8 +54,8 @@ export function doors() {
       for (let k = 0; k < at.length;) {
         let j = k;
         while (j + 1 < at.length && (at[j + 1] - at[j] < 5.4 || (at[j + 1] - at[j] < 6.5 && at[j + 1] - at[k] < 9))) j++;
-        const from = Math.max(0.9, at[k] - (k ? Math.min(2.7, (at[k] - at[k - 1] - 1.6) / 2) : 2.7));
-        const to = Math.min(len - 0.9, at[j] + (j + 1 < at.length ? Math.min(2.7, (at[j + 1] - at[j] - 1.6) / 2) : 2.7));
+        const from = Math.max(0.9, at[k] - (k ? Math.min(HALF_M, (at[k] - at[k - 1] - 1.6) / 2) : HALF_M));
+        const to = Math.min(len - 0.9, at[j] + (j + 1 < at.length ? Math.min(HALF_M, (at[j + 1] - at[j] - 1.6) / 2) : HALF_M));
         const [mid, half] = [(from + to) / 2, (to - from) / 2];
         if (half > 1.7) found.push([r2(a[0] + ux * mid), r2(a[1] + uz * mid), r2(nx), r2(nz), r2(half), ...(inner.some((u) => u > from && u < to) ? [1] : [])]);
         k = j + 1;
