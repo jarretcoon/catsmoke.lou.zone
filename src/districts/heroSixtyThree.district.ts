@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import '../world/showcaseStores';
 import '../world/sixtyThreeCatalogs';
 import { addStool } from '../world/seats';
 import { SANS_FONT, words } from './boneyardKit.ts';

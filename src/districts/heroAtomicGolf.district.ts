@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import '../world/atomicGolfCatalogs';
 import { viewer } from '../world/builder.ts';
 import { addStool } from '../world/seats';
-import { BAYS, DEEP, DISCS, DOOR, EDGE, FIELD, FLOORS, FLOOR_M, FRONT, FRONT_TOP, HIGH, HIGH_TOP, LOBBY, LOW_END, ORIGIN as O, POLE_M, PORCH, PORCH_Y, SITE, STEP, TOP, WAY, onField } from './atomicGolfPlan.ts';
+import { BAYS, DEEP, DISCS, DITCH, DOOR, EDGE, FIELD, FLOORS, FLOOR_M, FRONT, FRONT_TOP, HIGH, HIGH_TOP, LOBBY, LOW_END, ORIGIN as O, POLE_M, PORCH, PORCH_Y, SITE, STEP, TOP, WAY, onField } from './atomicGolfPlan.ts';
 import type { P } from './atomicGolfPlan.ts';
 import { SANS_FONT, words } from './boneyardKit.ts';
 import { raised, snug } from './civicKit.ts';
@@ -24,6 +24,7 @@ import { clearing, lanes } from './laneClear.ts';
 import { HEAVY, Sheet, disc, fill, shop, type } from './placeKit.ts';
 import { raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import type { Stander } from './standers.ts';
 
 type Blocked = (x: number, z: number, r: number) => boolean;
 const here = (line: readonly P[]): P2[] => local(line, O) as P2[];
@@ -82,6 +83,10 @@ function* field(b: DistrictBuilder): Generator<string> {
     g.lineWidth = 3;
     g.strokeStyle = dark ? '#b04cff' : '#e8e4f4';
     for (const o of [9, 13]) { g.beginPath(); g.moveTo(...at(onField(o, -44))); g.lineTo(...at(onField(o, 44))); g.stroke(); }
+    g.fillStyle = dark ? '#ffb02a' : '#c9b48a';
+    g.beginPath();
+    for (const [i, p] of DITCH.entries()) { if (i) g.lineTo(...at(p)); else g.moveTo(...at(p)); }
+    g.fill();
     for (const d of DISCS) {
       const [x, y] = at(d.at);
       const [q, ink] = [d.metres * sx, `#${d.color.toString(16).padStart(6, '0')}`];
@@ -179,6 +184,7 @@ function* floors(b: DistrictBuilder, k: Kit): Generator<string> {
     fill(g, '#1c1420', w * 0.24, h * 0.84, w * 0.52, h * 0.05);
     for (let i = 0; i < 5; i++) fill(g, ['#d8a040', '#4ab0c8', '#c84a3a'][i % 3], w * (0.04 + i * 0.03), h * 0.6, 5, h * 0.12);
   }));
+  const people: Stander[] = [];
   const pic = [0, 1, 2, 3].map((n) => k.art.cell(90, 120, (g, w, h) => {
     const sky = g.createLinearGradient(0, 0, w, h);
     const [a, c] = [['#1b2cff', '#0a0a40'], ['#ff2a8a', '#4a0a60'], ['#18c0ff', '#0a2a70'], ['#7a2cff', '#ff6a2a']][n];
@@ -225,6 +231,15 @@ function* floors(b: DistrictBuilder, k: Kit): Generator<string> {
         }
         box(f, F, w / 2 - 0.07, w / 2 + 0.07, y - 0.32, y - 0.04, 0, 2, STEEL);
       }
+      // two bays in three are taken: one up at the mat, the others on the sofa or by the table
+      const n = i * 7 + q * 5;
+      if (n % 3 && !(q === 0 && i % 3 === 1)) {
+        const who = (u: number, v: number, turn: number, pose: Stander['pose'], up = 0): void => { const [x, z] = F.g(u, v); people.push({ x, y: y + up, z, yaw: F.yaw + turn, pose }); };
+        who(0.62, -1.5, Math.PI / 2, 'hold');
+        if (n % 2) who(-0.7, -5.75, 0, 'sit', 0.42);
+        if (n % 4) who(0.55, -5.75, 0, 'sit', 0.42);
+        if (n % 5 < 2) who(-1.1, -3.6, 0.7, n % 4 ? 'sip' : 'cheer');
+      }
       if (q) continue;
       solid(b, F, -1.25, 1.25, -6.3, -5.45, 0, 0.45);
       solid(b, F, -1.25, -0.6, -1.75, -1.05, 0, 1.2);
@@ -241,6 +256,8 @@ function* floors(b: DistrictBuilder, k: Kit): Generator<string> {
     if (p.z > WAY.z0 && p.z < WAY.z1) continue;
     solid(b, new Frame(p.x - O.x, p.z - O.z, Math.atan2(p.dz, -p.dx)), -1.05, 1.05, -0.15, 0.1, 0, FLOOR_M);
   }
+  standers(b, 'atomic-golf-players', people);
+  yield 'atomic golfers';
   f.mesh(b, washed(b, { roughness: 0.75, vertexColors: true, emissive: 0xb9a4ff }, 0.34));
   yield 'atomic bay furniture';
 }
@@ -370,7 +387,7 @@ function* shell(b: DistrictBuilder, k: Kit): Generator<string> {
   f.prism(porch, PORCH_Y, PORCH_Y + 0.9, 0x6d6a72, true, 0xa5a2a0);
   footprintColliders(b, porch, PORCH_Y, PORCH_Y + 0.9);
   k.lamp.flat(porch.map(([x, z]): P2 => [x * 0.985 + 0.2, z * 0.985 + 0.6]), PORCH_Y - 0.03, false, 0x8a6ac0);
-  f.mesh(b, washed(b, { roughness: 0.85, vertexColors: true, emissive: 0xc890ff }, 0.3));
+  f.mesh(b, washed(b, { roughness: 0.85, vertexColors: true, emissive: 0xc890ff }, 0.11));
   yield 'atomic front';
 }
 
@@ -429,7 +446,7 @@ function* lobby(b: DistrictBuilder, k: Kit): Generator<string> {
   solid(b, desk, -3.4, 2.8, 1.8, 2.75, 0, 1.13);
   const [dx, dz] = desk.g(-0.4, 3.3);
   shop(b, O, dx + O.x, dz + O.z, 'Atomic Golf Shop', 'a glove, a cap, a ball that hums', 'atomic-golf-shop');
-  standers(b, 'atomic-golf-staff', [{ x: bar.g(-2.4, 1.1)[0], y: 0.05, z: bar.g(-2.4, 1.1)[1], yaw: bar.yaw, pose: 'talk' }, { x: desk.g(-1, 1.2)[0], y: 0.05, z: desk.g(-1, 1.2)[1], yaw: desk.yaw, pose: 'talk' }]);
+  standers(b, 'atomic-golf-staff', [{ x: bar.g(-2.4, 1.1)[0], y: 0.05, z: bar.g(-2.4, 1.1)[1], yaw: bar.yaw, pose: 'talk' }, { x: desk.g(-1, 1.2)[0], y: 0.05, z: desk.g(-1, 1.2)[1], yaw: desk.yaw, pose: 'talk' }, { x: desk.g(-1.5, 4.1)[0], y: 0.05, z: desk.g(-1.5, 4.1)[1], yaw: desk.yaw + Math.PI, pose: 'talk' }, { x: desk.g(-0.7, 4.5)[0], y: 0.05, z: desk.g(-0.7, 4.5)[1], yaw: desk.yaw + 2.6, pose: 'phone' }, { x: bar.g(1.9, 4.6)[0], y: 0.05, z: bar.g(1.9, 4.6)[1], yaw: bar.yaw + 2.4, pose: 'sip' }, { x: bar.g(4.6, 7.2)[0], y: 0.05, z: bar.g(4.6, 7.2)[1], yaw: bar.yaw - 0.9, pose: 'talk' }]);
   for (const [u, v] of [[6.4, 6.2], [2, 8.6]] as const) {
     const [x, z] = bar.g(u - 3, v);
     k.plain.post(x, z, 0.3, 0.05, 0.09, 0x2a2830, 14);

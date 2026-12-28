@@ -1,6 +1,6 @@
 // Atomic Golf, 1850 South Main Street, beside the Strat: its outline as mapped, the curve of its bays, the field with its targets. World metres. Three-free: the
 // tests read it too.
-import { TARGETS } from '../golfTargets.ts';
+import { TARGETS, TRENCH } from '../golfTargets.ts';
 
 export type P = readonly [number, number];
 export const ORIGIN = { x: 1590, z: -3825 } as const;
@@ -40,4 +40,6 @@ export const POLE_M = 50;
 const [BASE, WAY_OUT]: [P, P] = [[1589.6, -3825], [-0.9945, -0.1047]];
 const YARD = 0.9144;
 export const onField = (out: number, across: number): P => [BASE[0] + (WAY_OUT[0] * out - WAY_OUT[1] * across) * YARD, BASE[1] + (WAY_OUT[1] * out + WAY_OUT[0] * across) * YARD];
+/** The ditch before the last net, once round. */
+export const DITCH: readonly P[] = [[TRENCH.from, -TRENCH.half], [TRENCH.from, TRENCH.half], [TRENCH.to, TRENCH.half], [TRENCH.to, -TRENCH.half]].map(([o, a]) => onField(o, a));
 export const DISCS = TARGETS.map((t) => ({ ...t, at: onField(t.out, t.across), metres: t.r * YARD }));

@@ -3,6 +3,8 @@
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { DOOR, OUTLINE, WALLS } from '../realMap/bonanzaFacts.ts';
+import { bonanzaInside, bonanzaSolids } from './heroBonanzaInside.ts';
+import '../world/doorOddsCatalogs';
 import { mallStore } from '../world/mallCatalogs.ts';
 import { NARROW_FONT, SLAB_FONT, words as cutWords } from './boneyardKit.ts';
 import type { Cut } from './boneyardKit.ts';
@@ -13,7 +15,6 @@ import { Faces } from './heroFaces.ts';
 import type { P2 } from './heroFaces.ts';
 import { washed } from './heroLinqKit.ts';
 import { belt } from './heroNorthKit.ts';
-import { footprintColliders } from './heroNynyKit.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { fill, type } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
@@ -54,10 +55,19 @@ interface Marquee {
 function* fronts(b: DistrictBuilder, k: Kit): Generator<string> {
   const f = new Faces();
   const [rim, inner] = [local(OUTLINE, O) as P2[], local(WALLS, O) as P2[]];
-  f.prism(inner, 0, UNDER, 0xd9c9a4, false, 0xc9c2b4);
-  footprintColliders(b, inner, 0, UNDER);
-  f.prism(rim, UNDER, ROOF, 0xcfbf9a, true, 0xbdb6a8);
-  footprintColliders(b, rim, UNDER, ROOF);
+  // (the walls have a way in at the doors, and two halls behind it: heroBonanzaInside.ts)
+  const round = [...inner, inner[0]];
+  const D0 = new Frame(DOOR.x - O.x, DOOR.z - O.z, Math.atan2(DOOR.out[0], DOOR.out[1]));
+  f.wall(round.slice(0, 7), 0, UNDER, { c: 0xd9c9a4 });
+  f.wall(round.slice(7), 0, UNDER, { c: 0xd9c9a4 });
+  const [north, south] = [D0.g(DOOR.half, 0), D0.g(-DOOR.half, 0)];
+  f.wall([inner[6], north[1] < south[1] ? north : south], 0, UNDER, { c: 0xd9c9a4 });
+  f.wall([north[1] < south[1] ? south : north, inner[7]], 0, UNDER, { c: 0xd9c9a4 });
+  f.wall(north[1] < south[1] ? [north, south] : [south, north], DOOR.h, UNDER, { c: 0xd9c9a4 });
+  f.shelf(round, [...rim, rim[0]], UNDER, false, 0xcfbf9a);
+  f.wall([...rim, rim[0]], UNDER, ROOF, { c: 0xcfbf9a });
+  f.flat(rim, ROOF, true, 0xbdb6a8);
+  bonanzaSolids(b, UNDER, ROOF);
   belt(f, inner, 0, 0.6, 0.05, 0x7a3b2a);
   // the walk under the canopy
   const paved = new Faces();
@@ -164,7 +174,10 @@ function* fronts(b: DistrictBuilder, k: Kit): Generator<string> {
   marquee(W, { u0: -wl / 2, u1: wl / 2 + 0.1, big: 'WORLD’S LARGEST GIFT SHOP', small: 'JEWELRY • TEE SHIRTS • GIFTS • INDIAN JEWELRY • POTTERY • LIVE CACTUS' });
   walk(6, [du], 0);
   const D = new Frame(DOOR.x - O.x, DOOR.z - O.z, Math.atan2(DOOR.out[0], DOOR.out[1]));
-  hangCell(k.art, doors, D, 0, 0.03, DOOR.half * 2 + 0.5, DOOR.h + 0.25, 0.09);
+  // these stand open: the red board over them, the frame, the leaves folded back
+  box(k.plain, D, -DOOR.half - 0.25, DOOR.half + 0.25, DOOR.h, DOOR.h + 0.28, 0, 0.12, 0xc8141e);
+  for (const s of [-1, 1]) { box(k.plain, D, s * DOOR.half - 0.06, s * DOOR.half + 0.06, 0, DOOR.h, -0.12, 0.12, 0x2a2320); box(k.metal, D, s * (DOOR.half + 0.5) - 0.42, s * (DOOR.half + 0.5) + 0.42, 0.1, DOOR.h - 0.1, 0.02, 0.07, 0x59646a); }
+  raised(k, D, words('ENTRANCE', SLAB_FONT, 1.9, 0.2), 0, DOOR.h + 0.14, 0.12, 0.02, 0xffe08a, 0xffe08a);
   // toward Sahara Avenue, the corner and the short walls beside it
   const [S, sl] = side(OUTLINE, 7);
   marquee(S, { u0: -sl / 2, u1: sl / 2, big: 'SOUVENIRS', small: 'WESTERN HATS • BELTS • TEE SHIRTS', ink: BRICK });
@@ -223,7 +236,7 @@ function* fronts(b: DistrictBuilder, k: Kit): Generator<string> {
   yield 'bonanza general store';
   f.mesh(b, washed(b, { roughness: 0.9, vertexColors: true }, 0.22));
 
-  // counters: the shop's doors (until Lou walks in), the corner, the General Store
+  // counters: the corner, the General Store
   const spot = (F: Frame, u: number, catalog: string, hint: string, label: string): void => {
     const [x, zz] = F.g(u, 1.1);
     b.shopSpots.push({ kind: 'store', catalog, hint, position: b.toWorld(x, 0, zz), radius: 2.4, label });
@@ -298,6 +311,7 @@ function* signs(b: DistrictBuilder, k: Kit, blocked: Blocked): Generator<string>
 function* shop(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const k = Kit.of(b, 'block');
   yield* fronts(b, k);
+  yield* bonanzaInside(b, k);
   yield* signs(b, k, blocked);
   yield* k.finish();
 }
@@ -306,5 +320,5 @@ function* shop(b: DistrictBuilder, blocked: Blocked): Generator<string> {
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   const [clear, tidy] = await Promise.all([lanes(), clearing(registry)]);
   const blocked: Blocked = (x, z, r) => clear.blocks(x, z, r) || clear.paved(x, z, 0.4);
-  return raiseDistrict(tidy, { id: ID, zone: 'Bonanza Gift Shop', origin: O, site: { x0: 1284, x1: 1416, z0: -3298, z1: -3208 }, seenFrom: 600, paving: null, estimate: { vertices: 60000, geometryMB: 4, canvasMB: 12 }, pieces: [(b: DistrictBuilder) => shop(b, blocked)] });
+  return raiseDistrict(tidy, { id: ID, zone: 'Bonanza Gift Shop', origin: O, site: { x0: 1284, x1: 1416, z0: -3298, z1: -3208 }, seenFrom: 600, paving: null, estimate: { vertices: 70000, geometryMB: 5, canvasMB: 20 }, pieces: [(b: DistrictBuilder) => shop(b, blocked)] });
 }
