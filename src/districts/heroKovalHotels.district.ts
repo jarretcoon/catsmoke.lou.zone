@@ -33,7 +33,7 @@ const moved = (walls: Flats['walls'], o: { x: number; z: number }): Flats['walls
 /** A piece of wall over the roof whose top is an arch: `w` wide, `lo` high at its ends, `hi` in the middle. */
 const archTop = (w: number, y: number, lo: number, hi: number): P2[] => [[w / 2, y], ...Array.from({ length: 13 }, (_, i): P2 => { const t = 1 - (2 * i) / 12; return [(t * w) / 2, y + lo + (hi - lo) * Math.sqrt(1 - t * t * 0.96)]; }), [-w / 2, y]];
 function counter(b: DistrictBuilder, F: Frame, v: number, name: string, person: P2): void {
-  const sells = mallStore('lobby', name);
+  const sells = mallStore('front', name);
   const [x, z] = F.g(0, v);
   if (sells) b.shopSpots.push({ ...sells, position: b.toWorld(x, 0, z), radius: 2.4, label: name });
   const [px, pz] = F.g(...person);

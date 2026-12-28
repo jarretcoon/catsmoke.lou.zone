@@ -31,7 +31,7 @@ function side(ring: readonly P2[], i: number): [Frame, number] {
   return [new Frame((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.atan2(q[1] - p[1], -(q[0] - p[0]))), Math.hypot(q[0] - p[0], q[1] - p[1])];
 }
 function counter(b: DistrictBuilder, F: Frame, v: number, name: string, person: P2): void {
-  const sells = mallStore('lobby', name);
+  const sells = mallStore('front', name);
   const [x, z] = F.g(0, v);
   if (sells) b.shopSpots.push({ ...sells, position: b.toWorld(x, 0, z), radius: 2.4, label: name });
   const [px, pz] = F.g(...person);

@@ -197,6 +197,19 @@ const MENUS = {
     charm('gossip', 'On the Desk', 'Gossip About the Penthouse', 'He now knows about the penthouse.', 5, 1.2, 180, '👂'),
     keep('keyfob', 'On the Desk', 'A Key Fob for the Pool', 'It opens nothing he can reach.', 7),
   ] },
+  front: { hint: 'a key card and a bowl of mints', sub: 'Check-in is at four', greeting: 'Welcome! One cat, one night?', bye: 'Elevators are on your left', items: [
+    run('fmints', 'At the Desk', 'The Whole Bowl of Mints', 'He is minty now. It will not last.', 2, 15, 150, '🍬', 'LOU’S PICK'),
+    charm('upgrade', 'At the Desk', 'A Free Upgrade', 'He winked. It worked.', 20, 1.35, 240, '🛎️'),
+    charm('late', 'At the Desk', 'Late Checkout', 'He was never going to leave at eleven.', 12, 1.25, 240, '😴'),
+    keep('keycard', 'At the Desk', 'A Key Card', 'It opens a room somebody else is in.', 5),
+    keep('robe', 'At the Desk', 'A Hotel Robe', 'Four sizes too big. He kept it.', 35),
+  ] },
+  badges: { hint: 'a lanyard, a tote bag, free coffee', sub: 'Registration A to L, and cats', greeting: 'Name and company? …Just “Lou”.', bye: 'Lunch is in Hall B', items: [
+    run('urn', 'Registration', 'Coffee from the Urn', 'It has been there since six.', 1, 25, 150, '☕', 'LOU’S PICK'),
+    charm('badge', 'Registration', 'A Speaker’s Badge', 'He is on at three. He does not know the topic.', 15, 1.35, 240, '🎤'),
+    keep('lanyard', 'Registration', 'A Lanyard', 'He bats at the end of it.', 3),
+    keep('tote', 'Registration', 'A Tote Bag of Tote Bags', 'He sat in it at once.', 6),
+  ] },
   washroom: { hint: 'a sink, a mirror, cool tile', sub: 'Please wash your paws', greeting: 'All four, please.', bye: 'Much better', items: [
     run('tap', 'Free, Nearly', 'A Drink from the Tap', 'The bowl is right there. He wants the tap.', 1, 12, 120, '🚰', 'LOU’S PICK'),
     charm('dryer', 'Free, Nearly', 'Under the Hand Dryer', 'He came out twice the size.', 1, 1.25, 180, '💨'),
@@ -212,7 +225,7 @@ const MENU_OF: Readonly<Record<string, MallKind | `side:${SideKind}` | 'bar'>> =
   watches: 'watches', optician: 'optician', bag: 'bag', cosmetics: 'beauty', electronics: 'electronics', mobile_phone: 'phone', musical_instrument: 'music',
   cafe: 'side:coffee', pastry: 'side:sweets', bakery: 'side:sweets', ice_cream: 'side:sweets', restaurant: 'grill', nightclub: 'bar', theatre: 'comedy', cinema: 'cinema',
   supermarket: 'market', alcohol: 'side:liquor', department_store: 'bargains', bed: 'bed', museum: 'raiders', miniature_golf: 'putt', hotel: 'side:motel',
-  fries: 'fries', games: 'games', toilets: 'washroom', lobby: 'desk',
+  fries: 'fries', games: 'games', toilets: 'washroom', lobby: 'desk', front: 'front', badges: 'badges',
 };
 /** The places whose name says more than the map's word does. */
 const BY_NAME: readonly (readonly [RegExp, MallKind | `side:${SideKind}` | 'bar'])[] = [

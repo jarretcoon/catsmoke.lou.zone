@@ -143,9 +143,9 @@ function* podium(b: DistrictBuilder, k: Kit): Generator<string> {
     fill(g, dark ? '#8f6439' : '#1b252b', 0, h * 0.74, w, h * 0.26);
     for (let i = 0; i <= 8; i++) fill(g, '#c9ced0', (w * i) / 8 - 3, 0, 6, h);
     for (const y of [0.004, 0.27, 0.97]) fill(g, '#c9ced0', 0, h * y, w, 6);
-  }), D, 0, 0, 11, 3.6, 0.06);
+  }), D, 0, 0, 11, 3.6, 0.14);
   hangCell(k.art, k.art.cell(220, 90, (g, w, h) => { fill(g, '#2f5a36', 0, 0, w, h); for (let i = 0; i < 260; i++) { const [x, y] = [b.rand() * w, b.rand() * h]; fill(g, b.rand() > 0.5 ? '#3f7a48' : '#234a2b', x, y, 7, 4); } type(g, 'WESTIN', w / 2, h / 2, w * 0.86, h * 0.5, { font: '#px Georgia, serif', color: '#ffffff' }); }), D, 13.4, 1, 5.4, 2.2, 0.06);
-  const desk = mallStore('lobby', 'The Westin Front Desk');
+  const desk = mallStore('front', 'The Westin Front Desk');
   const [dx, dz] = D.g(0, 1.4);
   if (desk) b.shopSpots.push({ ...desk, position: b.toWorld(dx, 0, dz), radius: 2.4, label: 'The Westin Front Desk' });
   const [mx, mz] = D.g(4.2, 0.9);

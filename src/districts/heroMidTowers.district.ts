@@ -33,7 +33,7 @@ function side(ring: readonly P2[], i: number): [Frame, number] {
 }
 const moved = (walls: Flats['walls'], o: { x: number; z: number }): Flats['walls'] => walls.map(([p, s]) => [local([p], o)[0], s]);
 function counter(b: DistrictBuilder, F: Frame, v: number, name: string, person: P2): void {
-  const sells = mallStore('lobby', name);
+  const sells = mallStore(/Front Desk/.test(name) ? 'front' : 'lobby', name);
   const [x, z] = F.g(0, v);
   if (sells) b.shopSpots.push({ ...sells, position: b.toWorld(x, 0, z), radius: 2.4, label: name });
   const [px, pz] = F.g(...person);
