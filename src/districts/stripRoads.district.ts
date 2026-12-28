@@ -56,6 +56,8 @@ import { underRail } from '../realMap/railLines.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
+import { inCourt, nearCourt } from './openCourts.ts';
+import { hidesSign } from './neonTrailPlan.ts';
 import { onOwnGround } from './ownGround.ts';
 import { streetLines } from '../world/roadgen/build.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
@@ -188,7 +190,8 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'junction paint';
   const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
   yield 'side crossings';
-  const cut = yield* clipSteps(roads, nextDoor, (x, z, r) => !atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r));
+  // (nor is a curb drawn over the floor of a paved court)
+  const cut = yield* clipSteps(roads, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
   yield 'road clip';
   const streets = streetLines([{ id: 'south', chunks: near }], [tile.x0 - BORDER_M, tile.z0 - BORDER_M, tile.x1 + BORDER_M, tile.z1 + BORDER_M]);
   yield 'streets';
@@ -228,6 +231,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
     const mg = new Merger();
     let up = 0;
     for (const p of palms) {
+      if (hidesSign(p.x + cx, p.z + cz)) continue;
       if (++up % 6 === 0) yield 'palms';
       if (p.seed % 10 < 6) fanPalmInto(mg, p.x, p.z, p.h + 2, p.seed, 0.2);
       else palmInto(mg, p.x, p.z, p.h, p.seed, 0.2);

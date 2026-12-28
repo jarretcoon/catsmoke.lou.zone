@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { NEON_SIGNS, readSign } from '../../src/neonTrail.ts';
-import { OVER_LANES, PARTS, READ, TRAIL } from '../../src/districts/neonTrailPlan.ts';
+import { OVER_LANES, PARTS, READ, TRAIL, hidesSign } from '../../src/districts/neonTrailPlan.ts';
 import { roadGrid } from '../../src/districts/stripClip.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { roadsIn } from './lib/paved.mjs';
@@ -51,7 +51,7 @@ test('N3 each can be read from the curb, none is in reach of another, and its fe
   assert.ok(OVER_LANES > 5.5);
 });
 
-test('N4 no palm or lamp stands in a sign', { timeout: 300_000 }, async () => {
+test('N4 no palm or lamp stands in a sign, and no palm of the median before one', { timeout: 300_000 }, async () => {
   const all = await got;
   let trees = 0;
   for (const [id, list] of all) {
@@ -62,6 +62,9 @@ test('N4 no palm or lamp stands in a sign', { timeout: 300_000 }, async () => {
       trees++;
       const d = Math.hypot(Math.max(q.minX - s.x, 0, s.x - q.maxX), Math.max(q.minZ - s.z, 0, s.z - q.maxZ));
       assert.ok(d > 3.2, `${s.id}: ${id} has something ${d.toFixed(1)} m from it`);
+      // (a palm's trunk is a box 0.6 m wide)
+      const [x, z] = [(q.minX + q.maxX) / 2, (q.minZ + q.maxZ) / 2];
+      if (Math.abs(q.maxX - q.minX - 0.6) < 0.02 && q.topY > 7) assert.ok(!hidesSign(x, z), `${s.id}: ${id} has a palm before it at ${x.toFixed(1)}, ${z.toFixed(1)}`);
     }
   }
   assert.ok(trees > 20, `${trees} things near the signs were looked at`);

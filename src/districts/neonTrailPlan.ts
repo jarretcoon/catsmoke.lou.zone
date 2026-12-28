@@ -41,5 +41,13 @@ export const PARTS: readonly { readonly id: string; readonly signs: readonly str
 ];
 /** Lowest a sign may hang where it is wider than its median: a truck and what it carries go under. */
 export const OVER_LANES = 5.6;
+/** No tree of the median this near a sign, up or down the road from it and as far to the side: from a car it would stand before it (m). */
+export const IN_SIGHT = { along: 21, beside: 4.2 } as const;
+export function hidesSign(x: number, z: number): boolean {
+  return TRAIL.some((t) => {
+    const [dx, dz, c, s] = [x - t.x, z - t.z, Math.cos(t.yaw), Math.sin(t.yaw)];
+    return Math.abs(dx * s + dz * c) < IN_SIGHT.along && Math.abs(dx * c - dz * s) < IN_SIGHT.beside;
+  });
+}
 /** How near Lou reads one from (m): from the curb, or from the lane beside it. */
 export const READ = 5;
