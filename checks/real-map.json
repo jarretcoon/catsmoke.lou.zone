@@ -69,6 +69,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-atomic-golf": {
+      "shops": 11,
+      "games": 0,
+      "seats": 26,
+      "stools": 12,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-ballpark-yard": {
       "shops": 0,
       "games": 0,
@@ -136,6 +153,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 88921
+    },
+    "hero-bonanza": {
+      "shops": 4,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-cabana": {
       "shops": 0,
@@ -953,6 +987,23 @@
       "dead": 0,
       "vertices": 0
     },
+    "hero-palace-station": {
+      "shops": 1,
+      "games": 0,
+      "seats": 2,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
+    },
     "hero-palazzo": {
       "shops": 0,
       "games": 0,
@@ -1190,23 +1241,6 @@
       "usable": 0,
       "dead": 0,
       "vertices": 160
-    },
-    "hero-shopfronts-bonanza": {
-      "shops": 3,
-      "games": 0,
-      "seats": 0,
-      "stools": 0,
-      "rides": 0,
-      "restaurants": 0,
-      "cigarettes": 0,
-      "water": 0,
-      "people": 0,
-      "performers": 0,
-      "guards": 0,
-      "props": 0,
-      "usable": 0,
-      "dead": 0,
-      "vertices": 480
     },
     "hero-shopfronts-caesars": {
       "shops": 7,
@@ -1649,6 +1683,23 @@
       "usable": 0,
       "dead": 0,
       "vertices": 152968
+    },
+    "hero-sixty-three": {
+      "shops": 4,
+      "games": 0,
+      "seats": 3,
+      "stools": 4,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "hero-sky": {
       "shops": 1,
@@ -3349,6 +3400,23 @@
       "usable": 289,
       "dead": 0,
       "vertices": 174737
+    },
+    "inside-palace-station": {
+      "shops": 27,
+      "games": 27,
+      "seats": 53,
+      "stools": 206,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 3,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 313,
+      "dead": 0,
+      "vertices": 334579
     },
     "inside-palazzo": {
       "shops": 7,
