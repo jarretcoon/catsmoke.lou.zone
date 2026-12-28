@@ -3,10 +3,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
+import * as THREE from 'three';
 import { DISCS, DITCH, EDGE, FIELD, FRONT, GOLF_ID, HIGH, LOW_END, PORCH_ID, SITE as GOLF_SITE } from '../../src/districts/atomicGolfPlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import * as P63 from '../../src/districts/sixtyThreePlan.ts';
-import { DOOR, OUTLINE } from '../../src/realMap/bonanzaFacts.ts';
+import { BACK, DOOR, HALL, OUTLINE, PASSAGE, TO_BACK } from '../../src/realMap/bonanzaFacts.ts';
 import { inside } from '../../src/world/golfCourses.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { reach } from './lib/reach.mjs';
@@ -66,6 +67,29 @@ test('SI7 the Bonanza is entered by its doors and no other way, and the two hall
     assert.ok(open.from(s.position.x, s.position.z) < 0.6, s.label);
     assert.ok(closed.from(s.position.x, s.position.z) > 3, `${s.label} is reached with the doors shut`);
   }
+});
+test('SI8 from the middle of each hall of the Bonanza there is a wall, a floor or a ceiling whichever way he looks', () => {
+  const { b } = shop;
+  b.root.updateMatrixWorld(true);
+  const drawn = [];
+  b.root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.visible) drawn.push(o); });
+  const ray = new THREE.Raycaster();
+  const open = [];
+  for (const [name, h] of [['the hall', HALL], ['the back hall', BACK]]) {
+    const o = new THREE.Vector3((h.x0 + h.x1) / 2, 2.6, (h.z0 + h.z1) / 2);
+    for (let k = 0; k < 180; k++) for (const up of [-0.12, 0, 0.12]) {
+      const d = new THREE.Vector3(Math.cos((k * Math.PI) / 90), up, Math.sin((k * Math.PI) / 90)).normalize();
+      const flat = Math.min(...[[d.x, h.x0 - o.x, h.x1 - o.x], [d.z, h.z0 - o.z, h.z1 - o.z]].map(([v, a, c]) => (Math.abs(v) < 1e-9 ? Infinity : Math.max(a / v, c / v))));
+      const [x, z] = [o.x + d.x * flat, o.z + d.z * flat];
+      // (the doors, and the way from one hall to the other)
+      if (name === 'the hall' && Math.abs(x - h.x1) < 0.01 && z > PASSAGE.z0 - 0.1 && z < PASSAGE.z1 + 0.1) continue;
+      if (Math.abs(z - (name === 'the hall' ? h.z0 : h.z1)) < 0.01 && x > TO_BACK.x0 - 0.1 && x < TO_BACK.x1 + 0.1) continue;
+      ray.set(o, d);
+      const hit = ray.intersectObjects(drawn, false)[0];
+      if (!hit || hit.distance > flat + 0.4) open.push(`${name}: toward ${x.toFixed(1)}, ${z.toFixed(1)}`);
+    }
+  }
+  assert.deepEqual([...new Set(open)].slice(0, 6), []);
 });
 test('SI5 from the Harmon footbridge he walks onto the terrace of 63, into the hall and the lobby, and not over the edge', () => {
   const bridge = out.get([...out.builders.keys()].find((k) => /harmon/.test(k)));
