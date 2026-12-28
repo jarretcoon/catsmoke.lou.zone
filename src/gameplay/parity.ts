@@ -13,7 +13,7 @@ import type { DistrictDef } from '../streaming/registry.ts';
 import { allStools, setStoolsAside, stoolAt } from '../world/seats';
 import { usableReport } from '../world/usable';
 
-const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside*,street*,hero*,rail}.district.ts');
+const MODULES = import.meta.glob<{ register(r: ReturnType<typeof createRegistry<DistrictBuilder>>): string[] | Promise<string[]> }>('../districts/{inside*,street*,hero*,rail,chains,gasStations,motelRow,airport,rentalCenter}.district.ts');
 
 /** What one district brings. `dead`: things that look usable there and do not work. `vertices` is its cost. */
 export type PlaceCounts = Record<'shops' | 'games' | 'seats' | 'stools' | 'rides' | 'restaurants' | 'cigarettes' | 'water' | 'people' | 'performers' | 'guards' | 'props' | 'usable' | 'dead' | 'vertices', number>;
