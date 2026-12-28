@@ -101,8 +101,8 @@ function balcony(f: Faces, p: P2, q: P2, y: number, o: Flats): void {
   f.quad(...(up(y + 0.07).reverse() as [P3, P3, P3, P3]), 0xb9b1a4);
 }
 
-/** Every wall of the flats, from `foot` to `top` (or as far up as `reach` says for that wall). */
-export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: number) => number = () => o.top): Generator<string> {
+/** Every wall of the flats, from `foot` to `top` (or as far up as `reach` says for that wall); `hue` paints each wall its own colour, over a sheet of white. */
+export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: number) => number = () => o.top, hue?: (wall: number) => number): Generator<string> {
   let n = 0;
   for (const [i, [p, looks]] of o.walls.entries()) {
     const q = o.walls[(i + 1) % o.walls.length][0];
@@ -117,10 +117,10 @@ export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: numbe
       const [a, c] = [d, d + m * k];
       d = c;
       n++;
-      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, o.pier); continue; }
+      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, hue ? hue(i) : o.pier); continue; }
       const [from, wide] = COLS[kind as 'G' | 'B' | 'W'];
       const [r, l] = [at(a), at(c)];
-      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);
+      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], hue ? hue(i) : 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);
       if (kind === 'B') for (let y = o.foot + o.floor; y < top - 1; y += o.floor) balcony(plain, at(a), at(c), y, o);
     }
     yield 'flats';

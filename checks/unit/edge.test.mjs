@@ -279,3 +279,22 @@ function segOff(s, x, z, from) {
   }
   return best;
 }
+
+test('no house of ours stands in a building of the town as it is really built (the script once left out all of it north of Tropicana Avenue)', { timeout: 200_000 }, async () => {
+  const built = await solidsOf(['airport'], '?map=real', []);
+  const walls = new Map();
+  let most = 0;
+  for (const id of built.builders.keys()) {
+    if (!id.startsWith('airport-town')) continue;
+    for (const c of built.get(id) ?? []) {
+      if (!c.isWall || c.minY > 1 || c.topY < 2.2) continue;
+      most++;
+      for (let i = Math.floor(c.minX / 60); i <= Math.floor(c.maxX / 60); i++) for (let j = Math.floor(c.minZ / 60); j <= Math.floor(c.maxZ / 60); j++) { const k = `${i} ${j}`; if (!walls.has(k)) walls.set(k, []); walls.get(k).push(c); }
+    }
+  }
+  assert.ok(most > 5000, `${most} walls`);
+  const houses = CITY.houses;
+  assert.ok(houses.length > 15000, `${houses.length} houses`);
+  const hit = houses.filter((h) => (walls.get(`${Math.floor(h.x / 60)} ${Math.floor(h.z / 60)}`) ?? []).some((c) => h.x > c.minX && h.x < c.maxX && h.z > c.minZ && h.z < c.maxZ));
+  assert.equal(hit.length, 0, `${hit.length} houses in buildings, e.g. ${hit.slice(0, 5).map((h) => `${h.x.toFixed(0)}, ${h.z.toFixed(0)}`).join('; ')}`);
+});

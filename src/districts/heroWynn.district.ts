@@ -162,7 +162,7 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
 function* grounds(b: DistrictBuilder, y0: number, pen: Script): Generator<string, void, void> {
   const lake = glowing(b, 0x2f6f80, 0x2a78c8, 0.55);
   lake.roughness = 0.15;
-  for (const id of ['way/111322088', 'way/115879537', 'way/111413431']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
+  for (const id of ['way/111322088', 'way/115879537']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
   yield 'water';
 
   wynnBed(b, y0);

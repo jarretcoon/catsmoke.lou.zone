@@ -1,4 +1,4 @@
-// Works out the planted ground of the places named below, and round every apartment house on the map (what is left between their drives, walks, buildings, pools,
+// Works out the planted ground of the places named below, and round every apartment house on the map, every house of the university and the Hughes Center's offices (what is left between their drives, walks, buildings, pools,
 // courts and car parks), with its trees, and writes it to data/street/grounds.json; planted.ts hands it to the ground's districts. The map draws nothing there, so it
 // was bare gravel.
 //   node scripts/grounds.mjs [--check]        after scripts/forecourts.mjs, before scripts/real-map-draw.mjs
@@ -11,6 +11,7 @@ import { forecourtArea } from '../src/districts/forecourts.ts';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
 import { DOWNTOWN_BOX } from '../src/districts/downtownPlan.ts';
 import { oneOwner } from '../src/districts/stripTiles.ts';
+import { ARTS, LIED } from '../src/districts/unlvPlan.ts';
 import { pavedLines, streetLines } from '../src/world/roadgen/build.ts';
 
 const FILE = 'data/street/grounds.json';
@@ -18,7 +19,13 @@ const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 /** [name, outline] */
 export const SITES = [
   ['turnberry-place', [[1392, -2631], [1589, -2631], [1595, -2570], [1595, -2520], [1606, -2440], [1606, -2384], [1392, -2384]]],
+  ['park-towers', [[1133, -168], [1180, -196], [1262, -212], [1298, -186], [1262, -130], [1240, -95], [1226, -62], [1133, -62]]],
+  ['wynn-pools', [[612, -1098], [670, -1083], [722, -1106], [738, -1172], [764, -1190], [762, -1240], [712, -1268], [655, -1262], [640, -1205], [604, -1166]]],
 ];
+/** Courts a landmark paves itself: no lawn and no tree on them. */
+const COURTS = [LIED.court, ARTS.plaza];
+/** The office park between Paradise Road and Koval Lane, [x0, z0, x1, z1]. */
+const HUGHES = [1240, -560, 1560, 40];
 /** Round an apartment house the lawn reaches this far, metres, and houses nearer to each other than this are one place. */
 const ROUND = 15;
 const PLACE = 34;
@@ -81,6 +88,7 @@ function lawnsOf([, site, houses]) {
   const reach = [x0 - 60, z0 - 60, x0 + nx * STEP + 60, z0 + nz * STEP + 60];
   const near = (o) => o.some(([x, z]) => x > reach[0] && x < reach[2] && z > reach[1] && z < reach[3]);
   for (const a of [...areas.values(), ...ADDED_LOTS, ...lots]) for (const p of a.polys) if (near(p.o)) shape(p.o, keep(a, p.o));
+  for (const o of COURTS) if (near(o)) shape(o, 0.4);
   const sets = [{ id: 'south', chunks }];
   for (const [ax, az, bx, bz, half] of pavedLines(sets, reach)) line(ax, az, bx, bz, half + KEEP.road);
   for (const [ax, az, bx, bz, half] of streetLines(sets, reach)) line(ax, az, bx, bz, half + 3.2);
@@ -98,9 +106,12 @@ function lawnsOf([, site, houses]) {
   return [outlines(f, nx, nz).map((r) => r.map(([i, j]) => [x0 + i * STEP, z0 + j * STEP])), trees];
 }
 
-/** The apartment houses, gathered into places. */
-function places() {
-  const list = [...areas.values()].filter((a) => a.k === 'building' && /^(apartments|residential|dormitory)$/.test(a.tags?.building ?? '') && !HERO_IDS.has(a.id) && Math.abs(area(a.polys[0].o)) > 260).map((a) => {
+/** The apartment houses, the university's houses and the Hughes Center's offices, each gathered into places. */
+const isFlats = (a) => /^(apartments|residential|dormitory)$/.test(a.tags?.building ?? '') && !HERO_IDS.has(a.id);
+const isCampus = (a) => a.tags?.building === 'university';
+const isOffice = (a) => /^(yes|office|commercial)$/.test(a.tags?.building ?? '') && !/garage|parking/i.test(JSON.stringify(a.tags)) && a.polys[0].o.every(([x, z]) => x > HUGHES[0] && z > HUGHES[1] && x < HUGHES[2] && z < HUGHES[3]);
+function places(name, mine) {
+  const list = [...areas.values()].filter((a) => a.k === 'building' && mine(a) && Math.abs(area(a.polys[0].o)) > 260).map((a) => {
     const o = a.polys[0].o, xs = o.map((p) => p[0]), zs = o.map((p) => p[1]);
     return { o, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), id: a.id };
   }).filter((h) => h.x0 > -1700 && h.x1 < DOWNTOWN_BOX.x1 - 60 && h.z0 > DOWNTOWN_BOX.z0 + 60).sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -110,7 +121,7 @@ function places() {
     const g = [h];
     for (let i = 0; i < g.length; i++) for (const q of [...left]) if (Math.hypot(Math.max(q.x0 - g[i].x1, g[i].x0 - q.x1, 0), Math.max(q.z0 - g[i].z1, g[i].z0 - q.z1, 0)) < PLACE) { left.delete(q); g.push(q); }
     const [x0, x1, z0, z1] = [Math.min(...g.map((q) => q.x0)), Math.max(...g.map((q) => q.x1)), Math.min(...g.map((q) => q.z0)), Math.max(...g.map((q) => q.z1))];
-    out.push([`flats-${h.id.replace(/\D/g, '')}`, box(x0 - ROUND, z0 - ROUND, x1 + ROUND, z1 + ROUND), g.map((q) => q.o)]);
+    out.push([`${name}-${h.id.replace(/\D/g, '')}`, box(x0 - ROUND, z0 - ROUND, x1 + ROUND, z1 + ROUND), g.map((q) => q.o)]);
   }
   return out;
 }
@@ -147,7 +158,7 @@ function simple(ring, off) {
 
 const out = [];
 const trees = [];
-for (const s of [...SITES, ...places()]) {
+for (const s of [...SITES, ...places('flats', isFlats), ...places('campus', isCampus), ...places('office', isOffice)]) {
   const [lines, grown] = lawnsOf(s);
   const rings = lines.map((r) => simple(r, s[2] ? 0.3 : 0.16)).filter((r) => r.length > 2 && Math.abs(area(r)) > LEAST);
   if (!rings.length) continue;

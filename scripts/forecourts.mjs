@@ -51,6 +51,9 @@ function ring(o, r) {
 const areas = new Map();
 for (const d of ['downtown', 'south', 'strip', 'strat']) for (const f of fs.readdirSync(`data/osm/areas/${d}`)) for (const a of JSON.parse(fs.readFileSync(path.join('data/osm/areas', d, f), 'utf8')).areas ?? []) areas.set(a.id, a);
 const APRON = 4.6; // the slabs round a building, and the way to its doors
+// nobody parks by a resort's pool: the terrace round a big one is kept
+const BIG_POOL_M2 = 180;
+for (const a of areas.values()) if (a.k === 'water' && a.cls === 'swimming_pool') for (const p of a.polys) if (polyArea(p) > BIG_POOL_M2) ring(p.o, 22);
 for (const a of [...areas.values(), ...ADDED_LOTS, ...ADDED_LAWNS, ...DOWNTOWN_DIRT]) {
   const r = a.k === 'building' || a.k === 'part' ? (HERO_IDS.has(a.id) || BY_HAND_LATER.has(a.id) ? 24 : APRON) : 2.6;
   for (const p of a.polys) ring(p.o, r);
