@@ -21,6 +21,8 @@ export interface CasinoTable {
 export interface CasinoSpec {
   id: string;
   casinoName: string;
+  /** What the place is called on the screen (default: its name with "Casino"). */
+  zone?: string;
   minX: number;
   maxX: number;
   minZ: number;
@@ -266,7 +268,7 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
 
   for (const p of s.pickups) b.pickup(p.x, p.y ?? 0.45, p.z, p.amount, p.label, true);
 
-  b.zone(`${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
+  b.zone(s.zone ?? `${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
   if (s.guard) {
     const m = 3;
     b.crowd.guards.push({

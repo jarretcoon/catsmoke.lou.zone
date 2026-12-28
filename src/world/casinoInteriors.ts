@@ -55,6 +55,8 @@ export type CeilingStyle = 'coffer' | 'tray' | 'sky' | 'drop' | 'vault' | 'deco'
 /** Optional interior settings on a CasinoSpec (every field has a sensible default). */
 export interface InteriorOptions {
   ceiling?: CeilingStyle;
+  /** The room dresses its walls and its ceiling itself: no panelling, no light along the walls, no lamps in the ceiling. */
+  plain?: boolean;
   /** Underside of the decorative ceiling (default: height − 1.6). */
   ceilingY?: number;
   /** Its colour (default: the theme's, or a dark one from the spec's). */
@@ -411,7 +413,7 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
     return [f.fixed - depth, f.fixed, u0, u1];
   };
   const decorate = th !== 'excalibur' && th !== 'paris';
-  for (const f of frames) {
+  if (!s.interior?.plain) for (const f of frames) {
     yield 'wall';
     for (const [a, c] of segsOf(f)) {
       const len = c - a;
@@ -874,7 +876,7 @@ function ceiling(k: Kit, s: CasinoSpec, look: Look, cy: number, x0: number, x1: 
     }
     case 'drop': {
       plane(texMat(ceilingTileTexture(), 'lit', 0.95), 0xffffff, cy, [W / 1.2, D / 1.2]);
-      for (let x = x0 + 1.8; x < x1 - 0.6; x += 3.6) for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) k.box(glowMat(), rnd() < 0.08 ? 0x5a5a54 : 0xb4b8c0, x, cy - 0.02, z, 1.2, 0.03, 0.6);
+      if (!s.interior?.plain) for (let x = x0 + 1.8; x < x1 - 0.6; x += 3.6) for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) k.box(glowMat(), rnd() < 0.08 ? 0x5a5a54 : 0xb4b8c0, x, cy - 0.02, z, 1.2, 0.03, 0.6);
       break;
     }
     case 'vault': {

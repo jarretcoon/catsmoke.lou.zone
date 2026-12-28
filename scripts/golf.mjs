@@ -1,4 +1,4 @@
-// Works out the two golf courses beside the Strip (src/world/golfCourses.ts) and writes data/street/golf.json, which src/districts/golf.district.ts
+// Works out the three golf courses beside the Strip (src/world/golfCourses.ts) and writes data/street/golf.json, which src/districts/golf.district.ts
 // builds: the mapped fairways, greens, tees and bunkers, the cart paths, and where the trees, rocks, flags, carts and players stand. Nothing grows on a
 // fairway, in the water, on a path or a road. Pure: the same map gives the same file; checks/unit/golf.test.mjs says when it is out of date.
 //
@@ -6,6 +6,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FENCE, HOUSE, PAVED } from '../src/districts/golfCenterPlan.ts';
+import { PATHS, TREES } from '../src/world/golfCenterFacts.ts';
 import { COURSES, TERRACE, courseAt, courseOf, inside, isCartPath } from '../src/world/golfCourses.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,6 +87,7 @@ export function golf() {
   return COURSES.map((c, n) => {
     const r = rng(1997 + n * 8);
     const bali = c.id === 'bali-hai';
+    const center = c.id === 'las-vegas';
     const own = [...areas.values()].filter((a) => a.cls !== 'golf_course' && courseOf(a) === c).sort((p, q) => (p.id < q.id ? -1 : 1));
     const pieces = (test) => own.filter(test).flatMap((a) => a.polys.map((p) => ({ o: lean(p.o), ...(p.h.length ? { h: p.h.map(lean) } : {}) })));
     const golfing = (cls) => pieces((a) => a.k === 'golf' && a.cls === cls);
@@ -98,7 +101,9 @@ export function golf() {
     const water = [...areas.values()].filter((a) => a.k === 'water' || /water_hazard/.test(a.cls)).flatMap((a) => a.polys.map((p) => p.o)).filter((o) => on(...middle(o)) || o.some((p) => on(...p)));
     const houses = [...areas.values()].filter((a) => a.k === 'building' || a.k === 'part' || a.k === 'parking').flatMap((a) => a.polys.map((p) => p.o)).filter((o) => o.some((p) => courseAt(...p) === c || c.ring.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 60)));
     if (bali) houses.push(TERRACE);
+    if (center) houses.push(...PAVED, HOUSE);
     const paths = [...ways.values()].filter((w) => isCartPath(w) && courseAt(...w.pts[Math.floor(w.pts.length / 2)]) === c).sort((p, q) => p.id - q.id).map((w) => w.pts.map((p) => p.map(r1)));
+    if (center) paths.push(...PATHS.map((l) => l.map((p) => [...p])));
     const [x0, x1] = [Math.min(...c.ring.map((p) => p[0])), Math.max(...c.ring.map((p) => p[0]))];
     const [z0, z1] = [Math.min(...c.ring.map((p) => p[1])), Math.max(...c.ring.map((p) => p[1]))];
     const roads = [...ways.values()].filter((w) => !isCartPath(w) && w.pts.some(([x, z]) => x > x0 - 60 && x < x1 + 60 && z > z0 - 60 && z < z1 + 60)).map((w) => ({ pts: w.pts, half: /motorway|primary|secondary/.test(w.cls) ? 13 : /service/.test(w.cls) ? 5.5 : 8 }));
@@ -130,8 +135,23 @@ export function golf() {
       if (bali) return q < 0.6 ? set(DATE, x, z, 6.5 + r() * 5, 5) : q < 0.9 ? set(FAN, x, z, 10 + r() * 7, 4) : set(LEAF, x, z, 5 + r() * 3, 6);
       return q < 0.62 ? set(PINE, x, z, 9 + r() * 7, 5.5) : q < 0.93 ? set(LEAF, x, z, 6.5 + r() * 5, 6) : set(FAN, x, z, 10 + r() * 6, 4);
     };
+    // the golf center's own trees, as the aerial has them, each as tall as its crown is wide; east and north of the picture a few more of the same
+    if (center) {
+      const range = (x, z) => inside(x, z, FENCE) || toLine(x, z, ring(FENCE)) < 2;
+      const grow = (x, z, wide) => {
+        if (range(x, z) || !clear(x, z, 1, 0.4)) return;
+        if (r() < 0.3) set(PINE, x, z, 6.5 + wide * 0.65, 3.2);
+        else set(LEAF, x, z, 3.6 + wide * 0.5, 3.2);
+      };
+      for (let i = 0; i < TREES.length; i += 3) grow(TREES[i] + r() - 0.5, TREES[i + 1] + r() - 0.5, TREES[i + 2]);
+      for (let x = x0; x < x1; x += 9) for (let z = z0; z < z1; z += 9) {
+        const [px, pz, q, wide] = [x + r() * 8, z + r() * 8, r(), 3 + r() * 5];
+        if ((px > 420 || pz < 4896) && q < 0.24) grow(px, pz, wide);
+        else if (q > 0.95 && !range(px, pz) && clear(px, pz, 1, 1.5)) set(SHRUB, px, pz, 0.8 + r() * 0.6, 2);
+      }
+    }
     // a screen along the outline, so that no street looks straight in
-    for (let i = 0; i < c.ring.length; i++) {
+    if (!center) for (let i = 0; i < c.ring.length; i++) {
       const [a, b] = [c.ring[i], c.ring[(i + 1) % c.ring.length]];
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (let s = 3; s < len; s += 8.5) {
@@ -152,7 +172,7 @@ export function golf() {
       const [p, q] = [u - i, v - j].map((t) => t * t * (3 - 2 * t));
       return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q;
     };
-    for (let x = x0; x < x1; x += 7) {
+    if (!center) for (let x = x0; x < x1; x += 7) {
       for (let z = z0; z < z1; z += 7) {
         const [px, pz] = [r1(x + r() * 6), r1(z + r() * 6)];
         const rocky = rock.some((p) => inside(px, pz, p.o));
@@ -190,7 +210,7 @@ export function golf() {
     });
     // carts: on a path's edge where there is one, else beside a tee; never two together but at the clubhouse
     const carts = [];
-    const near = bali ? [-215, 3570] : [860, -1050];
+    const near = bali ? [-215, 3570] : center ? [120, 5215] : [860, -1050];
     const spots = (paths.length ? paths.flatMap((p) => p.slice(1).map((b, i) => [(p[i][0] + b[0]) / 2, (p[i][1] + b[1]) / 2, Math.atan2(b[0] - p[i][0], b[1] - p[i][1])])) : tee.map((t) => { const [x, z] = middle(t.o); return [x + Math.cos(t.a) * 5, z - Math.sin(t.a) * 5, t.a]; })).sort((p, q) => Math.hypot(p[0] - near[0], p[1] - near[1]) - Math.hypot(q[0] - near[0], q[1] - near[1]) || p[0] - q[0]);
     for (const [x, z, yaw] of spots) {
       if (carts.length >= 7) break;

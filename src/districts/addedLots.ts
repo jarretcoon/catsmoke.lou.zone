@@ -29,6 +29,8 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('virgin-side', [1778, 681], [1822, 681], [1822, 712], [1773, 712]),
   // Silver Sevens: the car park between Paradise Road and its west front
   lot('silver-sevens', [1712.5, 93], [1752.6, 93], [1753.4, 104], [1749.4, 109], [1749, 116], [1752.6, 130], [1757.4, 149], [1759.6, 156], [1771, 160], [1776, 169], [1728, 169], [1726, 158], [1719.4, 134], [1713.6, 108]),
+  // the Double Down Saloon: the yard between its door and Paradise Road
+  lot('double-down', ...box(2026, 1034, 2042, 1062)),
   // AREA15: the staff's cars behind it
   lot('area15-north', [-838, -2034], [-752, -2026.5], [-750.6, -2011], [-836.6, -2018.5]),
   // north of Sahara Avenue

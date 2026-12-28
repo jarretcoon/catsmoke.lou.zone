@@ -1,10 +1,10 @@
-// The two golf courses beside the Strip: Bali Hai, between the freeway and the Welcome sign, and the Wynn's, behind the hotel. Their outlines (OpenStreetMap
-// way/134048326 and way/27910587, to a metre and a half), and the question everybody who lays ground asks: is this piece theirs? golf.district.ts lays
+// The golf courses beside the Strip: Bali Hai, between the freeway and the Welcome sign, the Wynn's, behind the hotel, and the nine short holes and the range of
+// the Las Vegas Golf Center across from Town Square. Their outlines (OpenStreetMap way/134048326, way/27910587 and way/1201568404, to a metre and a half), and the question everybody who lays ground asks: is this piece theirs? golf.district.ts lays
 // it then; what stands where is worked out by scripts/golf.mjs. Erasable TypeScript, no imports with a cost: the script and the tests read it too.
 
 type Pt = readonly [number, number];
 export interface Course {
-  readonly id: 'bali-hai' | 'wynn';
+  readonly id: 'bali-hai' | 'wynn' | 'las-vegas';
   readonly name: string;
   readonly ring: readonly Pt[];
 }
@@ -31,6 +31,15 @@ export const COURSES: readonly Course[] = [
       1518.7, -851.7, 1494.4, -829, 1428.6, -830.4, 1428.8, -845.8, 1050.1, -849.9, 1021.9, -854.3, 809.4, -865.4, 797.7, -884.3, 794.2, -919.9, 779.4, -931.7, 779.5, -962.4, 747.7, -963.9,
       766.1, -1022.4, 771.3, -1020.9, 775.2, -1039.3, 770, -1040.9, 801.7, -1134.9, 829.2, -1236.9, 846.2, -1285.4, 836.7, -1310.6, 841.8, -1338, 870, -1425.7, 891.9, -1418, 905.3, -1422.8,
       917.5, -1444.9, 930.3, -1483.7, 943.5, -1485, 950.4, -1490.5, 964.4, -1539.9, 959.2, -1551.9, 961, -1563.6,
+    ]),
+  },
+  {
+    // (without its two car parks and the drive along its south side)
+    id: 'las-vegas',
+    name: 'Las Vegas Golf Center',
+    ring: pairs([
+      58, 5174, 58, 4909, 74, 4872, 317, 4870, 336, 4888, 336, 4931, 341, 4931, 342, 4938, 355, 4938, 461, 5129, 467, 5129, 418, 5308, 396, 5306, 384, 5304.5, 329, 5305, 325.5, 5310, 324, 5336, 160, 5339,
+      146, 5338, 132, 5333, 111, 5319, 118.5, 5301, 116.7, 5286.7, 97.2, 5279.2, 86.1, 5276.8, 72.5, 5276.4, 72.5, 5205, 58, 5196,
     ]),
   },
 ];

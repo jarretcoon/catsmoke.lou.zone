@@ -1,4 +1,4 @@
-// The two golf courses (scripts/golf.mjs, golf.district.ts): the baked layout is the map's, nothing grows where the ball runs, and the clubhouse serves.
+// The golf courses (scripts/golf.mjs, golf.district.ts): the baked layout is the map's, nothing grows where the ball runs, and the clubhouse serves.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,12 +12,13 @@ test('data/street/golf.json is up to date', () => {
   assert.equal(fs.readFileSync(GOLF, 'utf8').replace(/\r\n/g, '\n'), golfText(made), 'run node scripts/golf.mjs');
 });
 
-test('each course has its eighteen holes and its trees', () => {
+test('each course has its holes and its trees: eighteen of them, nine short ones at the golf center', () => {
   assert.deepEqual(made.map((c) => c.id), COURSES.map((c) => c.id));
   for (const c of made) {
-    assert.ok(c.pins.length >= 18, `${c.id}: ${c.pins.length} flags`);
-    assert.ok(c.fairway.length >= 16, `${c.id}: ${c.fairway.length} fairways`);
-    assert.ok(c.trees.length > 1000, `${c.id}: ${c.trees.length} trees`);
+    const short = c.id === 'las-vegas';
+    assert.ok(c.pins.length >= (short ? 9 : 18), `${c.id}: ${c.pins.length} flags`);
+    assert.ok(c.fairway.length >= (short ? 9 : 16), `${c.id}: ${c.fairway.length} fairways`);
+    assert.ok(c.trees.length > (short ? 250 : 1000), `${c.id}: ${c.trees.length} trees`);
     assert.ok(c.carts.length >= 3, `${c.id}: ${c.carts.length} carts`);
   }
 });
@@ -49,5 +50,5 @@ test('the clubhouse serves at its bar and its shop, and there are carts to take'
     assert.ok(s, `no ${label}`);
     assert.ok(Math.hypot(s.position.x + 248, s.position.z - 3534) < 60, `${label} is at ${s.position.x}, ${s.position.z}`);
   }
-  assert.equal(d.builders.size, 2);
+  assert.equal(d.builders.size, 3);
 });

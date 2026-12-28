@@ -27,6 +27,7 @@ import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DO
 import { POOL_DOOR, POOL_WAY, MIDDLE as CABANA_AT } from '../realMap/cabanaFacts.ts';
 import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../realMap/dottysFacts.ts';
 import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
+import { DOOR as DD_DOOR, SALOON as DD_SALOON } from '../realMap/doubleDownFacts.ts';
 import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
 import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
@@ -906,6 +907,9 @@ export const STAGE_DOOR = row('inside-stage-door', HERE, [
   ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
 ]);
 
+/** The Double Down Saloon on Paradise Road: one room behind one door. */
+export const DOUBLE_DOWN = row('inside-double-down', HERE, [inFull(DD_SALOON, 0.62, 0.8), ...straight(DD_DOOR, DD_DOOR.x - DD_SALOON.x1)]);
+
 /** The Gold Spike downtown: the Lounge between the doors on Ogden Avenue and the ones to the yard; the house stands askew round it (goldSpikeFacts.ts). */
 export const GOLD_SPIKE = row('inside-gold-spike', HERE, [
   inFull(GS_LOUNGE, 0.05, 0.4),
@@ -1014,6 +1018,7 @@ export const INSIDES: readonly InsideRow[] = [
   OYO,
   MARDI_GRAS,
   STAGE_DOOR,
+  DOUBLE_DOWN,
   GOLD_SPIKE,
   DOTTYS_WEST,
   DOTTYS_EAST,

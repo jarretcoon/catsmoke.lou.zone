@@ -4,12 +4,12 @@ import { CATALOGS } from '../shopCatalogs';
 /* The menus of the small casinos off the Strip: the OYO, the Mardi Gras, the Stage Door, the Gold Spike, Dotty's, the Wynn's Cabana Bar. Same dialog and
  * economy as every other shop; the prices of the Stage Door are what its signs say. */
 
-const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
-const drink = (id: string, name: string, desc: string, price: number, buzz: number, extra: AbcItem['fx'] = {}, tag?: string) => item(id, 'Drinks', name, desc, price, { buzz, ...extra }, tag);
-const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
-const keep = (id: string, name: string, desc: string, price: number, degen?: [number, string]) => item(id, 'Souvenirs', name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) });
+export const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
+export const drink = (id: string, name: string, desc: string, price: number, buzz: number, extra: AbcItem['fx'] = {}, tag?: string) => item(id, 'Drinks', name, desc, price, { buzz, ...extra }, tag);
+export const food = (id: string, name: string, desc: string, price: number, tip: number, speed: number, secs: number, icon: string, tag?: string) => item(id, 'Food', name, desc, price, { tip, speed, secs, icon }, tag);
+export const keep = (id: string, name: string, desc: string, price: number, degen?: [number, string]) => item(id, 'Souvenirs', name, `${desc} Collectible.`, price, { collect: true, ...(degen ? { degen } : {}) });
 
-const bet = (id: string, name: string, desc: string, price: number, chance: number, win: number, winMsg: string, loseMsg: string): AbcItem => item(id, 'Games', name, desc, price, { gamble: { chance, win, winMsg, loseMsg } });
+export const bet = (id: string, name: string, desc: string, price: number, chance: number, win: number, winMsg: string, loseMsg: string): AbcItem => item(id, 'Games', name, desc, price, { gamble: { chance, win, winMsg, loseMsg } });
 
 Object.assign(CATALOGS, {
   'oyo-bar': {
@@ -113,6 +113,63 @@ Object.assign(CATALOGS, {
       food('sdl-chips', 'Gas-Station Chips', 'Loud. Tips ×1.1 for 2 min.', 2, 1.1, 1, 120, '🍟'),
       keep('sdl-sticker', 'Door Sticker', 'There is room for one more on the black door.', 5, [40, 'On the Door']),
       keep('sdl-koozie', 'Foam Koozie', 'STAGE DOOR, in yellow on red.', 6),
+    ],
+  },
+  'dd-bar': {
+    title: 'Double Down Saloon',
+    sub: 'Paradise and Naples • open day and night since 1992 • no cover, ever',
+    greeting: 'What’ll it be. Do not ask what is in the juice.',
+    bye: 'Tip your band',
+    items: [
+      drink('ddb-juice', 'The Juice', 'It is dark, it is sweet, it comes in a little toilet if he pays extra. Nobody will say. 🍹 for 3 min.', 7, 180, {}, 'LOU’S PICK'),
+      drink('ddb-bacon', 'Bacon Martini', 'Invented right here. He eats the garnish and leaves the glass. 🍹 for 2 min.', 9, 120, {}, 'HOUSE SPECIAL'),
+      drink('ddb-can', 'Cheap Can', 'The cheapest one. They did not look which. 🍹 for 45 s.', 3, 45),
+      drink('ddb-water', 'Tap Water (no booze)', 'The bartender watches him drink it. 🍹 for 30 s.', 1, 30),
+      item('ddb-pack', 'Smokes', 'Pack From Behind the Bar', '+20 smokes. You can still light up in here.', 13, { smokes: 20 }),
+      item('ddb-loose', 'Smokes', 'Three Loose Ones', '+3 smokes, from the bartender’s own.', 3, { smokes: 3 }),
+    ],
+  },
+  'dd-pool': {
+    title: 'Pool at the Double Down',
+    sub: 'Two tables, one straight cue',
+    greeting: 'Loser buys. Everybody loses.',
+    bye: 'Quarters on the rail',
+    items: [
+      bet('ddp-eight', 'Eight-Ball for Five', '$5 on the rail.', 5, 0.45, 12, 'The eight goes in off his tail. +$12!', 'He chased the cue ball into the pocket.'),
+      bet('ddp-double', 'Double Down', '$25. It says so over the door.', 25, 0.42, 60, 'Three rails and a sticker. +$60!', 'The band stopped to watch him miss.'),
+      bet('ddp-chalk', 'Bat the Chalk off the Table', '$1, and it is harder than it looks.', 1, 0.6, 2, 'Clean off, no witnesses. +$2!', 'It stuck to his paw. Blue cat.'),
+    ],
+  },
+  'dd-stage': {
+    title: 'Open Mic',
+    sub: 'Between the bands • the drummer stays',
+    greeting: 'Name? Lou. Song? Also Lou.',
+    bye: 'They were booing the lights',
+    items: [
+      bet('dds-one', 'One Song, Two Chords', '$10 to get on the list.', 10, 0.5, 24, 'They throw money. Folded, thank God. +$24!', 'They throw a coaster. It was a good throw.'),
+      bet('dds-solo', 'Howl a Solo', '$3 to the drummer.', 3, 0.5, 7, 'A dog three blocks over joins in. +$7!', 'The amplifier howled louder.'),
+    ],
+  },
+  'dd-juke': {
+    title: 'The Jukebox',
+    sub: 'Voted best in town by the people standing next to it',
+    greeting: 'Three songs for a dollar.',
+    bye: 'B-side next time',
+    items: [
+      item('ddj-fast', 'Songs', 'Two Minutes, Three Chords', 'His ears go flat and his feet go. Sprint +20% for 90 s.', 1, { speed: 1.2, secs: 90, icon: '🎵' }),
+      item('ddj-surf', 'Songs', 'Surf Guitar, Far From Any Surf', 'Strangers tip a cat who nods in time. Tips ×1.15 for 2 min.', 1, { tip: 1.15, secs: 120, icon: '🎸' }),
+      item('ddj-slow', 'Songs', 'The Slow One', 'Everybody looks at their drink. Tips ×1.2 for 90 s.', 1, { tip: 1.2, secs: 90, icon: '🎶' }),
+    ],
+  },
+  'dd-merch': {
+    title: 'Behind the Bar',
+    sub: 'Shirts, stickers, and one kind of insurance',
+    greeting: 'Everything is black. The red one is from a bad wash.',
+    bye: 'Wash it cold, or never',
+    items: [
+      keep('ddm-tee', '“Shut Up and Drink” Shirt', 'It comes down to his ankles.', 25, [60, 'Regular']),
+      keep('ddm-insure', 'Puke Insurance', 'Twenty dollars now or you hold the mop later. It is a real certificate.', 20, [40, 'Insured']),
+      keep('ddm-sticker', 'Sticker', 'For the one bare spot on the wall. There is no bare spot.', 2),
     ],
   },
   'gs-bar': {

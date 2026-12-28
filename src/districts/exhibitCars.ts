@@ -9,7 +9,7 @@ import { car } from '../world/props.ts';
 import type { CarKind } from '../world/props.ts';
 import { Faces } from './heroFaces.ts';
 
-export interface ShownCar { readonly kind: CarKind; readonly color: number; readonly x: number; readonly z: number; readonly yaw: number; readonly rope?: readonly [number, number] }
+export interface ShownCar { readonly kind: CarKind; readonly color: number; readonly x: number; readonly z: number; readonly yaw: number; readonly rope?: readonly [number, number]; /** What it stands on, over the street. */ readonly y?: number }
 
 const POST = 0x17181b;
 
@@ -50,7 +50,7 @@ export function* showCars(b: DistrictBuilder, origin: { readonly x: number; read
       b.res.shared(part.material as THREE.Material);
       const o = new THREE.InstancedMesh(part.geometry, part.material as THREE.Material, list.length);
       for (const [n, c] of list.entries()) {
-        o.setMatrixAt(n, m.compose(new THREE.Vector3(c.x - origin.x, 0, c.z - origin.z), q.setFromAxisAngle(up, c.yaw), one));
+        o.setMatrixAt(n, m.compose(new THREE.Vector3(c.x - origin.x, c.y ?? 0, c.z - origin.z), q.setFromAxisAngle(up, c.yaw), one));
         if (!i) o.setColorAt(n, col.setHex(c.color));
       }
       o.castShadow = part.castShadow;
@@ -64,11 +64,11 @@ export function* showCars(b: DistrictBuilder, origin: { readonly x: number; read
     for (const [n, c] of list.entries()) {
       const f = makeFarCar(kind, c.color, src, true);
       const [x, z] = [c.x - origin.x, c.z - origin.z];
-      const at = b.toWorld(x, 0, z);
+      const at = b.toWorld(x, c.y ?? 0, z);
       [f.x, f.y, f.z, f.yaw] = [at.x, at.y, at.z, c.yaw];
       const [s, k] = [Math.abs(Math.sin(c.yaw)), Math.abs(Math.cos(c.yaw))];
       const [hl, hw] = [model.length / 2, 0.92];
-      const boxes = [b.collider(x - s * hl - k * hw, x + s * hl + k * hw, z - k * hl - s * hw, z + k * hl + s * hw, 0, 1.1, true)];
+      const boxes = [b.collider(x - s * hl - k * hw, x + s * hl + k * hw, z - k * hl - s * hw, z + k * hl + s * hw, 0, 1.1 + (c.y ?? 0), true)];
       let line: THREE.Mesh | null = null;
       if (c.rope) {
         const faces = new Faces();
