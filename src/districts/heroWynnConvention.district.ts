@@ -251,9 +251,16 @@ function* pavilion(b: DistrictBuilder, k: Kit): Generator<string> {
   const f = new Faces();
   // the floor: pale stone, a darker ring and a star of joints
   f.flat(circle(x, z, P.r - 0.6, 56), 0.05, true, 0x9d8f78);
-  f.flat(circle(x, z, P.r - 1.4, 56), 0.07, true, STONE);
-  f.flat(circle(x, z, 9, 40), 0.09, true, 0xb98f62);
-  f.flat(circle(x, z, 8.6, 40), 0.11, true, 0xe9dfcc);
+  // (rings of two stones, a joint between every pair of slabs)
+  for (const [r, c] of [[P.r - 1.4, 0xd2c2a4], [P.r - 5.2, 0xc3ad88], [P.r - 5.7, 0xd2c2a4], [P.r - 10.4, 0xc3ad88], [P.r - 10.9, 0xd2c2a4]] as const) f.flat(circle(x, z, r, 56), 0.07 + (P.r - r) * 0.0012, true, c);
+  for (let i = 0; i < 56; i++) {
+    const a = (i / 56) * Math.PI * 2;
+    const at = (r: number, s: number): [number, number, number] => [x + Math.cos(a) * r - Math.sin(a) * s, 0.092, z + Math.sin(a) * r + Math.cos(a) * s];
+    f.quad(at(9.1, 0.03), at(P.r - 1.5, 0.03), at(P.r - 1.5, -0.03), at(9.1, -0.03), 0x9c8c70);
+  }
+  f.flat(circle(x, z, 9.2, 40), 0.1, true, 0x9a6d42);
+  f.flat(circle(x, z, 8.7, 40), 0.11, true, 0xdccbab);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; f.tri([x + Math.cos(a) * 8.5, 0.12, z + Math.sin(a) * 8.5], [x + Math.cos(a + 0.2) * 3.9, 0.12, z + Math.sin(a + 0.2) * 3.9], [x + Math.cos(a - 0.2) * 3.9, 0.12, z + Math.sin(a - 0.2) * 3.9], i % 2 ? 0xa8323f : 0xb98f62); f.tri([x + Math.cos(a) * 8.5, 0.12, z + Math.sin(a) * 8.5], [x + Math.cos(a - 0.2) * 3.9, 0.12, z + Math.sin(a - 0.2) * 3.9], [x + Math.cos(a + 0.2) * 3.9, 0.12, z + Math.sin(a + 0.2) * 3.9], i % 2 ? 0xa8323f : 0xb98f62); }
   // pairs of columns, arches between them
   const step = (Math.PI * 2) / P.pairs;
   const R = P.r - 1.8;
