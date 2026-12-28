@@ -56,6 +56,17 @@ test('SI4 at the Bonanza the doors and counters are open to the lot', () => {
   for (const s of shop.b.shopSpots) assert.ok(got.from(s.position.x, s.position.z) < 0.6, s.label);
   for (const w of [-1, 0, 1]) assert.ok(got.from(DOOR.x + DOOR.out[0] * 1.2 - DOOR.out[1] * w, DOOR.z + DOOR.out[1] * 1.2 + DOOR.out[0] * w) < 0.6, 'the main door');
 });
+test('SI7 the Bonanza is entered by its doors and no other way, and the two halls behind them are one walk', () => {
+  const box = [1284, 1420, -3300, -3205];
+  const indoors = shop.b.shopSpots.filter((s) => /Gift Shop$|Jewelry/.test(s.label));
+  assert.equal(indoors.length, 2);
+  const shut = [...shop.solids, { minX: DOOR.x - 1.6, maxX: DOOR.x + 1.6, minZ: DOOR.z - DOOR.half - 0.8, maxZ: DOOR.z + DOOR.half + 0.8, minY: 0, topY: 3 }];
+  const [open, closed] = [reach(shop.solids, 1350, -3240, box), reach(shut, 1350, -3240, box)];
+  for (const s of indoors) {
+    assert.ok(open.from(s.position.x, s.position.z) < 0.6, s.label);
+    assert.ok(closed.from(s.position.x, s.position.z) > 3, `${s.label} is reached with the doors shut`);
+  }
+});
 test('SI5 from the Harmon footbridge he walks onto the terrace of 63, into the hall and the lobby, and not over the edge', () => {
   const bridge = out.get([...out.builders.keys()].find((k) => /harmon/.test(k)));
   const got = reach(on([...corner.solids, ...bridge], P63.DECK), -74.5, 650, [-160, -56, 640, 736]);
