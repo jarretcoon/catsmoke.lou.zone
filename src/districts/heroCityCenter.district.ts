@@ -28,7 +28,7 @@ const TILE_H = 25.6;
 /** Glass, slab edges and mullions per skin, and which rooms are lit at night. */
 const LOOK: Record<Skin, { glass: string[]; slab: string; slabPx: number; mullion: string; night: string; lit: number; nightSlab: string }> = {
   cosmo: { glass: ['#243b5a', '#2c4869', '#375879', '#1e314b'], slab: '#bfc8d3', slabPx: 10, mullion: '#4a5c7c', night: '#ffd9a0', lit: 0.14, nightSlab: '#10182c' },
-  aria: { glass: ['#3f74ac', '#4f86bd', '#6a9fd0', '#35659a'], slab: '#dbe6f0', slabPx: 3, mullion: '#a9c4dc', night: '#dfeaff', lit: 0.16, nightSlab: '#1a2a44' },
+  aria: { glass: ['#4f7f98', '#5f91a8', '#7aabbd', '#456f88'], slab: '#dde8ea', slabPx: 5, mullion: '#a9c2c8', night: '#dfeaff', lit: 0.16, nightSlab: '#1a2a44' },
   vdara: { glass: ['#3a5878', '#476a8c', '#314a66', '#557a9c'], slab: '#eef1f4', slabPx: 9, mullion: '#7b90a6', night: '#ffd28c', lit: 0.13, nightSlab: '#202a38' },
 };
 

@@ -133,8 +133,8 @@ test('F4 archetypes: tags first, size second; height from the tag, then the floo
   assert.equal(look({}, 'industrial', 3000).name, 'warehouse-flex');
   assert.equal(look({ name: 'North Garage' }, 'yes', 7000).name, 'parking-garage');
   const diamond = look({ name: 'Diamond Inn Motel' }, 'hotel;yes', 1905);
-  assert.equal(diamond.boarded, true);
-  assert.equal(diamond.lit, 0);
+  assert.equal(diamond.boarded ?? false, false); // (as it was while it was open)
+  assert.ok(diamond.lit > 0);
   assert.equal(look({ amenity: 'fast_food' }, 'commercial', 378).name, 'pad-restaurant-bar');
   assert.equal(look({ shop: 'motorcycle' }, 'retail', 3420).name, 'strip-mall');
   assert.equal(look({}, 'retail', 14186).name, 'big-box');

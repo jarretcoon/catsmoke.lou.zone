@@ -194,9 +194,9 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   const partCentres = areas.filter((a) => a.k === 'part').map((a) => centroid(a.polys[0].o));
   const superseded = (a: Area): boolean => a.k === 'building' && partCentres.some((c) => a.polys.some((p: AreaPoly) => inRing(c, p.o)));
 
-  // the small buildings on the lot of a closed place (the Diamond Inn Motel's office) are closed too: boarded, no lit glass, no always-on storefront
-  const closedLots = areas.filter((a) => a.k === 'building' && /diamond inn/i.test(a.tags.name ?? '')).map((a) => centroid(a.polys[0].o));
-  const onClosedLot = (a: Area, cx: number, cz: number, area: number): boolean => area < 400 && !a.tags.name && closedLots.some(([x, z]) => Math.hypot(cx - x, cz - z) < 60);
+  // the small house by the Diamond Inn Motel's pool is as pink as the motel, and no shop of its own
+  const motels = areas.filter((a) => a.k === 'building' && /diamond inn/i.test(a.tags.name ?? '')).map((a) => centroid(a.polys[0].o));
+  const atMotel = (a: Area, cx: number, cz: number, area: number): boolean => area < 400 && !a.tags.name && motels.some(([x, z]) => Math.hypot(cx - x, cz - z) < 60);
 
   const ground: { a: Area; area: number }[] = [];
   for (const a of areas) {
@@ -216,7 +216,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       const rnd = rng(hash32(a.id));
       const area = a.polys.reduce((s, p) => s + polyArea(p), 0);
       const base = { ...lookOf(a, area, elongation(a.polys[0].o), rnd), base: minHeightOf(a.tags) };
-      const plain = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
+      const plain = atMotel(a, cx, cz, area) ? { ...base, name: 'motel-house', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0.2, gear: 0 } : base;
       const look = style?.look && !plain.hallmark ? style.look(a, plain, rnd, area) : plain;
       const posts = addBuilding(parts, a, o, look, rnd);
       if (look.hallmark) {

@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { Merger, palmInto } from '../world/southKit.ts';
+import { paintWall } from '../world/wallPictures.ts';
 import { DOORS, isFront } from './heroPlanetBend.ts';
 import { harmon, stripFront } from './heroPlanetFront.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
@@ -179,12 +180,22 @@ function* back(b: DistrictBuilder, glow: Glow): Generator<string> {
   });
   const stone = lit(b, { map: precast(false), emissive: 0xffffff, emissiveMap: precast(true), roughness: 0.9 }, 0, 0.55);
   const roof = std(b, { color: 0x8c877d, roughness: 0.95 });
-  const decks = windows(b, { wall: '#bdb4a3', night: '#4a4436', glass: '#262624', room: '#8f8a70', cols: 1, rows: 1, w: 1, h: 0.45 }, 0.8, 1);
+  // the car park's decks with the cars on them (wallPictures.ts): 24 metres of wall, two decks high
+  const parked = [b.res.canvas(1024, 256), b.res.canvas(512, 128)].map((c) => c.getContext('2d') as CanvasRenderingContext2D);
+  paintWall('garage', parked[0], parked[1], 6.8);
+  const [cars, lampsOn] = parked.map(({ canvas }) => {
+    const t = b.res.texture(new THREE.CanvasTexture(canvas));
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    return t;
+  });
+  const decks = lit(b, { map: cars, emissive: 0xffffff, emissiveMap: lampsOn, roughness: 0.92 }, 0, 1.1);
   // PH Live's fly tower stands up out of the mall
   openWalls(b, THEATRE, ORIGIN, MALL_H, 31, stone, 8, 11);
   openWalls(b, THEATRE, ORIGIN, 31, 32, std(b, { color: 0xe2d6bc, roughness: 0.8, side: THREE.DoubleSide }), 8, 1);
   lid(b, local(THEATRE, ORIGIN), 31, std(b, { color: 0xb9b2a4, roughness: 0.95 }));
-  openWalls(b, GARAGE, ORIGIN, 0, 30, decks, 8, 3, ROADS);
+  openWalls(b, GARAGE, ORIGIN, 0, 30, decks, 24, 6, ROADS);
   lid(b, local(GARAGE, ORIGIN), 30, roof);
   clearSolid(b, GARAGE, ORIGIN, 0, 30, ROADS);
   rim(glow, local(GARAGE, ORIGIN), 30.3, new THREE.Color(0xb8a070));

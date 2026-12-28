@@ -99,15 +99,15 @@ export const MORE_STREETS: readonly Street[] = [
     ],
   },
   {
-    id: 'hero-shopfronts-gordo',
-    zone: 'Tacos El Gordo Corner',
-    origin: { x: 726, z: -1913 },
-    site: { x0: 706, x1: 744, z0: -1936, z1: -1890 },
+    id: 'hero-shopfronts-diamond',
+    zone: 'Diamond Inn Motel',
+    origin: { x: 34, z: 3014 },
+    site: { x0: 20, x1: 40, z0: 3002, z1: 3026 },
     walls: [
       {
-        left: [736, -1929.2],
-        right: [718.6, -1897.5],
-        fronts: [{ label: 'Tacos El Gordo', catalog: 'cv-tacos-el-gordo', hint: 'adobada, asada, mulitas: the line moves', sign: 'TACOS EL GORDO', sub: 'DE TIJUANA B.C.', font: 'heavy', w: 15, tall: 3.3, wall: '#b40e28', ink: '#ffd23a', board: '#8a0a1e', awning: ['#ffd23a', '#b40e28'], goods: 'counter', paint: ['#d8382a', '#f2c230', '#2f8a4a'], room: '#fff0c8' }],
+        left: [33.66, 3007.6],
+        right: [33.6, 3019.8],
+        fronts: [{ label: 'Diamond Inn Motel', catalog: 'diamond-inn', hint: 'rooms available, and a pink elephant', sign: 'OFFICE', sub: 'DIAMOND INN MOTEL', font: 'heavy', w: 7, tall: 3, wall: '#d98f8a', ink: '#ffffff', board: '#1f7f86', awning: ['#1f7f86', '#f1efe8'], goods: 'counter', paint: ['#1f7f86', '#d98f8a', '#f1efe8'] }],
       },
     ],
   },

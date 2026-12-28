@@ -89,7 +89,7 @@ export interface Look {
   /** Rooftop units per 1,000 square metres of roof. */
   gear: number;
   canopy: boolean;
-  /** Plywood over the windows (a closed place: Diamond Inn Motel). */
+  /** Plywood over the windows (a closed place). */
   boarded: boolean;
   /** Walls are plain painted colour, no window picture (a board-and-batten chapel). */
   plain: boolean;
@@ -253,8 +253,7 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
   }
   if (b === 'hotel' || b === 'motel' || b === 'dormitory' || b === 'apartments' || b === 'residential' || t.tourism === 'hotel' || t.tourism === 'motel' || /motel|\binn\b|hotel|suites/.test(name)) {
     const motel = /motel|\binn\b/.test(name) || area < 700;
-    const closed = /diamond inn/.test(name);
-    return mk(closed ? 'motel-closed' : motel ? 'motel' : 'hotel-midrise', 'stucco', motel ? 6.8 : 3 * 3.4 + 0.6, { lit: closed ? 0 : 0.25, boarded: closed, gear: 2 });
+    return mk(motel ? 'motel' : 'hotel-midrise', 'stucco', motel ? 6.8 : 3 * 3.4 + 0.6, { lit: 0.25, gear: 2 });
   }
   if (t.amenity === 'fuel' || /chevron|shell|arco/.test(name)) return mk('gas-station', 'shop', 4.6, { lit: 0.9 });
   if (FOOD.has(t.amenity ?? '') || /bar|grill|cafe|café|brio|bahama|yolk|jack in the box|restaurant/.test(name)) return mk('pad-restaurant-bar', 'shop', 5.6, { lit: 0.7, gear: 4 });

@@ -328,6 +328,16 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/204144588', 'way/226572663', 'way/364846591',
   // Turnberry Place: its four towers, the Stirling Club, the pool house, the garage deck (turnberryPlan)
   'way/134677416', 'way/134677417', 'way/134677425', 'way/134677429', 'way/134678078', 'way/134678384', 'way/1265036420',
+  // Tacos El Gordo's white corner and the plaza with the red gables (tacoCornerPlan)
+  'way/276427198', 'way/331347691',
+  // Viva Las Arepas and its row of shops (arepasPlan)
+  'way/316303731',
+  // Silver City Plaza: Ross, the three shops with 7-Eleven, Denny's, Walgreens (silverCityPlan)
+  'way/160585816', 'way/160585820', 'way/1381561598', 'way/160585814',
+  // Luv-It Frozen Custard (luvitPlan)
+  'way/364845149',
+  // the Veer Towers and the Waldorf Astoria's tower (cityTowersPlan)
+  'way/52134834', 'way/52134835', 'way/52194829',
   // Elara (its outline and the two parts of it), Marriott's Grand Chateau, Polo Towers (harmonTowersPlan)
   'relation/5342155', 'way/1582512320', 'way/1582512321', 'way/276427203', 'way/27897911',
   // UNLV: Lied Library with its two parts and the canopy over its court, Artemus Ham Hall, the Judy Bayley Theatre (unlvPlan)
