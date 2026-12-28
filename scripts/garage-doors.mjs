@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
+import { LANDMARKS } from '../src/districts/airportPlan.ts';
 import { straight } from '../src/districts/garageFronts.ts';
 import { cleanRing, inRing } from '../src/world/buildingGen.ts';
 import { isPlainGarage, plan } from '../src/world/realBuildings.ts';
@@ -18,8 +19,9 @@ function read(kind, key) {
   return [...all.values()];
 }
 
+/** (the airport draws its own: airportTerminals.ts) */
 export function garages() {
-  return plan(read('areas', 'areas'), () => true, HERO_IDS).groups.filter(isPlainGarage);
+  return plan(read('areas', 'areas').filter((a) => !LANDMARKS[a.id]), () => true, HERO_IDS).groups.filter(isPlainGarage);
 }
 
 export function doors() {

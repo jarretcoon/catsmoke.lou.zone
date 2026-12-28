@@ -47,12 +47,19 @@ test('GF3 nothing stands out more than a yard, and over a way in nothing hangs l
   for (const g of list) {
     const parts = new Map();
     const signs = garageFronts(parts, [g], [0, 0], open);
+    const doorsHere = made[g.area.id] ?? [];
     for (const [key, p] of parts) for (let i = 0; i < p.pos.length; i += 3) {
       const [x, y, z] = [p.pos[i], p.pos[i + 1], p.pos[i + 2]];
       if (within(g, x, z)) continue;
       const d = off(g, x, z);
       assert.ok(d < 1.7, `${g.area.id}: ${key} stands ${d.toFixed(2)} m out at ${x.toFixed(1)}, ${z.toFixed(1)}`);
-      if (y < 4.5) for (const [a, c, nx, nz, half] of made[g.area.id] ?? []) assert.ok((x - a) * nx + (z - c) * nz < 0.1 || (x - a) * nx + (z - c) * nz > 2 || Math.abs((x - a) * nz - (z - c) * nx) > half - 0.01, `${g.area.id}: ${key} in the way in at ${x.toFixed(1)}, ${y.toFixed(1)}, ${z.toFixed(1)}`);
+      // (from this corner to the next: a long edge has none in the middle)
+      if (y >= 4.5 || i + 5 >= p.pos.length || Math.floor(i / 12) !== Math.floor((i + 3) / 12)) continue;
+      for (const [a, c, nx, nz, half] of doorsHere) for (let k = 0; k <= 40; k++) {
+        const [px, pz] = [x + ((p.pos[i + 3] - x) * k) / 40 - a, z + ((p.pos[i + 5] - z) * k) / 40 - c];
+        const out = px * nx + pz * nz;
+        assert.ok(out < 0.1 || out > 2 || Math.abs(px * nz - pz * nx) > half - 0.01, `${g.area.id}: ${key} in the way in at ${(px + a).toFixed(1)}, ${y.toFixed(1)}, ${(pz + c).toFixed(1)}`);
+      }
     }
     if ((made[g.area.id] ?? []).length) assert.ok(signs.some((s) => s.lines.some((l) => /PARKING|GARAGE/.test(l))), `${g.area.id} says nothing`);
     for (const s of signs) assert.ok(s.w > 0.5 && s.h > 0.4, `${g.area.id}: a board ${s.w} by ${s.h}`);
