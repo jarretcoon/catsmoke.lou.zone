@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { centroid, hash32, inRing, lookOf, rng } from '../../src/world/buildingGen.ts';
 import { FRONT_REACH_M, MED_TILES, MED_WALLS, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, mediterraneanLook } from '../../src/world/mediterranean.ts';
+import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { S1_EXCLUDE, SOLID, frontageOf, isTownSquare } from '../../src/districts/s1Frontage.ts';
 import { BRICK_KEY, S2_IDS, S2_WEST_EDGE, S2_X, S2_Z, addPavement, buildingRings, nearRuns, PAVE_STEP_M, PAVER_NEAR_M, furnitureOf, includeArea, isGazebo, lanternsOf, shopperWalks, streetTrees, streetWays, SHOPPING_STREETS, tileOf, townSquareStyle, frontStreets } from '../../src/districts/s2Frontage.ts';
 import { TRADES, roomCell, signCell, tradeOf } from '../../src/world/shopCells.ts';
@@ -65,7 +66,7 @@ test('S2-2 S2 draws exactly the solid areas S1 leaves out (and no area twice)', 
   for (const c of areas) for (const a of c.areas) seen.set(a.id, a);
   let want = 0;
   for (const a of seen.values()) {
-    if (a.k !== 'building' && a.k !== 'part') continue;
+    if ((a.k !== 'building' && a.k !== 'part') || HERO_IDS.has(a.id)) continue; // (the park's own are built by hand)
     const [cx, cz] = centroid(a.polys[0].o);
     if (isTownSquare(a, cx, cz) && !isGazebo(a) && cx >= S2_X[0] && cx < S2_X[S2_X.length - 1] && cz >= S2_Z[0] && cz < S2_Z[1]) want++;
   }

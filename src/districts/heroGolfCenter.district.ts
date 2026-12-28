@@ -300,7 +300,7 @@ function* range(b: DistrictBuilder, glow: Glow): Generator<string> {
     b.collider(X(x) - 0.9, X(x) + 0.9, Z(z) - 0.3, Z(z) + 0.3, 0, 2, true);
   }
   const I = ISLAND;
-  const rim = round(I.x, I.z, I.rx, 28, I.rz);
+  const rim = Array.from({ length: 32 }, (_, i): [number, number] => [I.x + I.rx * Math.cos((i * Math.PI) / 16), I.z + I.rz * Math.sin((i * Math.PI) / 16)]);
   const wood = new Skin(O);
   wood.band(outward(rim), 0, 0.32, 1, 1, { closed: true });
   wood.band(outward(rim), 0, 0.32, 1, 1, { closed: true, flip: true });
