@@ -293,7 +293,6 @@ test('F13 named places: by name, buildings only, and the look they lay over the 
   const { hallmarkOf } = await import('../../src/world/namedPlaces.ts');
   const named = (name, k = 'building') => area('way/900', k, 'yes', { name }, sq(0, 0, 20));
   assert.equal(hallmarkOf(named('Pinball Hall of Fame')).id, 'pinball');
-  assert.equal(hallmarkOf(named('Las Vegas Harley-Davidson')).id, 'harley');
   assert.equal(hallmarkOf(named('Little Church of the West Wedding Chapel')).id, 'chapel');
   assert.equal(hallmarkOf(named('Pinball Hall of Fame', 'parking')), null, 'only a building or a part is a hallmark');
   assert.equal(hallmarkOf(named("Joe's Pinball")), null);
@@ -327,13 +326,10 @@ test('F14 hallmark geometry: wall signs face out of the front wall, pole signs f
   assert.ok(Math.abs(wall.x - 170) < 0.5, 'and hangs on the front wall');
   assert.ok(Math.abs(pole.x - 26) < 2 && pole.nx === -1 && pole.sides === 2, 'the pole sign stands about 24 m from the centre line, facing it, lettered on both faces');
   assert.ok(wall.y + wall.h <= p.look.height, 'the lettering stays under the roof line');
-  const h = make('Las Vegas Harley-Davidson', 90, 3500, 60);
-  assert.equal(h.hm.signs.length, 4);
-  assert.ok(h.hm.colliders.length >= 3, 'two poles of the shield sign and the lettered wall are solid');
   const c = make('Little Church of the West', 30, 3195, 7);
   const roof = c.parts.get('paint');
   assert.ok(roof && roof.idx.length > 60, 'a gable roof, a steeple and a spire');
-  for (const m of [p, h, c]) {
+  for (const m of [p, c]) {
     for (const s of m.hm.signs) assert.ok([s.x, s.y, s.z, s.nx, s.nz, s.w, s.h].every(Number.isFinite) && s.w > 0 && s.h > 0);
     for (const part of m.parts.values()) {
       assert.ok(part.pos.every(Number.isFinite) && part.nrm.every(Number.isFinite));
@@ -346,17 +342,17 @@ test('F14 hallmark geometry: wall signs face out of the front wall, pole signs f
   void part;
 });
 
-test('F15 S1 on the committed chunks: the Pinball Hall, the Harley-Davidson dealer, the chapel and the Diamond Inn are drawn once each, with their signs, inside the frame', () => {
+test('F15 S1 on the committed chunks: the Pinball Hall, the chapel and the Diamond Inn are drawn once each, with their signs, inside the frame', () => {
   const all = chunks();
   const seen = {};
   const signs = [];
   for (let i = 0; i < 4; i++) {
     const f = frontageOf(tileOf(i), originOf(i), all);
-    for (const k of ['pinball-hall-of-fame', 'harley-davidson-dealer', 'little-church-of-the-west', 'diamond-inn-motel']) seen[k] = (seen[k] ?? 0) + (f.stats.byLook[k] ?? 0);
+    for (const k of ['pinball-hall-of-fame', 'little-church-of-the-west', 'diamond-inn-motel']) seen[k] = (seen[k] ?? 0) + (f.stats.byLook[k] ?? 0);
     signs.push(...f.signs.map((s) => ({ ...s, tile: i })));
   }
-  assert.deepEqual(seen, { 'pinball-hall-of-fame': 1, 'harley-davidson-dealer': 1, 'little-church-of-the-west': 1, 'diamond-inn-motel': 1 });
-  assert.equal(signs.length, 9);
+  assert.deepEqual(seen, { 'pinball-hall-of-fame': 1, 'little-church-of-the-west': 1, 'diamond-inn-motel': 1 });
+  assert.equal(signs.length, 5);
   assert.ok(signs.some((s) => s.art === 'diamond-pole'), 'the Diamond Inn pole sign is drawn');
   assert.ok(signs.some((s) => s.art === 'diamond-board'), 'the Diamond Inn ROOMS AVAILABLE board is drawn');
   for (const s of signs) assert.ok(Math.abs(s.x) < 600 && Math.abs(s.z) < 500, 'local metres inside the district');

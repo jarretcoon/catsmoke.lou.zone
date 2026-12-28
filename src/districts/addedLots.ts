@@ -11,6 +11,8 @@ import { plantedChunk } from './planted.ts';
 type Ring = [number, number][];
 const area = (k: string, cls: string, name: string, o: Ring): Area => ({ id: `added/${name}`, k, cls, tags: {}, polys: [{ o, h: [] }] });
 const lot = (name: string, ...o: Ring): Area => area('parking', 'surface', name, o);
+/** One whose rows are laid from its first corner, for a lot too small to be filled by chance: 18 m is two rows and the aisle between them. */
+const rows = (name: string, ...o: Ring): Area => ({ ...lot(name, ...o), tags: { row: `${o[0][0]},${o[0][1]}`, full: '0.6' } });
 const box = (x0: number, z0: number, x1: number, z1: number): Ring => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 
 export const ADDED_LOTS: readonly Area[] = [
@@ -29,6 +31,8 @@ export const ADDED_LOTS: readonly Area[] = [
   lot('virgin-side', [1778, 681], [1822, 681], [1822, 712], [1773, 712]),
   // Silver Sevens: the car park between Paradise Road and its west front
   lot('silver-sevens', [1712.5, 93], [1752.6, 93], [1753.4, 104], [1749.4, 109], [1749, 116], [1752.6, 130], [1757.4, 149], [1759.6, 156], [1771, 160], [1776, 169], [1728, 169], [1726, 158], [1719.4, 134], [1713.6, 108]),
+  // the Double Down Saloon: the yard between its door and Paradise Road
+  rows('double-down', ...box(2026, 1034, 2044, 1062)),
   // AREA15: the staff's cars behind it
   lot('area15-north', [-838, -2034], [-752, -2026.5], [-750.6, -2011], [-836.6, -2018.5]),
   // north of Sahara Avenue

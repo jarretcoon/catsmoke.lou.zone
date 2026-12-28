@@ -37,6 +37,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-oyo', x: 447.8, z: 1610.6, glyph: '🎰', color: '#ff4a3c', name: 'OYO casino door' },
   { inside: 'inside-mardi-gras', x: 1630.4, z: -1172.3, glyph: '🎭', color: '#c98bff', name: 'Mardi Gras door' },
   { inside: 'inside-stage-door', x: 382.2, z: 14.6, glyph: '🍺', color: '#ffd428', name: 'Stage Door door' },
+  { inside: 'inside-double-down', x: 2022, z: 1040, glyph: '🎸', color: '#ff5a4d', name: 'Double Down door' },
   { inside: 'inside-gold-spike', x: 2877.4, z: -6209.6, glyph: '🕹️', color: '#ffc84a', name: 'Gold Spike door' },
   { inside: 'inside-wynn-pools', x: 685.6, z: -1278.1, glyph: '🏖️', color: '#ffb066', name: 'Wynn pools door' },
   { inside: 'inside-cabana', x: 703, z: -1139.1, glyph: '🍹', color: '#ff7a5a', name: 'Cabana Bar & Casino' },

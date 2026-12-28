@@ -21,6 +21,8 @@ export interface CasinoTable {
 export interface CasinoSpec {
   id: string;
   casinoName: string;
+  /** What the place is called on the screen (default: its name with "Casino"). */
+  zone?: string;
   minX: number;
   maxX: number;
   minZ: number;
@@ -43,6 +45,8 @@ export interface CasinoSpec {
   ceiling: number;
   ceilingGlow?: number;
   light: number;
+  /** How strongly it burns (default 26): less in a dark little bar. */
+  lamp?: number;
   slots: { accent: string; topper: number; rows: Array<{ x: number; z: number; count: number; along: 'x' | 'z'; facing: number }> };
   slotLabel: string;
   tables: CasinoTable[];
@@ -227,7 +231,8 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   const ceilMat = mat(s.ceiling, 0.8, 0, s.ceilingGlow ? { emissive: s.ceilingGlow, emissiveIntensity: 0.35 } : {});
   b.box(cx, s.height, cz, w, 0.8, d, ceilMat, false, true);
 
-  b.light(s.light, 26, Math.max(w, d) * 0.9, cx, s.height - 1.4, cz, 0.85);
+  // (a lamp casts no shadow, so over a low ceiling it hangs above it: right over their heads it would make people glow)
+  b.light(s.light, s.lamp ?? 26, Math.max(w, d) * 0.9, cx, Math.max(4.2, s.height - 1.4), cz, 0.85);
 
   // Slot rows: the cabinets themselves are instanced by the interior kit; one collider per row here.
   let first: THREE.Vector3 | null = null;
@@ -266,7 +271,7 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
 
   for (const p of s.pickups) b.pickup(p.x, p.y ?? 0.45, p.z, p.amount, p.label, true);
 
-  b.zone(`${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
+  b.zone(s.zone ?? `${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
   if (s.guard) {
     const m = 3;
     b.crowd.guards.push({

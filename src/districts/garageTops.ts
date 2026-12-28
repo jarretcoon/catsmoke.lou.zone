@@ -3,7 +3,7 @@
 // (s2LotCars.ts). Pure but for what it lays into `parts`. Local metres out, world metres in.
 import { addGround, centroid, groundLook, inRing, lin, polyArea } from '../world/buildingGen.ts';
 import type { Area, Parts, Ring } from '../world/buildingGen.ts';
-import { TALL_M, isOpenDeck, ringBlock } from '../world/realBuildings.ts';
+import { isPlainGarage, ringBlock } from '../world/realBuildings.ts';
 import type { Group } from '../world/realBuildings.ts';
 import { lotCarsIn } from './s2LotCarSelect.ts';
 import type { Keepout, LotCar } from './s2LotCarSelect.ts';
@@ -38,7 +38,7 @@ export function garageTops(parts: Parts, groups: readonly Group[], origin: [numb
   const cars: LotCar[] = [];
   const paint: Parts = new Map();
   for (const g of groups) {
-    if (!isOpenDeck(g) || g.top >= TALL_M) continue;
+    if (!isPlainGarage(g)) continue;
     for (const [n, poly] of g.area.polys.entries()) {
       if (polyArea(poly) < 700) continue;
       const y = g.height;

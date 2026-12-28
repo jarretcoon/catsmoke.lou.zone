@@ -1,5 +1,6 @@
-// The two golf courses beside the Strip, built after photos on OpenStreetMap's own fairways, greens, tees and bunkers: Bali Hai with its white crushed
-// rock, palms and black stones by the Welcome sign, and the Wynn's under its pines. Lou can walk all of it and take a cart. Where everything stands is
+// The golf courses beside the Strip, built after photos on OpenStreetMap's own fairways, greens, tees and bunkers: Bali Hai with its white crushed
+// rock, palms and black stones by the Welcome sign, the Wynn's under its pines, and the short holes of the Las Vegas Golf Center: islands of turf in bare
+// desert (its range and its clubhouse: heroGolfCenter.district.ts). Lou can walk all of it and take a cart. Where everything stands is
 // worked out by scripts/golf.mjs into data/street/golf.json; who else must leave the ground alone: golfCourses.ts.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -15,6 +16,7 @@ import { APRON_TILE_M, GRASS_TILE_M, GRAVEL_TILE_M, MOWN_TILE_M, SAND_TILE_M, go
 import { FORECOURT, clubhouse } from './golfClub.ts';
 import { COURSES, type Course } from '../world/golfCourses.ts';
 import { farPalm, grove, pampas, type GroveKind, type GroveTree, type NearPart } from './groves.ts';
+import { Foliage, foliageMaterial } from './foliage.ts';
 import { LEAVES, PINES, leafTree, leafage, pine } from './heroWynnTrees.ts';
 import { clearing } from './laneClear.ts';
 import { GROUND_Y } from './s1Frontage.ts';
@@ -41,8 +43,9 @@ const LAYOUT = GOLF as unknown as Layout[];
 
 /** What the two look like: grass by how short it is cut, the ground between the holes, sand, stones. */
 const LOOK = {
-  'bali-hai': { turf: 0xb9cf9a, fairway: 0x6f9a3e, tee: 0x7ba646, green: 0x8fbb58, lip: 0x587c34, rock: 0xd9cfbd, sand: 0xece3d2, path: 0xa58f80, stone: 0x3b3634, plume: 0xe9dcc0 },
-  wynn: { turf: 0xa3bd88, fairway: 0x5f8f3c, tee: 0x6b9b43, green: 0x80b052, lip: 0x4c7230, rock: 0xb9a98c, sand: 0xe9e0d0, path: 0xc3b8a8, stone: 0x8d7f70, plume: 0xd9cba8 },
+  'bali-hai': { turf: 0xb9cf9a, fairway: 0x6f9a3e, tee: 0x7ba646, green: 0x8fbb58, lip: 0x587c34, rock: 0xd9cfbd, sand: 0xece3d2, path: 0xa58f80, stone: 0x3b3634, plume: 0xe9dcc0, dirt: 0, flag: 0xf2d22e },
+  wynn: { turf: 0xa3bd88, fairway: 0x5f8f3c, tee: 0x6b9b43, green: 0x80b052, lip: 0x4c7230, rock: 0xb9a98c, sand: 0xe9e0d0, path: 0xc3b8a8, stone: 0x8d7f70, plume: 0xd9cba8, dirt: 0, flag: 0xb3202a },
+  'las-vegas': { turf: 0x9db985, fairway: 0x648f42, tee: 0x74a04a, green: 0x86b25a, lip: 0x4f7634, rock: 0xcdb497, sand: 0xece2d4, path: 0xc4bcb0, stone: 0xb49c86, plume: 0xdccaa0, dirt: 0xd0b294, flag: 0xf4f2ee },
 } as const;
 
 /** An outline with its corners cut twice: the map's points are a few metres apart, and a mower leaves none. */
@@ -78,7 +81,8 @@ function* ground(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: numbe
       addFlat(part(parts, key), grow ? wider(o, grow) : o, (p.h ?? []).map((h) => (smooth ? round(local(h)) : local(h))), GROUND_Y, lin(color), along(p.a ?? 0, tile));
     }
   };
-  lay('turf', [{ o: c.ring as [number, number][] }], look.turf, GRASS_TILE_M, false);
+  if (look.dirt) lay('dirt', [{ o: c.ring as [number, number][] }], look.dirt, SAND_TILE_M * 2, false);
+  else lay('turf', [{ o: c.ring as [number, number][] }], look.turf, GRASS_TILE_M, false);
   lay('turf', l.rough, look.turf, GRASS_TILE_M);
   yield 'turf';
   lay('rock', l.rock, look.rock, GRAVEL_TILE_M);
@@ -107,7 +111,7 @@ function* ground(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: numbe
   lay('short', l.bunker, look.lip, MOWN_TILE_M, true, 0.45);
   lay('sand', l.bunker, look.sand, SAND_TILE_M);
   yield 'greens';
-  const order: [string, THREE.MeshStandardMaterial, number][] = [['turf', m.turf, 2.05], ['rock', m.stone, 2.15], ['mown', m.mown, 2.3], ['path', m.path, 2.6], ['short', m.mown, 2.7], ['sand', m.sand, 2.85]];
+  const order: [string, THREE.MeshStandardMaterial, number][] = [['dirt', m.sand, 2.02], ['turf', m.turf, 2.05], ['rock', m.stone, 2.15], ['mown', m.mown, 2.3], ['path', m.path, 2.6], ['short', m.mown, 2.7], ['sand', m.sand, 2.85]];
   for (const [key, mat, at] of order) {
     const p = parts.get(key);
     if (!p?.idx.length) continue;
@@ -128,6 +132,64 @@ function* ground(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: numbe
 }
 
 const [FAN, DATE, LEAF, PINE, SHRUB] = [0, 1, 2, 4, 7];
+
+/** One tree of leaf sprays, one unit high, its paint divided by what the grove tints it with. */
+function sprays(needles: boolean, seed: number): THREE.BufferGeometry {
+  const H = 9;
+  const f = new Foliage();
+  for (const [k, tall] of [[0, 1.06], [0.31, 0.97]] as const) {
+    if (needles) f.pine(0, 0, 0, H * tall, seed + k);
+    else f.broadleaf(0, 0, 0, H * tall, seed + k);
+  }
+  const g = f.geometry().scale(1 / H, 1 / H, 1 / H);
+  const list = (needles ? PINES : LEAVES).map((c) => new THREE.Color(c));
+  const mean = (['r', 'g', 'b'] as const).map((p) => list.reduce((s, c) => s + c[p], 0) / list.length);
+  const col = g.getAttribute('color') as THREE.BufferAttribute;
+  const [r, u, l] = needles ? [1.3, 1.2, 0.95] : [0.72, 0.76, 0.7];
+  for (let i = 0; i < col.count; i++) col.setXYZ(i, (col.getX(i) / mean[0]) * r, (col.getY(i) / mean[1]) * u, (col.getZ(i) / mean[2]) * l);
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** A pine from afar, one unit high: seven ragged skirts of branches on a trunk. */
+function farPine(seed: number): THREE.BufferGeometry {
+  const [pos, nor, uv, col]: number[][] = [[], [], [], []];
+  const put = (x: number, y: number, z: number, n: readonly [number, number, number], u: number, v: number, c: number, c2 = c, c3 = c): void => {
+    pos.push(x, y, z);
+    nor.push(...n);
+    uv.push(u, v);
+    col.push(c, c2, c3);
+  };
+  for (let i = 0; i < 4; i++) {
+    const [a, e] = [(i * Math.PI) / 2, ((i + 1) * Math.PI) / 2];
+    const n = [Math.cos(a + 0.78), 0, Math.sin(a + 0.78)] as const;
+    for (const [q, y] of [[a, 0], [a, 0.3], [e, 0], [e, 0], [a, 0.3], [e, 0.3]] as const) put(Math.cos(q) * 0.022, y, Math.sin(q) * 0.022, n, 0.5, 0.5, 0.85, 0.5, 0.45);
+  }
+  const TIERS = 7;
+  for (let t = 0; t < TIERS; t++) {
+    const s = t / (TIERS - 1);
+    const [y, r, tall] = [0.13 + s * 0.7, 0.225 * (1 - s) ** 0.85 + 0.035, 0.24 - s * 0.07];
+    const N = 9;
+    const rim = Array.from({ length: N }, (_, i) => {
+      const [a, wild] = [(i / N) * 6.2832 + t * 0.7 + seed, Math.sin(i * 12.9 + t * 7.7 + seed * 3.1)];
+      const out = r * (0.86 + wild * 0.24);
+      return [Math.cos(a) * out, y - 0.02 + wild * 0.018, Math.sin(a) * out] as const;
+    });
+    rim.forEach((p, i) => {
+      const q = rim[(i + 1) % N];
+      const m = Math.hypot(p[0] + q[0], p[2] + q[2]) || 1;
+      const n = [((p[0] + q[0]) / m) * 0.8, 0.6, ((p[2] + q[2]) / m) * 0.8] as const;
+      const c = 0.62 + ((i * 5 + t * 3) % 4) * 0.09;
+      put(p[0], p[1], p[2], n, i / N, 0, c * 0.86);
+      put(0, y + tall, 0, n, (i + 0.5) / N, 1, c * 1.2);
+      put(q[0], q[1], q[2], n, (i + 1) / N, 0, c * 0.86);
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.computeBoundingSphere();
+  return g;
+}
 
 function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number): Generator<string> {
   const plain = b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide }));
@@ -154,8 +216,10 @@ function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number
   yield 'fan palms';
   for (const [kind, shape] of [[LEAF, leafTree], [PINE, pine]] as const) {
     if (!used.has(kind)) continue;
-    of.set(kind, [1, 4].map((seed) => {
-      kinds.push({ near: [{ geo: shape(seed, true), mat: leaves, cast: true }], far: { geo: shape(seed, false), mat: leaves } });
+    of.set(kind, [1, 4, 6].map((seed) => {
+      // near by: sprays of leaves round a small dark heart, as on the Wynn's hill; from afar the clumps
+      const slim = new THREE.Matrix4().makeScale(kind === PINE ? 0.3 : 0.5, 0.84, kind === PINE ? 0.3 : 0.5);
+      kinds.push({ near: [{ geo: shape(seed, false), mat: leaves, matrix: slim, cast: false, tint: kind === PINE ? [0.1, 0.16, 0.06] : [0.2, 0.28, 0.08] }, { geo: sprays(kind === PINE, seed), mat: foliageMaterial(b), cast: true }], far: { geo: kind === PINE ? farPine(seed) : shape(seed, false), mat: leaves } });
       return { at: kinds.length - 1, h: 1 };
     }));
     yield 'trees';
@@ -178,7 +242,7 @@ function* woods(b: DistrictBuilder, c: Course, l: Layout, ox: number, oz: number
     } else {
       const wide = h * (0.75 + stir * 0.35);
       const list = kind === PINE ? PINES : LEAVES;
-      trees.push({ kind: sizes[i % 2].at, x, y: 0, z, yaw, near: [wide, h, wide], far: [wide, h, wide], tint: list[i % list.length] });
+      trees.push({ kind: sizes[i % sizes.length].at, x, y: 0, z, yaw, near: [wide, h, wide], far: [wide, h, wide], tint: list[(i * 5) % list.length] });
     }
     const r = kind === DATE ? 0.35 : 0.28;
     b.collider(x - r, x + r, z - r, z + r, 0, h, true);
@@ -251,10 +315,11 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       estimate: { vertices: 60000, geometryMB: 3, canvasMB: 3 },
       *build(b) {
         const [w, d] = [bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ];
-        b.zone(c.name, -w / 2 + 40, w / 2 - 45, -d / 2 + 140, d / 2 - 180);
+        if (c.id === 'las-vegas') b.zone(c.name, -w / 2 + 6, w / 2 - 60, -d / 2 + 10, d / 2 - 8);
+        else b.zone(c.name, -w / 2 + 40, w / 2 - 45, -d / 2 + 140, d / 2 - 180);
         yield* ground(b, c, l, origin.x, origin.z);
         yield* woods(b, c, l, origin.x, origin.z);
-        yield* play(b, l, origin.x, origin.z, c.id === 'wynn' ? 0xb3202a : 0xf2d22e);
+        yield* play(b, l, origin.x, origin.z, LOOK[c.id].flag);
         if (c.id === 'bali-hai') yield* clubhouse(b, origin.x, origin.z);
       },
     });

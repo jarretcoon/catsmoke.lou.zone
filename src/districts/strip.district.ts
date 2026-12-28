@@ -28,6 +28,7 @@ import { Merger, palmInto } from '../world/southKit.ts';
 import { YARD_TILE_M, apronTexture, deckColor, deckTexture, laidWithPicture, layDeck, rooftopPlant, stripGroundSteps, yardTexture, paintGroundPictures } from '../world/stripGround.ts';
 import { paveStrip, reachesStrip } from './stripPaving.ts';
 import { desertLeaves } from './desertLeaves.ts';
+import { garageFronts } from './garageFronts.ts';
 import { garageTops } from './garageTops.ts';
 import { plantLotCars } from './s2LotCars.ts';
 import { layCourts } from './courts.ts';
@@ -261,7 +262,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     if (!look.canopy && !look.gable && !hangs(look)) for (const p of a.polys) fronted.push({ poly: p, top: look.height, plain: look.facade === 'garage' || look.facade === 'panel', id: a.id });
   }
   yield 'buildings';
-  const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, shopFront));
+  const roadside = surroundings(d.all, box, origin, road, shopFront);
+  const signs = yield* hangNames(b, parts, named, origin, roadside);
   yield 'names';
 
   const low = d.plan.groups.filter((g) => {
@@ -269,6 +271,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
     return g.top < TALL_M && inTile(cx, cz);
   });
   const upstairs = garageTops(parts, low, origin);
+  signs.push(...garageFronts(parts, low, origin, roadside));
   yield 'garage decks';
 
   layDeck(parts, 'roof', origin);

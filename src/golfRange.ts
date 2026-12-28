@@ -44,6 +44,7 @@ export class GolfRange {
   private flash = { t: 0, text: '', color: '#ffffff' };
   private status = '';
   private raf = 0;
+  private label = 'Topgolf';
   private last = 0;
 
   constructor(
@@ -79,6 +80,7 @@ export class GolfRange {
   }
 
   open(label = 'Topgolf'): void {
+    this.label = label;
     this.phase = 'idle';
     this.card = [];
     this.lying = [];
@@ -220,7 +222,7 @@ export class GolfRange {
       if (prize.from >= 100) this.sfx.playJackpot();
       else this.sfx.playCash();
       this.status = `${total} points: ${prize.name}. +$${prize.cash}`;
-      this.cb.toast(`Topgolf: ${total} points, ${prize.name}! +$${prize.cash}`);
+      this.cb.toast(`${this.label}: ${total} points, ${prize.name}! +$${prize.cash}`);
     } else {
       this.sfx.playBusted();
       this.cb.degen(5, 'Lost Ball');

@@ -302,6 +302,10 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/33962963', 'way/1421907606', 'way/33963206',
   // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
   'way/1423439012', 'way/1423439013', 'way/1423439015',
+  // The Double Down Saloon on Paradise Road at Naples Drive (heroDoubleDownPlan)
+  'way/966155068',
+  // the clubhouse of the Las Vegas Golf Center (heroGolfCenter.district.ts)
+  'way/764238488',
   // The Gold Spike downtown: the house, the stage and the bar's hut in its yard, the yard (heroGoldSpikePlan)
   'way/204714499', 'way/1264221437', 'way/1264221438', 'way/1264221436',
   // The Cabana Bar & Casino in the Wynn's pool garden (heroCabanaPlan)
@@ -336,6 +340,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/135020970', 'way/543423252', 'way/1423439016',
   // the Wynn's convention center, its round hall and the pavilion on the lawn (wynnConventionPlan)
   'way/1085922690', 'way/1085920802', 'way/1426502733', 'way/111413431',
+  // Las Vegas Harley-Davidson and its Recharge Zone (heroHarley.district.ts)
+  'way/674358786', 'way/816094564',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
