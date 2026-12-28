@@ -87,9 +87,13 @@ export const CHUNKS = oneOwner(oneOwner(oneOwner(south, strip), strat), downtown
 export const WAYS = CHUNKS.flatMap((c) => c.ways);
 export const onRoadTile = (x, z) => ROAD_TILES.some((t) => x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1);
 
+/** East of the Strip's blocks the map has every building from here south; north of it only the streets. */
+export const TOWN_FROM_Z = 395;
 const laid = [
   { x0: FAR_WEST_X.north, x1: 1950, z0: -4500, z1: -900 }, { x0: FAR_WEST_X.north, x1: 1300, z0: -900, z1: 660 }, { x0: FAR_WEST_X.south, x1: 1300, z0: 660, z1: 3150 },
   { x0: FAR_WEST_X.south, x1: 440, z0: 3150, z1: 5700 }, ...Object.values(EAST_BLOCKS), ...BUILDING_TILES, S2, S2_EAST, SOUTH_BOX,
+  // the town beside the university and east of Maryland Parkway (airport.district.ts builds it, as far north as the map's buildings go)
+  { x0: 2200, x1: 4900, z0: TOWN_FROM_Z, z1: 1450 },
 ];
 /** Whether some district builds what stands at (x, z): buildings, lots and lawns alike. */
 export const onGround = (x, z) => laid.some((t) => inBox(t, x, z)) || (x >= 440 && x < 4900 && z >= 1450 && z < 7200) || GROUND_TILES.some((t) => inBox(t, x, z));

@@ -10,7 +10,7 @@ import { heightsOf } from '../src/world/roadgen/network.ts';
 import { LID_HALF, RAIL_AT, edgeChunks, innerWays } from '../src/districts/edgePlan.ts';
 import { planting, stopsOf, wallPieces } from '../src/districts/edgeCityPlan.ts';
 import { inRing } from '../src/world/buildingGen.ts';
-import { AREA, AREAS, CELL, CHUNKS, Grid, ROAD_TILES, WAYS, drawMap, onGround, onRoadTile } from './edge-map.mjs';
+import { AREA, AREAS, CELL, CHUNKS, Grid, ROAD_TILES, TOWN_FROM_Z, WAYS, drawMap, onGround, onRoadTile } from './edge-map.mjs';
 import { localChunks } from '../src/districts/stripTiles.ts';
 import { EDGE_TILES, PAST_M, PORTALS, assemble, dist, onEdgeTile } from './edge-roads.mjs';
 
@@ -144,7 +144,9 @@ function filled(wide) {
   for (let k = 0; k < W * H; k++) back[k] = back[k] && !G[k] ? 0 : 1;
   return back;
 }
-/** The blocks north and east of the university: the map has their streets and not one house, so the houses are ours to put up there too. */
+/** South of Cottage Grove Avenue, from Claymont Street to Maryland Parkway, all is the university's. */
+const inCampus = (x, z) => x > 2600 && x < 3150 && z > 336 + Math.max(0, x - 3020) * 0.55;
+/** The blocks north of the university: the map has their streets and not one house, so the houses are ours to put up there too. */
 export const TOWN_NORTH = { x0: 2200, x1: 4850, z0: 0, z1: 1450 };
 const LEAST_M2 = 1500;
 /** What the wall goes round. */
@@ -172,7 +174,7 @@ flood(0, 1);
 const cellAt = (x, z) => Math.floor((z - Z0) / CELL) * W + Math.floor((x - X0) / CELL);
 for (let z = TOWN_NORTH.z0 + 1; z < TOWN_NORTH.z1; z += CELL) for (let x = TOWN_NORTH.x0 + 1; x < TOWN_NORTH.x1; x += CELL) {
   const k = cellAt(x, z);
-  if (open[k] || solid[k] || (x < 3150 && z > 540)) continue; // (the campus keeps its lawns)
+  if (open[k] || solid[k] || z > TOWN_FROM_Z || inCampus(x, z)) continue; // (what is mapped house by house has no room for more)
   const cells = flood(k, 2);
   const inside = cells.filter((c) => { const px = X0 + ((c % W) + 0.5) * CELL; const pz = Z0 + (Math.floor(c / W) + 0.5) * CELL; return px > TOWN_NORTH.x0 && px < TOWN_NORTH.x1 && pz < TOWN_NORTH.z1; }).length;
   if (cells.length * CELL * CELL < LEAST_M2 || inside < cells.length * 0.8) for (const c of cells) open[c] = 3; // too small for houses, or not of these blocks
