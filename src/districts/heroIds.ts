@@ -332,6 +332,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27897904', 'way/699020450', 'way/699020451', 'way/115768623', 'way/115768624', 'way/182464631', 'way/182464616', 'way/182464617', 'way/156624462',
   // the Platinum with its tower, the Carriage House (kovalHotelsPlan)
   'way/135298867', 'way/543423254', 'way/95223229',
+  // the Westin, its tower and the pool on its roof (westinPlan)
+  'way/135020970', 'way/543423252', 'way/1423439016',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);

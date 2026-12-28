@@ -1,4 +1,4 @@
-// The Platinum and the Carriage House (heroKovalHotels.district.ts): on their mapped outlines, walls that look outward, desks he can walk up to, nothing
+// The Platinum and the Carriage House (heroKovalHotels.district.ts) and the Westin (heroWestin.district.ts): on their mapped outlines, walls that look outward, desks he can walk up to, nothing
 // standing in the drives.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,6 +6,7 @@ import test from 'node:test';
 import { CHATEAU, ELARA, POLO } from '../../src/districts/harmonTowersPlan.ts';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
 import { CARRIAGE_HOUSE, PLATINUM } from '../../src/districts/kovalHotelsPlan.ts';
+import { WESTIN } from '../../src/districts/westinPlan.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const areas = new Map();
@@ -18,19 +19,22 @@ const toLine = (x, z, r, shut = true) => { let best = Infinity; for (let i = 0; 
 const inside = (x, z, r) => { let hit = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit; return hit; };
 
 
-const RINGS = [['Platinum tower', PLATINUM.flats.walls.map(([p]) => p), PLATINUM.ways[1]], ['Platinum car park', PLATINUM.garage, PLATINUM.ways[0]], ['Carriage House', CARRIAGE_HOUSE.flats.walls.map(([p]) => p), CARRIAGE_HOUSE.way]];
-test('KH1 both hotels stand where the map has them, and only this district draws them', () => {
-  for (const w of [...PLATINUM.ways, CARRIAGE_HOUSE.way]) assert.ok(HERO_IDS.has(w), w);
+/** Parts of one house: where they meet lies inside its outline. */
+const JOINTS = new Set(['Westin podium', 'Westin deck', 'Westin canopy']);
+const RINGS = [['Platinum tower', PLATINUM.flats.walls.map(([p]) => p), PLATINUM.ways[1]], ['Platinum car park', PLATINUM.garage, PLATINUM.ways[0]], ['Carriage House', CARRIAGE_HOUSE.flats.walls.map(([p]) => p), CARRIAGE_HOUSE.way],
+  ['Westin tower', WESTIN.rooms.map(([p]) => p), WESTIN.ways[1]], ['Westin podium', WESTIN.podium, WESTIN.ways[0]], ['Westin deck', WESTIN.deck, WESTIN.ways[0]], ['Westin canopy', WESTIN.canopy, WESTIN.ways[0]]];
+test('KH1 the hotels stand where the map has them, and only this district draws them', () => {
+  for (const w of [...PLATINUM.ways, CARRIAGE_HOUSE.way, ...WESTIN.ways]) assert.ok(HERO_IDS.has(w), w);
   const tower = areas.get(PLATINUM.ways[1]).polys[0].o;
-  for (const [name, ring, way] of RINGS) for (const [x, z] of ring) { const off = Math.min(toLine(x, z, areas.get(way).polys[0].o), name === 'Platinum car park' ? toLine(x, z, tower) : Infinity); assert.ok(off < 1.4, `${name}: ${x}, ${z} is ${off.toFixed(2)} m off`); }
+  for (const [name, ring, way] of RINGS) for (const [x, z] of ring) { const off = Math.min(toLine(x, z, areas.get(way).polys[0].o), name === 'Platinum car park' ? toLine(x, z, tower) : Infinity, JOINTS.has(name) && inside(x, z, areas.get(way).polys[0].o) ? 0 : Infinity); assert.ok(off < 1.4, `${name}: ${x}, ${z} is ${off.toFixed(2)} m off`); }
 });
 test('KH2 every wall looks outward', () => {
   for (const [name, ring] of RINGS) ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < 1.2) return; const [nx, nz] = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; assert.ok(!inside((p[0] + q[0]) / 2 + nx * 0.2, (p[1] + q[1]) / 2 + nz * 0.2, ring), `${name}: wall ${i} looks into the house`); });
 });
 
-const out = await solidsOf(['heroKovalHotels'], '?map=real', []);
-test('KH3 he can walk up to both front desks', () => {
-  for (const [t, name] of [[PLATINUM, 'The Platinum Front Desk'], [CARRIAGE_HOUSE, 'Carriage House Front Desk']]) {
+const out = await solidsOf(['heroKovalHotels', 'heroWestin'], '?map=real', []);
+test('KH3 he can walk up to every desk', () => {
+  for (const [t, name] of [[PLATINUM, 'The Platinum Front Desk'], [CARRIAGE_HOUSE, 'Carriage House Front Desk'], [WESTIN, 'The Westin Front Desk'], [WESTIN, 'Starbucks at the Westin']]) {
     const s = out.builders.get(t.id).shopSpots.find((q) => q.label === name);
     assert.ok(s, name);
     const { x, z } = s.position;
@@ -38,7 +42,7 @@ test('KH3 he can walk up to both front desks', () => {
   }
 });
 test('KH4 nothing stands in the drives round them', () => {
-  for (const t of [PLATINUM, CARRIAGE_HOUSE]) {
+  for (const t of [PLATINUM, CARRIAGE_HOUSE, WESTIN]) {
     const s = t.site;
     const near = [...lanes.values()].filter((w) => w.tags.tunnel !== 'yes' && w.pts.some(([x, z]) => x > s.x0 - 40 && x < s.x1 + 40 && z > s.z0 - 40 && z < s.z1 + 40));
     assert.ok(near.length > 1, `${t.zone}: ${near.length} drives on the map`);
