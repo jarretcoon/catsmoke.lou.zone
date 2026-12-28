@@ -22,6 +22,19 @@ test('no file of src/world/ that uses the true-size map is in a chunk of the fir
   assert.deepEqual(caught.filter((f) => groups.some((g) => g.test.test(f))), []);
 });
 
+// (the rest of src/world/ that only the true-size map uses: a few hundred KB of drawing kits it needs in its first minute anyway)
+test('rooms that wait behind a door are not in a chunk of the first load', () => {
+  const first = new Set(['src/main.ts']);
+  for (const f of first) for (const m of readFileSync(f, 'utf8').matchAll(/^(?:import|export) (?!type\b)(?:[^;']*? from )?'(\.[^']+)'/gm)) {
+    const to = join(f, '..', m[1]);
+    const file = [to, `${to}.ts`, `${to}/index.ts`].find((p) => p.endsWith('.ts') && existsSync(p));
+    if (file) first.add(file);
+  }
+  const rooms = files.filter((f) => /Interior\.ts$|Rooms\.ts$/.test(f) && !first.has(f));
+  assert.ok(rooms.length > 10, `only ${rooms.length} found`);
+  assert.deepEqual(rooms.filter((f) => groups.some((g) => g.test.test(f))), [], 'add them to what the districts group leaves out in vite.config.ts');
+});
+
 test('nothing the first page imports, directly or through other files, is a file of the true-size map', () => {
   const from = new Map([['src/main.ts', null]]);
   for (const f of from.keys()) {
