@@ -300,7 +300,8 @@ function* garden(b: DistrictBuilder): Generator<string> {
 
 /** The garden's floor lies lowest of all: everything the ground lays (decks, copings, lawns) goes over it. */
 function washedGround(b: DistrictBuilder, m: THREE.Material): THREE.Material {
-  const g = b.res.material(m.clone());
+  const g = b.res.material((m as THREE.MeshStandardMaterial).clone());
+  b.nightGlow(g, 0, 0.4); // (a copy glows only if it is asked to)
   g.onBeforeCompile = m.onBeforeCompile;
   g.customProgramCacheKey = m.customProgramCacheKey;
   return Object.assign(g, SITE_PAVING);
@@ -375,6 +376,7 @@ function* comforts(b: DistrictBuilder): Generator<string> {
     box(f.plain, F, -1.05, 1.05, 0.1, 0.34, -1.2, 0.5, 0x6a5440);
     box(f.plain, F, -1, 1, 0.34, 0.5, -1.15, 0.45, 0xf8f6f0);
     for (const u of [-0.5, 0.5]) box(f.plain, F, u - 0.34, u + 0.34, 0.5, 0.78, -1.15, -0.9, n % 2 ? 0x3f8a8c : 0xd9793a);
+    box(k.lamp, F, -0.5, 0.5, 2.46, 2.54, -0.3, 0.1, 0xffdca8);
     solid(b, F, -1.05, 1.05, -1.2, 0.5, 0, 0.5);
     const [bx, bz] = F.g(0, -0.1);
     if (n % 3) b.seat({ kind: 'cabana', x: bx, y: 0, z: bz, h: 0.5, yaw: F.yaw, furniture: true });
@@ -382,7 +384,34 @@ function* comforts(b: DistrictBuilder): Generator<string> {
   }
   standers(b, 'garden', [...people, ...L([[-612, 906], [-528, 910], [-490, 899], [-476, 938], [-606, 893], [-547, 899]]).map(([x, z], i): Stander => ({ x, y: 0.03, z, yaw: i * 1.7, pose: (['talk', 'sip', 'photo', 'phone', 'free', 'film'] as const)[i] }))]);
   yield 'aria cabanas';
+  // low lamps along the walks, one side and then the other, and the pools' own light on the trees round them
+  for (const [n, { line, w }] of WALKS.entries()) {
+    let from = 4;
+    let side = 1;
+    for (let i = 1; i < line.length; i++) {
+      const [[ax, az], [bx, bz]] = [line[i - 1], line[i]];
+      const long = Math.hypot(bx - ax, bz - az);
+      const [ux, uz] = [(bx - ax) / long, (bz - az) / long];
+      for (; from < long; from += 7, side = -side) {
+        const [x, z] = [ax + ux * from - uz * side * (w / 2 + 0.35), az + uz * from + ux * side * (w / 2 + 0.35)];
+        if (WALKS.some((o, m) => m !== n && o.line.slice(1).some((q, j) => gap(x, z, o.line[j], q) < o.w / 2 + 0.3))) continue;
+        const [lx, lz] = pt([x, z]);
+        f.plain.post(lx, lz, 0.06, 0, 0.72, 0x4a4e52, 8);
+        k.lamp.post(lx, lz, 0.11, 0.72, 0.84, 0xffdfae, 10);
+        f.plain.post(lx, lz, 0.17, 0.84, 0.88, 0x4a4e52, 10);
+      }
+      from -= long;
+    }
+  }
+  for (const [x, z] of L([[-580, 923], [-600, 876], [-547, 882], [-503, 919]])) b.light(0xc4ecff, 16, 20, x, 3.4, z, 0);
+  yield 'aria lamps';
 }
+/** How far a point is from a piece of a line. */
+const gap = (x: number, z: number, [ax, az]: P2, [bx, bz]: P2): number => {
+  const [dx, dz] = [bx - ax, bz - az];
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(ax + dx * t - x, az + dz * t - z);
+};
 const spot = (F: Frame, u: number, v: number): { x: number; y: number; z: number } => { const [x, z] = F.g(u, v); return { x, y: 0.03, z }; };
 
 function* arrival(b: DistrictBuilder): Generator<string> {

@@ -105,7 +105,7 @@ export function pavers(b: DistrictBuilder): { walk: THREE.Material; drive: THREE
     }
     for (let i = 0; i < 900; i++) fill(g, b.rand() < 0.5 ? 'rgba(255,250,240,0.16)' : 'rgba(70,60,50,0.13)', b.rand() * 256, b.rand() * 256, 1.6, 1.6);
   }, true);
-  const laid = (over: THREE.MeshStandardMaterialParameters): THREE.Material => Object.assign(washed(b, { map, roughness: 0.9 }, 0.14), { polygonOffset: true, ...over });
+  const laid = (over: THREE.MeshStandardMaterialParameters): THREE.Material => Object.assign(washed(b, { map, roughness: 0.9 }, 0.32), { polygonOffset: true, ...over });
   // under a road: laid as the map's own ground is (stripGround.ts), which writes no depth and goes by the order it is drawn in
   return { walk: laid({ polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), drive: laid({ polygonOffsetFactor: 1, polygonOffsetUnits: 1, depthWrite: false }) };
 }
@@ -136,7 +136,7 @@ export function* ariaPaints(b: DistrictBuilder): Generator<string, AriaPaints> {
   const plain = washed(b, { roughness: 0.62 }, 0.24);
   const roofs = washed(b, { map: tiled(b, 1024, 1024, rivers(b)), roughness: 0.95 }, 0.05);
   yield 'aria roofs';
-  const green = washed(b, { map: tiled(b, 256, 256, cover(b)), roughness: 1 }, 0.1);
+  const green = washed(b, { map: tiled(b, 256, 256, cover(b)), roughness: 1 }, 0.42);
   // the lobby's glass: bronze posts, by day the drive in it, after dark the hall behind
   const lobby = curtain(b, {
     day: { cols: 8, rows: 3, w: 512, h: 384, paint(g, pw, ph) {
