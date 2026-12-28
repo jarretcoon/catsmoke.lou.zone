@@ -371,12 +371,12 @@ function* shell(b: DistrictBuilder, k: Kit): Generator<string> {
   const suns = [0xe8b53a, 0xe6e2da, 0x5a4a9c, 0xd0503a, 0xf0ece2, 0x7a8cc8, 0xc8c4bc, 0x8a5a9c];
   for (let i = 0; i < 13; i++) {
     const [x, z] = EAST.F.g(-13.4 + i * 2.35, 6.6 - Math.cos((i - 6) * 0.24) * 0.9);
-    ball(k.plain, x, 0.42, z, 0.44, (r) => (i % 3 === 2 && r % 2 ? 0x4c4370 : suns[(i * 3) % 8]));
+    ball(k.plain, x, 0.42, z, 0.44, (r) => (i % 3 === 2 && (r >> 1) % 2 ? 0x4c4370 : suns[(i * 3) % 8]), 14, 26);
     b.collider(x - 0.34, x + 0.34, z - 0.34, z + 0.34, 0, 0.8, true);
   }
   const [ax, az] = EAST.F.g(-9.6, 5.1);
   stem(k, b, ax, az, 1.7, 0.28);
-  ball(k.lamp, ax, 2.75, az, 0.92, (r) => [0xd8c0ff, 0x9ab4ff][r % 2], 9, 18);
+  ball(k.lamp, ax, 2.75, az, 0.92, (r) => [0xd8c0ff, 0x9ab4ff][(r >> 1) % 2], 18, 32);
   for (const [t, c] of [[0.5, VIOLET], [-0.55, MAGENTA], [1.35, 0x6a8cff]] as const) {
     const ring = Array.from({ length: 33 }, (_, i): P3 => { const a = (i / 32) * Math.PI * 2; const [p, q] = [Math.cos(a) * 1.75, Math.sin(a) * 1.75]; return [ax + p * Math.cos(t), 2.75 + p * Math.sin(t) * 0.8, az + q]; });
     for (let i = 1; i < ring.length; i++) k.glow.bar(ring[i - 1], ring[i], 0.07, c);

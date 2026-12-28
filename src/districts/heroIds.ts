@@ -303,6 +303,12 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/33962963', 'way/1421907606', 'way/33963206',
   // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
   'way/1423439012', 'way/1423439013', 'way/1423439015',
+  // The Aztec Inn across Bob Stupak Avenue from the Strat: the casino and the motel behind it, two outlines of one (heroAztecInnPlan)
+  'relation/6138874',
+  // The BLVD apartments beside it, the old Holiday Motel (heroBlvdInnPlan)
+  'way/364840693',
+  // The Chapel of the Bells, the old Fun City Motel and the Strip Gun Club, two outlines of one (heroFunCityPlan)
+  'relation/6138875',
   // The Double Down Saloon on Paradise Road at Naples Drive (heroDoubleDownPlan)
   'way/966155068',
   // the clubhouse of the Las Vegas Golf Center (heroGolfCenter.district.ts)
