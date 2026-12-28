@@ -228,6 +228,8 @@ export interface Group {
 
 /** A car park whose top deck is open to the sky: garageTops.ts lays it. */
 export const isOpenDeck = (g: Group): boolean => g.resort.style === 'garage' && !g.parts.length;
+/** One whose walls garageFronts.ts lays, too: nobody drew it by hand. */
+export const isPlainGarage = (g: Group): boolean => isOpenDeck(g) && g.top < TALL_M;
 
 export interface Plan {
   groups: Group[];
@@ -938,7 +940,7 @@ function addBox(out: Built, g: Group, origin: [number, number], beside: readonly
         if (len < 0.05) continue;
         const at = (d: number): [number, number] => (d <= 0 ? [a[0], a[1]] : d >= len ? [b[0], b[1]] : [a[0] + ((b[0] - a[0]) * d) / len, a[1] + ((b[1] - a[1]) * d) / len]);
         for (const [from, to] of over.length ? ownStretches(a, b, over) : ([[0, len]] as const)) {
-          facadeWall(out.parts, at(from), at(to), run + from, s.y0, wallTop, low ? low.style : paint?.glass ? 'tint' : r.style, low ? lin(low.wall) : paint ? lin(paint.wall) : col);
+          if (!isPlainGarage(g)) facadeWall(out.parts, at(from), at(to), run + from, s.y0, wallTop, low ? low.style : paint?.glass ? 'tint' : r.style, low ? lin(low.wall) : paint ? lin(paint.wall) : col);
           if (crown) bandWall(out.parts, r.litCrown ? 'bulbs' : 'trim', at(from), at(to), wallTop, s.y1, lin(crown.color));
           else bandWall(out.parts, 'trim', at(from), at(to), s.y1, s.y1 + 1.1, parapet);
         }
