@@ -167,21 +167,6 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const [px, pz] = road(e.len * 0.3, 24);
     pole(px, pz, 13.6, 0.7, 0x3a5a8a);
     sign('pinball-pole', px, pz, 6.4, 5.6, 7.2, 2, 1.3, true);
-  } else if (id === 'harley') {
-    // the Welcome-sign-shaped wall sign and the shield on the pale wall, the gold letters in the yard, the shield on twin poles by the road
-    const [bnx, bnz] = at(0, 0.2);
-    addBox(part(parts, 'paint'), bnx, look.height - 2.3, bnz, e.len, 0.8, 0.3, yaw, lin(0xe4691a));
-    addBox(part(parts, 'paint'), bnx, look.height - 3.2, bnz, e.len, 0.55, 0.3, yaw, lin(0xf0bf2e));
-    const [wx, wz] = at(-e.len * 0.22, 0.12);
-    sign('hd-welcome', wx, wz, Math.max(2.6, look.height - 6.2), 6.4, 4.9, 1, 1.0);
-    const [hx, hz] = at(e.len * 0.2, 0.12);
-    sign('hd-shield', hx, hz, 2.6, 3.4, 2.9, 1, 1.0);
-    const [lx, lz] = at(-e.len * 0.16, 11);
-    sign('hd-letters', lx, lz, 0.25, 32, 2.2, 2, 1.4);
-    out.colliders.push({ box: [Math.min(lx - e.ux * 16, lx + e.ux * 16) - 0.4, Math.max(lx - e.ux * 16, lx + e.ux * 16) + 0.4, Math.min(lz - e.uz * 16, lz + e.uz * 16) - 0.4, Math.max(lz - e.uz * 16, lz + e.uz * 16) + 0.4], top: 2.6 });
-    const [tx, tz] = road(e.len * 0.36, 22);
-    for (const s of [-1, 1]) pole(tx + e.ux * 1.6 * s, tz + e.uz * 1.6 * s, 13.8, 0.5, 0x2c2e33);
-    sign('hd-shield', tx, tz, 8.2, 6.4, 5.4, 2, 1.2, true);
   } else if (id === 'diamond') {
     // a teal fascia round the roof edge, the open upper walkway (slab, white rail, an end stair) and a carport on the front wall, the pole sign and a chain-link fence by the road
     const teal = lin(0x1f7f86);

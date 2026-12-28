@@ -334,36 +334,6 @@ export const MORE_STREETS: readonly Street[] = [
     ],
   },
   {
-    id: 'hero-shopfronts-welcome',
-    zone: 'Shops by the Welcome Sign',
-    origin: { x: 80, z: 3545 },
-    site: { x0: 54, x1: 106, z0: 3516, z1: 3580 },
-    walls: [
-      {
-        left: [68.46, 3523.3],
-        right: [68.52, 3531.6],
-        fronts: [
-          { label: 'Harley-Davidson', catalog: 'street-harley', hint: 'the tee that says Las Vegas', sign: 'HARLEY SHOP', sub: 'TEES  •  PINS  •  LEATHER', font: 'heavy', w: 8, tall: 3, wall: '#17181c', ink: '#ff7a1a', board: '#0c0c0e', goods: 'clothes', paint: ['#17181c', '#ff7a1a', '#f4efe6', '#6a3a1c'], room: '#ffd8a0' },
-        ],
-      },
-      {
-        left: [73.85, 3545],
-        right: [74, 3569],
-        fronts: [
-          { label: 'South Strip Coffee', catalog: 'do-coffee', hint: 'drip coffee, a muffin and an iced latte', sign: 'COFFEE', sub: 'SOUTH STRIP', font: 'slab', w: 7, wall: '#3a2214', ink: '#fff0d8', board: '#2f6a4a', awning: ['#2f6a4a', '#f4efe6'], goods: 'counter', paint: ['#8a4a1a', '#f0d8a0', '#f4efe6'], room: '#ffd8a0' },
-          { label: 'Recharge Zone', catalog: 'rz-store', hint: 'ice, coffee, cold beer, snacks, smokes', sign: 'RECHARGE ZONE', sub: 'ICE  •  COLD BEER  •  SNACKS', font: 'heavy', w: 12, wall: '#1c3f7a', ink: '#ffffff', board: '#16305e', awning: ['#1c3f7a', '#ffffff'], goods: 'shelves', paint: SNACKS, room: '#f4fbff' },
-        ],
-      },
-      {
-        left: [76, 3569.5],
-        right: [100, 3569.35],
-        fronts: [
-          { label: 'Strip Wedding Chapel', catalog: 'do-chapel', hint: 'a drive-up chapel, an Elvis and a very small bouquet', sign: 'Wedding Chapel', sub: 'WALK-INS WELCOME  •  ELVIS ON STAFF', font: 'script', w: 9, wall: '#f8f0ee', ink: '#ffffff', board: '#d8488a', awning: ['#ff9ec7', '#ffffff'], goods: 'tables', paint: ['#ffffff', '#ff9ec7', '#e8c87a'], room: '#ffe4f0' },
-        ],
-      },
-    ],
-  },
-  {
     id: 'hero-shopfronts-russell',
     zone: 'South Boulevard Gas & Burgers',
     origin: { x: -74, z: 4510 },
