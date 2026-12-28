@@ -156,27 +156,6 @@ export const MORE_STREETS: readonly Street[] = [
     ],
   },
   {
-    id: 'hero-shopfronts-bonanza',
-    zone: 'Bonanza Gift Shop',
-    origin: { x: 1350, z: -3245 },
-    site: { x0: 1304, x1: 1400, z0: -3276, z1: -3212 },
-    walls: [
-      {
-        left: [1375, -3267.2],
-        right: [1394, -3265.9],
-        fronts: [{ label: 'Bonanza Gift Shop', catalog: 'bonanza', hint: '99¢ souvenirs, T-shirts, cowboy hats, casino dice', sign: 'BONANZA GIFTS', sub: 'WORLD’S LARGEST GIFT SHOP', font: 'slab', w: 16, tall: 3.2, wall: '#f0e2c0', ink: '#ffd23a', board: '#b4121b', awning: ['#b4121b', '#ffd23a'], goods: 'racks', paint: SNACKS, room: '#fff4d0' }],
-      },
-      {
-        left: [1312, -3217.3],
-        right: [1314.8, -3253.1],
-        fronts: [
-          { label: 'Trinket Corner', catalog: 'do-trinkets', hint: 'magnets, snow globes and shot glasses', sign: 'TRINKETS', sub: 'MAGNETS  •  SHOT GLASSES', font: 'heavy', w: 7, tall: 3, wall: '#1a7a78', ink: '#ffffff', board: '#0f5a58', awning: ['#1a9a96', '#ffffff'], goods: 'shelves', paint: SNACKS, room: '#fff4d0' },
-          { label: 'Slot Parlor', catalog: 'do-slots', hint: 'a window of machines, a bucket of quarters', sign: 'SLOTS', sub: 'LOOSEST ON THE BLOCK', font: 'heavy', w: 8, tall: 3, wall: '#5a0f18', ink: '#ffd23a', board: '#a8121e', awning: ['#a8121e', '#ffd23a'], goods: 'shelves', paint: ['#ffd23a', '#58c8e8', '#ff5a8a', '#58e858'], room: '#ffd080' },
-        ],
-      },
-    ],
-  },
-  {
     id: 'hero-shopfronts-circlek',
     zone: 'Circle K',
     origin: { x: 1402, z: -3358 },

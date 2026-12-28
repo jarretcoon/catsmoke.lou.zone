@@ -34,6 +34,7 @@ import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN
 import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT_YARD as ELLIS_YARD, PUB as ELLIS_PUB, WINDOW_HALL as ELLIS_WINDOWS } from '../realMap/ellisFacts.ts';
 import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
+import * as PALACE from '../realMap/palaceStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -869,6 +870,24 @@ export const SILVER_SEVENS = row('inside-silver-sevens', makeTurn({ from: [0, 0]
   ...slantWest(SEVENS.WEST_DOOR, 1.6, { to: SEVENS.CASINO.x0 }, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13, 'solids'),
 ]);
 
+/**
+ * Palace Station on Sahara: the casino behind the main doors, the bingo hall north of it, the sports book and the food hall east, the lounge south, the hotel's
+ * lobby in the west and the long walk between them. Both doors stand askew: the main ones look north, the hotel's west. The rooms' boxes meet in the ways through.
+ */
+export const PALACE_STATION = row('inside-palace-station', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [PALACE.CASINO.x0 - 0.7, PALACE.CASINO.x1 + 0.7, PALACE.CASINO.z0 - 0.7, PALACE.CASINO.z1 + 0.7, -0.3, PALACE.CASINO.h + 0.9],
+  [PALACE.BINGO.x0 - 0.2, PALACE.BINGO.x1 + 0.2, PALACE.BINGO.z0 - 0.2, PALACE.BINGO.z1 + 0.6, -0.3, PALACE.BINGO.h + 0.4],
+  ...[PALACE.SPORTS, PALACE.FOOD, PALACE.LOUNGE].map((r) => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4] as OldRoom),
+  [PALACE.LOBBY.x0 - 0.2, PALACE.LOBBY.x1 + 0.6, PALACE.LOBBY.z0 - 0.2, PALACE.LOBBY.z1 + 0.2, -0.3, PALACE.LOBBY.h + 0.4],
+  [PALACE.WALK.x0 - 0.6, PALACE.WALK.x1 + 0.6, PALACE.WALK.z0 - 0.2, PALACE.WALK.z1 + 0.2, -0.3, PALACE.WALK.h + 0.4],
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, 0, -0.2, -0.3, PALACE.PASSAGE.h + 0.1, 0.44, undefined, PALACE.CASINO.z0),
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, -0.25, 0.06, 0.02, PALACE.DOOR.h - 0.02, 0.34),
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, -4.4, 1.6, 0.02, PALACE.DOOR.h - 0.02, 0.34, 'solids'),
+  ...slantWest(PALACE.HOTEL_DOOR, -0.2, { to: PALACE.LOBBY.x0 }, -0.3, PALACE.HOTEL_PASSAGE.h + 0.1, 10),
+  ...slantWest(PALACE.HOTEL_DOOR, 0.06, 0.25, 0.02, PALACE.HOTEL_DOOR.h - 0.02, 13),
+  ...slantWest(PALACE.HOTEL_DOOR, 1.6, { to: PALACE.LOBBY.x0 }, 0.02, PALACE.HOTEL_DOOR.h - 0.02, 13, 'solids'),
+]);
+
 /** A door in a straight wall as a room needs it: the hole from a hand before the wall to `deep` metres behind it, and the solids taken from 1.8 m before it. */
 function straight(d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, deep: number): OldRoom[] {
   const [ox, oz] = d.out;
@@ -1015,6 +1034,7 @@ export const INSIDES: readonly InsideRow[] = [
   ELLIS_ISLAND,
   TUSCANY,
   SILVER_SEVENS,
+  PALACE_STATION,
   OYO,
   MARDI_GRAS,
   STAGE_DOOR,

@@ -342,6 +342,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/1085922690', 'way/1085920802', 'way/1426502733', 'way/111413431',
   // Las Vegas Harley-Davidson and its Recharge Zone (heroHarley.district.ts)
   'way/674358786', 'way/816094564',
+  // Palace Station on Sahara Avenue: the casino with the bingo hall and the cinema, the tower (palaceStationPlan)
+  'way/276425915', 'way/543645430', 'way/160585309', 'way/1213440758', 'way/1553042969', 'way/1421481100',
   // the Royal Resort on Convention Center Drive and its pool: torn down, its lot is bare
   'way/320330805', 'way/331347623',
 ]);
