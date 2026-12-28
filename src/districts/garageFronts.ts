@@ -66,6 +66,9 @@ export function straight(r: Ring): Ring {
   return out.length > 2 ? out : r;
 }
 
+/** Garages that carry a resort's name but not on the map. */
+const UNNAMED: Record<string, string> = { 'way/146612127': 'Palace Station Self Parking', 'relation/19559597': 'Palace Station Self Parking' };
+
 /** What the board over a way in says. */
 export function boardLines(name: string): string[] {
   const s = name.split(/;|\s+-\s+/)[0].replace(/\s*(hotel and casino|gambling hall and hotel|hotel & casino|at circa.*|las vegas(?= (self|premium)))/gi, '').trim();
@@ -176,7 +179,7 @@ export function garageFronts(parts: Parts, groups: readonly Group[], [ox, oz]: r
   const signs: NameSign[] = [];
   for (const g of groups) {
     if (!isPlainGarage(g)) continue;
-    const name = g.area.tags.name ?? '';
+    const name = g.area.tags.name ?? UNNAMED[g.area.id] ?? '';
     const seed = hash32(`garage:${g.area.id}`);
     const tone = lin(TONES[seed % TONES.length]);
     const accent = HOUSES.find(([re]) => re.test(name))?.[1] ?? ACCENTS[(seed >>> 6) % ACCENTS.length];
