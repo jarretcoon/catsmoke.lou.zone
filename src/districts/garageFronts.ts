@@ -265,8 +265,14 @@ export function garageFronts(parts: Parts, groups: readonly Group[], [ox, oz]: r
         signs.push(w.board('board', ['P'], s, H + 1.35, STAIR_OUT + 0.04, 1.9, 1.9, '1b4fa0', 'ffffff'));
       }
     }
-    // a car park without a mapped way in still says what it is
-    if (!doors.length && best && H > 5) signs.push(best.w.board('board', lines, (best.free[0] + best.free[1]) / 2, deck - 0.36, COLUMN_OUT + 0.02, Math.min(9, best.free[1] - best.free[0] - 1), 1.36, hex(accent), 'fff6dc'));
+    // a car park without a mapped way in still says what it is, where no lane runs along the wall
+    if (!doors.length && best && H > 5) {
+      const { w, free: [s0, s1] } = best;
+      const wide = Math.min(9, s1 - s0 - 1);
+      const s = [0.5, 0.36, 0.64, 0.22, 0.78].map((f) => s0 + wide / 2 + 0.3 + (s1 - s0 - wide - 0.6) * f).find((q) => ![-0.5, 0, 0.5].some((d) => near.lane(...w.at(q + d * wide, COLUMN_OUT), 0.1)));
+      if (s !== undefined) signs.push(w.board('board', lines, s, deck - 0.36, COLUMN_OUT + 0.02, wide, 1.36, hex(accent), 'fff6dc'));
+      else if (H > 4.6 + 1.5) signs.push(w.board('board', lines, (s0 + s1) / 2, 4.6, COLUMN_OUT + 0.02, wide, 1.36, hex(accent), 'fff6dc'));
+    }
   }
   return signs;
 }

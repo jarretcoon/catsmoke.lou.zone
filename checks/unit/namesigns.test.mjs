@@ -1,6 +1,7 @@
 // The names on the ordinary buildings (src/world/nameSigns.ts, src/districts/streetNames.ts): on the wall that faces the street, off the road, with a
 // menu behind every door.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 import { nameSigns, packSigns, sells, signLines } from '../../src/world/nameSigns.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
@@ -61,6 +62,14 @@ test('N4 every sign has its own room on the picture', () => {
   }
 });
 
+/** Flat on a wall and above any truck a name is in nobody's way (a lane runs along some walls, and into the car parks: garageFronts.ts); a closed car park says so
+ * on its grille, where no car comes (scripts/garage-doors.mjs). */
+const WAYS_IN = Object.values(JSON.parse(fs.readFileSync('data/street/garage-doors.json', 'utf8'))).flat();
+const clear = (s, x, z) => s.kind === 'board' && ((s.y >= 4.5 && !s.deep) || WAYS_IN.some(([wx, wz, nx, nz, half, open]) => {
+  const out = (x - wx) * nx + (z - wz) * nz;
+  return !open && out < -1 && out > -1.7 && Math.abs((x - wx) * nz - (z - wz) * nx) < half;
+}));
+
 test('N5 on the real map: hundreds of names, no picture too big for a phone, every door opens a menu, no sign or pole in the road', { timeout: 110000 }, async () => {
   const out = await solidsOf(['strip', 'downtown', 's1Boulevard', 'airport'], undefined, ['shopCatalogs.ts', 'districts/laneClear.ts']);
   const road = await out.game.lanes();
@@ -77,7 +86,7 @@ test('N5 on the real map: hundreds of names, no picture too big for a phone, eve
       const p = b.toWorld(s.x, 0, s.z);
       if (s.kind === 'door') doors++;
       if (s.kind === 'pole') poles++;
-      if (road.blocks(p.x, p.z, s.kind === 'pole' && s.deep ? 1 : 0)) over.push(`${s.lines.join(' ')} hangs over a lane at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+      if (road.blocks(p.x, p.z, s.kind === 'pole' && s.deep ? 1 : 0) && !clear(s, p.x, p.z)) over.push(`${s.lines.join(' ')} hangs over a lane at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
     }
     for (const shop of b.shopSpots) if (shop.catalog?.startsWith('side-')) assert.ok(out.game.CATALOGS[shop.catalog]?.items.length >= 3, `${shop.label} has no menu`);
   }
