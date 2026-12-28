@@ -286,4 +286,26 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/762169780',
   // the Mandalay Bay Convention Center and the piece of it the map draws again (bayCenterPlan)
   'way/116660354', 'way/1037220077',
+  // Neonopolis (neonopolisPlan)
+  'relation/18772105',
+  // the Fremont Street garage across from it (fremontGaragePlan)
+  'way/132225807',
+  // Ellis Island on Koval Lane: the casino, the hotel, the garage, the roofs over the drive and before the hotel's door (heroEllisIslandPlan)
+  'way/100519310', 'way/238675785', 'way/442766028', 'way/442766029', 'way/1230962135',
+  // The Tuscany on Flamingo Road: the casino with the hotel's lobby, the spa, the two canopies (heroTuscanyPlan)
+  'way/397861154', 'way/397861155', 'way/1460752143', 'way/1460752144',
+  // Silver Sevens on Paradise Road: the casino, the car park house, the motel round the pool (heroSilverSevensPlan)
+  'way/308291918', 'way/381396726', 'way/381396727',
+  // The OYO Las Vegas on Tropicana Avenue: the casino's house, its two towers, the roof over the drive (heroOyoPlan)
+  'way/118361200', 'way/118376294', 'way/118376296', 'way/118353929',
+  // The Mardi Gras on Paradise Road: the house round its court, the roof over the drive, the low house in the court (heroMardiGrasPlan)
+  'way/33962963', 'way/1421907606', 'way/33963206',
+  // The Stage Door Casino on Linq Lane: the house, the roof over its walk, the awning (heroStageDoorPlan)
+  'way/1423439012', 'way/1423439013', 'way/1423439015',
+  // The Gold Spike downtown: the house, the stage and the bar's hut in its yard, the yard (heroGoldSpikePlan)
+  'way/204714499', 'way/1264221437', 'way/1264221438', 'way/1264221436',
+  // The Cabana Bar & Casino in the Wynn's pool garden (heroCabanaPlan)
+  'way/205501267',
+  // The two Dotty's, on West Sahara and on South Eastern Avenue (heroDottysWestPlan, heroDottysEastPlan)
+  'way/943068964', 'way/1001527858',
 ]);

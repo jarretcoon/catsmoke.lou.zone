@@ -21,7 +21,18 @@ import type { Turn } from './turn.ts';
 import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
 import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
 import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
+import { CANTEEN as RIO_CANTEEN, CASINO as RIO_CASINO, DOOR as RIO_DOOR, LOUNGE as RIO_LOUNGE, PASSAGE as RIO_PASSAGE } from '../realMap/rioFacts.ts';
+import { BOOK as WESTGATE_BOOK, CASINO as WESTGATE_CASINO, DOOR as WESTGATE_DOOR, LOBBY as WESTGATE_LOBBY, PASSAGE as WESTGATE_PASSAGE } from '../realMap/westgateFacts.ts';
+import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DOOR as MG_DOOR } from '../realMap/mardiGrasFacts.ts';
+import { POOL_DOOR, POOL_WAY, MIDDLE as CABANA_AT } from '../realMap/cabanaFacts.ts';
+import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../realMap/dottysFacts.ts';
+import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
+import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
+import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
+import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT_YARD as ELLIS_YARD, PUB as ELLIS_PUB, WINDOW_HALL as ELLIS_WINDOWS } from '../realMap/ellisFacts.ts';
+import * as TUSC from '../realMap/tuscanyFacts.ts';
+import * as SEVENS from '../realMap/silverSevensFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -39,7 +50,7 @@ const HOUSE: Readonly<Record<string, number>> = {
   'inside-area15': 0.12, 'inside-stadium': 0.9,
 };
 /** The ones under the open sky: he is not indoors there. */
-const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar']);
+const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar', 'inside-cabana']);
 
 function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   const rooms: Space[] = old.map(([x0, x1, z0, z1, y0, y1, solids]) => {
@@ -272,6 +283,7 @@ export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569
   [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
   [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+  [92.7, 100.35, -389.65, -382.95, -0.3, 5.4], // the first steps of the way to the pools (WYNN_POOLS, realMap/cabanaFacts.ts)
 ]);
 
 /**
@@ -745,14 +757,15 @@ export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0]
 
 /**
  * Boxes along a door that stands askew, a stair of thin ones from `s0` to `s1` metres along it (to the right of whoever comes in): from `n0` metres out of
- * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south than east or west.
+ * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south or north than east or west.
  */
 const askew = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
   const n = Math.round((s1 - s0) / step);
   return Array.from({ length: n }, (_, i): OldRoom => {
     const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
     const mid = d.z - (d.out[0] * (a + e)) / 2;
-    return [d.x + d.out[1] * a, d.x + d.out[1] * e, to ?? mid + n0 / d.out[1], mid + n1 / d.out[1], y0, y1, solids];
+    const [xs, zs] = [[d.x + d.out[1] * a, d.x + d.out[1] * e], [to ?? mid + n0 / d.out[1], mid + n1 / d.out[1]]].map((q) => q.sort((p, r) => p - r));
+    return [xs[0], xs[1], zs[0], zs[1], y0, y1, solids];
   });
 };
 
@@ -778,6 +791,141 @@ export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0
 
 /** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
 export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
+
+/** The Rio: the casino, the Lapa Lounge and the Canteen Food Hall, new, in world metres; the doors are the middle ones of the red portal (rioFacts.ts). */
+export const RIO = row('inside-rio', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [RIO_CASINO.x0 - 0.7, RIO_CASINO.x1 + 0.7, RIO_CASINO.z0 - 0.7, RIO_CASINO.z1 + 0.7, -0.3, RIO_CASINO.h + 0.9],
+  [RIO_LOUNGE.x0 - 0.2, RIO_LOUNGE.x1 + 0.2, RIO_LOUNGE.z0 - 0.2, RIO_LOUNGE.z1 + 0.2, -0.3, RIO_LOUNGE.h + 0.4],
+  [RIO_CANTEEN.x0 - 0.2, RIO_CANTEEN.x1 + 0.2, RIO_CANTEEN.z0 - 0.2, RIO_CANTEEN.z1 + 0.2, -0.3, RIO_CANTEEN.h + 0.4],
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, 0, -0.2, -0.3, RIO_PASSAGE.h + 0.1, 0.5, undefined, RIO_PASSAGE.z0), // the passage
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -0.25, 0.2, 0.02, RIO_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -2.8, 1.6, 0.02, RIO_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
+
+/** The same stair of boxes for a door that looks more west than anywhere else: with `to`, from `n1` metres out of it in to that x. */
+const askewWest = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
+  const n = Math.round((s1 - s0) / step);
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
+    const mid = d.x + (d.out[1] * (a + e)) / 2;
+    return [mid + n1 / d.out[0], to ?? mid + n0 / d.out[0], d.z - d.out[0] * a, d.z - d.out[0] * e, y0, y1, solids];
+  });
+};
+
+/** The Westgate: the lobby, the casino and the SuperBook, new, in world metres; the doors stand askew in the bent front (westgateFacts.ts). */
+export const WESTGATE = row('inside-westgate', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [WESTGATE_LOBBY.x0 - 0.2, WESTGATE_LOBBY.x1 + 0.2, WESTGATE_LOBBY.z0 - 0.2, WESTGATE_LOBBY.z1 + 0.2, -0.3, WESTGATE_LOBBY.h + 0.4],
+  [WESTGATE_CASINO.x0 - 0.7, WESTGATE_CASINO.x1 + 0.7, WESTGATE_CASINO.z0 - 0.7, WESTGATE_CASINO.z1 + 0.7, -0.3, WESTGATE_CASINO.h + 0.9],
+  [WESTGATE_BOOK.x0 - 0.2, WESTGATE_BOOK.x1 + 0.2, WESTGATE_BOOK.z0 - 0.2, WESTGATE_BOOK.z1 + 0.2, -0.3, WESTGATE_BOOK.h + 0.4],
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, 0, -0.2, -0.3, WESTGATE_PASSAGE.h + 0.1, 0.5, undefined, WESTGATE_PASSAGE.x1), // the passage
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -0.25, 0.2, 0.02, WESTGATE_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -2.8, 3.8, 0.02, WESTGATE_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind them, and before them where the podium's great box stands out of its front
+]);
+
+// Ellis Island on Koval Lane (ellisInterior.ts): the hall behind the doors, the beer hall, the hall behind the big window, the pub, the casino; then the two
+// shut leaves, and what is solid behind and before them.
+export const ELLIS_ISLAND = row('inside-ellis-island', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[ELLIS_ENTRY, ELLIS_YARD, ELLIS_WINDOWS, ELLIS_PUB].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  [ELLIS_CASINO.x0 - 0.7, ELLIS_CASINO.x1 + 0.7, ELLIS_CASINO.z0 - 0.7, ELLIS_CASINO.z1 + 0.7, -0.3, ELLIS_CASINO.h + 0.9],
+  [ELLIS_DOOR.x - 0.02, ELLIS_DOOR.x + 0.3, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02],
+  [ELLIS_DOOR.x - 1.5, ELLIS_DOOR.x + 1.6, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02, 'solids'],
+]);
+
+// The Tuscany on Flamingo Road (tuscanyInterior.ts): the hall behind the casino's doors, the steakhouse, the pub, the café, the lounge, the hotel's lobby and
+// the walk between; the casino; then each door's shut leaves, and what is solid behind and before them.
+export const TUSCANY = row('inside-tuscany', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[TUSC.ENTRY, TUSC.GARDENS, TUSC.PUB, TUSC.CAFE, TUSC.PIAZZA, TUSC.LOBBY].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  // (the walk's three pieces, wide enough to meet: what is left between two of them would stand across it)
+  ...[TUSC.WALK_A, TUSC.WALK_B, TUSC.WALK_C].map((r): OldRoom => [r.x0 - 0.42, r.x1 + 0.42, r.z0 - 0.42, r.z1 + 0.42, -0.3, r.h + 0.4]),
+  [TUSC.CASINO.x0 - 0.7, TUSC.CASINO.x1 + 0.7, TUSC.CASINO.z0 - 0.7, TUSC.CASINO.z1 + 0.7, -0.3, TUSC.CASINO.h + 0.9],
+  ...[TUSC.DOOR, TUSC.HOTEL_DOOR].flatMap((d): OldRoom[] => [
+    [d.x - d.half, d.x + d.half, d.z - 0.02, d.z + 0.3, 0.02, d.h - 0.02],
+    [d.x - d.half, d.x + d.half, d.z - 1.5, d.z + 1.6, 0.02, d.h - 0.02, 'solids'],
+  ]),
+]);
+
+/** The same boxes for a door that looks north: its right hand runs the other way, so their ends come out crossed. */
+const askewNorth = (...a: Parameters<typeof askew>): OldRoom[] => askew(...a).map(([a0, a1, c0, c1, ...rest]) => [Math.min(a0, a1), Math.max(a0, a1), Math.min(c0, c1), Math.max(c0, c1), ...rest] as OldRoom);
+/** And for one that looks more west or east: thin boxes along z, from `n0` metres out of the door to `n1` behind it, or to that x. */
+const slantWest = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, n0: number, n1: number | { to: number }, y0: number, y1: number, n: number, solids?: 'solids'): OldRoom[] => {
+  const [z0, step] = [d.z - d.half * Math.abs(d.out[0]), (2 * d.half * Math.abs(d.out[0])) / n];
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const x = d.x - ((z0 + step * (i + 0.5) - d.z) * d.out[1]) / d.out[0];
+    return [x - n0, typeof n1 === 'number' ? x + n1 : n1.to, z0 + step * i, z0 + step * (i + 1), y0, y1, ...(solids ? [solids] as const : [])] as OldRoom;
+  });
+};
+
+// Silver Sevens on Paradise Road (silverSevensInterior.ts): the casino, the café; then, for each of its two slanted doors, the way in behind it, its shut
+// leaves, and what is solid behind and before them.
+export const SILVER_SEVENS = row('inside-silver-sevens', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [SEVENS.CASINO.x0 - 0.7, SEVENS.CASINO.x1 + 0.7, SEVENS.CASINO.z0 - 0.7, SEVENS.CASINO.z1 + 0.7, -0.3, SEVENS.CASINO.h + 0.9],
+  [SEVENS.CAFE.x0 - 0.2, SEVENS.CAFE.x1 + 0.2, SEVENS.CAFE.z0 - 0.2, SEVENS.CAFE.z1 + 0.2, -0.3, SEVENS.CAFE.h + 0.4],
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, 0, -0.2, -0.3, SEVENS.PASSAGE.h + 0.1, 0.44, undefined, SEVENS.CASINO.z0),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -0.25, 0.06, 0.02, SEVENS.DOOR.h - 0.02, 0.34),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -4.4, 1.6, 0.02, SEVENS.DOOR.h - 0.02, 0.34, 'solids'),
+  ...slantWest(SEVENS.WEST_DOOR, -0.2, { to: SEVENS.CASINO.x0 }, -0.3, SEVENS.WEST_PASSAGE.h + 0.1, 10),
+  ...slantWest(SEVENS.WEST_DOOR, 0.06, 0.25, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13),
+  ...slantWest(SEVENS.WEST_DOOR, 1.6, { to: SEVENS.CASINO.x0 }, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13, 'solids'),
+]);
+
+/** A door in a straight wall as a room needs it: the hole from a hand before the wall to `deep` metres behind it, and the solids taken from 1.8 m before it. */
+function straight(d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, deep: number): OldRoom[] {
+  const [ox, oz] = d.out;
+  const box = (near: number, far: number, h: number, solids?: 'solids'): OldRoom => {
+    const [a, c] = [oz ? d.z + oz * near : d.x + ox * near, oz ? d.z - oz * far : d.x - ox * far].sort((p, q) => p - q);
+    return oz ? [d.x - d.half, d.x + d.half, a, c, 0.02, h, solids] : [a, c, d.z - d.half, d.z + d.half, 0.02, h, solids];
+  };
+  return [box(0.16, deep, d.h), box(1.8, deep + 1.2, d.h, 'solids')];
+}
+const inFull = (h: { x0: number; x1: number; z0: number; z1: number; h: number }, grow: number, over: number): OldRoom => [h.x0 - grow, h.x1 + grow, h.z0 - grow, h.z1 + grow, -0.3, h.h + over];
+
+/** The OYO Las Vegas: the lobby, the casino floor and Steak 'n Shake in the casino's house, and the Indian kitchen in the glass pavilion before it. */
+export const OYO = row('inside-oyo', HERE, [
+  inFull(OYO_CASINO, 0.7, 0.9),
+  inFull(OYO_LOBBY, 0.1, 0.4),
+  inFull(OYO_STEAK, 0.1, 0.4),
+  inFull(OYO_TAJ, 0.05, 0.4),
+  ...straight(OYO_STEAK_DOOR, OYO_STEAK.z0 - OYO_STEAK_DOOR.z + 0.1),
+  ...straight(OYO_TAJ_DOOR, OYO_TAJ_DOOR.x - OYO_TAJ.x1 + 0.1),
+  ...straight(OYO_DOOR, OYO_LOBBY.z0 - OYO_DOOR.z + 0.1),
+]);
+
+/** The Mardi Gras on Paradise Road: the casino floor with the front desk behind the copper front, Hurricane Alley south of it, a door to the court. */
+export const MARDI_GRAS = row('inside-mardi-gras', HERE, [
+  inFull(MG_CASINO, 0.62, 0.9),
+  inFull(MG_ALLEY, 0.1, 0.4),
+  ...straight(MG_COURT_DOOR, MG_COURT_DOOR.x - MG_CASINO.x1),
+  ...straight(MG_DOOR, MG_CASINO.x0 - MG_DOOR.x),
+]);
+
+/** The Stage Door on Linq Lane: the bar with the machines, and the liquor store behind it. */
+export const STAGE_DOOR = row('inside-stage-door', HERE, [
+  inFull(SD_CASINO, 0.62, 0.9),
+  inFull(SD_LIQUOR, 0.05, 0.4),
+  ...straight(SD_LIQUOR_DOOR, SD_LIQUOR.x0 - SD_LIQUOR_DOOR.x + 0.1),
+  ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
+]);
+
+/** The Gold Spike downtown: the Lounge between the doors on Ogden Avenue and the ones to the yard; the house stands askew round it (goldSpikeFacts.ts). */
+export const GOLD_SPIKE = row('inside-gold-spike', HERE, [
+  inFull(GS_LOUNGE, 0.05, 0.4),
+  ...([[GS_DOOR, GS_PASSAGE.h, GS_LOUNGE.z1, 3.6], [GS_YARD_DOOR, GS_YARD_PASSAGE.h, GS_LOUNGE.z0, 5.4]] as const).flatMap(([d, h, z, deep]) => [
+    ...askew(d, -d.half, d.half, 0, -0.2, -0.3, h + 0.1, 0.42, undefined, z), // the passage
+    ...askew(d, -d.half, d.half, -0.25, 0.06, 0.02, d.h - 0.02, 0.34), // the shut leaves
+    ...askew(d, -d.half, d.half, -deep, 1.6, 0.02, d.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+  ]),
+]);
+
+/** The two Dotty's, on West Sahara and on South Eastern Avenue: one room each behind a door that looks east (dottysFacts.ts). */
+const dottys = ({ door, room }: Tavern) => [inFull(room, 0.05, 0.85), ...straight(door, door.x - room.x1 + 0.1)];
+export const DOTTYS_WEST = row('inside-dottys-west', HERE, dottys(DT_SAHARA));
+export const DOTTYS_EAST = row('inside-dottys-east', HERE, dottys(DT_EASTERN));
+
+/** The Wynn's way to the pools: from the hall to the lake (WYNN) through the hotel's foot to the porch in the garden (cabanaFacts.ts). */
+export const WYNN_POOLS = row('inside-wynn-pools', HERE, [inFull(POOL_WAY, 0.05, 0.4), ...straight(POOL_DOOR, POOL_DOOR.x - POOL_WAY.x1 + 0.1)]);
+
+/** The Cabana Bar & Casino in that garden: a tent without walls (heroCabana.district.ts), so its room takes nothing out; the bar and the tables come when he is near. */
+export const CABANA = row('inside-cabana', HERE, [[CABANA_AT[0] - 3.4, CABANA_AT[0] + 3.4, CABANA_AT[1] - 3.4, CABANA_AT[1] + 3.4, 0.1, 2.9]]);
 
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
@@ -858,4 +1006,17 @@ export const INSIDES: readonly InsideRow[] = [
   VIRGIN,
   AREA_FIFTEEN,
   STADIUM,
+  RIO,
+  WESTGATE,
+  ELLIS_ISLAND,
+  TUSCANY,
+  SILVER_SEVENS,
+  OYO,
+  MARDI_GRAS,
+  STAGE_DOOR,
+  GOLD_SPIKE,
+  DOTTYS_WEST,
+  DOTTYS_EAST,
+  WYNN_POOLS,
+  CABANA,
 ];

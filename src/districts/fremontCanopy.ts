@@ -1,5 +1,5 @@
 // The mall itself (fremont.district.ts): its patterned paving, the barrel canopy with its moving picture, the white space frame on its columns,
-// Slotzilla's tower and riders at the east end, and the carts. Everything is made in the mall's own frame (s along, t across: fremontPlan.ts).
+// and the lamps under it. SlotZilla at its east end is in fremontSlotzilla.ts. Everything is made in the mall's own frame (s along, t across: fremontPlan.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { paintNow } from '../streaming/plainCanvas.ts';
@@ -315,78 +315,4 @@ export function* buildCanopy(b: DistrictBuilder, f: MallFrame): Generator<string
     const [x, , z] = f.local(s, 0);
     b.light(0xffd9b0, 5, 28, x, 7, z, 0);
   }
-}
-
-/** A zip-line rider: flat out under the cable, arms ahead. */
-function rider(b: DistrictBuilder, shirt: THREE.Material, skin: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const part = (m: THREE.Material, w: number, h: number, d: number, x: number, y: number): void => {
-    const mesh = new THREE.Mesh(b.res.geometry(new THREE.BoxGeometry(w, h, d)), m);
-    mesh.position.set(x, y, 0);
-    g.add(mesh);
-  };
-  part(shirt, 1.0, 0.36, 0.44, 0, -0.75);
-  part(skin, 0.3, 0.3, 0.3, -0.68, -0.7);
-  part(shirt, 0.6, 0.16, 0.3, 0.75, -0.8);
-  part(skin, 0.06, 0.7, 0.06, 0, -0.3);
-  return g;
-}
-
-/** Slotzilla: the zip lines out of the slot-machine tower at the east end, with people riding down them. The tower's face is painted (fremontFronts.ts). */
-export function* buildSlotzilla(b: DistrictBuilder, f: MallFrame): Generator<string, void, void> {
-  const [s0, s1, half, top] = [487, 505, 5.5, 34];
-  const merger = new Merger();
-  const body = b.res.material(new THREE.MeshStandardMaterial({ color: 0x4a2018, roughness: 0.6, metalness: 0.2 }));
-  const gold = b.res.material(new THREE.MeshStandardMaterial({ color: 0xc89a34, roughness: 0.35, metalness: 0.75, emissive: 0x6a4a10, emissiveIntensity: 0 }));
-  b.nightGlow(gold, 0, 0.5);
-  const cable = b.res.material(new THREE.MeshStandardMaterial({ color: 0x3a3c42, roughness: 0.4, metalness: 0.8 }));
-  const box = (m: THREE.Material, s: number, y: number, t: number, ds: number, h: number, dt: number): void => {
-    const g = new THREE.BoxGeometry(ds, h, dt).translate(s, y, t);
-    g.applyMatrix4(f.matrix);
-    merger.add(g, m, true);
-  };
-  box(body, (s0 + s1) / 2, top / 2, 0, s1 - s0, top, half * 2);
-  for (const y of [5, 12, 20, 27, top]) box(gold, (s0 + s1) / 2, y, 0, s1 - s0 + 0.5, 0.5, half * 2 + 0.5);
-  for (const ds of [0, s1 - s0]) for (const t of [-half, half]) box(gold, s0 + ds, top / 2, t, 0.6, top, 0.6);
-  for (let t = -half; t <= half; t += 1.1) box(gold, s0 - 0.1, top + 1.1, t, 0.12, 1.8, 0.12);
-  box(gold, s0 - 0.1, top + 2.05, 0, 0.16, 0.16, half * 2);
-  // the two lines: the low one from the middle deck, the high one from the top, both down Fremont under the canopy
-  const lines = [
-    { from: [486.5, 23, -2.6], to: [150, 12, -2.6] },
-    { from: [486.5, 23, 2.6], to: [150, 12, 2.6] },
-  ] as const;
-  for (const l of lines) {
-    const a = new THREE.Vector3(...l.from);
-    const c = new THREE.Vector3(...l.to);
-    const g = new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(c), 4, 1, true);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), c.clone().sub(a).normalize()));
-    g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
-    g.applyMatrix4(f.matrix);
-    merger.add(g, cable);
-    const roof = CENTRE_Y + Math.sqrt(RADIUS ** 2 - l.to[2] ** 2); // hung from the canopy, not from air
-    box(cable, l.to[0], (l.to[1] + roof) / 2, l.to[2], 0.14, roof - l.to[1], 0.14);
-  }
-  adopt(b, merger.flush(b as WorldBuilder));
-  for (const ds of [3, 9, 15]) {
-    const [x, , z] = f.local(s0 + ds, 0);
-    b.collider(x - 4.6, x + 4.6, z - 4.6, z + 4.6, 0, top, true);
-  }
-  yield 'tower';
-  const skin = b.res.material(new THREE.MeshStandardMaterial({ color: 0xd8a080, roughness: 0.8 }));
-  const shirts = [0xe03a30, 0x2a7ad0, 0x30a060, 0xe8a020].map((color) => b.res.material(new THREE.MeshStandardMaterial({ color, roughness: 0.7 })));
-  const riders = shirts.map((m, i) => {
-    const g = rider(b, m, skin);
-    g.rotation.y = f.yaw;
-    b.add(g);
-    return { g, line: lines[i % 2], phase: i / shirts.length };
-  });
-  const move = (t: number): void => {
-    for (const r of riders) {
-      const u = (t / 26 + r.phase) % 1;
-      const [from, to] = [r.line.from, r.line.to];
-      r.g.position.set(...f.local(from[0] + (to[0] - from[0]) * u, from[2], from[1] + (to[1] - from[1]) * u));
-    }
-  };
-  move(0);
-  b.every((_dt, t) => move(t));
 }

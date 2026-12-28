@@ -5,9 +5,10 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { plantLife } from '../world/districtLife.ts';
 import type { PerformerKind, TouristProp } from '../npcs';
-import { buildCanopy, buildSlotzilla, mallFrame } from './fremontCanopy.ts';
+import { buildCanopy, mallFrame } from './fremontCanopy.ts';
 import { buildFronts } from './fremontFronts.ts';
 import { CROSSING, MALL, mallAt, mallYaw } from './fremontPlan.ts';
+import { buildSlotzilla } from './fremontSlotzilla.ts';
 import { lanes } from './laneClear.ts';
 
 const ID = 'fremont-mall';
@@ -61,7 +62,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: (bounds.minX + bounds.maxX) / 2, z: (bounds.minZ + bounds.maxZ) / 2 },
     version: 1,
     near: NEAR,
-    estimate: { vertices: 120000, geometryMB: 8, canvasMB: 34 },
+    estimate: { vertices: 165000, geometryMB: 11, canvasMB: 60 },
     *build(b) {
       yield* buildMall(b);
       yield* road.keepClear(b);

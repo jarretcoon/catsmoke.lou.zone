@@ -179,7 +179,7 @@ export class SignSheet {
   }
   /** A plain text sign: background, border and fitted text (optionally a second, smaller line). */
   text(w: number, h: number, s: string, fg: string, bg: string, family = 'Georgia, "Times New Roman", serif', sub?: string, border?: string): Px {
-    return this.add(w, h, (ctx, pw, ph) => {
+    const r = this.add(w, h, (ctx, pw, ph) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, pw, ph);
       if (border) {
@@ -188,26 +188,39 @@ export class SignSheet {
         ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, pw - ctx.lineWidth * 2, ph - ctx.lineWidth * 2);
       }
       ctx.fillStyle = fg;
-      if (sub) {
-        fitText(ctx, s, pw / 2, ph * 0.4, ph * 0.5, pw * 0.88, family, 'bold');
+      fitText(ctx, s, pw / 2, ph * (sub ? 0.4 : 0.5), ph * (sub ? 0.5 : 0.62), pw * 0.88, family, 'bold');
+    });
+    // (the second line is a job of its own: another weight of the letters, another wait for the browser)
+    if (sub)
+      this.jobs.push([r, (ctx, pw, ph) => {
+        ctx.fillStyle = fg;
         fitText(ctx, sub, pw / 2, ph * 0.78, ph * 0.2, pw * 0.88, family, 'normal');
-      } else fitText(ctx, s, pw / 2, ph / 2, ph * 0.62, pw * 0.88, family, 'bold');
-    });
+      }]);
+    return r;
   }
-  texture(): THREE.CanvasTexture {
-    if (this.tex) return this.tex;
-    this.tex = canvasTex(this.size[0], this.size[1], (ctx) => {
-      for (const [r, draw] of this.jobs) {
-        ctx.save();
-        ctx.translate(r[0], r[1]);
-        ctx.beginPath();
-        ctx.rect(0, 0, r[2], r[3]);
-        ctx.clip();
-        draw(ctx, r[2], r[3]);
-        ctx.restore();
-      }
-    });
-    return this.tex;
+  private sign(ctx: CanvasRenderingContext2D, [r, draw]: SignSheet['jobs'][number]): void {
+    ctx.save();
+    ctx.translate(r[0], r[1]);
+    ctx.beginPath();
+    ctx.rect(0, 0, r[2], r[3]);
+    ctx.clip();
+    draw(ctx, r[2], r[3]);
+    ctx.restore();
+  }
+  texture(painted?: HTMLCanvasElement): THREE.CanvasTexture {
+    return (this.tex ??= canvasTex(this.size[0], this.size[1], (ctx) => this.jobs.forEach((j) => this.sign(ctx, j)), false, painted));
+  }
+  /** Paints the sheet one sign a step (the first text in a font takes the browser a while). Nothing may be added after it. */
+  *painting(): Generator<string> {
+    if (this.tex || !this.jobs.length) return;
+    const c = document.createElement('canvas');
+    [c.width, c.height] = this.size;
+    const ctx = c.getContext('2d')!;
+    for (const j of this.jobs) {
+      this.sign(ctx, j);
+      yield 'sign';
+    }
+    this.texture(c);
   }
   glow(): THREE.MeshBasicMaterial {
     return mapGlow(this.texture());
@@ -530,14 +543,15 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
     k.box(vcMat(0.5), look.front, cx, 0.53, cz, cw, 1.05, cd);
     k.box(vcMat(0.2, 0.3), look.top, cx, 1.1, cz, cw + 0.2, 0.06, cd + 0.2);
   }
-  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, Math.max(0.5, d - 2.6));
+  const deep = Math.max(0.5, d - 2.6); // (of a narrow bar too, so its bottles stand on the shelf and not in it)
+  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, deep);
   for (const y of [1.3, 1.8]) {
     for (let i = 0; i < Math.floor((w - 2.6) / 0.18); i++) {
       const bx = x - (w - 2.6) / 2 + 0.1 + i * 0.18;
       const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][Math.floor(rnd() * 6)];
-      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * ((d - 2.6) / 2 + 0.05), 0.31);
+      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * (deep / 2 + 0.05), 0.31);
     }
-    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, d - 2.5);
+    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, deep + 0.1);
   }
   for (let sx = x - w / 2 + 0.6; sx < x + w / 2 - 0.3; sx += 0.85) {
     for (const s of [-1, 1]) {

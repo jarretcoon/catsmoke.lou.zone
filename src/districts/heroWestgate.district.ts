@@ -1,10 +1,12 @@
 // The Westgate Las Vegas (`?district=heroWestgate`), the International of 1969: thirty floors in three wings with hollow faces, white piers between dark
 // strips of windows, floodlit at night, the name in yellow over the west side; the podium with its pool deck and tennis courts on the roof; the roof
-// over the drive with its boards; and the great sign on Paradise Road, 279 feet of it since a storm took the top. The rooms and the casino are for
-// people with a key card; the gift shop beside the doors and the sportsbook's window sell to cats.
+// over the drive with its boards; and the great sign on Paradise Road, 279 feet of it since a storm took the top. The gold doors in
+// the middle of the front open on the lobby (insideWestgate.district.ts); the others are for people with a key card and stay shut. The gift shop beside
+// them and the sportsbook's window sell to whoever comes by.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
+import { DOOR, FRAME } from '../realMap/westgateFacts.ts';
 import { SITE_PAVING } from '../world/buildingKit.ts';
 import '../world/conventionCatalogs';
 import { Foliage, foliageMaterial } from './foliage.ts';
@@ -529,12 +531,13 @@ function* entrance(b: DistrictBuilder, glow: Glow): Generator<string> {
   tint(b, urns, 'urn');
   yield 'porte-cochere';
 
-  // the wall behind: rows of doors for guests with a key card, a shop window on either side
+  // the wall behind: the gold doors, rows of doors for guests with a key card on both sides of them, a shop window at either end
   const front = [...PODIUM.slice(41, 49)].reverse(); // from the north, its outside on the right
   const len = lengthOf(front);
-  const say = badgeDoors(b, 4.4, ['HOTEL GUESTS ONLY', 'KEY CARD AT THE DOOR']);
+  const say = badgeDoors(b, 4.4, ['HOTEL GUESTS ONLY', 'CASINO: GOLD DOORS']);
   const [d0, d1] = [lengthOf(front.slice(0, 3)), len - 15.4];
-  doors.band(between(front, d0, d1), 0, 4.4, 12, 4.4, { whole: 4 });
+  const mid = along(front, [DOOR.x, DOOR.z]);
+  for (const [a, e] of [[d0, mid - FRAME], [mid + FRAME, d1]]) doors.band(between(front, a, e), 0, 4.4, 12, 4.4, { whole: 4 });
   cream.band(between(front, d0, d1), 4.4, PODIUM_Y, 6, 5.6, {});
   cream.band(between(front, 0, d0), 0, PODIUM_Y, 6, PODIUM_Y, {});
   cream.band(between(front, d1, len), 0, PODIUM_Y, 6, PODIUM_Y, {});
@@ -549,6 +552,56 @@ function* entrance(b: DistrictBuilder, glow: Glow): Generator<string> {
     return { p: a, ux: (c[0] - a[0]) / l, uz: (c[1] - a[1]) / l };
   };
   const flat = (at: P, ux: number, uz: number) => (k: number, y: number, out: number): V => [X(at[0] + ux * k - uz * out), y, Z(at[1] + uz * k + ux * out)];
+  // the gold doors: two leaves (the room behind takes them away while it is there), panes beside and over them, their name above
+  {
+    const { half, h: tall } = DOOR;
+    const q = flat([DOOR.x, DOOR.z], DOOR.out[1], -DOOR.out[0]);
+    const glass = (g: Ctx, w: number, h: number, dark: boolean): void => {
+      const s = g.createLinearGradient(0, 0, w * 0.3, h);
+      s.addColorStop(0, dark ? '#ffe7b0' : '#7d7466');
+      s.addColorStop(1, dark ? '#c98f45' : '#3a3632');
+      g.fillStyle = s;
+      g.fillRect(0, 0, w, h);
+    };
+    const bar = (dark: boolean): string => (dark ? '#c69a4a' : '#d8b05a');
+    const leaves = sheet.cell(320, 262, (g, w, h, dark) => {
+      glass(g, w, h, dark);
+      for (const x of [0, w / 2]) {
+        g.strokeStyle = bar(dark);
+        g.lineWidth = 12;
+        g.strokeRect(x + 5, 5, w / 2 - 10, h - 10);
+        fill(g, bar(dark), x + 5, h * 0.8, w / 2 - 10, h * 0.2);
+      }
+      for (const x of [w / 2 - 26, w / 2 + 19]) fill(g, dark ? '#ffe9b0' : '#f6dc9a', x, h * 0.4, 7, h * 0.28);
+    });
+    const pane = sheet.cell(92, 262, (g, w, h, dark) => {
+      glass(g, w, h, dark);
+      g.strokeStyle = bar(dark);
+      g.lineWidth = 7;
+      g.strokeRect(3, 3, w - 6, h - 6);
+    });
+    const name = sheet.cell(640, 92, (g, w, h) => {
+      fill(g, '#14110e', 0, 0, w, h);
+      type(g, 'CASINO  •  SUPERBOOK', w / 2, h / 2, w * 0.9, h * 0.56, { font: HEAVY, color: '#f2cf7a' });
+    });
+    const put = (cell: Cell, a: number, e: number, y0: number, y1: number, out: number): void => sheet.quad(cell, q(a, y1, out), q(e, y1, out), q(e, y0, out), q(a, y0, out));
+    put(leaves, -half, half, 0.02, tall, 0.06);
+    for (const [a, e] of [[-FRAME + 0.12, -half - 0.12], [half + 0.12, FRAME - 0.12]]) put(pane, a, e, 0.02, tall, 0.06);
+    put(name, -3.4, 3.4, 4.62, 5.6, 0.16);
+    const gilt = new Faces(O);
+    const beam = (a: number, e: number, y0: number, y1: number, out: number): void => {
+      const c = q((a + e) / 2, 0, out / 2 - 0.1);
+      gilt.bar(c[0] + O.x, c[2] + O.z, DOOR.out[1], -DOOR.out[0], (e - a) / 2, out / 2 + 0.1, y0, y1, 2);
+    };
+    for (const s of [-1, 1]) {
+      beam(s > 0 ? half : -half - 0.12, s > 0 ? half + 0.12 : -half, 0, tall + 0.3, 0.26);
+      beam(s > 0 ? FRAME - 0.14 : -FRAME, s > 0 ? FRAME : -FRAME + 0.14, 0, tall + 0.3, 0.26);
+    }
+    beam(-FRAME, FRAME, tall, tall + 0.3, 0.3);
+    beam(-3.55, 3.55, 4.5, 4.6, 0.24);
+    beam(-3.55, 3.55, 5.62, 5.72, 0.24);
+    tint(b, gilt, 'gold');
+  }
   // the gift shop's window and counter
   const gifts = place(along(front, GIFTS));
   const g1 = flat(gifts.p, gifts.ux, gifts.uz);
@@ -826,7 +879,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   tint(b, post, 'steel');
   tint(b, head, 'lamp');
   const poses = ['tow', 'phone', 'talk', 'free', 'pockets'] as const;
-  standers(b, 'westgate-doors', ([[1843.6, -2333, -1.6], [1842.2, -2321, -1.4], [1843, -2319.8, -2], [1840, -2310.6, -1.2], [1841.6, -2350, -1.6], [1831.6, -2296.6, 0.9], [1844.4, -2338, 1.6]] as const).map(([x, z, yaw], i) => ({ x: X(x), y: 0, z: Z(z), yaw, pose: poses[i % 5] })));
+  standers(b, 'westgate-doors', ([[1843.6, -2333, -1.6], [1841.6, -2329.6, -1.4], [1842.4, -2330.6, -2], [1840, -2310.6, -1.2], [1841.6, -2350, -1.6], [1831.6, -2296.6, 0.9], [1844.4, -2338, 1.6]] as const).map(([x, z, yaw], i) => ({ x: X(x), y: 0, z: Z(z), yaw, pose: poses[i % 5] })));
   yield* boards(b).sheet.build(0.1, 0.75, { roughness: 0.5 });
   yield 'grounds';
 }

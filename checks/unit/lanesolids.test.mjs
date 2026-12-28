@@ -166,13 +166,16 @@ test('L6 the way from the sidewalk to every door is open: no plant, planter or p
    * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing. The Flamingo Road footbridge lands before
    * Spanish Steps: the way round the foot of its stairs is held below. Diamond is a building on its corner: the nearest street lies round that corner
    * from its door, which opens on the lot (held below too). The Grand Bazaar's way in is from the Boulevard's walk, along its south row of stalls: straight from the street behind
-   * them it is through a stall. Topgolf's doors look at its lot, away from the nearest street, which lies past the building (held below). The Chapel of the
+   * them it is through a stall. Topgolf's doors look at its lot, away from the nearest street, which lies past the building (held below). The Dotty's on
+   * West Sahara looks at its lot in the same way: from the avenue he comes up the lot, not along the wall under the roof on piers (held below). The Chapel of the
    * Flowers' door is in its court, behind the wing along the street: people come up the drive beside the wing (held below).
    */
-  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', CHAPELS.flowers.name]);
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name]);
   assert.deepEqual(inTheWay(got, [26.5, 118.5], [41.8, 118.5]).map(([id]) => id), [], 'the way into the Grand Bazaar');
   assert.deepEqual(inTheWay(got, [-371.2, -1318.8], [-377, -1313]).map(([id]) => id), [], 'the lot before Diamond');
   assert.deepEqual(inTheWay(got, [790, 997.7], [770.2, 987.2]).map(([id]) => id), [], 'the lot before Topgolf');
+  const lot = [[-771, -3242], [-771, -3210], [-778.3, -3209.9]];
+  for (let i = 0; i + 1 < lot.length; i++) assert.deepEqual(inTheWay(got, lot[i], lot[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the lot before the Dotty’s on West Sahara');
   const round = [[-40.6, -35], [-47, -35], [-69.4, -38.7]];
   for (let i = 0; i + 1 < round.length; i++) assert.deepEqual(inTheWay(got, round[i], round[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way round the footbridge to Spanish Steps');
   const court = CHAPELS.flowers.way;

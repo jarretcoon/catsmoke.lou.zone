@@ -1,5 +1,5 @@
 // What stands along the mall at street level (fremont.district.ts): the casinos' fronts, painted by day and by night from photographs, with their
-// marquees and bulbs, Binion's horseshoe, the Plaza's curved front at the west end, Vegas Vic and Vickie, Slotzilla's face, and the carts.
+// marquees and bulbs, Binion's horseshoe, the Plaza's curved front at the west end, Vegas Vic and Vickie, and the carts.
 // Every door and cart opens a shop. Places are in the mall's own frame (s along, t across: fremontPlan.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -363,38 +363,6 @@ export function* buildFronts(b: DistrictBuilder, f: MallFrame, origin: { x: numb
       b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 6, true);
     }
     yield 'Plaza';
-  }
-
-  // --- Slotzilla's face: a slot machine eleven floors tall
-  {
-    const face = cell(11, 34, (m, g, dark) => {
-      m.box(0, 0, 11, 34, dark ? '#2a0e0a' : '#5a2a1c');
-      for (let y = 26; y < 33; y += 3) for (let x = 0.8; x < 10; x += 2.3) m.box(x, y, 1.6, 2, dark ? '#ffd890' : '#2c3640');
-      m.box(0.6, 20.6, 9.8, 4, '#140806');
-      m.word('SLOTZILLA', 5.5, 22.6, 9.2, 3, SLAB, dark ? '#ffe14a' : '#f0c840', '#8a1408');
-      m.box(0.8, 12, 9.4, 7, '#c89a34');
-      for (let i = 0; i < 3; i++) {
-        m.box(1.3 + i * 2.9, 12.6, 2.6, 5.8, '#f8f4ea');
-        m.word('7', 2.6 + i * 2.9, 15.5, 2, 4, SERIF, '#d81820', '#4a0408');
-      }
-      for (let i = 0; i < 24; i++) {
-        g.fillStyle = dark ? '#ffd23a' : '#d8a828';
-        g.beginPath();
-        g.arc((1 + ((i * 4.3) % 9)) * PX, 34 * PX - (6 + Math.floor(i / 8) * 1.4 + (i % 3) * 0.3) * PX, 0.55 * PX, 0, Math.PI * 2);
-        g.fill();
-      }
-      for (const x of [1.2, 9.8]) {
-        m.box(x - 0.5, 9.5, 1, 1.3, '#ff3aa0');
-        m.box(x - 0.35, 7.4, 0.7, 2.1, '#3ad8ff');
-        m.box(x - 0.25, 10.8, 0.5, 0.6, '#ffc8a0');
-      }
-      m.box(2.6, 0, 5.8, 4.4, '#140806');
-      m.word('ZIP LINE TICKETS', 5.5, 5.1, 7, 1, NARROW, '#ffffff');
-      m.box(3.1, 0.2, 4.8, 3.4, dark ? '#ffd890' : '#3a4656');
-    });
-    sheet.quad(face, P(486.85, -5.5, 34), P(486.85, 5.5, 34), P(486.85, 5.5, 0), P(486.85, -5.5, 0));
-    const [wx, wz] = mallAt(484, 0);
-    shop(b, origin, wx, wz, 'Slotzilla ticket window', 'the gift shelf under the zip line', 'fse-souvenirs');
   }
 
   // --- Vegas Vic across from Circa, over his souvenir sign; Vickie is inside Circa (fremontFigures.ts)
