@@ -24,6 +24,7 @@ import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS
 import { forecourtArea } from './forecourts.ts';
 import type { Forecourt } from './forecourts.ts';
 import { plantedChunk } from './planted.ts';
+import { garageFronts } from './garageFronts.ts';
 import { garageTops } from './garageTops.ts';
 import { layCourts } from './courts.ts';
 import { HERO_IDS } from './heroIds.ts';
@@ -172,7 +173,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
-  const signs = yield* hangNames(b, parts, named, origin, surroundings(d.all, box, origin, road, () => false));
+  const street = surroundings(d.all, box, origin, road, () => false);
+  const signs = yield* hangNames(b, parts, named, origin, street);
   yield 'names';
 
   const groups = d.plan.groups.filter((g) => {
@@ -180,6 +182,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     return g.top < TALL_M && inBox(cx, cz);
   });
   const upstairs = garageTops(parts, groups, origin);
+  signs.push(...garageFronts(parts, groups, origin, street));
   yield 'garage decks';
 
   layDeck(parts, 'roof', origin);
