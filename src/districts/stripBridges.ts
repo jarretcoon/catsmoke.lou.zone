@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
 import { WALKWAY } from './heroExcaliburPlan.ts';
+import { TERRACE as SIXTY_THREE_TERRACE } from './sixtyThreePlan.ts';
 import { within } from './rowGeo.ts';
 import type { Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
@@ -203,7 +204,8 @@ const PARK_AVENUE: BridgeSet = {
 /** Harmon Avenue: the diagonal bridge over the Boulevard, the one over Harmon and the walkway in from the west. */
 export const HARMON: BridgeSet = {
   name: 'Harmon Avenue',
-  zone: [-170, 20, 610, 690],
+  zone: [-170, 20, 610, 714],
+  terrace: SIXTY_THREE_TERRACE,
   decks: [
     span(-61, 616, 1, 653),
     span(-77, 616, -70.5, 666),
