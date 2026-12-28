@@ -90,7 +90,7 @@ test('a median ends at the curbs: its gravel lies on no curb and on no road', ()
   /** Points inside a part's flat triangles, one for every `step` metres of them each way at most. */
   const points = function* (d, material) {
     for (const p of d.parts) {
-      if (p.material !== material) continue;
+      if (p.material !== material || p.id === 'median-ends/curb') continue; // (the curb round a cut end lies on the gravel's own rim: medianEnds.ts)
       for (let n = 0; n + 2 < p.indices.length; n += 3) {
         const q = [0, 1, 2].map((c) => [p.positions[p.indices[n + c] * 3] + d.origin.x, p.positions[p.indices[n + c] * 3 + 2] + d.origin.z]);
         const area = Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) / 2;

@@ -24,7 +24,7 @@ interface Pool {
 
 /** Whose pool it is, where the map gives the water no name: the resort whose pools lie nearest. */
 const RESORTS: readonly (readonly [name: string, x: number, z: number])[] = [
-  ['MGM Grand', 566, 1134], ['The Signature', 632, 1040], ['Elara', 312, 723], ['Luxor', -448, 2116], ['Excalibur', -399, 1721], ['New York-New York', -272, 1455], ['Sahara', 1441, -3009], ['Hard Rock', -401, -612],
+  ['MGM Grand', 566, 1134], ['The Signature', 632, 1040], ['Elara', 312, 723], ['Luxor', -448, 2116], ['Excalibur', -399, 1721], ['New York-New York', -272, 1455], ['Sahara', 1441, -3009], ['Hard Rock', -401, -612], ['ARIA', -555, 902],
 ];
 const nameOf = (p: Pool): string => {
   if (p.name) return p.name;
