@@ -44,6 +44,12 @@ export interface GalleryPlan {
   readonly rise: number;
   /** Metres left out at the start and the end of the side, for the wall that ends it. */
   readonly ends?: readonly [number, number];
+  /** Where it starts, on top of a floor without one. */
+  readonly from?: number;
+  /** How many bays the picture of the wall covers. */
+  readonly rooms?: number;
+  /** Bays whose rail is left out, where a stair comes up. */
+  readonly gaps?: readonly number[];
 }
 
 /** Draws one side; returns where its posts stand. */
@@ -52,6 +58,9 @@ export function gallery(g: Gallery, a: P, c: P, p: GalleryPlan): P[] {
   const [ux, uz] = [(c[0] - a[0]) / l, (c[1] - a[1]) / l];
   const [nx, nz] = [-uz, ux];
   const [e0, e1] = p.ends ?? [0, 0];
+  const from = p.from ?? 0;
+  const rooms = p.rooms ?? 1;
+  const above = p.floors.filter((y) => y > 0.1);
   const at = (s: number, out: number): P => [a[0] + ux * s + nx * out, a[1] + uz * s + nz * out];
   const v = (s: number, y: number, out: number): V => {
     const q = at(s, out);
@@ -61,10 +70,10 @@ export function gallery(g: Gallery, a: P, c: P, p: GalleryPlan): P[] {
   const w = (l - e0 - e1) / n;
   const T = 0.24;
   // the wall behind, with its doors and windows, and the two short walls that end the gallery
-  g.wall.band([at(e0, -p.deep), at(l - e1, -p.deep)], 0, p.eaves, w, p.eaves, { whole: 1 });
-  g.post.band([at(e0, 0), at(e0, -p.deep)], 0, p.eaves, 4, 4, { flip: true });
-  g.post.band([at(l - e1, -p.deep), at(l - e1, 0)], 0, p.eaves, 4, 4, { flip: true });
-  for (const y of [...p.floors.slice(1), p.eaves]) {
+  g.wall.band([at(e0, -p.deep), at(l - e1, -p.deep)], from, p.eaves, w * rooms, p.eaves, { whole: rooms, from: from / p.eaves });
+  g.post.band([at(e0, 0), at(e0, -p.deep)], from, p.eaves, 4, 4, { flip: true });
+  g.post.band([at(l - e1, -p.deep), at(l - e1, 0)], from, p.eaves, 4, 4, { flip: true });
+  for (const y of [...above, p.eaves]) {
     const top = y === p.eaves ? y + 0.3 : y;
     g.slab.band([at(e0, 0.06), at(l - e1, 0.06)], top - 0.3, top, 4, 4);
     const ring = [at(e0, 0.06), at(l - e1, 0.06), at(l - e1, -p.deep), at(e0, -p.deep)];
@@ -75,7 +84,7 @@ export function gallery(g: Gallery, a: P, c: P, p: GalleryPlan): P[] {
   for (let i = 0; i <= n; i++) {
     const s = e0 + i * w;
     const q = at(Math.min(l - e1 - T / 2, Math.max(e0 + T / 2, s)), -T / 2);
-    g.post.bar(q[0], q[1], ux, uz, T / 2, T / 2, 0, p.eaves);
+    g.post.bar(q[0], q[1], ux, uz, T / 2, T / 2, from, p.eaves);
     posts.push(q);
   }
   const K = 7;
@@ -95,7 +104,7 @@ export function gallery(g: Gallery, a: P, c: P, p: GalleryPlan): P[] {
         g.under.quad(v(m0, y0, -T), v(m1, y1, -T), v(m1, y1, 0), v(m0, y0, 0));
       }
     }
-    for (const y of p.floors.slice(1)) for (const back of [false, true]) {
+    if (!p.gaps?.includes(i)) for (const y of above) for (const back of [false, true]) {
       const [b0, b1] = back ? [s1, s0] : [s0, s1];
       const q = (s: number, h: number): V => {
         const r = v(s, h, -T / 2);

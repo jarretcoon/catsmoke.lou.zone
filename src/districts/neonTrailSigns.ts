@@ -19,28 +19,28 @@ export interface Tools {
   wide: number;
 }
 /** 1: its front; -1: its back, where the right hand is on the other side. */
-type Side = 1 | -1;
+export type Side = 1 | -1;
 
 const ROUND_FONT = "900 #px 'Arial Rounded MT Bold', 'Arial Black', Arial, sans-serif";
 const SLANT_FONT = "italic 900 #px 'Arial Black', Arial, sans-serif";
 const BOOK_FONT = "italic bold #px Georgia, 'Times New Roman', serif";
 const [DARK, WHITE, CREAM, RED, TURQ, NAVY, GOLD] = [0x2a2b30, 0xf6f5f0, 0xf5ead0, 0xcf3328, 0x45b5c6, 0x26326e, 0xe9b04a];
 
-function both(t: Tools, draw: (S: Stand, k: Side) => void): void {
+export function both(t: Tools, draw: (S: Stand, k: Side) => void): void {
   draw(new Stand(t.F, 0, 0), 1);
   draw(new Stand(t.F, 0, 0, { turn: Math.PI }), -1);
 }
 const seen = (c: Cut, k: Side): Cut => (k > 0 ? c : mirrored(c));
 /** What is drawn next shines like this after dark: the light of its own tubes, the same at any height. */
-const shine = (t: Tools, c: number, power = 0.5): Yard => t.y.lit({ c, power, reach: 400 });
-const plate = (w: number, h: number): Cut => corners([[[0, 0], [1, 0], [1, 1], [0, 1]]], w, h);
+export const shine = (t: Tools, c: number, power = 0.5): Yard => t.y.lit({ c, power, reach: 400 });
+export const plate = (w: number, h: number): Cut => corners([[[0, 0], [1, 0], [1, 1], [0, 1]]], w, h);
 /** An outline by its corners, where they really are on the sign. */
-const there = (...p: P2[]): Cut => corners([p], 1, 1, true);
-const round = (r: number, n = 20): P2[] => Array.from({ length: n }, (_, i): P2 => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r]);
+export const there = (...p: P2[]): Cut => corners([p], 1, 1, true);
+export const round = (r: number, n = 20): P2[] => Array.from({ length: n }, (_, i): P2 => [Math.cos((i / n) * Math.PI * 2) * r, Math.sin((i / n) * Math.PI * 2) * r]);
 
 interface Tin { edge?: number; bulbs?: number; pan?: number; tube?: number; inset?: number; power?: number; r?: number }
 /** A cabinet cut to an outline, `d` deep in all, with a tube round each face if it has one. */
-function tin(t: Tools, shape: Cut, u: number, y: number, d: number, face: number, o: Tin = {}): void {
+export function tin(t: Tools, shape: Cut, u: number, y: number, d: number, face: number, o: Tin = {}): void {
   shine(t, o.tube ?? 0xffffff, o.power ?? (o.tube === undefined ? 0.1 : 0.42));
   both(t, (S, k) => {
     const c = seen(shape, k);
@@ -59,7 +59,7 @@ const climbing = (text: string, font: string, w: number, h: number, a: number): 
   wordsPen(text, font)(g, iw, ih);
 }, 300);
 /** Words in glass on both faces, `v` out from the middle of the sign, in a box of `w` by `h`. */
-function neon(t: Tools, text: string, u: number, y: number, w: number, h: number, v: number, tube: number, o: Neon = {}): void {
+export function neon(t: Tools, text: string, u: number, y: number, w: number, h: number, v: number, tube: number, o: Neon = {}): void {
   const { font = SANS_FONT, face = WHITE, d = 0.07, r = 0.022, inset = 0.03 } = o;
   const c = o.tilt ? climbing(text, font, w, h, o.tilt) : words(text, font, w, h, o.spread ?? 0);
   both(t, (S, k) => {
@@ -73,22 +73,22 @@ function neon(t: Tools, text: string, u: number, y: number, w: number, h: number
   });
 }
 /** A word that runs down a sign, a letter at a time: the first at (u, y), each next `step` lower and `du` to the right. */
-function down(t: Tools, word: string, u: number, y: number, w: number, h: number, step: number, v: number, tube: number, o: Neon = {}, du = 0): void {
+export function down(t: Tools, word: string, u: number, y: number, w: number, h: number, step: number, v: number, tube: number, o: Neon = {}, du = 0): void {
   [...word].forEach((ch, i) => neon(t, ch, u + du * i, y - step * i, w, h, v, tube, o));
 }
 /** Loose glass on both faces: lines in the sign's own numbers. */
-function glass(t: Tools, lines: readonly (readonly P2[])[], v: number, r: number, c: number, closed = false): void {
+export function glass(t: Tools, lines: readonly (readonly P2[])[], v: number, r: number, c: number, closed = false): void {
   both(t, (S, k) => {
     for (const l of lines) t.y.tube(S, l.map(([a, b]): P2 => [k * a, b]), v, r, c, closed);
   });
 }
 /** A picture on both faces. */
-function paper(t: Tools, w: number, h: number, u: number, y: number, v: number, paint: Paint): void {
+export function paper(t: Tools, w: number, h: number, u: number, y: number, v: number, paint: Paint): void {
   const cell = t.art.cell(Math.round(w * 74), Math.round(h * 74), paint);
   both(t, (S, k) => t.y.picture(t.art, cell, S, k * u, y, w, h, v));
 }
 /** A white board with rails for loose letters, lit from inside. */
-const reader = (lines: readonly (string | readonly [string, string])[], rails = 6): Paint => (g, w, h, dark) => {
+export const reader = (lines: readonly (string | readonly [string, string])[], rails = 6): Paint => (g, w, h, dark) => {
   fill(g, dark ? '#cfcab8' : '#f3f2ec', 0, 0, w, h);
   for (let i = 1; i < rails; i++) fill(g, dark ? 'rgba(120,116,100,0.35)' : 'rgba(110,108,100,0.4)', 0, (h * i) / rails, w, 1.5);
   const step = h / lines.length;
@@ -105,7 +105,7 @@ const strip = (text: string, ink = '#1b2350'): Paint => (g, w, h, dark) => {
 const WELCOME = ['WELCOME TO', 'LAS VEGAS', 'DRIVE SAFELY'];
 
 /** A round post on its drum of concrete, solid; the drum stays inside the curbs. */
-function post(t: Tools, u: number, w: number, top: number, c: number, drum = true): void {
+export function post(t: Tools, u: number, w: number, top: number, c: number, drum = true): void {
   shine(t, 0xffffff, 0.04);
   const S = new Stand(t.F, 0, 0);
   const lathe = (line: readonly P2[], n: number, col: number): void => t.y.net(n, line.length - 1, (i, j) => {
