@@ -34,6 +34,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-ellis-island', x: 798.1, z: 202.8, glyph: '🎰', color: '#ff5a4d', name: 'Ellis Island door' },
   { inside: 'inside-tuscany', x: 1142, z: 172.2, glyph: '🎰', color: '#ff5a4d', name: 'Tuscany door' },
   { inside: 'inside-silver-sevens', x: 1793.5, z: 83.8, glyph: '🎰', color: '#ff5a4d', name: 'Silver Sevens door' },
+  { inside: 'inside-palace-station', x: -132.4, z: -3143.5, glyph: '🎰', color: '#ff8a3c', name: 'Palace Station door' },
   { inside: 'inside-oyo', x: 447.8, z: 1610.6, glyph: '🎰', color: '#ff4a3c', name: 'OYO casino door' },
   { inside: 'inside-mardi-gras', x: 1630.4, z: -1172.3, glyph: '🎭', color: '#c98bff', name: 'Mardi Gras door' },
   { inside: 'inside-stage-door', x: 382.2, z: 14.6, glyph: '🍺', color: '#ffd428', name: 'Stage Door door' },
