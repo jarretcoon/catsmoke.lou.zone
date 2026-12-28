@@ -172,28 +172,6 @@ export const STREETS: readonly Street[] = [
     ],
   },
   {
-    id: 'hero-shopfronts-paris',
-    zone: 'Paris Restaurants',
-    origin: { x: 10, z: 312 },
-    site: { x0: -4, x1: 24, z0: 288, z1: 334 },
-    walls: [
-      {
-        left: [13.1, 293],
-        right: [13.2, 302],
-        fronts: [{ label: 'Mon Ami Gabi (patio)', catalog: 'mon-ami-gabi', hint: 'steak frites, onion soup, a Kir Royale facing the fountains', sign: 'Mon Ami Gabi', sub: 'STEAK FRITES', font: 'serif', w: 8.4, tall: 3.1, wall: '#1f3a2a', ink: '#f0d890', board: '#16301f', awning: ['#1f5a36', '#f4efe6'], goods: 'tables', paint: ['#1f4a30', '#e8dcc0'], room: '#ffe0a0' }],
-      },
-      {
-        left: [9, 303],
-        right: [9.1, 329],
-        fronts: [
-          { label: 'Hexx Kitchen + Bar (Paris)', catalog: 'hexx', hint: 'bean-to-bar chocolate, Eiffel views', sign: 'HEXX', sub: 'KITCHEN + BAR', font: 'heavy', w: 8.2, tall: 3.1, wall: '#2a2420', ink: '#e8c888', board: '#1a1512', goods: 'tables', paint: ['#4a2a18', '#d8b878'], room: '#ffd898' },
-          { label: "Alexxa's (Paris)", catalog: 'alexxas', hint: 'patio cocktails', sign: "ALEXXA'S", sub: 'BAR & KITCHEN', font: 'serif', w: 8, tall: 3.1, wall: '#4a2c3a', ink: '#ffe8d0', board: '#2e1a24', awning: ['#a85a78', '#f8e8e0'], goods: 'tables', paint: ['#c87a94', '#e8dcc0'], room: '#ffd8d0' },
-          { label: 'Beer Park (rooftop, Paris)', catalog: 'beer-park', hint: 'wings, brisket sliders, 100+ beers on the roof', sign: 'BEER PARK', sub: 'ROOFTOP  •  100+ BEERS', font: 'slab', w: 8, tall: 3.1, wall: '#7a1a1c', ink: '#ffffff', board: '#a81c20', goods: 'counter', paint: ['#a81c20', '#f0c040', '#e8e4d8'], room: '#ffe0a0' },
-        ],
-      },
-    ],
-  },
-  {
     id: 'hero-shopfronts-planet',
     zone: 'Miracle Mile Restaurants',
     origin: { x: 17, z: 502 },
