@@ -1,5 +1,6 @@
 // Planting at the resort fronts: what stands where, in world metres (FRAMES.md: x east, z south). Placed by hand from photos of each front and
 // filtered against the map data (© OpenStreetMap contributors, ODbL; data/osm/NOTICE.md): nothing stands in a building, a road or water.
+import { gardenPlan } from './ariaBasePlan.ts';
 import { TREES as PARK_TREES } from './containerParkPlan.ts';
 import { DOWNTOWN_TREES } from './downtownTrees.ts';
 
@@ -8,6 +9,7 @@ export type Kind = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 /** Per resort, flat quadruples: kind, x, z, and the height in metres (planters and hedges: their heading in radians; shrubs: their radius). */
 export const PLANTING: ReadonlyArray<readonly [string, readonly number[]]> = [
+  ['aria', gardenPlan()], // the pool garden (ariaBasePlan.ts sows it)
   ['mandalay', [
     0, -199.1, 2769.8, 12.2, 0, -184.2, 2766.3, 11.6, 1, -177.7, 2767.1, 9.7, 0, -178.1, 2774.5, 14.1, 0, -169.7, 2772, 11.1, 0, -219.7, 2818.3, 12.7, 0, -196.7, 2800, 12.3,
     1, -208.1, 2817.3, 9, 1, -214, 2831.7, 7.6, 1, -100.7, 2683.7, 9.2, 1, -87.4, 2689.1, 7.4, 0, -209.4, 2728.5, 15.2, 0, -205.3, 2737.8, 12.5, 1, -205.2, 2764.6, 8.9,
@@ -180,9 +182,9 @@ export const PLANTING: ReadonlyArray<readonly [string, readonly number[]]> = [
   ]],
   ['citycenter', [
     2, -60.3, 515.9, 6.9, 2, -60.8, 527.4, 7.1, 2, -60.7, 538.4, 8.6, 2, -60.9, 550.2, 8.3, 2, -60.4, 561.2, 7.7, 2, -61, 571.1, 7, 2, -61.4, 582.4, 8.9, 2, -61.5, 593.6, 8.8,
-    2, -63.4, 610.8, 6.1, 2, -62, 681.3, 6.9, 2, -62.3, 693, 6.2, 2, -63.2, 703.2, 7.3, 2, -62.4, 713.8, 8.9, 1, -61.2, 724.2, 7.6,
+    2, -63.4, 610.8, 6.1, 2, -62, 681.3, 6.9, 2, -62.3, 693, 6.2, 2, -63.2, 703.2, 7.3, 1, -61.2, 724.2, 7.6,
     2, -63.5, 890.6, 9, 2, -73.7, 685.9, 7,
-    2, -72.5, 702.3, 8, 2, -73.9, 716.5, 6.5, 1, 9.6, 780.4, 6.8, 1, 8.8, 796.5, 7.2, 1, 9.2, 812, 6.8, 1, 9.2, 827.8, 8.1, 1, 9.5, 859.7, 6.6, 1, 8.8, 875.9, 7,
+    2, -72.5, 702.3, 8, 1, 9.6, 780.4, 6.8, 1, 8.8, 796.5, 7.2, 1, 9.2, 812, 6.8, 1, 9.2, 827.8, 8.1, 1, 9.5, 859.7, 6.6, 1, 8.8, 875.9, 7,
     5, -56.9, 550.1, -0.007, 5, -56.9, 577.5, 0.002, 5, -56.8, 608.5, 0.006,
     6, -59.6, 736, 0, 6, -59.6, 738, 0, 6, -59.6, 740, 0, 6, -59.6, 742, 0, 6, -59.6, 744, 0, 6, -59.6, 746, 0, 6, -59.6, 748, 0, 6, -59.6, 750, 0, 6, -59.6, 752, 0, 6, -59.6, 754, 0,
     6, -59.6, 756, 0, 6, -59.6, 758, 0, 6, -59.6, 760, 0, 6, -59.6, 786.5, 0, 6, -59.6, 788.5, 0, 6, -59.6, 790.6, 0, 6, -59.6, 792.6, 0, 6, -59.6, 794.6, 0, 6, -59.6, 796.7, 0,

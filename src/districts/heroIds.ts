@@ -55,6 +55,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/27897905', // The Cosmopolitan, west tower (heroCityCenter)
   'way/472669744', // The Cosmopolitan, the Marquee building on the podium (heroCosmo)
   'way/1212809711', // The Cosmopolitan, podium (heroCosmo)
+  'way/52175576', 'way/463856739', 'way/1436983791', // Aria's base, spa and canopy (heroAriaBase)
   'way/134930088', // Aria (heroCityCenter)
   'way/134930089', // Aria (heroCityCenter)
   'way/134930090', // Aria (heroCityCenter)

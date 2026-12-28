@@ -4,6 +4,7 @@ import type { Chunk, District } from '../world/roadGen.ts';
 import type { Rect } from './s1Median.ts';
 import { allAtOnce } from '../world/steps.ts';
 import { CURB_H, CURB_TOP_M } from '../world/roadgen/consts.ts';
+import { medianEnds } from './medianEnds.ts';
 import { ontoSidewalks } from '../world/resortFronts.ts';
 import type { CrowdWalk } from '../world/resortFronts.ts';
 
@@ -326,7 +327,11 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
   }
   yield 'road clip';
   const medians = yield* withoutScraps(d, parts, car, 'median', SCRAP_M, 1);
-  return { ...d, parts: (yield* withoutScraps(d, medians, car, 'sidewalk', SCRAP_WALK_M, SCRAP_ROUND)).filter((p) => p.indices.length) };
+  const left: District = { ...d, parts: (yield* withoutScraps(d, medians, car, 'sidewalk', SCRAP_WALK_M, SCRAP_ROUND)).filter((p) => p.indices.length) };
+  yield 'road scraps';
+  const filled = left.parts.filter((p) => p.id.endsWith('|filled')); // (asphalt too, where a scrap went)
+  const there = filled.length ? roadGrid({ ...left, parts: filled }, () => true) : null;
+  return yield* medianEnds(left, there ? (x, z) => car(x, z) || there(x, z) : car, roadGrid(left, (m) => m === 'median' || m === 'curb' || m === 'sidewalk'));
 }
 
 /** A piece of median no longer than this, with asphalt all round it, is what two crossing streets left of one in the middle of their junction. */
