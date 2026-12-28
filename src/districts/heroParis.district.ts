@@ -14,7 +14,8 @@ import { runLift } from './heroParisLift.ts';
 import { buildFront } from './heroParisFront.ts';
 import { adopt } from './s1Welcome.ts';
 import { finishLeds } from './ledBoards.ts';
-import { clearing } from './laneClear.ts';
+import { clearing, lanes } from './laneClear.ts';
+import type { Lanes } from './laneClear.ts';
 
 const ID = 'hero-paris';
 /** The ground the property stands on, from the Boulevard's east edge to the car park. */
@@ -23,7 +24,7 @@ const SITE = { x0: 0, x1: 346, z0: 204, z1: 392 } as const;
 const SEEN_FROM = 400;
 const BOUNDS = { minX: SITE.x0 - SEEN_FROM, maxX: SITE.x1 + SEEN_FROM, minZ: SITE.z0 - SEEN_FROM, maxZ: SITE.z1 + SEEN_FROM };
 
-function* build(b: DistrictBuilder): Generator<string> {
+function* build(b: DistrictBuilder, road: Lanes): Generator<string> {
   const x = (wx: number) => wx - ORIGIN.x;
   const z = (wz: number) => wz - ORIGIN.z;
   b.zone('Paris Las Vegas', x(SITE.x0), x(SITE.x1), z(SITE.z0), z(SITE.z1));
@@ -47,7 +48,7 @@ function* build(b: DistrictBuilder): Generator<string> {
   yield* buildHotel(b, glow);
   bake();
   yield 'hotel baked';
-  yield* buildFront(b, glow);
+  yield* buildFront(b, glow, road);
   bake();
   yield 'front baked';
 
@@ -70,6 +71,7 @@ function* build(b: DistrictBuilder): Generator<string> {
 
 /** The hero loader's entry (src/streaming/heroLoader.ts): registers the one Paris district. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
+  const road = await lanes();
   registry = await clearing(registry); // nothing drawn or solid stays in a traffic lane (laneClear.ts)
   if (registry.has(ID)) return [ID];
   await ensureTerrain({ minX: SITE.x0, minZ: SITE.z0, maxX: SITE.x1, maxZ: SITE.z1 });
@@ -79,7 +81,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     origin: { x: ORIGIN.x, z: ORIGIN.z },
     version: 1,
     estimate: { vertices: 150000, geometryMB: 6, canvasMB: 13 },
-    build: (b) => build(b),
+    build: (b) => build(b, road),
   });
   return [ID];
 }

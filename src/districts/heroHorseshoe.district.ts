@@ -8,7 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { grandBazaar } from './grandBazaar.ts';
 import { inset, lid, lit, mesh, picture, slab, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
-import { CANOPY, CASINO_BACK, CASINO_MAIN, GARAGE, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
+import { CANOPY, CASINO_BACK, CASINO_MAIN, OLE_RED, ORIGIN, ROADS, SITE, TOWER_EAST, TOWER_WEST } from './heroHorseshoePlan.ts';
 import { clearSolid, lettering, local, near, openWalls, panel, post, raiseDistrict, rim, shopfront, soffit, windows } from './rowKit.ts';
 import type { Ring } from './rowKit.ts';
 import { clearing } from './laneClear.ts';
@@ -112,11 +112,6 @@ function* casino(b: DistrictBuilder, glow: Glow): Generator<string> {
   b.light(0xffd090, 90, 70, x(165), 6.5, z(85), 0);
   yield 'horseshoe porte-cochere';
 
-  const decks = windows(b, { wall: '#bdb4a3', night: '#4a4436', glass: '#262624', room: '#8f8a70', cols: 1, rows: 1, w: 1, h: 0.45 }, 0.8, 1);
-  openWalls(b, GARAGE, ORIGIN, 0, 14, decks, 8, 3, ROADS);
-  lid(b, local(GARAGE, ORIGIN), 14, roof);
-  clearSolid(b, GARAGE, ORIGIN, 0, 14, ROADS, 3);
-  yield 'horseshoe parking';
 }
 
 function* front(b: DistrictBuilder, glow: Glow): Generator<string> {

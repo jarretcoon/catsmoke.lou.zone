@@ -192,6 +192,9 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/114697074', // Paris: Arc de Triomphe (src/districts/heroParis.district.ts)
   'way/114722037', // Paris (src/districts/heroParis.district.ts)
   'way/364846544', // Paris: Paris Balloon (src/districts/heroParis.district.ts)
+  'way/1424222077', // Paris: Alexxa's (src/districts/heroParisTerrace.district.ts)
+  'way/1424222078', // Paris: Hexx
+  'way/1424222079', // Paris: Beer Park
   'relation/1599958', // Bellagio: Bellagio (src/districts/heroBellagio.district.ts)
   'way/25723909', // Bellagio: Bellagio Las Vegas (src/districts/heroBellagio.district.ts)
   'way/111367834', // Bellagio: "O" Theatre (src/districts/heroBellagio.district.ts)
