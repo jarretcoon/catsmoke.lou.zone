@@ -1,9 +1,10 @@
 import type * as THREE from 'three';
 import { addNights, holds, inRoom, roomHolding, roomOf, roomsAt, type HotelRoom, type RoomKey } from './gameplay/hotelRooms.ts';
+import { homeOf, homesAt, type Home } from './gameplay/homes.ts';
 import { pay } from './bank.ts';
 import type { GameState } from './state';
 
-/** Lou's stay in a hotel: the key he pays for, the way up to the room and down again, and a night's sleep in it. Where the rooms are: gameplay/hotelRooms.ts. */
+/** Lou's stay in a hotel, or in a home of his own (gameplay/homes.ts): the key he pays for, the way up to the room and down again, and a night's sleep in it. Where the rooms are: gameplay/hotelRooms.ts. */
 export interface StayGame {
   state(): GameState;
   cat(): THREE.Vector3;
@@ -31,7 +32,8 @@ export class Stay {
 
   offers = (catalog: string): HotelRoom[] => roomsAt(catalog);
   keys = (): readonly RoomKey[] => this.g.state().rooms;
-  has = (id: string): boolean => holds(this.keys(), id, Date.now());
+  homes = (label: string, catalog?: string): Home[] => homesAt(label, catalog);
+  has = (id: string): boolean => this.g.state().homes.includes(id) || holds(this.keys(), id, Date.now());
 
   /** Pays for nights. Null when he can, or why not. */
   rent(id: string, nights: number): string | null {
@@ -55,7 +57,7 @@ export class Stay {
       await this.g.fade(async () => {
         await this.g.load(id);
         this.at = r;
-        const [x, z] = inRoom(r, -(r.w / 2 - 0.75), r.d - 1.5);
+        const [x, z] = inRoom(r, -(r.w / 2 - 0.97), r.d - 1.5);
         // (the way he looks is out of the window)
         this.g.place(x, r.floor + 0.1, z, (r.looks * Math.PI) / 2);
       });
@@ -118,6 +120,6 @@ export class Stay {
       this.at = null;
       return;
     }
-    if (!this.has(this.at.id)) void this.down('Checkout time. Housekeeping has the room now.');
+    if (!this.has(this.at.id)) void this.down(homeOf(this.at.id) ? 'It is somebody else’s now. The locks are new.' : 'Checkout time. Housekeeping has the room now.');
   }
 }

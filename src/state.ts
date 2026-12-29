@@ -1,5 +1,6 @@
 import { newBank, readBank, type Bank } from './bank.ts';
 import { readCars, type OwnedCar } from './garage.ts';
+import { readHomes } from './gameplay/homes.ts';
 import { readKeys, type RoomKey } from './gameplay/hotelRooms.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld, SAVE_KEY_PREVIEW } from './saveMigrate';
@@ -96,6 +97,8 @@ export interface GameState {
   cars: OwnedCar[];
   /** The hotel rooms he has a key to. */
   rooms: RoomKey[];
+  /** The homes he owns, or is paying for. */
+  homes: string[];
   savedAt: number;
   /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
   world?: 2;
@@ -170,6 +173,7 @@ export function defaultState(): GameState {
     bank: newBank(),
     cars: [],
     rooms: [],
+    homes: [],
     savedAt: 0,
   };
 }
@@ -303,6 +307,7 @@ function migrate(raw: unknown): GameState | null {
     bank: readBank(r.bank),
     cars: readCars(r.cars),
     rooms: readKeys(r.rooms, Date.now()),
+    homes: readHomes(r.homes),
     savedAt: num(r.savedAt, 0, 0),
     ...(world === 2 ? { world: 2 as const } : {}),
     ...(moved ? { migratedFrom: moved } : {}),

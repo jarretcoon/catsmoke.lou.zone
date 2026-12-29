@@ -1,9 +1,10 @@
 import './money.css';
 import { ATM_FEE, cardOffer, CARD_APR, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
+import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './gameplay/homes.ts';
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
 
 /** The windows money goes through: a cash machine, a branch, a dealer, and the wallet on his phone. The rules are bank.ts and garage.ts; this only shows them and passes on what he presses. */
-export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet' | 'hotel';
+export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet' | 'hotel' | 'home';
 /** A hotel's rooms, as its desk shows them. */
 export interface Desk {
   rooms(): readonly { id: string; hotel: string; name: string; say: string; price: number; look: { accent: number; runner: number } }[];
@@ -14,6 +15,8 @@ export interface Desk {
   up(id: string): void;
   /** What else the desk sells; not every one does. */
   shop?: () => void;
+  /** The homes for sale upstairs. */
+  homes?: readonly Home[];
 }
 export interface MoneyHooks {
   bank(): Bank;
@@ -30,6 +33,8 @@ export interface MoneyHooks {
   deliver(id: string): { say: string; show: boolean };
   /** As new again. */
   mend(id: string): void;
+  /** The homes he owns, by id. */
+  homes(): string[];
   /** The keys he has: hotel, and until when. */
   roomKeys(): readonly { hotel: string; until: string }[];
   /** Something changed that a save should have. */
@@ -75,9 +80,10 @@ function page(s: Look, h: MoneyHooks): string {
   const b = h.bank(), say = `<p class="mn-say" aria-live="polite">${esc(s.say)}</p>`;
   if (s.view === 'dealer') return dealer(s, h) + say;
   if (s.view === 'hotel') return hotel(s, h) + say;
+  if (s.view === 'home') return house(s, h) + say;
   const cash = h.cash();
   if (!b.open)
-    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? stays(h) + near(h) : ''}${say}`;
+    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? doors(h) + stays(h) + near(h) : ''}${say}`;
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
@@ -97,7 +103,7 @@ function page(s: Look, h: MoneyHooks): string {
     <section class="mn-card"><h3>Credit card</h3>${card}</section>
     <section class="mn-card"><h3>Loans</h3>${loans ? `<ul>${loans}</ul><p><small>Next payments in ${Math.max(1, Math.ceil((MONTH - b.t) / 60))} min of play, out of checking.</small></p>` : '<p>None. Car dealers and the bank work it out together.</p>'}</section>
     <section class="mn-card"><h3>Credit score</h3><div class="mn-score" style="--at:${((b.score - 300) / 550) * 100}%"><strong>${b.score}</strong><span>${grade(b.score)}</span></div></section>
-    ${s.view === 'wallet' ? stays(h) + garage(h) + near(h) : ''}
+    ${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}
     ${b.history.length ? `<section class="mn-card"><h3>Lately</h3><ul class="mn-log">${b.history.slice(0, 8).map(([w, n]) => `<li><span>${esc(w)}</span><span${n > 0 ? ' class="mn-in"' : ''}>${n ? (n > 0 ? '+' : '-') + usd(Math.abs(n)) : ''}</span></li>`).join('')}</ul></section>` : ''}${say}`;
 }
 
@@ -116,6 +122,32 @@ function hotel(s: Look, h: MoneyHooks): string {
       until ? `<p><b>He has the key until ${esc(until)}.</b></p>${btn(`up:${r.id}`, 'Up to the room', i === 0 ? ' data-pad-first' : '')}<h3>Stay longer</h3>` : ''
     }<div class="mn-row">${[1, 3, 7].map((n) => btn(`rent:${r.id}:${n}`, `${n} night${n > 1 ? 's' : ''} ${usd(r.price * n)}`, have < r.price * n ? ' disabled' : !until && i === 0 && n === 1 ? ' data-pad-first' : '')).join('')}</div></section>`;
   }).join('')}${d.shop ? btn('desk', 'A map, mints and a sign for the door') : ''}`;
+}
+
+/** A home for sale upstairs: what it costs, at once or by the month, or his own door. */
+function house(s: Look, h: MoneyHooks): string {
+  const b = h.bank(), have = purse(b, h.cash());
+  return `<p class="mn-have">He can spend ${usd(have)}${b.open ? '' : '. With a bank account he could pay the most of it by the month.'}</p>${(s.desk?.homes ?? []).map((q) => {
+    const look = `<div class="mn-view" aria-hidden="true"></div><h3>${esc(q.name)}</h3><p>${esc(q.say)}</p><p class="mn-terms"><b>${usd(q.buy)}</b> ${q.feet.toLocaleString('en-US')} square feet, a tree by the window, one cat</p>`;
+    const card = (more: string): string => `<section class="mn-card mn-room" style="--a:${hex(q.look.accent)};--b:${hex(q.look.runner)}">${look}${more}</section>`;
+    if (h.homes().includes(q.id)) {
+      const owed = owedOn(b, q.id);
+      return card(`<p><b>It is his.</b>${owed ? ` ${usd(owed)} of it still the bank’s.` : ' All of it.'}</p>${btn(`up:${q.id}`, 'Up home', ' data-pad-first')}${btn(`unhome:${q.id}`, `Sell it for ${usd(homeWorth(q))}`)}`);
+    }
+    const o = offer(b, 'home', q.buy, Math.ceil(q.buy * Math.max(0.2, s.down)), Math.max(120, s.months));
+    const terms = !b.open
+      ? '<p>By the month needs a bank account. Any bank or casino cash machine opens one.</p>'
+      : `<h3>Down</h3><div class="mn-row mn-seg">${[0.2, 0.35, 0.5].map((d) => btn(`down:${d}`, usd(Math.ceil(q.buy * d)), Math.max(0.2, s.down) === d ? ' aria-pressed="true"' : '')).join('')}</div>
+      <h3>Years</h3><div class="mn-row mn-seg">${[120, 180, 240].map((n) => btn(`months:${n}`, `${n / 12}`, Math.max(120, s.months) === n ? ' aria-pressed="true"' : '')).join('')}</div>
+      <p class="mn-terms">${o.ok ? `<b>${usd(o.pay)}</b> a month at ${(o.rate * 100).toFixed(1)} %` : esc(o.why)}</p>${btn(`mortgage:${q.id}`, `The keys for ${usd(o.down)}`, o.ok && have >= o.down ? '' : ' disabled')}`;
+    return card(`${btn(`home:${q.id}`, `Pay ${usd(q.buy)} now`, have >= q.buy ? ' data-pad-first' : ' disabled')}${terms}`);
+  }).join('')}${s.desk?.shop ? btn('desk', 'What else is at the desk?', ' data-pad-first') : ''}`;
+}
+
+/** His homes, in his wallet. */
+function doors(h: MoneyHooks): string {
+  const own = h.homes().map((id) => homeOf(id)!), b = h.bank();
+  return own.length ? `<section class="mn-card"><h3>Lou’s homes</h3><ul>${own.map((q) => `<li><span><b>${esc(q.hotel)}</b><small>${esc(q.name)}${owedOn(b, q.id) ? `, ${usd(owedOn(b, q.id))} still owed` : ', paid for'}</small></span></li>`).join('')}</ul></section>` : '';
 }
 
 /** The keys in his wallet. */
@@ -218,6 +250,20 @@ function act(a: string, s: Look, h: MoneyHooks): void {
       const [, id, n] = a.split(':'), no = s.desk!.rent(id, Number(n));
       return no ? done(no, 'no') : done('Two key cards, in case he loses one. He will.');
     }
+    case 'home':
+    case 'mortgage': {
+      const q = homeOf(arg)!, d = verb === 'home' ? buyHome(b, h.homes(), cash, q) : mortgage(b, h.homes(), cash, q, Math.ceil(q.buy * Math.max(0.2, s.down)), Math.max(120, s.months));
+      if (!d.ok) return done(d.why, 'no');
+      h.setCash(d.cash);
+      h.toast(`Lou has a home: ${q.hotel}, ${q.name}!`);
+      return done('The keys are his. Nobody asks for a deposit for the cat.');
+    }
+    case 'unhome': {
+      const q = homeOf(arg)!, left = sellHome(b, h.homes(), cash, arg);
+      if (left === null) return done('He owes more on it than it brings.', 'no');
+      h.setCash(left);
+      return done(`Sold: ${q.hotel}. ${left >= cash ? `${usd(left - cash)} for him.` : `He paid the last ${usd(cash - left)} of the loan.`}`);
+    }
     case 'up':
     case 'desk':
       done('', 'tap');
@@ -281,7 +327,7 @@ export function openMoney(view: MoneyView, title: string, h: MoneyHooks, desk?: 
       if (e.target === d) d!.close();
     });
   }
-  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : 'Cars to own, not to steal';
+  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : view === 'home' ? 'A home up there, for sale' : 'Cars to own, not to steal';
   d.innerHTML = `<div class="casino-header"><div><h1 id="money-title">${esc(title)}</h1><p class="casino-sub">${sub}</p></div></div><div class="mn-body"></div><form method="dialog" class="casino-footer"><button type="submit" class="action-btn">${view === 'dealer' ? 'Just looking' : 'Done'}</button></form>`;
   mountMoney(d.querySelector<HTMLElement>('.mn-body')!, view, title, h, desk);
   if (!d.open) d.showModal();

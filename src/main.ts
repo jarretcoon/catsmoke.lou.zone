@@ -2310,6 +2310,11 @@ function triggerInteract(): void {
     if (shop.kind === 'store' && shop.catalog?.startsWith('atm-')) return money.open('atm', shop.label);
     if (shop.kind === 'store' && shop.catalog?.startsWith('stay-door-')) return void stay.down();
     if (shop.kind === 'store' && shop.catalog?.startsWith('stay-bed-')) return void stay.sleep();
+    const flats = stay.homes(shop.label, shop.catalog);
+    if (flats.length) {
+      const wares = shop.catalog?.startsWith('kiosk-') || !shop.catalog ? undefined : catalogById(shop.catalog);
+      return money.open('home', shop.label, { rooms: () => [], until: () => '', rent: () => null, homes: flats, up: (id) => void stay.up(id), ...(wares ? { shop: () => abcShop.open(shop.label, wares) } : {}) });
+    }
     if (shop.kind === 'store' && shop.catalog && stay.offers(shop.catalog).length) {
       const catalog = shop.catalog;
       const until = (id: string): string => (stay.has(id) ? untilText(stay.keys().find((k) => k.id === id)!.until) : '');

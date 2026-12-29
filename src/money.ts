@@ -62,6 +62,7 @@ export class Money {
       sound: g.sound,
       bring: (id) => this.bring(id),
       deliver: (id) => this.deliver(id),
+      homes: () => g.state().homes,
       roomKeys: () => g.roomKeys(),
       way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
       mend: (id) => {
@@ -164,8 +165,10 @@ export class Money {
       if (e.kind === 'cleared') this.g.text(`${e.name} is paid off. It is all yours now.`);
       if (e.kind === 'missed' || e.kind === 'cardMissed') this.g.text(`We could not take ${usd(e.n)} for ${e.name}: checking has ${usd(S.bank.checking)}. ${e.kind === 'missed' ? 'Three in a row and we come for it. ' : ''}Next try in ${Math.round(MONTH / 60)} minutes.`);
       if (e.kind === 'taken') {
+        const home = S.homes.includes(e.id);
         S.cars = S.cars.filter((c) => c.id !== e.id);
-        this.g.text(`Three payments missed. We took the ${e.name} back.`);
+        S.homes = S.homes.filter((id) => id !== e.id);
+        this.g.text(home ? `Three payments missed. We changed the locks: ${e.name} is the bank’s now.` : `Three payments missed. We took the ${e.name} back.`);
       }
     }
     this.g.hud();

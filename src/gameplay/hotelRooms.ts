@@ -6,6 +6,7 @@
 
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
+import { HOMES } from './homes.ts';
 import { makeTurn, type Quarter, type Turn } from './turn.ts';
 
 export interface RoomLook {
@@ -70,7 +71,9 @@ export const HOTEL_ROOMS: readonly HotelRoom[] = [
     at: [-128, 500.2], looks: 2, floor: 118, w: 7.6, d: 11, terrace: 2.4, look: { accent: 0x2a2430, wall: 0xe6e2dc, carpet: '#3a3440', weave: '#8a5aa8', runner: 0x8a3aa0, wood: 0x2e2622, metal: 0xc2c6cc },
   },
 ];
-export const roomOf = (id: string): HotelRoom | undefined => HOTEL_ROOMS.find((r) => r.id === id);
+/** Those and the homes he can buy (homes.ts). */
+export const ALL_ROOMS: readonly HotelRoom[] = [...HOTEL_ROOMS, ...HOMES];
+export const roomOf = (id: string): HotelRoom | undefined => ALL_ROOMS.find((r) => r.id === id);
 /** The rooms a front desk rents, by its catalog. */
 export const roomsAt = (catalog: string): HotelRoom[] => HOTEL_ROOMS.filter((r) => r.desk === catalog || `kiosk-${r.id}` === catalog);
 
@@ -85,14 +88,14 @@ export function spaceOf(r: HotelRoom): Space {
   const q = turnOf(r).rect({ minX: -r.w / 2 - 0.15, maxX: r.w / 2 + 0.15, minZ: -r.d - 0.15, maxZ: 0.5 + (r.terrace ?? 0) });
   return { x0: q.minX, x1: q.maxX, z0: q.minZ, z1: q.maxZ, y0: r.floor - 0.35, y1: r.floor + ROOM_H + 0.4 };
 }
-export const ROOM_ROWS: readonly (Inside & { turn: Turn; bounds: { minX: number; maxX: number; minZ: number; maxZ: number } })[] = HOTEL_ROOMS.map((r) => {
+export const ROOM_ROWS: readonly (Inside & { turn: Turn; bounds: { minX: number; maxX: number; minZ: number; maxZ: number } })[] = ALL_ROOMS.map((r) => {
   const s = spaceOf(r);
   // (under the open sky, as far as the light and the view go: a wall of glass is what the room is for)
   return { id: r.id, rooms: [s], outdoors: true, turn: turnOf(r), bounds: { minX: s.x0, maxX: s.x1, minZ: s.z0, maxZ: s.z1 } };
 });
 /** The room somebody at this place is in. */
 export function roomHolding(x: number, y: number, z: number): HotelRoom | undefined {
-  return HOTEL_ROOMS.find((r) => {
+  return ALL_ROOMS.find((r) => {
     const s = spaceOf(r);
     return x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && y > s.y0 && y < s.y1;
   });
@@ -114,6 +117,6 @@ export const holds = (keys: readonly RoomKey[], id: string, now: number): boolea
 export function readKeys(v: unknown, now: number): RoomKey[] {
   if (!Array.isArray(v)) return [];
   const out: RoomKey[] = [];
-  for (const k of v as Partial<RoomKey>[]) if (k && typeof k.id === 'string' && roomOf(k.id) && Number.isFinite(k.until) && k.until! > now && !out.some((o) => o.id === k.id)) out.push({ id: k.id, until: Math.min(k.until!, now + 365 * NIGHT) });
+  for (const k of v as Partial<RoomKey>[]) if (k && typeof k.id === 'string' && HOTEL_ROOMS.some((r) => r.id === k.id) && Number.isFinite(k.until) && k.until! > now && !out.some((o) => o.id === k.id)) out.push({ id: k.id, until: Math.min(k.until!, now + 365 * NIGHT) });
   return out;
 }
