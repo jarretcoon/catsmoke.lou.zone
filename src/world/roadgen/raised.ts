@@ -33,7 +33,11 @@ interface Slab {
   lo: number;
   hi: number;
   half: number;
+  /** One side of a freeway. */
+  free: boolean;
 }
+/** One side of a freeway: its traffic all goes the way it is mapped. */
+const isFree = (w: ChunkWay): boolean => /^(motorway|trunk)$/.test(w.cls) && w.tags.oneway === 'yes';
 /** What the generator knows of a way where it is drawn. */
 export interface Course {
   w: ChunkWay;
@@ -61,16 +65,16 @@ export class Slabs {
     }
   }
 
-  /** Every surface over or under (x, z) that is not `way`'s own: its height there, and how far that place is inside its lanes. */
-  at(x: number, z: number, way: number): { y: number; deep: number }[] {
-    const out: { y: number; deep: number }[] = [];
+  /** Every surface over or under (x, z) that is not `way`'s own: its height there, how far that place is inside its lanes, and whose it is. */
+  at(x: number, z: number, way: number): { y: number; deep: number; of: Slab }[] {
+    const out: { y: number; deep: number; of: Slab }[] = [];
     for (const s of this.cells.get(keyOf(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
       if (s.way === way) continue;
       const on = within(s.x, s.z, x, z);
       if (!on) continue;
       const y = s.y[0] * on[0] + s.y[1] * on[1] + s.y[2] * on[2] + s.y[3] * on[3];
       const u = on[1] + on[2];
-      out.push({ y, deep: s.half - Math.abs(s.lo + (s.hi - s.lo) * u) });
+      out.push({ y, deep: s.half - Math.abs(s.lo + (s.hi - s.lo) * u), of: s });
     }
     return out;
   }
@@ -117,7 +121,7 @@ export function slabsOf(courses: Iterable<Course>, ground: (x: number, z: number
     for (const s of edgesOf(c, ground)) {
       for (let k = 0; k + 1 < s.rows.length; k++) {
         const [a, b, d, e] = [s.right[k], s.left[k], s.left[k + 1], s.right[k + 1]];
-        slabs.add({ way: c.w.id, x: [a[0], b[0], d[0], e[0]], z: [a[1], b[1], d[1], e[1]], y: [a[2], b[2], d[2], e[2]], lo: s.lo, hi: s.hi, half: s.half });
+        slabs.add({ way: c.w.id, x: [a[0], b[0], d[0], e[0]], z: [a[1], b[1], d[1], e[1]], y: [a[2], b[2], d[2], e[2]], lo: s.lo, hi: s.hi, half: s.half, free: isFree(c.w) });
       }
     }
   }
@@ -131,13 +135,17 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
   const ground = (x: number, z: number): number => out.ground.y(x, z);
   if (!c.hs.some((h) => h > LOW_M)) return;
   const way = c.w.id;
+  const free = isFree(c.w);
   let sides = false;
   let guards = false;
-  /** One straight edge from a to b with the open on its left hand; `na` and `nb` point out over it. `own`: the way whose surface is not a neighbour. */
-  const edge = (a: number[], b: number[], na: XZ, nb: XZ, slice: number, own: number): void => {
+  /** One straight edge from a to b with the open on its left hand; `na` and `nb` point out over it. `own`: the way whose surface is not a neighbour. `middle`: the edge toward the other side of a freeway. */
+  const edge = (a: number[], b: number[], na: XZ, nb: XZ, slice: number, own: number, middle = false): void => {
     const long = dist([a[0], a[1]], [b[0], b[1]]);
     if (long < 1e-3) return;
     const parts = Math.max(1, Math.ceil(long / slice));
+    // Where the two sides of a freeway lie side by side at one height there is a wall between them all the same. One of the two has it: the one that goes this way.
+    const divides = middle && free && (b[0] - a[0]) * 0.42 + (b[1] - a[1]) * 0.91 > 0;
+    const oncoming = (o: { deep: number; of: Slab }): boolean => o.of.free && o.deep < 0 && (o.of.x[3] - o.of.x[0]) * (b[0] - a[0]) + (o.of.z[3] - o.of.z[0]) * (b[1] - a[1]) < 0;
     const side: boolean[] = [];
     const guard: boolean[] = [];
     const stops: boolean[] = [];
@@ -157,7 +165,7 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
       const joins = met.length > 0;
       const passes = [...beyond, ...here].some((o) => o.deep > -1 && o.y < p[2] - 0.3 && (o.y < p[2] - BELOW_M || !joins));
       side.push(!c.deck && h > LOW_M && !passes && !beyond.some((o) => o.y > p[2] - 0.3 && level(o)));
-      guard.push((c.deck || h > GUARD_M) && !joins);
+      guard.push((c.deck || h > GUARD_M) && (!joins || (divides && met.every(oncoming))));
       stops.push(side[i] && !joins);
       under.push(side[i] && joins ? Math.min(p[2], ...met.map((o) => o.y)) : -Infinity);
     }
@@ -210,7 +218,7 @@ export function raise(out: Out, id: string, c: Course, slabs: Slabs, into: Raise
       if (Math.max(atT(c.hs, s.rows[k].t), atT(c.hs, s.rows[k + 1].t)) <= 0.02) continue;
       into.floors.push(...ra, ...la, ...lb, ...rb);
       // the left edge runs with the road and the right one against it, so that both have the open on the same hand
-      edge(la, lb, toward(la, ra), toward(lb, rb), SLICE_M, way);
+      edge(la, lb, toward(la, ra), toward(lb, rb), SLICE_M, way, true);
       edge(rb, ra, toward(rb, lb), toward(ra, la), SLICE_M, way);
     }
     // where it ends, or goes on narrower than it was, the part of its width that goes on nowhere
