@@ -89,6 +89,7 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
+import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
@@ -622,6 +623,20 @@ for (const b of document.querySelectorAll<HTMLElement>('[data-open-access]')) {
 }
 
 // ---------------------------------------------------------------- shops & casinos
+/** The bank, his cards and his own cars (money.ts). */
+const money = new Money({
+  state: () => S,
+  scene,
+  traffic: world.trafficVehicles,
+  cat: () => catHolder.position,
+  yaw: () => catYaw,
+  driven: () => driving.car,
+  toast: (m, ms) => showToast(m, ms),
+  sound: (k) => (k === 'cash' ? sfx.playCash() : k === 'no' ? sfx.playBusted() : sfx.playPhone('tap')),
+  text: (m) => phone.receive('bank', m),
+  hud: () => updateHUD(),
+  save: () => save(),
+});
 const casino = new CasinoController(sfx, {
   getCash: () => S.cash,
   setCash: (n) => {
@@ -798,9 +813,9 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
   return { ok: true, msg: `${item.name}: ${item.desc}` };
 }
 const abcShop = new AbcShopController(sfx, {
-  getCash: () => S.cash,
-  setCash: (n) => {
-    S.cash = n;
+  getCash: () => money.purse(),
+  setCash: (n, what) => {
+    money.setPurse(n, what);
     updateHUD();
     save();
   },
@@ -814,9 +829,9 @@ const abcShop = new AbcShopController(sfx, {
 });
 
 const boutique = new BoutiqueController(sfx, {
-  getCash: () => S.cash,
+  getCash: () => money.purse(),
   setCash: (n) => {
-    S.cash = n;
+    money.setPurse(n, 'Boutique');
     updateHUD();
   },
   getOwned: () => S.cosmetics.owned,
@@ -838,9 +853,9 @@ const boutique = new BoutiqueController(sfx, {
 /** What Lou holds up for a moment after a purchase (carryProps.ts); played in the frame loop once nothing else owns his paws. */
 const carryProps = new CarryProps(); // what Lou holds up for a moment after a purchase (not the run `carry` of startGame)
 const restaurants = new RestaurantSystem(scene, crowd, world.restaurants, {
-  getCash: () => S.cash,
+  getCash: () => money.purse(),
   spend: (n) => {
-    S.cash -= n;
+    money.setPurse(money.purse() - n, 'Restaurant');
     updateHUD();
   },
   toast: (msg, ms) => showToast(msg, ms),
@@ -910,7 +925,7 @@ async function openGolf(label: string): Promise<void> {
   if (!anyDialogOpen()) golf.open(label);
 }
 const access = new AccessUi({ describe: () => describeNow() });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
+const anyDialogOpen = () => casino.isOpen() || money.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -1047,7 +1062,9 @@ const roadsterFx = new RoadsterFx();
 function wreckRoadster(): void {
   const { x, y, z } = driving.car!.mesh.position;
   sky.space?.blast(x, y, z, 7, driving.velocity.x, driving.velocity.z);
+  const own = driving.car!;
   driving.scrap();
+  money.wrecked(own);
   sfx.playCrash();
   sfx.stopEngine();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
@@ -1841,8 +1858,11 @@ function carToTake(): ReturnType<typeof driving.nearestCar> {
   }
   return means(gLou, gRide, gCar) ? car : null;
 }
-const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
-  `Press [G] — steal this ${car.label ?? carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string => {
+  const own = 'owned' in car ? money.ofCar(car) : undefined;
+  if (own) return `Press [G] — drive Lou’s ${money.nameOf(own)}`;
+  return `Press [G] — steal this ${car.label ?? carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+};
 
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
@@ -2003,6 +2023,13 @@ function enterCar(car: (typeof world.trafficVehicles)[number]): void {
   driving.enter(car);
   freeRig(car, world.colliders);
   openUpCar(car);
+  const own = money.ofCar(car);
+  if (own) {
+    // his own: no alarm, nobody to call
+    btnBus.innerHTML = 'Exit car <kbd>G</kbd>';
+    sfx.startEngine(driving.spec.engine);
+    return showToast(`Lou’s own ${money.nameOf(own)}.${driving.spec.hover ? ' Hold [Space] to lift off.' : ''}`);
+  }
   S.stats.carsStolen += 1;
   crime(1.6);
   emit('car-stolen', {});
@@ -2069,6 +2096,7 @@ function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
 }
 
 function exitCar(): void {
+  const own = money.ofCar(driving.car);
   driving.exit(tmpV, nearSolids.along(world.colliders, catHolder.position.x, catHolder.position.z));
   const riderLeft = cab?.reading().state === 'riding';
   cab?.update(0, { impact: 0, nearMiss: 0 });
@@ -2076,6 +2104,7 @@ function exitCar(): void {
   catVelocity.set(0, 0, 0);
   sfx.stopEngine();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
+  if (own) return showToast(`Locked. The ${money.nameOf(own)} waits here for him.`);
   showToast(riderLeft ? 'Lou ditched the cab, and his fare got out too. No pay.' : 'Lou ditched the car. Somebody else can explain the scratches.');
 }
 
@@ -2231,6 +2260,8 @@ function triggerInteract(): void {
       return shop.sign ? readNeon(shop.sign, said) : showToast(said, 4600);
     }
     if (shop.kind === 'abc') return abcShop.open(shop.label);
+    if (shop.kind === 'store' && shop.catalog?.startsWith('atm-')) return money.open('atm', shop.label);
+    if (shop.kind === 'store' && (shop.catalog === 'bank' || shop.catalog === 'dealer')) return money.open(shop.catalog, shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
     if (shop.kind === 'golf') return void openGolf(shop.label).catch(() => showToast('The bay is busy. Try again in a moment.'));
@@ -2730,13 +2761,13 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
   stars: () => wanted.stars,
-  blocked: () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
+  blocked: () => casino.isOpen() || money.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
   onFoot: () => !riding && !driving.active && !rag.active && restaurants.cat.state !== 'eating',
   pose: (clip, at) => motion.holdPose(clip ? actions[clip] : null, at),
   model: () => catModel,
@@ -2748,6 +2779,7 @@ const phone = new Phone({
     updateMoodButton();
   },
   party: { start: () => startParty(false), left: () => party?.left ?? null },
+  wallet: (el) => money.wallet(el),
   scene,
   photo: {
     canvas,
@@ -3509,6 +3541,7 @@ function step(now: number, render = true): void {
     camTarget.set(hx, 0.75, hz);
     showToast('VIP Host: "Members only, kitty. This way."', 3200);
   }
+  if (started) money.tick(dt);
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active || !!riding?.fly,
@@ -3595,7 +3628,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });

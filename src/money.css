@@ -1,0 +1,43 @@
+/* The bank, the cash machine, the dealer (moneyUi.ts), in a window and on the phone. */
+.money-dialog { width: min(40rem, 96dvw); max-height: 90dvh; overflow: auto; border-color: rgba(110, 245, 143, 0.5); background: radial-gradient(circle at top, #0f3a34, #0d1518 75%); }
+.mn-body, .lp-app-body--wallet { display: grid; gap: 0.7rem; align-content: start; }
+.mn-card { background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; padding: 0.8rem 0.9rem; }
+.mn-card h3, .mn-one h3 { margin: 0 0 0.45rem; font-size: 0.92rem; }
+.mn-card h3:not(:first-child) { margin-top: 0.8rem; }
+.mn-card p, .mn-one p { margin: 0 0 0.55rem; font-size: 0.85rem; line-height: 1.4; }
+.mn-card p:last-child { margin-bottom: 0; }
+.mn-card small { color: var(--text-muted); font-weight: 500; }
+.mn-card em { color: #ff9a8a; font-style: normal; }
+.mn-balance { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.mn-balance strong { display: block; font-size: 1.35rem; color: #6ef58f; font-variant-numeric: tabular-nums; }
+.mn-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.mn-btn { appearance: none; border: 1px solid rgba(140, 240, 190, 0.45); background: rgba(20, 60, 52, 0.8); color: var(--text-main); border-radius: 10px; padding: 0.5rem 0.8rem; min-height: 2.5rem; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.mn-btn:hover:not(:disabled) { border-color: #6ef58f; background: rgba(28, 84, 70, 0.95); }
+.mn-btn:disabled { opacity: 0.4; cursor: default; }
+.mn-btn[aria-pressed="true"] { background: #6ef58f; color: #06251a; border-color: #6ef58f; }
+.mn-seg .mn-btn { flex: 1 1 4rem; }
+.mn-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.mn-card li { display: flex; align-items: center; gap: 0.55rem; font-size: 0.86rem; }
+.mn-card li > span:first-of-type { flex: 1; min-width: 0; }
+.mn-card li small { display: block; }
+.mn-log li { justify-content: space-between; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.mn-in { color: #6ef58f; }
+.mn-score { position: relative; display: flex; align-items: baseline; gap: 0.6rem; padding-bottom: 0.9rem; }
+.mn-score strong { font-size: 1.35rem; }
+.mn-score::before { content: ''; position: absolute; inset: auto 0 0; height: 0.35rem; border-radius: 99px; background: linear-gradient(90deg, #d9453b, #e8b43a 50%, #48c774); }
+.mn-score::after { content: ''; position: absolute; bottom: -0.18rem; left: clamp(0.2rem, var(--at), calc(100% - 0.4rem)); width: 0.28rem; height: 0.7rem; border-radius: 2px; background: #fff; }
+.mn-have, .mn-say { margin: 0; font-size: 0.86rem; }
+.mn-say:empty { display: none; }
+.mn-say { padding: 0.55rem 0.8rem; border-radius: 10px; background: rgba(110, 245, 143, 0.12); }
+.mn-lot { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: 0.55rem; }
+.mn-model { appearance: none; display: grid; gap: 0.2rem; justify-items: center; align-content: space-between; text-align: center; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(0, 0, 0, 0.28); color: var(--text-main); border-radius: 12px; padding: 0.6rem 0.5rem; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.mn-model:hover { border-color: #6ef58f; }
+.mn-model em { font-style: normal; font-weight: 800; color: #6ef58f; }
+.mn-side { width: 100%; height: auto; display: block; }
+.mn-one { display: grid; grid-template-columns: minmax(8rem, 1fr) 1.2fr; gap: 1rem; align-items: center; }
+.mn-dot { flex: none; width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.45); }
+.mn-dot--pick { appearance: none; width: 2.1rem; height: 2.1rem; cursor: pointer; }
+.mn-dot--pick[aria-pressed="true"] { outline: 2px solid #6ef58f; outline-offset: 2px; }
+.mn-terms b { font-size: 1.1rem; color: #6ef58f; }
+.money-dialog :is(button):focus-visible { outline: 2px solid #ffe14d; outline-offset: 2px; }
+@media (max-width: 30rem) { .mn-one { grid-template-columns: 1fr; } }

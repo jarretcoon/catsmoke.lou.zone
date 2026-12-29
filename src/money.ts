@@ -1,0 +1,134 @@
+import type * as THREE from 'three';
+import { MONTH, pay, purse, tick } from './bank.ts';
+import { modelOf, type OwnedCar } from './garage.ts';
+import type { MapMarker } from './minimap';
+import type { MoneyHooks, MoneyView } from './moneyUi';
+import type { OwnCars } from './ownCars';
+import type { GameState } from './state';
+import type { TrafficCar } from './world/strip';
+
+/** Lou's money as the game sees it: what he can spend in a shop, the month at the bank, and his own cars. The windows (moneyUi.ts) and the cars in the street (ownCars.ts) come when they are first needed. */
+export interface MoneyGame {
+  state(): GameState;
+  scene: THREE.Scene;
+  traffic: TrafficCar[];
+  cat(): THREE.Vector3;
+  yaw(): number;
+  driven(): TrafficCar | null;
+  toast(msg: string, ms?: number): void;
+  sound(kind: 'cash' | 'no' | 'tap'): void;
+  /** A text from the bank. */
+  text(msg: string): void;
+  hud(): void;
+  save(): void;
+}
+
+export class Money {
+  private own: OwnCars | null = null;
+  private asked = false;
+  constructor(private readonly g: MoneyGame) {}
+
+  /** What he can spend in a shop: his cash and the card he pays with. */
+  purse(): number {
+    const S = this.g.state();
+    return purse(S.bank, S.cash);
+  }
+  /** A shop sets what he has left (or won): what is less is paid, card first; what is more is cash. */
+  setPurse(n: number, what?: string): void {
+    const S = this.g.state(), less = purse(S.bank, S.cash) - n;
+    S.cash = less > 0 ? (pay(S.bank, S.cash, less, what) ?? 0) : S.cash - less;
+  }
+
+  private hooks(): MoneyHooks {
+    const g = this.g;
+    return {
+      bank: () => g.state().bank,
+      cars: () => g.state().cars,
+      cash: () => g.state().cash,
+      setCash: (n) => {
+        g.state().cash = n;
+        g.hud();
+      },
+      toast: (m) => g.toast(m, 4200),
+      sound: g.sound,
+      bring: (id) => this.bring(id),
+      mend: (id) => {
+        const c = g.state().cars.find((q) => q.id === id);
+        if (c) c.damage = 0;
+        this.own?.mend(id);
+      },
+      changed: () => {
+        g.hud();
+        g.save();
+      },
+    };
+  }
+  open(view: MoneyView, title: string): void {
+    void Promise.all([import('./moneyUi'), this.cars()]).then(([m]) => m.openMoney(view, title, this.hooks()), () => this.g.toast('Closed for a moment. Try again.'));
+  }
+  /** The wallet on his phone. */
+  wallet(el: HTMLElement): void {
+    void Promise.all([import('./moneyUi'), this.cars()]).then(([m]) => el.isConnected && m.mountMoney(el, 'wallet', 'Wallet', this.hooks()), () => (el.textContent = 'No signal. Try again in a moment.'));
+  }
+  isOpen(): boolean {
+    return !!(document.getElementById('money-dialog') as HTMLDialogElement | null)?.open;
+  }
+
+  private async cars(): Promise<OwnCars> {
+    if (this.own) return this.own;
+    const m = await import('./ownCars');
+    return (this.own ??= new m.OwnCars(this.g.scene, this.g.traffic, () => this.g.state().cars));
+  }
+  private bring(id: string): string {
+    const c = this.g.state().cars.find((q) => q.id === id);
+    if (!c) return '';
+    if (c.damage >= 95) return 'That one is a wreck. Any dealer can fix it.';
+    const cat = this.g.cat(), at = this.own?.bring(id, cat, this.g.yaw(), this.g.driven());
+    if (!at) return 'He is sitting in it.';
+    const yards = Math.round(Math.hypot(at.x - cat.x, at.z - cat.z) * 1.0936);
+    return yards < 12 ? 'It is right next to him.' : `The valet left it at the curb, ${yards} yards away.`;
+  }
+
+  /** His record of a car, if it is his. */
+  ofCar(car: TrafficCar | null | undefined): OwnedCar | undefined {
+    return car?.owned ? this.own?.of(car) : undefined;
+  }
+  nameOf(car: OwnedCar): string {
+    return modelOf(car.model)?.name.replace(/,.*/, '') ?? 'car';
+  }
+  /** He flew it into something: it is a wreck, and the insurance has it towed. */
+  wrecked(car: TrafficCar): void {
+    const c = this.ofCar(car);
+    if (!c) return;
+    c.damage = 100;
+    c.at = null;
+    this.own?.lose(c.id);
+  }
+  markers(): MapMarker[] {
+    return this.g.state().cars.filter((c) => c.at).map((c) => ({ x: c.at![0], z: c.at![2], color: '#6ef58f', shape: 'square', size: 2.8, glyph: '🔑' }));
+  }
+
+  /** Every frame he plays. */
+  tick(dt: number): void {
+    const S = this.g.state();
+    if (S.cars.length && !this.own && !this.asked) {
+      this.asked = true;
+      void this.cars().catch(() => (this.asked = false));
+    }
+    this.own?.tick(this.g.cat(), this.g.driven());
+    const events = tick(S.bank, dt);
+    if (!events.length) return;
+    const usd = (n: number): string => `$${n.toLocaleString('en-US')}`, paid = events.filter((e) => e.kind === 'paid' || e.kind === 'card');
+    if (paid.length) this.g.text(`Paid this month: ${paid.map((e) => `${e.name} ${usd(e.n)}`).join(', ')}. ${usd(S.bank.checking)} left in checking.`);
+    for (const e of events) {
+      if (e.kind === 'cleared') this.g.text(`${e.name} is paid off. It is all yours now.`);
+      if (e.kind === 'missed' || e.kind === 'cardMissed') this.g.text(`We could not take ${usd(e.n)} for ${e.name}: checking has ${usd(S.bank.checking)}. ${e.kind === 'missed' ? 'Three in a row and we come for it. ' : ''}Next try in ${Math.round(MONTH / 60)} minutes.`);
+      if (e.kind === 'taken') {
+        S.cars = S.cars.filter((c) => c.id !== e.id);
+        this.g.text(`Three payments missed. We took the ${e.name} back.`);
+      }
+    }
+    this.g.hud();
+    this.g.save();
+  }
+}

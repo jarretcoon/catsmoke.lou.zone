@@ -1826,6 +1826,8 @@
   }
 }
 
+.lp-app-icon--wallet .lp-icon { background: linear-gradient(160deg, #2fbf86, #0c3a33); }
+.lp-app-body--wallet { padding: 0.4rem 0.8rem 1.2rem; font: 500 0.9rem/1.4 system-ui, sans-serif; overflow-y: auto; }
 .lp-app-icon--party .lp-icon { background: linear-gradient(160deg, #6a4bff, #131a4a); }
 .lp-app-body--party { padding: 0.4rem 1rem 1.2rem; font: 500 0.92rem/1.45 system-ui, sans-serif; }
 .lp-app-body--party p { margin: 0 0 0.8rem; }
