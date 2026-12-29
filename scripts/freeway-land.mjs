@@ -14,6 +14,7 @@ import { forecourtArea } from '../src/districts/forecourts.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { SPHERE_ASPHALT } from '../src/districts/heroSphereLot.ts';
 import { SOUTH_BOX } from '../src/districts/southPlan.ts';
+import { HOLES } from '../src/world/airportTunnel.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAND = path.join(ROOT, 'data', 'street', 'freeway-land.json');
@@ -178,8 +179,24 @@ export function freewayLand() {
   return tilesOf(beside, paved, built, lots, PER_PLANT);
 }
 
+/** The airport tunnel's open ramps are left out, and a step round the walls beside them: the grid is too coarse to follow the lanes down a ramp, and half of each lay under stones (12-28). */
+const RIM = 1.5;
+function openRamps(field) {
+  for (const hole of HOLES) {
+    const ring = [...hole.map((p) => [p[1], p[0]]), ...[...hole].reverse().map((p) => [p[2], p[0]])];
+    const [xs, zs] = [ring.map((p) => p[0]), ring.map((p) => p[1])];
+    for (let j = Math.floor((Math.min(...zs) - 12 - Z0) / STEP); j <= Math.ceil((Math.max(...zs) + 12 - Z0) / STEP); j++) for (let i = Math.floor((Math.min(...xs) - 12 - X0) / STEP); i <= Math.ceil((Math.max(...xs) + 12 - X0) / STEP); i++) {
+      const [x, z] = [X0 + i * STEP, Z0 + j * STEP];
+      const edge = Math.min(...ring.map((p, k) => { const q = ring[(k + 1) % ring.length]; const [dx, dz] = [q[0] - p[0], q[1] - p[1]]; const t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - p[0] - dx * t, z - p[1] - dz * t); }));
+      const c = j * NX + i;
+      field[c] = Math.max(field[c], RIM + (inRing(x, z, ring) ? edge : -edge));
+    }
+  }
+}
+
 /** What lies where `field` is below zero, cut into tiles, and its shrubs: one to so many square metres. */
 function tilesOf(field, paved, built, lots, perPlant) {
+  openRamps(field);
   const rings = outlines(field).map((r) => simple(r, 0.7)).filter((r) => r.length > 2 && Math.abs(area(r)) > 60);
   const sign = Math.sign(area(rings.reduce((a, b) => (Math.abs(area(b)) > Math.abs(area(a)) ? b : a))));
   const outer = rings.filter((r) => Math.sign(area(r)) === sign);
