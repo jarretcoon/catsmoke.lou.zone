@@ -50,8 +50,6 @@ export interface TileInput {
   nodes: ReadonlyArray<GraphNode>;
   /** The tile's rectangle: x0, z0, x1, z1. */
   box: readonly [number, number, number, number];
-  /** Where a road goes out of sight before the tile's edge (under the last bridge of a freeway that leaves the city): a car that gets there is gone. */
-  exit?(x: number, z: number): boolean;
   /** Which street's green the light at a node gives to traffic that runs (dx, dz): world/roadgen/signals.ts, the rule the lamps are drawn by. */
   signals: { phase(node: number, dx: number, dz: number): 0 | 1; stage(node: number, dx: number, dz: number, left: boolean): Light['stage'] };
 }
@@ -180,8 +178,6 @@ export interface TileGraph {
   /** Segments that end or start at the tile's edge. */
   edgeEnds: Seg[];
   edgeStarts: Seg[];
-  /** Those of `edgeEnds` where the road goes out of sight. */
-  exits?: ReadonlySet<Seg>;
 }
 
 /** Two cars whose middles pass this close touch (a car is 1.9 m wide). */
@@ -941,7 +937,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const edgeEnds: Seg[] = [];
   const edgeStarts: Seg[] = [];
   // a lane beside the middle of a road that crosses the edge at a slant ends a little inside or outside it
-  const onEdge = (x: number, z: number): boolean => Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(z - z0), Math.abs(z - z1)) < 20 || !!input.exit?.(x, z);
+  const onEdge = (x: number, z: number): boolean => Math.min(Math.abs(x - x0), Math.abs(x - x1), Math.abs(z - z0), Math.abs(z - z1)) < 20;
   for (const l of lanes) {
     const list = (cuts.get(l) ?? []).sort((p, q) => p.s - q.s);
     // two junctions close together share the road between them
@@ -1106,8 +1102,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   for (let pass = 0; pass < 3; pass++) for (const s of segs) if (!s.turns && s.next.length && s.next.every((n) => n.turns && (n.link || n.len < 60))) s.turns = true;
   // a stretch between two driveways is long enough to wait in; between the halves of a lit junction it never is
   for (const s of within) s.inner ||= s.prev.some((p) => p.conflicts.length > 0) && s.next.some((n) => n.conflicts.length > 0) && (s.len < 8 || s.prev.some((p) => p.phase >= 0) || s.next.some((n) => n.phase >= 0));
-  const gone = input.exit ? new Set(edgeEnds.filter((s) => { const e = endSpot(s); return input.exit!(e.x, e.z); })) : undefined;
-  return { id: input.id, box: input.box, lanes, segs, edgeEnds, edgeStarts, ...(gone?.size ? { exits: gone } : {}) };
+  return { id: input.id, box: input.box, lanes, segs, edgeEnds, edgeStarts };
 }
 
 const roll = (id: string): number => {
@@ -1953,7 +1948,7 @@ function markAlive(tiles: ReadonlyMap<string, TileGraph>): void {
         dead.push(s);
         continue;
       }
-      if (s.next.length || t.exits?.has(s)) continue;
+      if (s.next.length) continue;
       const e = endSpot(s);
       const x = e.x + e.dx * 25;
       const z = e.z + e.dz * 25;

@@ -43,9 +43,7 @@ const flat = (pts) => pts.flatMap(([x, z]) => [Math.round(x), Math.round(z)]);
 const size = (ring) => Math.abs(ring.reduce((sum, [x, z], i) => sum + x * ring[(i + 1) % ring.length][1] - ring[(i + 1) % ring.length][0] * z, 0)) / 2;
 
 const WIDTH = { motorway: 14, trunk: 14, primary: 11, secondary: 9, tertiary: 8, residential: 7, unclassified: 7 };
-// the roads past the border (edgePlan.ts) are drawn as they are laid, the map's own where a tile lays them
-const edge = JSON.parse(readFileSync('data/street/edge-roads.json', 'utf8'));
-const laid = new Map([...WAYS.filter((w) => w.pts.some(([x, z]) => onRoadTile(x, z))), ...edge.ways].map((w) => [w.id, w]));
+const laid = new Map(WAYS.filter((w) => w.pts.some(([x, z]) => onRoadTile(x, z))).map((w) => [w.id, w]));
 /** What people call it: a street without its side of town ("South Las Vegas Boulevard"), a freeway by its number. */
 const called = ({ cls, tags }) => {
   if (/^motorway/.test(cls)) return tags.ref ? tags.ref.split(';')[0].trim().replace(' ', '-') : tags.name;

@@ -92,6 +92,12 @@ export class Sheet {
     // art that no piece uses (a screen's: `boards` paints it) takes no room
     const used = new Set(this.uv.map((v) => v.c.patch));
     const patches = this.patches.filter((p) => used.has(p));
+    if (!patches.length) {
+      // (a place without a picture on it: no sheet of no height for the graphics card)
+      const none = mesh(b, new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([], 3)), lit(b, params, 0, 0));
+      none.visible = false;
+      return none;
+    }
     const h = pack(patches, w);
     if (h > 4096) throw new Error(`placeKit: a sheet ${w} by ${h}`);
     const texs: THREE.CanvasTexture[] = [];

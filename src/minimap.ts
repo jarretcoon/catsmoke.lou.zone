@@ -19,7 +19,7 @@ export interface MapMarker {
   pin?: boolean;
 }
 
-import { boulevardX, roomPlans, spread, type MapBase, type MapName } from './realMap/mapDrawing.ts';
+import { boulevardX, roomPlans, spread, valleySquares, type MapBase, type MapName } from './realMap/mapDrawing.ts';
 import { RadarZoom } from './radarSpan';
 
 const RADAR_PX = 200;
@@ -96,7 +96,7 @@ export class Minimap {
     const margin = whole ? 0 : 60;
     const step = margin / k;
     const [sx, sz] = whole ? [cx, cz] : [Math.round(cx / step) * step, Math.round(cz / step) * step];
-    const key = `${this.mode} ${pw} ${ph} ${sx} ${sz} ${roomPlans.size}`;
+    const key = `${this.mode} ${pw} ${ph} ${sx} ${sz} ${roomPlans.size} ${valleySquares.size}`;
     if (this.sheet?.key !== key) {
       const canvas = this.sheet?.canvas ?? document.createElement('canvas');
       canvas.width = Math.round((w + margin * 2) * this.dpr);

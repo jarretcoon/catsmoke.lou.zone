@@ -345,8 +345,13 @@ const HARD_COURTS = new Set(['tennis', 'pickleball', 'basketball', 'four_square'
 const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null) || (a.k === 'pitch' && !HARD_COURTS.has(a.tags.sport ?? ''));
 /** A planted island in a parking lot or beside a walk: in Las Vegas that is stones and desert shrubs, not grass. */
 const isPlanter = (a: Area): boolean => a.k === 'grass' && a.cls === 'garden' && (a.tags.surface === 'dirt' || (a.tags.surface === undefined && a.polys.reduce((s, p) => s + polyArea(p), 0) < 400));
+/** The grass of a golf course nobody has drawn by hand (golfCourses.ts has those), as it is mown: how it tints the picture of grass, and which lies on which. */
+const TURF: Readonly<Record<string, readonly [part: 'grass' | 'fairway' | 'tees', tint: [number, number, number]]>> = {
+  golf_course: ['grass', [0.8, 0.84, 0.66]], rough: ['grass', [0.72, 0.8, 0.58]], fairway: ['fairway', [1.02, 1.1, 0.86]], tee: ['tees', [1.08, 1.2, 0.9]], green: ['tees', [1.2, 1.38, 1.02]],
+};
+const turfOf = (a: Area): (typeof TURF)[string] | null => (a.k === 'golf' && courseOf(a) === null && !/golf center/i.test(a.tags.name ?? '') ? TURF[(a.cls ?? '').split(';')[0]] ?? null : null);
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
-export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
+export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || a.k === 'yard' || turfOf(a) !== null || isLawn(a);
 
 /**
  * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
@@ -390,6 +395,9 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
     } else if (courseOf(a)) {
       continue; // golf.district.ts lays it
+    } else if (turfOf(a)) {
+      const [name, tint] = turfOf(a)!;
+      for (const poly of a.polys) addFlat(part(flat, name), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, tint, () => [0, 0]);
     } else if (isLawn(a)) {
       if (lawnsElsewhere?.(cx, cz)) continue;
       if (isPlanter(a)) {
@@ -406,6 +414,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         continue;
       }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
+    } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
+      for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {
@@ -428,11 +438,13 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const slabs = lampLit(cover(res, apronTexture(res)));
-  const grass = flat.has('grass') || flat.has('lawn') ? lampLit(cover(res, picture(res, GRASS))) : null;
+  const grass = flat.has('grass') || flat.has('lawn') || flat.has('fairway') || flat.has('tees') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
+    grass && flatMesh(flat, 'fairway', res, grass, GRASS_TILE_M, origin, 2.3),
+    grass && flatMesh(flat, 'tees', res, grass, GRASS_TILE_M, origin, 2.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);

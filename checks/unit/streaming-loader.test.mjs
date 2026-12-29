@@ -684,3 +684,82 @@ test('of a group only the nearest two are loaded; walking along the row swaps th
   const opened = w.log.slice(calls).filter((l) => l.startsWith('open')).length;
   assert.ok(opened <= 2, `shuffling about on one spot built ${opened}`);
 });
+
+// ---- Builds that wait for the GPU side by side ------------------------------------------------------------------------------------------
+
+/** Every district's work is done after its four resumptions; then the "GPU" needs until `ready[id]` updates have passed. */
+function gpu({ waitingBuilds, ready = () => 5, cfg = {}, vertices } = {}) {
+  const t = { update: 0, asked: new Map() };
+  const worked = new Set();
+  const hostExtra = {
+    step(def, ctx, gen) {
+      if (!worked.has(def.id)) {
+        if (gen.next().done !== true) return false;
+        worked.add(def.id);
+        t.asked.set(def.id, t.update);
+      }
+      return t.update - t.asked.get(def.id) >= ready(def.id) ? true : 'wait';
+    },
+  };
+  const w = world({ hostExtra, vertices, cfg: { stepsPerUpdate: 1000, ...(waitingBuilds === undefined ? {} : { waitingBuilds }), ...cfg } });
+  const go = (focuses, n = 1) => {
+    for (let i = 0; i < n; i++) {
+      t.update++;
+      w.loader.update(focuses);
+    }
+  };
+  return { ...w, t, go };
+}
+
+test('waiting builds: with none allowed the one that waits holds up the rest, with two the next ones are worked on meanwhile', () => {
+  const one = gpu();
+  one.go([at(450)]);
+  assert.deepEqual(one.log, ['open 0/4/0']);
+  one.go([at(450)], 25);
+  const three = gpu({ waitingBuilds: 2 });
+  three.go([at(450)]);
+  assert.deepEqual(three.log, ['open 0/4/0', 'open 0/3/0', 'open 0/5/0'], 'two wait, the third is done and waits as the one being worked on');
+  three.go([at(450)], 5);
+  assert.deepEqual(three.loader.loadedIds(), ids(3, 4, 5));
+  three.go([at(450)], 5);
+  assert.deepEqual(three.loader.loadedIds(), ids(2, 3, 4, 5, 6), 'five districts in eleven updates');
+  assert.deepEqual(three.log.filter((l) => l.startsWith('open')), one.log.filter((l) => l.startsWith('open')), 'opened in the same order');
+});
+
+test('waiting builds: one that is ready early goes into the world before an older one', () => {
+  const w = gpu({ waitingBuilds: 2, ready: (id) => (id === tid(4) ? 9 : 2) });
+  w.go([at(450)], 4);
+  assert.deepEqual(w.loader.loadedIds(), ids(3, 5));
+  assert.equal(w.loader.state(tid(4)), 'building');
+  assert.equal(w.loader.waitingWithin(10), true);
+  w.go([at(450)], 7);
+  assert.equal(w.loader.state(tid(4)), 'loaded');
+});
+
+test('waiting builds: their estimates all count against the cap, and none is started that has no room', () => {
+  const w = gpu({ waitingBuilds: 3, vertices: 100, cfg: { cap: { vertices: 250, geometryMB: 1, canvasMB: 1 } } });
+  w.go([at(450)]);
+  assert.equal(w.loader.committed().vertices, 200);
+  assert.equal(w.live.size, 2);
+  w.go([at(450)], 30);
+  assert.ok(w.loader.resident().vertices <= 250);
+});
+
+test('waiting builds: walking away aborts them all, unloading everything too, and a step that throws takes only its own out', () => {
+  const w = gpu({ waitingBuilds: 2 });
+  w.go([at(150)]);
+  assert.equal(w.live.size, 3);
+  w.go([at(5000)]);
+  assert.equal(w.live.size, 0);
+  assert.equal(w.loader.stats().aborts, 3);
+  w.go([at(450)]);
+  w.loader.unloadAll();
+  assert.equal(w.live.size, 0);
+  assert.equal(w.loader.committed().vertices, 0);
+  w.go([]);
+  assert.equal(w.loader.idle(), true);
+  const bad = gpu({ waitingBuilds: 2, ready: (id) => { if (id === tid(4) && bad.t.update === 3) throw new Error('lost'); return 5; } });
+  bad.go([at(450)], 7);
+  assert.equal(bad.loader.state(tid(4)), 'failed');
+  assert.deepEqual(bad.loader.loadedIds(), ids(3, 5));
+});

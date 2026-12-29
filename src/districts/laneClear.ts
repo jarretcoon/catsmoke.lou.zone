@@ -12,10 +12,9 @@ import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
-import { innerWays } from './edgePlan.ts';
-import type { EdgeRoads } from './edgePlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { createPavement } from './pavement.ts';
+import { seamRoads } from './seamRoads.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 
@@ -23,7 +22,6 @@ const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => 
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
-const EDGE = import.meta.glob('../../data/street/edge-roads.json', { import: 'default' }) as Record<string, () => Promise<EdgeRoads>>;
 const DOWNTOWN = import.meta.glob('../../data/osm/chunks/downtown/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** S1's own districts (s1Boulevard.district.ts, S1_X and S1_Z; checks/unit/lanesolids.test.mjs holds them equal): the road tiles begin where they end. */
@@ -42,6 +40,10 @@ const onTiles = (x0: number, z0: number): boolean => {
 /** The squares read the map a block of this many metres at a time, not all of it for each. */
 const BLOCK = 4 * SQUARE;
 
+/** See `settled`: the squares' size, and the widest reach they answer for. */
+const SPOT = 16;
+const NEAR_M = 3;
+
 export interface Lanes {
   /** Works out the lanes and the pavement under a box (world metres) now, an area a step: for a district that will ask for them all through its build. */
   ready(x0: number, x1: number, z0: number, z1: number): Generator<string, void, void>;
@@ -53,7 +55,8 @@ export interface Lanes {
   paved(x: number, z: number, reach?: number): boolean;
 }
 
-function lanesFrom(sets: Chunk[]): Lanes {
+/** `tiles`: the road tiles the lanes are worked out by, where there are any (none in the valley round the hand-built map: src/metro/). */
+function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
   const index = createLaneIndex();
   const done = new Set<string>();
   const asphalt = createPavement();
@@ -75,17 +78,38 @@ function lanesFrom(sets: Chunk[]): Lanes {
     index.add(paths.lanes);
     return true;
   };
+  const onTile = (x: number, z: number): boolean => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1);
   /** What has to be worked out for a box: a lane two metres over an edge still counts, so the box is asked with a margin. */
   const under = (x0: number, x1: number, z0: number, z1: number): [StripTile, number][] => {
     const [a, c, d, e] = [x0 - 2, x1 + 2, z0 - 2, z1 + 2];
-    const out: [StripTile, number][] = TILES.filter((t) => a < t.x1 && c >= t.x0 && d < t.z1 && e >= t.z0).map((t) => [t, 0]);
-    const tiled = [a, c].every((x) => [d, e].every((z) => TILES.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1)));
+    const out: [StripTile, number][] = tiles.filter((t) => a < t.x1 && c >= t.x0 && d < t.z1 && e >= t.z0).map((t) => [t, 0]);
+    const tiled = [a, c].every((x) => [d, e].every((z) => onTile(x, z)));
     if (tiled) return out;
     for (let i = Math.floor(a / SQUARE); i <= Math.floor(c / SQUARE); i++) {
-      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
+      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!tiles.length || !onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
     }
     return out;
   };
+  /**
+   * Small squares every area of which is worked out already, for points asked about with a reach of at most `NEAR_M`: a street asks about tens of thousands of points,
+   * and looking up which areas each one touches took longer than the answer.
+   */
+  const settled = (kept: Set<string>): ((x: number, z: number, reach: number) => boolean) => {
+    const seen = new Set<number>();
+    return (x, z, reach) => {
+      if (reach > NEAR_M) return false;
+      const [i, j] = [Math.floor(x / SPOT), Math.floor(z / SPOT)], k = (i + 32768) * 65536 + j + 32768;
+      if (seen.has(k)) return true;
+      const [x0, z0, far] = [i * SPOT - NEAR_M, j * SPOT - NEAR_M, SPOT + NEAR_M * 2];
+      const areas = under(x0, x0 + far, z0, z0 + far);
+      // (all four corners on road tiles: then all between them must be too, or a point in a gap between two tiles would be answered without its own square)
+      const gap = areas.every(([, over]) => !over) && tiles.length > 0 && [0, 1, 2, 3, 4].some((m) => [0, 1, 2, 3, 4].some((n) => !onTile(x0 + (far * m) / 4, z0 + (far * n) / 4)));
+      const all = !gap && areas.every(([area]) => kept.has(area.id));
+      if (all) seen.add(k);
+      return all;
+    };
+  };
+  const [lanesHere, asphaltHere] = [settled(done), settled(laid)];
   const lay = (area: StripTile, over: number): boolean => {
     if (laid.has(area.id)) return false;
     laid.add(area.id);
@@ -102,7 +126,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
       }
     },
     paved(x, z, reach = 0.3) {
-      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
+      if (!asphaltHere(x, z, reach)) for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
       return asphalt.near(x, z, reach);
     },
     *keepClear(b) {
@@ -115,6 +139,10 @@ function lanesFrom(sets: Chunk[]): Lanes {
       for (let i = 0; i < b.colliders.length; i++) {
         if (i % 400 === 399) yield 'lane solids';
         const c = b.colliders[i];
+        if (c.inLane) {
+          kept.push(c);
+          continue;
+        }
         const pieces = index.cut([c.minX, c.maxX, c.minZ, c.maxZ], c.minY, c.topY);
         const whole = pieces.length === 1 && pieces[0].every((v, j) => v === [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY][j]);
         if (whole) kept.push(c);
@@ -124,16 +152,19 @@ function lanesFrom(sets: Chunk[]): Lanes {
       for (const c of kept) b.colliders.push(c);
     },
     blocks(x, z, radius = 0.3) {
-      for (const [area, over] of under(x - radius, x + radius, z - radius, z + radius)) work(area, over);
+      if (!lanesHere(x, z, radius)) for (const [area, over] of under(x - radius, x + radius, z - radius, z + radius)) work(area, over);
       return index.blocks(x, z, radius);
     },
   };
 }
 
+/** The lanes of a piece of the valley round the hand-built map, from its own streets. */
+export const lanesOf = (sets: Chunk[]): Lanes => lanesFrom(sets, []);
+
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */
 export function lanes(): Promise<Lanes> {
-  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN), Object.values(EDGE)[0]()]).then(([south, north, strat, downtown, edge]) => lanesFrom([...oneOwner(oneOwner(oneOwner(south, north), strat), downtown), ...innerWays(edge)]));
+  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN), seamRoads()]).then(([south, north, strat, downtown, seam]) => lanesFrom([...oneOwner(oneOwner(oneOwner(south, north), strat), downtown), seam]));
   return loaded;
 }
 

@@ -119,6 +119,8 @@ export default defineConfig({
     __LOU_CLASSIC_COAT__: JSON.stringify(louClassicCoat()),
     __GAME_VERSION__: JSON.stringify(gameVersion()),
   },
+  // a worker may be made of several files too: the one that plans the roads reads the same map files as the page (districts/roadSources.ts), and in one file they would all be in it
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 100_000,
@@ -136,7 +138,7 @@ export default defineConfig({
             { name: 'signs', test: /src[\\/]world[\\/](signKit|stripSigns|westSigns|luckySign)/, priority: 1 },
             // not realBuildings* nor the rooms only the true-size map has: lazy chunks the default page never loads (scripts/true-size.mjs,
             // checks/unit/firstload.test.mjs)
-            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|howYaDoughn|stripShopRoom|category10Interior|palaceStation|(?:area15|aztecInn|dottys|doubleDown|ellis|goldSpike|mardiGras|oyo|rio|roadside|silverSevens|stageDoor|tuscany|virgin|westgate|sahara|strat|vanderpump|casinoRoyale)Interior|bleauBar|northOutletsCatalogs|southOutletsCatalogs)/, priority: 0 },
+            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|hotelRoom|condo|roomKit|checkinKiosk|howYaDoughn|stripShopRoom|category10Interior|palaceStation|(?:area15|aztecInn|dottys|doubleDown|ellis|goldSpike|mardiGras|oyo|rio|roadside|silverSevens|stageDoor|tuscany|virgin|westgate|sahara|strat|vanderpump|casinoRoyale)Interior|bleauBar|northOutletsCatalogs|southOutletsCatalogs)/, priority: 0 },
           ],
         },
       },

@@ -13,7 +13,7 @@ test('the streets between the two downloads are the ones scripts/osm-seam.mjs fi
 });
 
 test('no street of the map is missing from a road tile of the Strip', () => {
-  const had = new Set([...['south', 'strip', 'strat'].flatMap(cells).map((w) => w.id), ...JSON.parse(fs.readFileSync('data/street/edge-roads.json', 'utf8')).inner]);
+  const had = new Set([...['south', 'strip', 'strat'].flatMap(cells).map((w) => w.id), ...JSON.parse(fs.readFileSync('data/street/seam.json', 'utf8')).ways.map((w) => w.id)]);
   const tiles = stripTiles(2300);
   const missing = new Map();
   let boulevard = 0;

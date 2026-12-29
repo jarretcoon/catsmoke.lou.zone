@@ -11,7 +11,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
-import { addHouse, addTrim, inset } from './buildingTrim.ts';
+import { addHouse, addTrim, hipRoof, inset } from './buildingTrim.ts';
 import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
@@ -251,6 +251,8 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
     if (area > 1200 || /garage|parking/.test(name)) return mk('parking-garage', 'garage', 12.5, { lit: 0.6, gear: 0, roof: 0xb4b0a6 });
     return mk('carport-shed', 'panel', 3.2, { lit: 0, gear: 0 });
   }
+  if (b === 'flats') return mk('flats', 'stucco', 6.6, { lit: 0.3, gear: 0, gable: true, roof: pick(TILES) });
+  if (b === 'casino') return mk('casino', 'stucco', 11, { lit: 0.25, gear: 3 });
   if (b === 'hotel' || b === 'motel' || b === 'dormitory' || b === 'apartments' || b === 'residential' || t.tourism === 'hotel' || t.tourism === 'motel' || /motel|\binn\b|hotel|suites/.test(name)) {
     const motel = /motel|\binn\b/.test(name) || area < 700;
     return mk(motel ? 'motel' : 'hotel-midrise', 'stucco', motel ? 6.8 : 3 * 3.4 + 0.6, { lit: 0.25, gear: 2 });
@@ -264,6 +266,7 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
   }
   if (b === 'church' || b === 'chapel' || b === 'cathedral' || t.amenity === 'place_of_worship') return mk('church', 'stucco', 8, { lit: 0.1 });
   if (b === 'school' || b === 'university' || b === 'college') return mk('school', 'stucco', 5.5, { lit: 0.2 });
+  if (b === 'offices') return mk('office-park', 'stucco', 7.4, { lit: 0.25, gear: 3 });
   if (b === 'office' || b === 'civic' || b === 'public' || b === 'government' || b === 'fire_station' || b === 'theatre' || b === 'hospital') return mk('civic-office-lowrise', 'glass', 7.5, { lit: 0.3 });
   if (area < 40) return mk('shed', 'panel', 3, { lit: 0, gear: 0 });
   if (area < 400) return mk('retail-pad', 'shop', 5.2, { lit: 0.5, gear: 3 });
@@ -429,8 +432,8 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
   const base = hangs(look);
   for (const [pi, poly] of a.polys.entries()) {
     // a gabled hallmark (the chapel) is its first ring only: the other rings of the same relation are the plain stucco buildings round it
-    const gableHere = look.gable && (pi === 0 || look.name === 'house');
-    const annex = look.gable && pi > 0 && look.name !== 'house';
+    const gableHere = look.gable && (pi === 0 || look.name === 'house' || look.name === 'flats');
+    const annex = look.gable && !gableHere;
     const full = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (full.length < 3) continue;
     // what hangs between two buildings shares their walls: a hand's breadth smaller, so that no two faces lie in one plane
@@ -494,6 +497,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     if (base) postPoints.push(...hang(parts, o, holes, base, polyArea({ o, h: holes }), noPost));
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
     if (look.name === 'house') addHouse(parts, o, H, look, trims);
+    if (look.name === 'flats') hipRoof(parts, o, H, look.roof);
     if (!base && !look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
@@ -596,6 +600,8 @@ export function groundLook(a: Area): GroundLook | null {
   switch (a.k) {
     case 'parking':
       return { layer: 2, color: 0xffffff, textured: 'asphalt' };
+    case 'yard': // the asphalt round shops, works and schools (metro-map.mjs)
+      return { layer: 1, color: 0x6a6864 };
     case 'golf':
       if (c === 'fairway') return { layer: 2, color: 0x78b648 };
       if (c === 'green') return { layer: 3, color: 0x8fd052 };

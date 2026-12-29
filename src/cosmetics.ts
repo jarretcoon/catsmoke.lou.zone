@@ -47,7 +47,7 @@ const diamond = new THREE.MeshStandardMaterial({ color: 0xe8f6ff, roughness: 0.0
 const white = new THREE.MeshStandardMaterial({ color: 0xf6f3ec, roughness: 0.4 });
 
 // All coordinates are in the cat GLB's model space (glTF: +Y up, cat faces +Z).
-// Head center ≈ (0, 0.542, 0.262), the crown of the head y ≈ 0.645; eyes ≈ (±0.053, 0.556, 0.352); collar ring ≈ y 0.415 around z 0.218.
+// Head center ≈ (0, 0.542, 0.262), the crown of the head y ≈ 0.645; eyes ≈ (±0.054, 0.553, 0.342); collar ring ≈ y 0.415 around z 0.218.
 // The hats, neckerchief, bow tie, aviators, lei and diamond collar are shaped in cosmeticKit.ts (one or two meshes each).
 function buildCosmetic(id: CosmeticId): THREE.Group {
   const g = new THREE.Group();
@@ -74,8 +74,8 @@ function buildCosmetic(id: CosmeticId): THREE.Group {
       g.add(m);
     };
     for (const s of [-1, 1]) {
-      at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.012), dark), s * 0.054, 0.558, 0.378);
-      at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.008), pink), s * 0.054, 0.558, 0.372);
+      at(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.012), dark), s * 0.054, 0.555, 0.378);
+      at(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.008), pink), s * 0.054, 0.555, 0.372);
     }
     at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.01), pink), 0, 0.578, 0.375);
   } else if (id === 'lei') {

@@ -1,3 +1,7 @@
+import { newBank, readBank, type Bank } from './bank.ts';
+import { readCars, type OwnedCar } from './garage.ts';
+import { readHomes } from './homes.ts';
+import { readKeys, type RoomKey } from './hotelRooms.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld, SAVE_KEY_PREVIEW } from './saveMigrate';
 import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
@@ -88,6 +92,13 @@ export interface GameState {
   /** How many finished runs came before this one (each adds to goal payouts). */
   legacy: number;
   mission: MissionSave | null;
+  /** His account, cards and loans (bank.ts), and the cars he owns (garage.ts). */
+  bank: Bank;
+  cars: OwnedCar[];
+  /** The hotel rooms he has a key to. */
+  rooms: RoomKey[];
+  /** The homes he owns, or is paying for. */
+  homes: string[];
   savedAt: number;
   /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
   world?: 2;
@@ -159,6 +170,10 @@ export function defaultState(): GameState {
     legendBase: {},
     legacy: 0,
     mission: null,
+    bank: newBank(),
+    cars: [],
+    rooms: [],
+    homes: [],
     savedAt: 0,
   };
 }
@@ -289,6 +304,10 @@ function migrate(raw: unknown): GameState | null {
     legendBase: record(r.legendBase, 0, 1e12),
     legacy: Math.round(num(r.legacy, 0, 0, 99)),
     mission: missionSave(r.mission),
+    bank: readBank(r.bank),
+    cars: readCars(r.cars),
+    rooms: readKeys(r.rooms, Date.now()),
+    homes: readHomes(r.homes),
     savedAt: num(r.savedAt, 0, 0),
     ...(world === 2 ? { world: 2 as const } : {}),
     ...(moved ? { migratedFrom: moved } : {}),

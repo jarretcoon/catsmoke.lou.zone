@@ -44,6 +44,19 @@ export function medianLawns(palms: readonly Palm[], spacing = 16): Lawn[] {
   return out;
 }
 
+/** A lawn that has room: half as wide as `half`, and swinging `swing` metres to either side (medianTurf.ts draws it). */
+export interface Turf extends Lawn {
+  half: number;
+  swing: number;
+}
+/** As wide a swing as the median has room for, and no wedge of turf out over the asphalt. */
+export const turfOf = (lawns: readonly Lawn[], free: (x: number, z: number, reach: number) => boolean): Turf[] =>
+  lawns.flatMap((l) => {
+    const half = 0.8 + (l.seed % 5) * 0.09;
+    const swing = [0.55, 0.3, 0].find((s) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => free(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, half + s + 0.15)));
+    return swing === undefined ? [] : [{ ...l, half, swing }];
+  });
+
 /** A median whose top is higher than this lies on a bridge or its ramp (the curb is 0.15 to 0.2 m high). */
 const RAISED_M = 0.6;
 /** Metres: a deck higher than this passes over the median; and how far from a palm's trunk its crown would touch one. */

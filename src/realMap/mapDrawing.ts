@@ -1,6 +1,7 @@
 // The drawing behind the radar and the phone's Map in `?map=real`: public/realmap.json (scripts/real-map-draw.mjs) painted in the world frame.
 // Erasable TypeScript only (Node imports this file as it is).
 import { StreetNames } from './streetNames.ts';
+import { townAt } from './towns.ts';
 
 export interface RealMapData {
   /** The ground the whole-Strip view shows: [minX, minZ, maxX, maxZ], world metres. */
@@ -41,6 +42,8 @@ export interface MapView {
 /** What a map view needs from the drawing: how far it reaches, its names, and a painter that works in world metres. */
 export interface MapBase {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+  /** How far a map that follows Lou may go: the whole valley. */
+  readonly world: MapView;
   /** What the whole-Strip view frames: downtown to Town Square. */
   readonly frame: { minX: number; maxX: number; minZ: number; maxZ: number };
   /** Most important first: a map that has no room for all of them draws the first ones. */
@@ -55,6 +58,19 @@ export interface MapBase {
 
 /** Floor plans of insides that are loaded, painted over the drawing in world metres: a district adds its own and takes it away again. */
 export const roomPlans = new Set<(g: CanvasRenderingContext2D) => void>();
+
+/** What the drawing has of the valley round the hand-built map: the squares at hand (src/metro/metroMap.ts puts them here and takes them out again). */
+export interface ValleySquare extends Pick<RealMapData, 'roads' | 'streets' | 'water' | 'green' | 'lots' | 'buildings'> {
+  box: MapView;
+}
+export const valleySquares = new Map<string, ValleySquare>();
+/** A square's paths and names, made when it is first looked at. */
+const drawn = new WeakMap<ValleySquare, { fills: { squares: Squares; color: string }[]; roads: Map<number, Squares>; names: StreetNames }>();
+function drawnOf(s: ValleySquare): NonNullable<ReturnType<typeof drawn.get>> {
+  let d = drawn.get(s);
+  if (!d) drawn.set(s, (d = { ...layersOf(s), names: new StreetNames({ roads: s.roads, streets: s.streets, airfield: [] }) }));
+  return d;
+}
 
 const NAMES: [string, number, number, ('w' | 'e')?][] = [
   ['Welcome Sign', -8, 3644, 'e'],
@@ -218,47 +234,83 @@ function runways(g: CanvasRenderingContext2D, k: number, all: RealMapData['runwa
   g.restore();
 }
 
-export function mapBase(data: RealMapData): MapBase {
+type Layers = { fills: { squares: Squares; color: string }[]; roads: Map<number, Squares> };
+function layersOf(data: Pick<RealMapData, 'roads' | 'water' | 'green' | 'lots' | 'buildings'>): Layers {
   const fills = FILLS.map(([layer, color]) => {
     const squares = new Squares();
     for (const ring of data[layer]) squares.add(ring, true);
     return { squares, color };
   });
   const roads = new Map<number, Squares>();
-  let names: StreetNames | null = null;
-  const taxi = new Squares();
-  for (const [, pts] of data.taxi) taxi.add(pts, false);
-  const [minX, minZ, maxX, maxZ] = data.box;
-  const [x0, z0, x1, z1] = data.reach;
   for (const [width, pts] of data.roads) {
     let squares = roads.get(width);
     if (!squares) roads.set(width, (squares = new Squares()));
     squares.add(pts, false);
   }
+  return { fills, roads };
+}
+function paintFills(g: CanvasRenderingContext2D, { fills }: Layers, view?: MapView): void {
+  for (const { squares, color } of fills) {
+    g.fillStyle = color;
+    for (const path of squares.seen(view)) g.fill(path);
+  }
+}
+function paintRoads(g: CanvasRenderingContext2D, k: number, { roads }: Layers, view?: MapView): void {
+  for (const [width, squares] of roads) {
+    g.strokeStyle = width >= MAIN_M ? '#b9ad94' : '#6a6255'; // the Boulevard and the other big roads stand out of the side streets
+    g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out
+    for (const path of squares.seen(view, width)) g.stroke(path);
+  }
+}
+
+export function mapBase(data: RealMapData): MapBase {
+  const layers = layersOf(data);
+  let names: StreetNames | null = null;
+  const taxi = new Squares();
+  for (const [, pts] of data.taxi) taxi.add(pts, false);
+  const [minX, minZ, maxX, maxZ] = data.box;
+  const [x0, z0, x1, z1] = data.reach;
+  const inside = (x: number, z: number): boolean => x >= x0 && x <= x1 && z >= z0 && z <= z1;
   return {
     bounds: { minX: x0, maxX: x1, minZ: z0, maxZ: z1 },
+    world: { minX: -24000, maxX: 24000, minZ: -27000, maxZ: 21000 },
     frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
-    nameAt: (x, z) => (names ??= new StreetNames(data)).at(x, z),
-    paint(g, k, view) {
-      g.fillStyle = GROUND;
-      g.fillRect(x0, z0, x1 - x0, z1 - z0);
-      for (const { squares, color } of fills) {
-        g.fillStyle = color;
-        for (const path of squares.seen(view)) g.fill(path);
+    nameAt(x, z) {
+      const here = inside(x, z) ? (names ??= new StreetNames(data)).at(x, z) : 'Las Vegas';
+      if (here !== 'Las Vegas') return here;
+      // (past the hand-built map, and in the corners it leaves blank)
+      for (const s of valleySquares.values()) if (x >= s.box.minX && x < s.box.maxX && z >= s.box.minZ && z < s.box.maxZ) {
+        const there = drawnOf(s).names.at(x, z);
+        return there === 'Las Vegas' ? townAt(x, z) : there;
       }
+      return townAt(x, z);
+    },
+    paint(g, k, view) {
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      const round = [...valleySquares.values()].filter(({ box: q }) => !view || (q.maxX > view.minX && q.minX < view.maxX && q.maxZ > view.minZ && q.minZ < view.maxZ));
+      g.fillStyle = GROUND;
+      g.fillRect(x0, z0, x1 - x0, z1 - z0);
+      if (round.length) {
+        // (the ground is a thin veil: never two of it over each other)
+        g.save();
+        g.beginPath();
+        g.rect(-1e5, -1e5, 2e5, 2e5);
+        g.rect(x0, z0, x1 - x0, z1 - z0);
+        g.clip('evenodd');
+        for (const { box: q } of round) g.fillRect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ);
+        g.restore();
+        for (const s of round) paintFills(g, drawnOf(s), view);
+        for (const s of round) paintRoads(g, k, drawnOf(s), view);
+      }
+      paintFills(g, layers, view);
       g.strokeStyle = '#5b5343';
       g.lineWidth = Math.max(TAXI_M, 1 / k);
       for (const path of taxi.seen(view, TAXI_M)) g.stroke(path);
       runways(g, k, data.runways);
-      for (const [width, squares] of roads) {
-        g.strokeStyle = width >= MAIN_M ? '#b9ad94' : '#6a6255'; // the Boulevard and the other big roads stand out of the side streets
-        g.lineWidth = Math.max(width, 1.2 / k); // never thinner than a hairline, however far out
-        for (const path of squares.seen(view, width)) g.stroke(path);
-      }
+      paintRoads(g, k, layers, view);
       for (const plan of roomPlans) plan(g);
     },
   };

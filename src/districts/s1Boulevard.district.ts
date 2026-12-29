@@ -36,17 +36,21 @@ import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontage
 import { paintLawns } from '../world/stripGround.ts';
 import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
-import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
+import { medianLawns, medianPalms, nearTracks, onRoadSurface, turfOf, withoutPolesIn, type Rect } from './s1Median.ts';
 import { layTurf } from './medianTurf.ts';
 import { GAUGE_M } from '../world/roadgen/consts.ts';
-import { medianShrubs, paintStripes, plantBeds } from './stripStreet.ts';
+import { paintStripes, plantBeds } from './stripStreet.ts';
+import { medianShrubs } from './stripStreetPlan.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 import { CURB_H } from '../world/roadgen/consts.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
 import { plantTrees } from './s1Trees.ts';
+import { partyStreet } from '../realMap/newYearClock.ts';
 import { underRail } from '../realMap/railLines.ts';
+import { closeBoulevard, partyGates } from '../realMap/streetParty.ts';
+import { plantGates } from './partyEnds.ts';
 import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
 import { plantPins, plantStops } from './s1Stops.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
@@ -278,7 +282,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
     // strips of turf between the palms of a row, on the crushed rock
-    layTurf(b, mg, medianLawns(palms), MEDIAN_TOP, (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach));
+    layTurf(b, mg, turfOf(medianLawns(palms), (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach)), MEDIAN_TOP);
     adopt(b, yield* mg.flushing(b));
   }
   yield 'palms';
@@ -353,7 +357,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const crossings = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx0, z: s.z + cz0, w: s.w }));
   const walkways = offLanes([...past, ...over], life.lanes, crossings);
   yield 'walks off the lanes';
-  plantLife(b, { walkways, traffic });
+  const party = partyStreet(location.search) ? closeBoulevard(traffic) : [];
+  if (party.length) plantGates(b, partyGates(traffic), b.frame.x, b.frame.z);
+  plantLife(b, { walkways: [...walkways, ...party], traffic });
   yield 'life';
 
   if (hasSign) {

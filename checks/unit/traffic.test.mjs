@@ -41,12 +41,9 @@ test('T1 the lanes join: straight, right and left through every junction and ove
   for (const t of trafficTiles()) net.add(graphOf(t));
   const segs = [...net.tiles.values()].flatMap((t) => t.segs);
   const boxes = [...net.tiles.values()].map((t) => t.box);
-  // (a freeway goes out of sight under its last bridge, and the cars with it: those lanes end there on purpose)
-  const gone = new Set([...net.tiles.values()].flatMap((t) => [...(t.exits ?? [])]));
-  assert.ok(gone.size > 5, `only ${gone.size} lanes out of town`);
   // a lane end with more map 25 m on, that somebody can drive to
   const dead = segs.filter((s) => {
-    if (s.link || s.next.length || !s.alive || s.closed || gone.has(s)) return false;
+    if (s.link || s.next.length || !s.alive || s.closed) return false;
     const n = s.pts.length;
     const dx = s.pts[n - 2] - s.pts[n - 4];
     const dz = s.pts[n - 1] - s.pts[n - 3];

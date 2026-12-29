@@ -8,8 +8,9 @@ import { specsOf } from '../../src/world/roadgen/section.ts';
 import { airportTiles, graphOf, trafficTiles } from './lib/traffic-tiles.mjs';
 
 const CELL = 24;
-/** Turns between the private drives of car parks, where the map leaves a stretch out (23 until 12-28, when drives up in the air were left out of the roads below). */
-const ALLOWED = 4;
+/** Turns between the private drives of car parks, where the map leaves a stretch out: 4 on the hand-built map (23 until 12-28, when drives up in the air were left out of the
+ *  roads below), and 10 in the valley's streets beside it (six by the private drive under West Hacienda Avenue's bridge, two at the Palms' lot, two at a lot off Pecos Road). */
+const ALLOWED = 14;
 /** How far a spot is from the nearest road, up to 26 m: car park aisles and bridges are roads too. */
 function offRoad(t) {
   const sets = [{ id: 'south', chunks: t.chunks }];

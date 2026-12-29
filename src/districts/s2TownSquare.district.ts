@@ -77,7 +77,7 @@ import { withoutPolesIn } from './s1Median.ts';
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 
-/** The site's paving stops at the Beltway's ramp behind its last car park (the 2025 aerial): south of it is open ground, up to the walls at the edge of the city (cityEdge.district.ts). */
+/** The site's paving stops at the Beltway's ramp behind its last car park (the 2025 aerial): south of it is open ground. */
 const BELTWAY_Z = 5604;
 /** And it ends under the Boulevard: on the far side, south of the golf course, is sand and gravel (a square of the grey stood out there). */
 const BOULEVARD_X = 26;

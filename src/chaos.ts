@@ -283,8 +283,8 @@ export class WantedSystem {
     for (let i = this.vehicles.length - 1; i >= 0; i--) {
       const v = this.vehicles[i];
       const [red, blue] = sirenColors(t);
-      if (v.car.hijacked && v.state !== 'taken') {
-        // Lou took it: it is a car of the world now, the officers' siren on while he drives it
+      if ((v.car.hijacked || v.car.burnt) && v.state !== 'taken') {
+        // Lou took it (or it burnt out): it is a car of the world now, the officers' siren on while he drives it
         v.state = 'taken';
         v.car.scripted = false;
       }

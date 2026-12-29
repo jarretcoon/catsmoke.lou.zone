@@ -3052,3 +3052,29 @@ html[data-motion="reduce"] *::after {
     grid-column: 1 / -1;
   }
 }
+
+/* The countdown to the fireworks (realMap/newYear.ts) */
+.party-count { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; font: 900 clamp(4.5rem, 17vh, 11rem)/1 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 0 0.12em #6f9bff, 0 0 0.45em #2f5bff, 0 0.04em 0.08em rgba(0, 0, 0, 0.6); }
+.party-count.is-word { font-size: clamp(2.4rem, 8.5vh, 5.5rem); width: min(92vw, 60rem); }
+.party-count.is-new { animation: party-count 0.95s ease-out; }
+@keyframes party-count { from { transform: translate(-50%, -50%) scale(1.45); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1); opacity: 1; } to { transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .party-count.is-new { animation: none; } }
+
+/* the elevator doors, and a night's sleep (stay.ts) */
+.stay-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  animation: stay-in 0.35s ease-out both;
+  transition: opacity 0.45s ease-in;
+  pointer-events: all;
+}
+.stay-veil--off {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+@keyframes stay-in {
+  from { opacity: 0; }
+}

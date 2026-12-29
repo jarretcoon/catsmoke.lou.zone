@@ -287,6 +287,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/133757429', 'way/133757428', 'way/133758151', 'way/1582229506', 'way/133757524', 'way/1421206066', 'way/133758066', 'way/1509415874',
   // AREA15 (heroArea15Plan)
   'way/893881007',
+  // the car vending tower on Twain Avenue and the showroom it stands on (heroCarvanaPlan)
+  'way/1459325603', 'way/1459325604',
   // Grand Prix Plaza (heroGrandPrixPlan)
   'way/1198427833',
   // Allegiant Stadium: the shell with its roof and the letters on it, the roofs over its north gates, its VIP and south entries, the ticket house and its porch (heroStadium)

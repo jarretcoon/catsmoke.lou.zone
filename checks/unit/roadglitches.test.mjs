@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { ROAD_TILES } from '../../src/districts/downtownPlan.ts';
-import { innerWays } from '../../src/districts/edgePlan.ts';
 import { openJunctions } from '../../src/districts/openJunctions.ts';
 import { besideOwn, createPavement } from '../../src/districts/pavement.ts';
 import { medianPalms } from '../../src/districts/s1Median.ts';
@@ -26,10 +25,9 @@ import { linesOf, parseRoadKey } from '../../src/world/roadKit.ts';
 import { airportTiles, trafficTiles } from './lib/traffic-tiles.mjs';
 
 const read = (area) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
-const PAST = JSON.parse(fs.readFileSync('data/street/edge-roads.json', 'utf8'));
-const middle = [...oneOwner(read('strat'), read('downtown')), ...innerWays(PAST)];
+const middle = [...oneOwner(read('strat'), read('downtown')), JSON.parse(fs.readFileSync('data/street/seam.json', 'utf8'))];
 const seen = new Set();
-const TILES = [...trafficTiles(), ...airportTiles(), ...ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, middle), box: [t.x0, t.z0, t.x1, t.z1] }))].filter((t) => !t.past && !seen.has(t.id) && seen.add(t.id));
+const TILES = [...trafficTiles(), ...airportTiles(), ...ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, middle), box: [t.x0, t.z0, t.x1, t.z1] }))].filter((t) => t.id.startsWith('metro') === (process.env.VALLEY === '1') && !seen.has(t.id) && seen.add(t.id));
 const say = (list) => `${list.length}: ${list.slice(0, 6).join('; ')}`;
 const at = (x, z) => `(${x.toFixed(0)}, ${z.toFixed(0)})`;
 
@@ -474,7 +472,7 @@ test('the map of the pavement ends where a road ends: past it the median was cut
 test('a piece of the map asks its neighbours alone where to cut its medians: its own lines there are wider than its streets in places, and left strips of sand', () => {
   assert.ok(found.ownLines > 50, `${found.ownLines} m2 of median lie under the lines of their own streets`);
   assert.equal(found.ownAsked, 0);
-  for (const f of ['stripRoads', 's1Boulevard']) assert.match(fs.readFileSync(`src/districts/${f}.district.ts`, 'utf8'), /nextDoor = .*theirs\(x, z\)/, `${f} asks its own lines too`);
+  for (const f of ['roadPlan.ts', 's1Boulevard.district.ts']) assert.match(fs.readFileSync(`src/districts/${f}`, 'utf8'), /nextDoor = .*theirs\(x, z\)/, `${f} asks its own lines too`);
 });
 
 test('two floors that lie over each other are not in one plane: the paving of Town Square over the sand of the Boulevard showed it through in stripes', () => {

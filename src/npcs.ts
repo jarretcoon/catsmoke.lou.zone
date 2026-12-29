@@ -7,7 +7,7 @@ import { ABOVE_POOLS } from './world/drawOrder.ts';
 export const STATUE_STAND = 0.26;
 
 export type TouristProp = 'yard-drink' | 'camera' | 'cig' | 'bag' | 'none';
-export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water' | 'drummer';
+export type Outfit = 'tourist' | 'guard' | 'elvis' | 'showgirl' | 'slapper' | 'officer' | 'animal-control' | 'worker' | 'robot' | 'statue' | 'water' | 'drummer' | 'firefighter' | 'medic';
 /** Street performers. robot/statue are generic costumed acts; water = a bottled-water seller with a cooler; drummer = a bucket drummer on a milk crate. */
 export type PerformerKind = 'elvis' | 'showgirl' | 'slapper' | 'robot' | 'statue' | 'water' | 'drummer';
 
@@ -354,6 +354,13 @@ function lookFor(seed: number, outfit: Outfit, prop: TouristProp): Look {
     Object.assign(r, { arms: 'long', collar: true, hair: 'buzz', hat: 'cap', shoe: 'boot', heft: 1.1 });
     hatCol = 0x4a4f36;
     paint.face = FACE.shades | FACE.stubble;
+  } else if (outfit === 'firefighter') {
+    Object.assign(pal, { top: 0xb4965c, bottom: 0xa88a52, shoe: 0x14140f });
+    Object.assign(r, { arms: 'long', hair: 'buzz', shoe: 'boot', heft: [1.1, 1.16][seed % 2] });
+    paint.face = seed % 2 ? FACE.stubble : 0;
+  } else if (outfit === 'medic') {
+    Object.assign(pal, { top: 0xe9edf2, bottom: 0x1b2433, shoe: 0x0e0f12 });
+    Object.assign(r, { collar: true, hair: 'short', shoe: 'boot' });
   } else if (outfit === 'worker') {
     Object.assign(pal, { top: 0xf4f4f4, bottom: 0x2a2a2e, shoe: 0x111111 });
     Object.assign(r, { hair: female ? 'pony' : 'short', collar: true });
@@ -551,6 +558,34 @@ function outfitExtras(b: Body, L: Look, seed: number): void {
     const [ex, ey, ez] = JOINT[BONE.foreR];
     b.fixed(new THREE.CylinderGeometry(0.016, 0.016, 1.9, 6), BONE.foreR, 0xb8bcc6, ex, ey - 0.3, ez + 0.9, Math.PI / 2);
     b.fixed(new THREE.TorusGeometry(0.13, 0.012, 4, 12), BONE.foreR, 0x222222, ex, ey - 0.3, ez + 1.88, 0, Math.PI / 2);
+  } else if (o === 'firefighter') {
+    // the long coat with its bright bands, a helmet with a brim and a shield, the air bottle on the back
+    const coat = 0xb4965c, band = 0xdcf04a;
+    b.fixed(new THREE.CylinderGeometry(0.2, 0.222, 0.36, near ? 18 : 10, 1, true), BONE.hips, coat, 0, 0.92, 0, 0, 0, 0, 1, 1, 0.76);
+    for (const [y, r] of [[0.79, 0.224], [1.1, 0.202]]) b.fixed(new THREE.CylinderGeometry(r, r, 0.05, near ? 18 : 10, 1, true), BONE.hips, band, 0, y, 0, 0, 0, 0, 1, 1, 0.77);
+    b.fixed(new THREE.CylinderGeometry(0.203, 0.203, 0.045, near ? 18 : 10, 1, true), S, band, 0, 1.3, 0, 0, 0, 0, 1, 1, 0.68);
+    for (const j of [BONE.shinL, BONE.shinR]) b.fixed(new THREE.CylinderGeometry(0.086, 0.086, 0.05, 10, 1, true), j, band, JOINT[j][0], JOINT[j][1] - 0.2, JOINT[j][2] - 0.01);
+    for (const j of [BONE.foreL, BONE.foreR]) {
+      b.fixed(new THREE.CylinderGeometry(0.054, 0.052, 0.04, 10, 1, true), j, band, JOINT[j][0], JOINT[j][1] - 0.15, JOINT[j][2]);
+      b.fixed(new THREE.SphereGeometry(0.055, 8, 6), j, 0x2a2620, JOINT[j][0], JOINT[j][1] - 0.27, JOINT[j][2] + 0.005);
+    }
+    b.fixed(new THREE.CylinderGeometry(0.072, 0.072, 0.44, near ? 14 : 8), S, 0xe8c020, 0, 1.2, -0.2);
+    b.fixed(new THREE.SphereGeometry(0.072, 10, 6), S, 0xe8c020, 0, 1.42, -0.2);
+    for (const s of [-1, 1]) b.fixed(new THREE.BoxGeometry(0.035, 0.46, 0.02), S, 0x16171a, s * 0.1, 1.27, chestZ + 0.012);
+    b.fixed(new THREE.SphereGeometry(0.128, near ? 18 : 10, near ? 10 : 6, 0, Math.PI * 2, 0, Math.PI / 2), Hd, 0xf0c21c, 0, hy + 0.035, hz - 0.004, 0, 0, 0, 1, 0.98, 1.12);
+    b.fixed(new THREE.CylinderGeometry(0.15, 0.176, 0.022, near ? 20 : 10), Hd, 0xf0c21c, 0, hy + 0.036, hz - 0.02, 0.06, 0, 0, 1, 1, 1.16);
+    b.fixed(new THREE.BoxGeometry(0.024, 0.02, 0.26), Hd, 0xd8a810, 0, hy + 0.16, hz - 0.004);
+    b.fixed(new THREE.BoxGeometry(0.085, 0.1, 0.012), Hd, 0x14151a, 0, hy + 0.1, hz + 0.135, -0.16);
+    b.fixed(new THREE.BoxGeometry(0.05, 0.05, 0.014), Hd, 0xf4f0e8, 0, hy + 0.1, hz + 0.138, -0.16);
+  } else if (o === 'medic') {
+    b.fixed(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 14, 1, true), BONE.hips, 0x111111, 0, 0.98, 0, 0, 0, 0, 1, 1, 0.74);
+    b.fixed(new THREE.BoxGeometry(0.06, 0.06, 0.01), S, 0x1d4fa8, -0.08, 1.34, chestZ + 0.004);
+    b.fixed(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 10), S, gold, 0.072, 1.34, chestZ + 0.004, Math.PI / 2);
+    b.fixed(new THREE.TorusGeometry(0.075, 0.007, 5, 16, Math.PI * 1.5), S, 0x15161a, 0, 1.4, chestZ - 0.02, 0.35, 0, -Math.PI * 1.25);
+    for (const j of [BONE.foreL, BONE.foreR]) b.fixed(new THREE.SphereGeometry(0.047, 8, 6), j, 0x3a6ad0, JOINT[j][0], JOINT[j][1] - 0.27, JOINT[j][2] + 0.005);
+    const [ex, ey, ez] = JOINT[BONE.foreR];
+    b.fixed(new THREE.BoxGeometry(0.17, 0.26, 0.4), BONE.foreR, 0xe8641c, ex - 0.02, ey - 0.46, ez + 0.02); // the kit, by its handle
+    b.fixed(new THREE.BoxGeometry(0.174, 0.05, 0.404), BONE.foreR, 0xf2f4f6, ex - 0.02, ey - 0.44, ez + 0.02);
   } else if (o === 'worker') {
     b.fixed(new THREE.BoxGeometry(0.3, 0.5, 0.012), BONE.hips, 0xffffff, 0, 0.92, 0.125); // apron
     b.fixed(new THREE.BoxGeometry(0.31, 0.03, 0.014), BONE.hips, 0xd81e2a, 0, 1.06, 0.127);
@@ -754,6 +789,15 @@ function npcGeometry(L: Look, seed: number, lod: number, close = false): THREE.B
   return g;
 }
 
+/** How dark it is outside, 0 to 1 (main.ts sets it every frame): a guard's torch is only on in the dark. */
+export const torch = { dark: 1 };
+/** The beam, brightest at the torch and gone at its far end. */
+function torchBeam(): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 1, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
+  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = y.getY(i) > 0 ? 1 : 0;
+  return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
+}
+
 export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over?: { skin?: number; shirt?: number; hair?: number }): Rig & { flashMat: THREE.MeshBasicMaterial | null } {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
@@ -821,8 +865,10 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   let flashMat: THREE.MeshBasicMaterial | null = null;
   let cigMesh: THREE.Object3D | null = null;
   if (isGuard) {
-    flashMat = new THREE.MeshBasicMaterial({ color: 0xffe69c, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.4, 14, 1, true), flashMat);
+    flashMat = new THREE.MeshBasicMaterial({ color: 0xffe69c, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, vertexColors: true });
+    const m = flashMat, beam = new THREE.Mesh(torchBeam(), m);
+    m.userData.bright = 0.2;
+    beam.onBeforeRender = () => (m.opacity = (m.userData.bright as number) * torch.dark);
     hand(rightFore, beam, 0, -0.46 - 2.2, 0.035); // tip at the torch, opening along the forearm
   }
   if (tourist && prop === 'yard-drink') {
@@ -1783,7 +1829,7 @@ export class StripCrowdSystem {
 
       if (g.flashMat) {
         g.flashMat.color.setHex(g.mode === 'chase' ? chaseBeamColor(elapsed) : 0xffe69c);
-        g.flashMat.opacity = g.mode === 'chase' ? 0.22 : 0.12;
+        g.flashMat.userData.bright = g.mode === 'chase' ? 0.34 : 0.2;
       }
 
       tmpV.copy(target).sub(g.mesh.position);

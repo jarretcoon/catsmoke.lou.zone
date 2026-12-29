@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import test from 'node:test';
 import { createResourceScope } from '../../src/streaming/resources.ts';
 import { inRing, ringsAt } from '../../src/world/buildingGen.ts';
-import { deckTexture, stripGround, yardTexture } from '../../src/world/stripGround.ts';
+import { deckTexture, laidWithPicture, stripGround, yardTexture } from '../../src/world/stripGround.ts';
 
 /** A canvas that keeps what is put on it. */
 globalThis.document = {
@@ -110,4 +110,17 @@ test('painted a band at a time the pictures are the same, and one asked for half
   G.deckTexture(res);
   assert.equal(res.textures().map((t) => digest(t.image)).join(' '), AS_THEY_WERE);
   assert.equal(G.paintGroundPictures().next().done, true, 'nothing left to paint');
+});
+
+test('a golf course nobody drew by hand is mown grass: the course, its fairways over it, the greens over those; sand and water stay as they were', () => {
+  const sq = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
+  const golf = (id, cls, x, z, s) => ({ id, k: 'golf', cls, tags: {}, polys: [{ o: sq(x, z, s), h: [] }] });
+  const far = 9000; // (a long way from the courses that golfCourses.ts has)
+  const all = [golf('a', 'golf_course', far, far, 300), golf('b', 'fairway', far + 20, far + 20, 80), golf('c', 'green', far + 40, far + 40, 12), golf('d', 'fairway;rough', far + 150, far, 40), golf('e', 'bunker', far + 60, far + 60, 8), golf('f', 'water_hazard', far + 200, far + 200, 30)];
+  assert.deepEqual(all.map(laidWithPicture), [true, true, true, true, false, false]);
+  const { meshes } = stripGround(new Map(), createResourceScope(), all, () => true, [far, far], 0);
+  const order = Object.fromEntries(meshes.map((m) => [m.name.replace('strip/', ''), m.renderOrder]));
+  assert.ok(order.grass < order.fairway && order.fairway < order.tees, JSON.stringify(order));
+  // (a bunker or a pond is ground/3: buildingKit.ts draws it at 4 and up)
+  assert.ok(order.tees < 4);
 });

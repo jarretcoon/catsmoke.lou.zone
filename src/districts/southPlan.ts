@@ -1,7 +1,7 @@
 // The Boulevard south of the Beltway, as far as the South Premium Outlets: which squares its roads are laid in, and what of the map is read for them.
 // Plain data: the districts, the edge of the city (scripts/edge-map.mjs) and the tests read it.
 import type { Chunk } from '../world/roadGen.ts';
-import { atGrade } from './edgePlan.ts';
+import { atGrade } from './atGrade.ts';
 import { PROMENADE_WAYS } from './southOutletsPlan.ts';
 import type { StripTile } from './stripTiles.ts';
 

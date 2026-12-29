@@ -1,4 +1,4 @@
-// Everything the true-size map draws, as one picture of 2 m squares (scripts/edge-of-town.mjs works the edge of the city out from it). Which district draws what,
+// Everything the true-size map draws, as one picture of 2 m squares (scripts/metro-map.mjs builds the valley round it). Which district draws what,
 // and from which part of the data, is as the districts have it: a road that a tile leaves out is not in the picture either.
 import fs from 'node:fs';
 import { centroid, groundLook } from '../src/world/buildingGen.ts';
@@ -64,14 +64,16 @@ const areasOf = (d) => read(`data/osm/areas/${d}`).flatMap((c) => c.areas ?? [])
 export const AIRFIELD = JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary;
 
 const [south, strip, strat, downtown] = ['south', 'strip', 'strat', 'downtown'].map(chunks);
+/** The streets along the border that those four do not have (scripts/metro-map.mjs writes them, and reads this file for the rest). */
+const SEAM = fs.existsSync('data/street/seam.json') ? [JSON.parse(fs.readFileSync('data/street/seam.json', 'utf8'))] : [];
 const S1 = [2300, 3165, 4030, 4895].map((z0, i) => ({ id: `s1-${i + 1}`, x0: -460, x1: 440, z0, z1: [3165, 4030, 4895, 5700][i] }));
 /** Town Square's own streets: no freeway and no bridge among them (s2TownSquare.district.ts). */
 const S2 = { id: 's2', x0: -690, x1: -460, z0: 4860, z1: 5760 };
 const S2_EAST = { id: 's2-east', x0: -460, x1: 100, z0: 5700, z1: 5760 };
 
-const stripSets = oneOwner(oneOwner(south, strip), strat);
-const southSets = southRoads(south);
-const airportSets = flatRoads(oneOwner(south, strip), AIRFIELD);
+const stripSets = [...oneOwner(oneOwner(south, strip), strat), ...SEAM];
+const southSets = southRoads([...south, ...SEAM]);
+const airportSets = flatRoads([...oneOwner(south, strip), ...SEAM], AIRFIELD);
 /** Every road tile: its box, and the ways it reads. */
 export const ROAD_TILES = [
   ...stripTiles(2300).map((t) => ({ ...t, sets: stripSets })),
@@ -79,12 +81,12 @@ export const ROAD_TILES = [
   { ...S2, sets: south.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) })) },
   ...AIRPORT_TILES.map((t) => ({ ...t, sets: airportSets })),
   ...SOUTH_TILES.map((t) => ({ ...t, sets: southSets })),
-  ...DOWNTOWN_TILES.map((t) => ({ ...t, sets: oneOwner(strat, downtown) })),
+  ...DOWNTOWN_TILES.map((t) => ({ ...t, sets: [...oneOwner(strat, downtown), ...SEAM] })),
 ];
 export const S2_EAST_BOX = S2_EAST;
-/** All the ways there are, the map's own and those beyond it. */
+/** All the ways of the four downloads. */
 export const CHUNKS = oneOwner(oneOwner(oneOwner(south, strip), strat), downtown);
-export const WAYS = CHUNKS.flatMap((c) => c.ways);
+export const WAYS = [...CHUNKS, ...SEAM].flatMap((c) => c.ways);
 export const onRoadTile = (x, z) => ROAD_TILES.some((t) => x >= t.x0 && x <= t.x1 && z >= t.z0 && z <= t.z1);
 
 /** East of the Strip's blocks the map has every building from here south; north of it only the streets. */

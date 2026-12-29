@@ -207,6 +207,8 @@ export interface TrafficCar {
   honkCool?: number;
   /** How wrecked it is, 0..1: it smokes from under the hood while Lou drives it (driveFx.ts). */
   dmg?: number;
+  /** Burnt out (src/crashes.ts): a shell nobody drives any more. */
+  burnt?: boolean;
   /** Its paint (for building the open-cabin body when Lou steals it). */
   color?: number;
   /** Its cabin has been opened up so Lou shows at the wheel. */
@@ -223,6 +225,8 @@ export interface TrafficCar {
   label?: string;
   /** Nobody is in it: no driver to yank out. */
   empty?: boolean;
+  /** Lou's own (garage.ts), by its id: taking it is no theft. */
+  owned?: string;
   /** Still part of the baked street (nothing of it moves yet): a wall for other cars until Lou takes it (see rig.ts spawnVehicle). */
   baked?: boolean;
   /** Where Lou sits, in the mesh's own frame, for a body that is not opened up. */

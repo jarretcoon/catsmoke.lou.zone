@@ -18,7 +18,7 @@ export interface Around {
   pounce: boolean;
   /** The car Lou drives. */
   car: { on: boolean; x: number; y: number; z: number; yaw: number; speed: number; hl: number; hw: number };
-  noises: ReadonlyArray<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>;
+  noises: ReadonlyArray<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' | 'blast'; r?: number }>;
   /** Is there a wall, a post or a parked car at this spot? */
   solid(x: number, y: number, z: number): boolean;
 }
@@ -97,8 +97,9 @@ export class WalkerReact {
     if (s.down < 0) {
       s.startle = Math.max(0, s.startle - dt * 0.8);
       s.lookT -= dt;
-      for (const n of a.noises) this.hear(i, s, px, pz, n);
-      if (carNear) hit = this.car(i, s, px, pz, yaw, car);
+      for (const n of a.noises) this.hear(i, s, px, pz, yaw, n);
+      if (s.down >= 0) hit = null; // a blast took them off their feet
+      else if (carNear) hit = this.car(i, s, px, pz, yaw, car);
       else if (catNear) hit = this.cat(i, s, px, pz, yaw, a);
     } else {
       s.down += dt;
@@ -150,10 +151,18 @@ export class WalkerReact {
     s.lookT = Math.max(s.lookT, secs);
   }
 
-  private hear(i: number, s: State, px: number, pz: number, n: Around['noises'][number]): void {
+  private hear(i: number, s: State, px: number, pz: number, yaw: number, n: Around['noises'][number]): void {
     const r = reach(n.kind);
     const d = Math.hypot(px - n.x, pz - n.z);
-    if (d > r) return;
+    if (d > r || s.down >= 0) return;
+    if (n.kind === 'blast') {
+      if (d < (n.r ?? 8)) return this.knock(i, s, px - n.x, pz - n.z, 3 + 6 * (1 - d / (n.r ?? 8)), yaw);
+      // everybody else runs, away from it
+      s.vx = ((px - n.x) / d) * 3.6;
+      s.vz = ((pz - n.z) / d) * 3.6;
+      s.moveT = 1.6 + hash(i, 12) * 1.6;
+      s.run = true;
+    }
     const near = 1 - d / r;
     s.startle = Math.max(s.startle, (n.kind === 'thump' ? 0.3 : 0.45) + 0.55 * near);
     this.watch(s, n.x, n.z, 2.2 + hash(i, 7) * 1.6);
@@ -244,6 +253,7 @@ export class WalkerReact {
   }
 }
 
-function reach(kind: 'crash' | 'horn' | 'thump'): number {
+function reach(kind: 'crash' | 'horn' | 'thump' | 'blast'): number {
+  if (kind === 'blast') return 55;
   return kind === 'crash' ? 24 : kind === 'horn' ? 15 : 7;
 }

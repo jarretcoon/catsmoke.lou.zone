@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
+import { repairCar } from './carDamage';
 import { openSpot } from './catPhysics';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
@@ -12,12 +13,50 @@ import { dragged, DriveGovernor, lookAhead, type RoadAheadSource } from './drive
 import { Drivetrain, massOf, specOf, type VehicleSpec } from './driveModel';
 import { isRealMap } from './realMap/places.ts';
 import type { WaterGuard } from './realMap/water.ts';
+import { type Craft, CAR_FLY, clearOf, newCraft, stepCraft } from './realMap/flyModel.ts';
+import { sky } from './realMap/airSpace.ts';
 
 export interface DriveInput {
   throttle: number; // -1..1
   steer: number; // -1..1 (positive = left)
   handbrake: boolean;
+  /** -1..1: up and down, for the one car that flies (`spec.hover`). */
+  lift?: number;
 }
+export interface Drove {
+  crashed: boolean;
+  impact: number;
+  nearMiss: number;
+  /** It came down on its wheels this step, that hard (m/s). */
+  landed?: number;
+  /** It flew into something so hard that nothing is left of it. */
+  wrecked?: boolean;
+}
+
+/** Another car he ran into in this step: one of the full cars or an instanced one, the way from it to his (nx, nz), the closing speed (m/s), and the push it got: `j` times `w`. */
+export interface Knock {
+  car?: TrafficCar;
+  far?: FarCar;
+  nx: number;
+  nz: number;
+  rel: number;
+  j: number;
+  w: number;
+}
+/** From this closing speed on it counts, m/s. */
+const KNOCK = 4.5;
+
+/** Back in service: in the shop first. */
+function asNew(c: TrafficCar): void {
+  if (!c.dmg && !c.burnt) return;
+  repairCar(c.mesh);
+  c.dmg = 0;
+  c.burnt = false;
+}
+
+const HANDS_OFF = { ahead: 0, turn: 0, lift: 0 };
+/** How high over a lake a flying car stays, m: it cannot land there. */
+const OVER_WATER = 0.7;
 
 /** How far up a car climbs in one step (ramps are sampled per metre; kerbs and planters stay walls). */
 const STEP_UP = 0.85;
@@ -42,7 +81,11 @@ export class PlayerDriving {
   readonly d = new Drivetrain();
   spec: VehicleSpec = specOf({ halfLen: 2.5 });
   /** Ditched cars: how long ago, and the speed they are still rolling at (they brake to a stop where they are). */
-  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number; dx?: number; dz?: number }> = [];
+  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number; dx?: number; dz?: number; spin?: number; craft?: Craft }> = [];
+  /** Who he hit in this step (src/crashes.ts deals with them). */
+  readonly knocks: Knock[] = [];
+  /** The Roadster off the ground: how it flies (realMap/flyModel.ts). null on its wheels. */
+  craft: Craft | null = null;
   private readonly fwd = new THREE.Vector3();
   private readonly hit: Hit = { nx: 0, nz: 0, depth: 0 };
   private readonly boxA: Obb = { x: 0, z: 0, yaw: 0, hl: 2, hw: CAR_HALF_WIDTH };
@@ -110,7 +153,7 @@ export class PlayerDriving {
     let best: TrafficCar | null = null;
     let bestD = Infinity;
     for (const c of cars) {
-      if (c.hijacked || c.away) continue;
+      if (c.hijacked || c.away || c.burnt) continue;
       const d = c.mesh.position.distanceTo(pos);
       if (d < stealReach(c.halfLen) && d < bestD) {
         bestD = d;
@@ -126,10 +169,12 @@ export class PlayerDriving {
     car.parked = false;
     car.homeLane ??= car.laneX; // traffic judges a hijacked or ditched car by where it is, so it queues behind it
     this.spec = specOf(car);
+    if (this.spec.hover) sky.want = true;
     this.d.reset(car.mesh.rotation.y, car.speed * 0.5);
     this.governor.reset();
     this.slopePitch = 0;
     const i = this.abandoned.findIndex((a) => a.car === car);
+    this.craft = (i >= 0 && this.abandoned[i].craft) || null; // (it was still on its way down)
     if (i >= 0) this.abandoned.splice(i, 1);
   }
 
@@ -139,7 +184,10 @@ export class PlayerDriving {
     car.hijacked = false;
     car.parked = true;
     car.speed = 0;
-    this.abandoned.push({ car, t: 0, roll: THREE.MathUtils.clamp(this.speed, 0, 16) });
+    const up = this.craft ?? undefined;
+    this.abandoned.push({ car, t: 0, roll: up ? 0 : THREE.MathUtils.clamp(this.speed, 0, 16), craft: up });
+    this.craft = null;
+    if (up || (this.spec.hover && car.mesh.position.y > 3)) sky.space?.aloft();
     const side = new THREE.Vector3(Math.cos(this.d.heading), 0, -Math.sin(this.d.heading));
     const ahead = new THREE.Vector3(Math.sin(this.d.heading), 0, Math.cos(this.d.heading));
     const wide = Math.max(1.8, (car.halfWidth ?? 0.95) + 0.95);
@@ -147,8 +195,7 @@ export class PlayerDriving {
     const spot = (way: THREE.Vector3, m: number): THREE.Vector3 => at.clone().addScaledVector(way, m);
     out.copy(openSpot(at, [spot(side, wide), spot(side, -wide), spot(ahead, -car.halfLen - 0.9), spot(ahead, car.halfLen + 0.9)], colliders, raisedRoads));
     out.y = car.mesh.position.y + 0.3;
-    car.mesh.rotation.x = 0;
-    car.mesh.rotation.z = 0;
+    if (!up) car.mesh.rotation.x = car.mesh.rotation.z = 0;
     this.vy = 0;
     this.car = null;
     this.speed = 0;
@@ -159,6 +206,7 @@ export class PlayerDriving {
   seat(out: THREE.Vector3): THREE.Vector3 {
     const car = this.car!;
     const local = (openSeat(car) ?? car.seatAt ?? new THREE.Vector3(0.42, 0.62, 0.25)).clone();
+    if (this.craft) return out.copy(car.mesh.position).add(local.applyQuaternion(car.mesh.quaternion)); // (it tips as it flies, and he sits in it)
     if (this.spec.rollMax) local.applyAxisAngle(Z_AXIS, this.d.roll); // a bike leans into the turn and takes its rider with it
     local.applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.d.heading);
     return out.copy(car.mesh.position).add(local);
@@ -168,7 +216,9 @@ export class PlayerDriving {
    * Drive one step. Returns impacts so the game can score them / raise the wanted level, and the closing speed of
    * a car that just went by with a hand's width to spare (0 when nothing did).
    */
-  update(dt: number, input: DriveInput, colliders: readonly PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): { crashed: boolean; impact: number; nearMiss: number } {
+  update(dt: number, input: DriveInput, colliders: readonly PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): Drove {
+    this.knocks.length = 0;
+    if (this.spec.hover && sky.space && (this.craft || (input.lift ?? 0) > 0)) return this.fly(dt, input, others, buses);
     const car = this.car!;
     const d = this.d;
     const spec = this.spec;
@@ -327,6 +377,89 @@ export class PlayerDriving {
     return { crashed, impact: this.impact, nearMiss };
   }
 
+  /** One step off the ground: the thrusters hold it, and it meets roofs, walls and whatever else drives about. It is a car again once its wheels are on something. */
+  private fly(dt: number, input: DriveInput, others: TrafficCar[], buses: DeuceState[]): Drove {
+    const [car, d, space] = [this.car!, this.d, sky.space!];
+    const p = car.mesh.position;
+    this.clock += dt;
+    this.impact = 0;
+    const c = (this.craft ??= this.liftOff(p));
+    const r = stepCraft(c, { ahead: input.throttle, turn: input.steer, lift: input.lift ?? 0 }, dt, space.near(c, true), space.floor);
+    if (c.y < OVER_WATER && this.water?.push(c.x, 0.1, c.z, 0.5)) {
+      c.y = OVER_WATER;
+      c.vy = Math.max(0, c.vy);
+      c.ground = false;
+      r.landed = 0;
+    }
+    p.set(c.x, c.y, c.z);
+    d.heading = c.yaw;
+    [d.vx, d.vz, d.forward, d.lateral, d.yawRate] = [c.vx, c.vz, c.speed, c.vx * Math.cos(c.yaw) - c.vz * Math.sin(c.yaw), c.spin];
+    [d.spin, d.slip, d.skid, d.pitch, d.roll, d.wheelAngle, d.brakeAmt, d.handOn] = [0, 0, 0, 0, 0, 0, input.throttle < 0 && c.speed > 1 ? 1 : 0, false];
+    d.rpm = Math.min(1, Math.abs(c.speed) / CAR_FLY.top);
+    d.load = Math.max(Math.abs(input.throttle), Math.abs(input.lift ?? 0));
+    car.speed = Math.abs(c.speed);
+    // the cars and buses it comes down among
+    this.fwd.set(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    Object.assign(this.boxA, { x: p.x, z: p.z, yaw: c.yaw, hl: car.halfLen - 0.3, hw: car.halfWidth ?? CAR_HALF_WIDTH });
+    const nearMiss = this.collideBodies(car, p, this.boxA, car.halfLen, (car.halfLen * car.halfLen + 1) / 3, others, buses);
+    [c.x, c.z, c.vx, c.vz] = [p.x, p.z, d.vx, d.vz];
+    this.impact = Math.max(this.impact, r.impact);
+    this.velocity.set(d.vx, 0, d.vz);
+    car.mesh.rotation.order = 'YXZ';
+    car.mesh.rotation.set(c.pitch, c.yaw, c.roll);
+    if (c.ground && !r.crashed) {
+      // down: on its wheels again, at the speed it had
+      this.craft = null;
+      this.vy = 0;
+      this.slopePitch = 0;
+      d.jolt(0, 0, 0, Math.min(0.4, r.landed * 0.08));
+      if (p.y > 3) space.aloft();
+    }
+    return { crashed: this.impact > 5, impact: this.impact, nearMiss, landed: r.landed, wrecked: r.crashed };
+  }
+
+  private liftOff(p: THREE.Vector3): Craft {
+    const c = newCraft('car', p.x, p.y, p.z, this.d.heading);
+    [c.vx, c.vz, c.vy, c.speed, c.spin, c.pitch, c.roll] = [this.d.vx, this.d.vz, 2.5, this.d.forward, this.d.yawRate, this.slopePitch + this.d.pitch, this.d.roll];
+    c.power = 1;
+    c.ground = false;
+    clearOf(c, sky.space!.near(c, true));
+    return c;
+  }
+
+  /** Nothing is left of the car he was in: it is out of the world, and he is not in it. */
+  scrap(): TrafficCar {
+    const car = this.car!;
+    car.hijacked = false;
+    this.car = null;
+    this.craft = null;
+    this.vy = 0;
+    this.speed = 0;
+    if (car.far) releaseFarCar(car);
+    return car;
+  }
+
+  /** He jumped out of it in the air: it comes down by itself, to the shore when it is over a lake, and stands there on its wheels. */
+  private autopilot(a: { car: TrafficCar; craft?: Craft }, dt: number): void {
+    const c = a.craft!;
+    if (!sky.space) return void (a.craft = undefined);
+    stepCraft(c, HANDS_OFF, dt, sky.space.near(c, false), sky.space.floor, false);
+    const out = c.y < OVER_WATER ? this.water?.push(c.x, 0.1, c.z, 2) : null;
+    if (out) {
+      const [len, way] = [Math.hypot(out[0], out[1]) || 1, Math.min(6 * dt, Math.hypot(out[0], out[1]))];
+      c.x += (out[0] / len) * way;
+      c.z += (out[1] / len) * way;
+      c.y = OVER_WATER;
+      c.vy = 0;
+      c.ground = false;
+    }
+    a.car.mesh.position.set(c.x, c.y, c.z);
+    a.car.mesh.rotation.set(c.pitch, c.yaw, c.roll);
+    if (!c.ground) return;
+    a.car.mesh.rotation.set(0, c.yaw, 0);
+    a.craft = undefined;
+  }
+
   /** A wall (or the water's edge) facing (wx, wz) takes the speed that went into it; a hit at one end of the car turns it. True for a crash. */
   private hitWall(wx: number, wz: number, centerOff: number, inertia: number): boolean {
     const d = this.d;
@@ -388,6 +521,7 @@ export class PlayerDriving {
         continue;
       }
       const hh = this.hit;
+      this.note(j, w, o);
       const share = w / (1 + w);
       op.x -= hh.nx * (hh.depth + 0.01) * share;
       op.z -= hh.nz * (hh.depth + 0.01) * share;
@@ -437,11 +571,13 @@ export class PlayerDriving {
       bb.yaw = f.yaw;
       bb.hl = f.halfLen - 0.3;
       bb.hw = CAR_HALF_WIDTH;
-      const w = f.parked ? 0 : THREE.MathUtils.clamp(spec.mass / massOf({ kind: f.kind, halfLen: f.halfLen }), 0.12, 6);
+      // one that stands in a lot is a wall, unless it is hit hard: then it is shoved out of its place (src/crashes.ts takes it from here)
+      const w = (f.parked ? (Math.hypot(d.vx, d.vz) > 7 ? 0.55 : 0) : 1) * THREE.MathUtils.clamp(spec.mass / massOf({ kind: f.kind, halfLen: f.halfLen }), 0.12, 6);
       const j = this.contact(p, a, bb, w, Math.sin(f.yaw) * f.speed, Math.cos(f.yaw) * f.speed, inertia);
       if (j === null) continue;
       const hh = this.hit;
-      if (w > 0) {
+      this.note(j, w, undefined, f);
+      if (w > 0 && !f.parked) {
         // it slides sideways off its lane and takes its share of the speed (shoved along or slowed), then drifts back
         const share = w / (1 + w);
         f.lat -= (hh.nx * f.latAx + hh.nz * f.latAz) * (hh.depth + 0.01) * share * 1.6;
@@ -453,6 +589,11 @@ export class PlayerDriving {
       }
     }
     return nearMiss;
+  }
+
+  private note(j: number, w: number, car?: TrafficCar, far?: FarCar): void {
+    const rel = (j * (1 + w)) / 1.3;
+    if (rel > KNOCK) this.knocks.push({ car, far, nx: this.hit.nx, nz: this.hit.nz, rel, j, w });
   }
 
   /** The trailer against walls and poles: whatever it touches pushes the tractor (and so the whole rig) back and takes the speed. */
@@ -494,6 +635,16 @@ export class PlayerDriving {
       d.jolt((-shove.x / len) * vn * 1.1, (-shove.z / len) * vn * 1.1, 0, Math.min(0.5, -vn * 0.03));
       this.impact = Math.max(this.impact, -vn);
     }
+  }
+
+  /** A car that was hit so hard that it does not drive on: it slides away the way it was hit, turning, and stands there. */
+  strand(o: TrafficCar, dx: number, dz: number, speed: number): void {
+    o.parked = true;
+    o.hijacked = false;
+    o.speed = 0;
+    this.shove(o, dx, dz, speed);
+    const yaw = o.mesh.rotation.y, side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    this.abandoned.find((a) => a.car === o)!.spin = THREE.MathUtils.clamp(side * speed * 0.16 * (Math.random() < 0.5 ? 1 : -1), -1.6, 1.6);
   }
 
   /** A parked car that was hit hard slides away the way it was hit (and slows at the same rate the ditched ones do). */
@@ -557,8 +708,12 @@ export class PlayerDriving {
       const a = this.abandoned[i];
       const c = a.car;
       a.t += dt;
+      if (a.craft) {
+        this.autopilot(a, dt);
+        continue;
+      }
       if (a.roll > 0.1) this.rollAbandoned(a, dt, colliders, others);
-      if (a.t < 40 || c.mesh.position.distanceTo(catPos) < (c.far ? 130 : 80)) continue;
+      if (a.t < 40 || c.mesh.position.distanceTo(catPos) < (c.burnt ? 260 : c.far ? 130 : 80)) continue;
       if (c.far) {
         // a car that came out of a far road or lot: it goes back to its district instead of popping up in traffic
         releaseFarCar(c);
@@ -568,6 +723,7 @@ export class PlayerDriving {
       if (c.restore && c.restoreWhen) {
         // a vehicle with rounds of its own (the airport crew): it goes back once the cat is far from where it belongs
         if (c.restoreWhen(catPos)) {
+          asNew(c);
           c.restore(others);
           this.abandoned.splice(i, 1);
         }
@@ -576,6 +732,7 @@ export class PlayerDriving {
       if (REAL && c.restore) {
         // a Deuce he left somewhere on the true-size map: back on its route once he cannot see it any more
         if (c.mesh.position.distanceTo(catPos) < 340) continue;
+        asNew(c);
         c.restore(others);
         this.abandoned.splice(i, 1);
         continue;
@@ -586,6 +743,7 @@ export class PlayerDriving {
       const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
       const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;
       if ((sx - catPos.x) ** 2 + (sz - catPos.z) ** 2 < 340 * 340) continue;
+      asNew(c);
       if (c.restore) {
         c.restore(others);
         this.abandoned.splice(i, 1);
@@ -605,7 +763,7 @@ export class PlayerDriving {
   }
 
   /** A car Lou bailed out of at speed keeps going straight, braking, until it stops or something is in the way. */
-  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number }, dt: number, colliders: readonly PlatformBox[], others: TrafficCar[]): void {
+  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number; spin?: number }, dt: number, colliders: readonly PlatformBox[], others: TrafficCar[]): void {
     const c = a.car;
     const p = c.mesh.position;
     const sn = Math.sin(c.mesh.rotation.y);
@@ -642,5 +800,6 @@ export class PlayerDriving {
     }
     p.x = nx;
     p.z = nz;
+    if (a.spin) c.mesh.rotation.y += a.spin * dt * Math.min(1, a.roll / 6);
   }
 }
