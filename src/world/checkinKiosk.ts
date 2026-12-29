@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { homeOf } from '../gameplay/homes.ts';
-import type { HotelRoom } from '../gameplay/hotelRooms.ts';
+import { homeOf } from '../homes.ts';
+import type { HotelRoom } from '../hotelRooms.ts';
 import type { WorldBuilder } from './builder';
 import { glowMat, Kit, vcMat } from './interiorKit';
 import { canvasTex, fitText, mapGlow } from './themedKit';

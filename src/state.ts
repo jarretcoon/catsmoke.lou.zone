@@ -1,7 +1,7 @@
 import { newBank, readBank, type Bank } from './bank.ts';
 import { readCars, type OwnedCar } from './garage.ts';
-import { readHomes } from './gameplay/homes.ts';
-import { readKeys, type RoomKey } from './gameplay/hotelRooms.ts';
+import { readHomes } from './homes.ts';
+import { readKeys, type RoomKey } from './hotelRooms.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld, SAVE_KEY_PREVIEW } from './saveMigrate';
 import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
