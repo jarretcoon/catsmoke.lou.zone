@@ -174,7 +174,9 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'curb posts';
   // a curb lamp stands a step behind its post, which may be on the next road: then it moves like the others
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
-  const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
+  const posted = { ...standing, entities: [...standing.entities, ...behind] };
+  const onMasts = signalLamps(standing, nearDeck);
+  const laid = { ...posted, entities: [...posted.entities, ...onMasts] };
   // a plain desert base under the tile, well below the ground stripBlocks lays (y -0.04), so theirs covers it where they meet
   const sand = addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xab9a7b, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' });
   const bed = b.floor(0, 0, tile.x1 - tile.x0, tile.z1 - tile.z0, past ? addValley(sand) : sand, -0.08); // (past the edge the valley's painted city goes on over it, but for the ground under our own houses)
@@ -186,16 +188,22 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   const atBorder = (x: number, z: number, r: number): boolean => x + cx < tile.x0 + BORDER_M + r || x + cx > tile.x1 - BORDER_M - r || z + cz < tile.z0 + BORDER_M + r || z + cz > tile.z1 - BORDER_M - r;
   const nextDoor = (x: number, z: number): boolean => atBorder(x, z, 0) && shared.paved(x + cx, z + cz, -0.25);
   // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
-  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
+  const marked = junctionPaint(laid, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
   yield 'junction paint';
-  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz, marked);
+  const mouths = crosswalks(laid, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz, marked);
   yield 'side crossings';
   // (nor is a curb drawn over the floor of a paved court)
-  const cut = yield* clipSteps(roads, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
+  const cut = yield* clipSteps(laid, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
   yield 'road clip';
   const streets = streetLines([{ id: 'south', chunks: near }], [tile.x0 - BORDER_M, tile.z0 - BORDER_M, tile.x1 + BORDER_M, tile.z1 + BORDER_M]);
   yield 'streets';
   const drawn = yield* openJunctions(cut, streets, [...marked, ...mouths], cx, cz);
+  // the finished street ends its medians short of where the generator did, at a crossing: a post that stood on such an end moves back with it
+  const onStreet = pavedNear(cut.parts);
+  yield 'finished street';
+  const stood = movePosts(posted, { x: cx, z: cz }, (x, z) => !onStreet(x, z, POST_ROOM) && stands(x, z), roadGrid(drawn, (m) => m === 'median' || m === 'sidewalk'));
+  const roads = { ...stood, entities: [...stood.entities, ...onMasts] };
+  yield 'posts on it';
   // stripStreet draws the lamps
   for (const m of roadMeshes({ ...drawn, parts: drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
   yield 'meshes';
@@ -245,9 +253,9 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
 
   const signs = blades(roads, near, cx, cz);
   const shrubs = medianShrubs(roads, keepOut, undefined, drawn).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
-  const posted = lamps(roads, cx, cz);
+  const lights = lamps(roads, cx, cz);
   yield 'street plan';
-  yield* plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);
+  yield* plantStreet(b, spots, signs, shrubs, lights, [...marked, ...mouths], cx, cz);
   yield 'street';
 
   plantStops(b, stops);
