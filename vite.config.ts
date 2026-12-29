@@ -138,7 +138,7 @@ export default defineConfig({
             { name: 'signs', test: /src[\\/]world[\\/](signKit|stripSigns|westSigns|luckySign)/, priority: 1 },
             // not realBuildings* nor the rooms only the true-size map has: lazy chunks the default page never loads (scripts/true-size.mjs,
             // checks/unit/firstload.test.mjs)
-            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|crossingAxes|laneMap|hotelRoom|condo|roomKit|checkinKiosk|howYaDoughn|valleyRooms|southPoint|redRock|greenValley|orleans|stripShopRoom|category10Interior|palaceStation|(?:area15|aztecInn|dottys|doubleDown|ellis|goldSpike|mardiGras|oyo|rio|roadside|silverSevens|stageDoor|tuscany|virgin|westgate|sahara|strat|vanderpump|casinoRoyale)Interior|petHospital|petKit|bleauBar|northOutletsCatalogs|southOutletsCatalogs)/, priority: 0 },
+            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|crossingAxes|laneMap|hotelRoom|condo|roomKit|checkinKiosk|howYaDoughn|valleyRooms|southPoint|redRock|greenValley|orleans|goldCoast|stripShopRoom|category10Interior|palaceStation|(?:area15|aztecInn|dottys|doubleDown|ellis|goldSpike|mardiGras|oyo|rio|roadside|silverSevens|stageDoor|tuscany|virgin|westgate|sahara|strat|vanderpump|casinoRoyale)Interior|petHospital|petKit|bleauBar|northOutletsCatalogs|southOutletsCatalogs)/, priority: 0 },
           ],
         },
       },

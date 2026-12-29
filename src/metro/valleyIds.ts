@@ -9,6 +9,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/341326765', 'way/341326766', 'way/341326770', 'relation/23150239', 'way/341326772', 'way/341343465',
   // The Orleans: the hotel and casino in one, its towers, the covered way by the garage and its bridge, the arena, the small houses by the pools
   'relation/7651719', 'way/532572299', 'way/532600879', 'way/1524454141', 'way/1524454142', 'way/27504103', 'way/532552145', 'way/532552146', 'way/532552147',
+  'way/27523549', 'way/27523551', // Gold Coast: the hotel and casino in one, the low car park by Flamingo
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -16,6 +17,8 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
 export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [
   // The Orleans: the street along its houses, the drive from Tropicana with its two strips of green, the drive under the roof on the east side, the walk on the west side, the sign, the garden
   [-2794, -2488, 1420, 1451.5], [-2614.5, -2587.5, 1451.5, 1546], [-2530, -2502, 1288, 1420], [-2752, -2743, 1270, 1420], [-2645, -2623, 1525, 1542], [-2662, -2586, 1100, 1262],
+  // Gold Coast: all of its own ground from Wynn Road to the big garage (its own cars stand in its lots), the pool behind the hotel
+  [-1980, -1682, -266, -86],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
 ];

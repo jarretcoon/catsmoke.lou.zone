@@ -40,12 +40,12 @@ export const inside = (x: number, z: number, r: readonly P2[]): boolean => {
 };
 
 /** Where lamps stand and how far up a wall they carry: the wall is brightest at `y` and down to a third at `y + reach`; nothing of it below `y`. */
-export interface Uplight { glow: number; night: number; y: number; reach: number }
+export interface Uplight { glow: number; night: number; y: number; reach: number; map?: THREE.Texture }
 
 /** Walls that lamps at their foot (or on a ledge) light after dark. One program for all of the valley's places: what differs is a number. */
 export function uplit(b: DistrictBuilder, f: Faces, o: Uplight, rough = 0.9): void {
   if (!f.corners) return;
-  const m = paint(b, { roughness: rough, emissive: o.glow }, 0, o.night, 1);
+  const m = paint(b, { roughness: rough, emissive: o.glow, ...(o.map ? { map: o.map } : {}) }, 0, o.night, 1);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -58,6 +58,20 @@ export function uplit(b: DistrictBuilder, f: Faces, o: Uplight, rough = 0.9): vo
   m.customProgramCacheKey = () => 'valley-uplit';
   f.mesh(b, m);
 }
+
+/** Brick or split block under many coats of white paint: 0.4 by 0.2 m each, for `Uplight.map` (the walls' pictures lie in metres). */
+export const paintedBrick = (b: DistrictBuilder): THREE.Texture => {
+  const map = picture(b, 256, 256, (g) => {
+    fill(g, '#d3cfc8', 0, 0, 256, 256);
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      const v = 236 + ((i * 7 + j * 11 + ((i * j) & 3) * 5 + 40) % 5) * 4;
+      fill(g, `rgb(${v},${v},${v - 2})`, i * 64 + (j % 2) * 32 + 1.5, j * 32 + 1.5, 61, 29);
+      fill(g, 'rgba(120,112,100,0.14)', i * 64 + (j % 2) * 32 + 1.5, j * 32 + 27, 61, 3.5);
+    }
+  }, true);
+  map.repeat.set(1 / 1.6, 1 / 1.6);
+  return map;
+};
 
 /** Everything one place is made of, gathered while it is built and laid down once at the end of each piece. */
 export class Works {
@@ -76,7 +90,8 @@ export class Works {
     if (this.lit.corners) uplit(this.b, this.lit, o.up ?? { glow: 0xffd9a0, night: 0.4, y: 0, reach: 9 });
     yield 'walls';
     clad(this.b, this.roof, o.roof ?? 'tiles', 0xffe2bd, 0.08);
-    [this.plain, this.lit, this.roof] = [new Faces(), new Faces(), new Faces()];
+    // (the same lists, emptied: whoever holds one goes on filling it)
+    for (const f of [this.plain, this.lit, this.roof]) f.clear();
     yield 'roofs';
   }
 }

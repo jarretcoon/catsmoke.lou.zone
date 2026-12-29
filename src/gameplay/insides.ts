@@ -41,6 +41,7 @@ import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT } from '../realMap/vetFacts.
 import * as RRK from '../realMap/redRockFacts.ts';
 import * as GVR from '../realMap/greenValleyFacts.ts';
 import * as ORL from '../realMap/orleansFacts.ts';
+import * as GCO from '../realMap/goldCoastFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -988,6 +989,8 @@ export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0
 /** Green Valley Ranch: the hall under painted vaults, the floor round the Drop Bar, the Italian kitchen (greenValleyFacts.ts). */
 export const GREEN_VALLEY = row('inside-green-valley', HERE, [inFull(GVR.HALL, 0.1, 0.4), inFull(GVR.CASINO, 0.7, 0.4), inFull(GVR.TABLE, 0.1, 0.4), ...leaning(GVR.DOOR, GVR.HALL.x1, 0.66)]);
 
+/** The Gold Coast: the lobby behind the three arches, the floor under its gold tray, sixteen of its lanes (goldCoastFacts.ts). */
+export const GOLD_COAST = row('inside-gold-coast', HERE, [inFull(GCO.HALL, 0.1, 0.4), inFull(GCO.CASINO, 0.7, 0.4), inFull(GCO.BOWL, 0.1, 0.4), ...straight(GCO.DOOR, GCO.DOOR.z - GCO.HALL.z1 + 0.1)]);
 /** The Orleans: the hall behind the portico, the floor with its street of houses, Big Al's oysters (orleansFacts.ts). */
 export const ORLEANS = row('inside-orleans', HERE, [inFull(ORL.HALL, 0.1, 0.4), inFull(ORL.CASINO, 0.7, 0.4), inFull(ORL.TABLE, 0.1, 0.4), ...straight(ORL.DOOR, ORL.DOOR.z - ORL.HALL.z1 + 0.1)]);
 
@@ -1091,4 +1094,5 @@ export const INSIDES: readonly InsideRow[] = [
   RED_ROCK,
   GREEN_VALLEY,
   ORLEANS,
+  GOLD_COAST,
 ];

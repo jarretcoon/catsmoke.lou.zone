@@ -99,7 +99,8 @@ export async function smallCasino(test, o) {
     const own = new Set(room.shopSpots.map((s) => s.catalog));
     for (const c of o.catalogs) assert.ok(own.has(c), `the counter of ${c}`);
     for (const s of room.shopSpots) {
-      assert.ok(built.game.CATALOGS[s.catalog]?.items.length > 1, `${s.label} has a menu`);
+      // (a lane is a game of its own, src/bowling.ts: it has no menu)
+      assert.ok(s.kind === 'bowling' || built.game.CATALOGS[s.catalog]?.items.length > 1, `${s.label} has a menu`);
       assert.ok(now.from(s.position.x, s.position.z) < 0.6, `${s.label} at ${s.position.x.toFixed(1)}, ${s.position.z.toFixed(1)}`);
     }
     const games = new Set(room.gamblingSpots.map((s) => s.gameType));
