@@ -118,6 +118,8 @@ export class Money {
       },
     };
     window.dispatchEvent(new CustomEvent<Vend>('catsmoke:vend', { detail }));
+    const ready = detail.spot;
+    if (ready && this.own?.put(id, ready.x, ready.z, ready.yaw)) return { say: 'It stands right outside the door.', show: false };
     return detail.taken ? { say: 'Look up: here it comes, down the tower.', show: true } : { say: this.bring(id), show: false };
   }
 

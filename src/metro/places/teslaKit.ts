@@ -3,6 +3,7 @@ import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
 import { Frame, box } from '../../districts/heroChapelKit.ts';
 import { showCars } from '../../districts/exhibitCars.ts';
 import type { ShownCar } from '../../districts/exhibitCars.ts';
+import type { Vend } from '../../garage.ts';
 import type { Faces } from '../../districts/heroFaces.ts';
 import { fill } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
@@ -83,6 +84,18 @@ export const doorway = (cols: number, at: number): Paint => (g, w, h, dark) => {
     fill(g, dark ? '#8d9195' : '#c3c8cc', s < 0 ? x - 13 : x + 8, top + (h - top) * 0.35, 4, (h - top) * 0.34);
   }
 };
+
+/** A car he buys at this store stands ready at (u, v), nose to the avenue. */
+export function handOver(b: DistrictBuilder, F: Frame, O: Spot, u: number, v: number): void {
+  const [x, z] = F.g(u, v);
+  const vend = (e: Event): void => {
+    const d = (e as CustomEvent<Vend>).detail;
+    if (Math.hypot(d.x - x - O.x, d.z - z - O.z) < 30) d.spot = { x: x + O.x, z: z + O.z, yaw: F.yaw };
+  };
+  if (typeof window === 'undefined') return;
+  window.addEventListener('catsmoke:vend', vend);
+  b.res.onDispose(() => window.removeEventListener('catsmoke:vend', vend));
+}
 
 const PAINTS = [0xe9ebee, 0x15161a, 0xa3131c, 0x1f3f7a, 0x6f757d] as const;
 /** The cars put out along the front, noses to the avenue, where no aisle runs; and the Roadster by the door on its low white stage. */

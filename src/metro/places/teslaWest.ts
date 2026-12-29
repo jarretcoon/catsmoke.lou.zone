@@ -10,7 +10,7 @@ import { SANS, fill, shop, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
 import { SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
-import { CURB, RED, doorway, namePaint, nameOn, onShow, showroom } from './teslaKit.ts';
+import { CURB, RED, doorway, handOver, namePaint, nameOn, onShow, showroom } from './teslaKit.ts';
 import { TESLA_WEST as P } from './teslaWestPlan.ts';
 import { Works, plantRoom } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
@@ -151,6 +151,7 @@ function* all(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   b.building(x, z, U * 2, P.deep, '#dfe1e3', 'Tesla');
   const [dx, dz] = F.g(P.door, E.out + 1);
   shop(b, O, dx + O.x, dz + O.z, 'Tesla', 'the new Roadster: buy one, or pay by the month', 'dealer');
+  handOver(b, F, O, 8, 8.4);
   yield 'tesla west solids';
   yield* w.k.finish();
 }
