@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { along } from '../../src/streaming/laneGraph.ts';
-import { comeFrom, Cruiser, hunt, project } from '../../src/realMap/pursuitDrive.ts';
+import { blockAhead, comeFrom, Cruiser, hunt, project } from '../../src/realMap/pursuitDrive.ts';
 import { makeSim, netRound } from './lib/traffic-run.mjs';
 
 const DT = 1 / 30;
@@ -154,4 +154,30 @@ test('PU5 a siren behind them: they move over and slow down, and drive on when i
   sim.sirens = [];
   for (let i = 0; i < 90 && sim.segOf(c) === g; i++) sim.step(0, 900);
   if (sim.segOf(c) === g) assert.ok(off() < 0.35, `and stays ${off().toFixed(2)} m off its lane`);
+});
+
+test('PU6 the road is shut in front of him, across the lanes that go his way', () => {
+  const net = netRound(300, 200, 1500);
+  let found = 0;
+  for (const seed of [2, 7, 19]) {
+    const lou = getaway(net, 60, 0, 17, rng(seed));
+    for (let t = 0; t < 60; t += DT) {
+      if (!lou.step(DT)) break;
+      if (Math.round(t / DT) % 60) continue;
+      const b = blockAhead(net, lou.q);
+      if (!b) continue;
+      found++;
+      const d = Math.hypot(b.x - lou.q.x, b.z - lou.q.z);
+      assert.ok(d > 60 && d < 385, `${d.toFixed(0)} m from him`);
+      assert.ok(b.lanes >= 1 && b.lanes < 8 && b.wide > 2.5 * b.lanes && b.wide < 5 * b.lanes, `${b.lanes} lanes, ${b.wide} m`);
+      // both its edges are within half a lane of a real lane that goes that way
+      const near = [];
+      const n = net.near(b.x, b.z, b.wide, near);
+      for (const k of [-1, 1]) {
+        const [x, z] = [b.x - b.dz * k * (b.wide / 2 - 1.7), b.z + b.dx * k * (b.wide / 2 - 1.7)];
+        assert.ok(near.slice(0, n).some((g) => project(g, x, z).d < 2.4), `seed ${seed}, ${t.toFixed(0)} s: nothing under its ${k < 0 ? 'left' : 'right'} end at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  }
+  assert.ok(found > 20, `${found} places in three minutes`);
 });

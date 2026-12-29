@@ -107,6 +107,59 @@ export function comeFrom(goal: Goal, q: Quarry, hidden: (x: number, z: number) =
   return best;
 }
 
+/** Where they shut the road in front of him: so many metres on, the way he is going. `lanes` is how many go his way there, (x, z) the middle of them. */
+export interface Block {
+  x: number;
+  y: number;
+  z: number;
+  dx: number;
+  dz: number;
+  wide: number;
+  lanes: number;
+}
+export function blockAhead(net: LaneNet, q: Quarry, from = 210, to = 380): Block | null {
+  const near: Seg[] = [];
+  const n = net.near(q.x, q.z, 9, near);
+  const v = Math.hypot(q.vx, q.vz);
+  if (v < 9) return null;
+  const at = spot();
+  let g: Seg | null = null;
+  let s = 0;
+  let cost = 7;
+  for (let i = 0; i < n; i++) {
+    const h = near[i];
+    if (!h.alive || h.closed) continue;
+    const p = project(h, q.x, q.z);
+    at.i = 0;
+    along(h.pts, h.cum, p.s, at);
+    const c = p.d + (1 - (at.dx * q.vx + at.dz * q.vz) / v) * 20;
+    if (c < cost) [cost, g, s] = [c, h, p.s];
+  }
+  let gone = g ? -s : 0;
+  for (let k = 0; g && k < 40 && gone < to; k++) {
+    // a plain stretch, clear of the crossings and the lights
+    if (g.lane && !g.link && !g.inner && gone + g.len > from) {
+      const lo = Math.max(14, from - gone);
+      const hi = Math.min(g.len - 26, to - gone);
+      if (lo <= hi && !g.lights.some((l) => l.s > lo - 10 && l.s < lo + 24)) {
+        at.i = 0;
+        along(g.pts, g.cum, lo, at);
+        let [r, l] = [0, 0];
+        for (let a = g.lane.right; a && r < 6; a = a.right) r++;
+        for (let a = g.lane.left; a && l < 6; a = a.left) l++;
+        const w = g.lane.width || 3.5;
+        const side = ((r - l) / 2) * w;
+        return { x: at.x - at.dz * side, y: heightAt(g, lo), z: at.z + at.dx * side, dx: at.dx, dz: at.dz, wide: (r + l + 1) * w, lanes: r + l + 1 };
+      }
+    }
+    gone += g.len;
+    let best: Seg | null = null;
+    for (const m of g.next) if (m.alive && !m.closed && (!best || Math.abs(m.turn) < Math.abs(best.turn))) best = m;
+    g = best;
+  }
+  return null;
+}
+
 export class Cruiser {
   x = 0;
   y = 0;
