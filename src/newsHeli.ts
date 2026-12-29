@@ -2,7 +2,6 @@
 // car on fire), circles him over the roofs with a line of news along the bottom of the screen, and flies home when it is over.
 import * as THREE from 'three';
 import { NewsFlight, STRAPS, type Scene } from './newsFlight.ts';
-import { aircraftShape, heliPilot } from './realMap/aircraftShapes.ts';
 import { cues } from './sound/cues';
 
 /** Its paint, in FLEETS (districts/airportAircraft.ts). */
@@ -48,18 +47,21 @@ export class NewsHeli {
 
   private come(): void {
     const g = new THREE.Group();
-    const shape = aircraftShape('heli', SKY_970);
-    (shape.disc!.material as THREE.MeshBasicMaterial).opacity = 0.18;
-    g.add(shape.group, heliPilot(970, 0x2a4d8f), this.lamp);
-    this.rotor = shape.rotor ?? null;
-    this.fan = shape.fan ?? null;
+    g.add(this.lamp);
+    this.rotor = this.fan = null;
     this.group = g;
     this.flight = new NewsFlight(this.h.lou, Math.random() * Math.PI * 2, this.h.solid);
     g.visible = false;
     g.rotation.order = 'YXZ';
     this.h.scene.add(g);
-    // (its paint is made ready while it is still a quarter of a mile off)
-    void this.h.ready(g).finally(() => { g.visible = true; });
+    // (its shape is fetched now, for hardly any game gets this far, and its paint made ready, while it is still a quarter of a mile off)
+    void import('./realMap/aircraftShapes.ts').then(({ aircraftShape, heliPilot }) => {
+      const shape = aircraftShape('heli', SKY_970);
+      (shape.disc!.material as THREE.MeshBasicMaterial).opacity = 0.18;
+      g.add(shape.group, heliPilot(970, 0x2a4d8f));
+      if (this.group === g) [this.rotor, this.fan] = [shape.rotor ?? null, shape.fan ?? null];
+      return this.h.ready(g);
+    }).finally(() => { g.visible = true; });
     this.line = 0;
     this.lineT = 0;
   }
