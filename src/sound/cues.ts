@@ -40,6 +40,8 @@ export const cues = {
   chaseVehicles: [] as readonly ChaseSource[],
   /** The helicopter, or null while there is none. */
   chaseHeli: null as { position: { x: number; y: number; z: number } } | null,
+  /** The news helicopter (newsHeli.ts), while it is about. */
+  newsHeli: null as { position: { x: number; y: number; z: number } } | null,
   /** The Deuce's buses and everything Lou can ride (main.ts hands over the world's live lists once it is built). */
   transitBuses: [] as readonly TransitBus[],
   transitRides: [] as readonly TransitRide[],

@@ -48,6 +48,8 @@ export const FLEETS: readonly Fleet[] = [
   { name: 'Papillon', number: 'N702CT', body: 0xa91320, belly: 0x8c0f1a, stripe: 0xcaa23c, ink: '#f0dca0', numberInk: '#f0dca0' },
   { name: 'POLICE', number: 'N911LV', body: 0xe9ebec, belly: 0x11161d, stripe: 0xc7a03a, ink: '#1a2d52', numberInk: '#e8eaec' },
   { name: '5 STAR', number: 'N355LV', body: 0xc6cace, belly: 0x25282d, stripe: 0x14161a, ink: '#14161a', numberInk: '#e8eaec' },
+  // (the news, src/newsHeli.ts: it stands nowhere)
+  { name: 'SKY 970', number: 'N970LV', body: 0xf1f3f5, belly: 0x14366f, stripe: 0xf0a81c, ink: '#14366f', numberInk: '#f6c24a' },
 ];
 
 /** What does not turn. `open` leaves the windows out and fits the cabin: the one Lou flies; else they are dark glass. */

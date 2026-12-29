@@ -35,6 +35,7 @@ import { cues } from './sound/cues';
 import { soundscape } from './sound/soundscape';
 import type { Radio } from './radio';
 import type { NewsDesk } from './radioNews';
+import type { NewsHeli } from './newsHeli';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -2715,11 +2716,27 @@ function turnRadio(): void {
   statsNote('feat', 'radio');
   radio.turn();
 }
+/** The news helicopter (newsHeli.ts), on the real map; its code comes the first time there is something for it to film. */
+let newsHeli: NewsHeli | null = null;
+let newsAsked = false;
+function tickNews(dt: number): void {
+  if (!onRealMap || !started) return;
+  const p = catHolder.position;
+  const kind = driving.craft || (riding?.fly && wanted.stars > 0 && p.y > 8) ? 'air' : wanted.stars >= 3 ? 'chase' : crashes?.blaze.fires.some((f) => f.r > 2 && (f.x - p.x) ** 2 + (f.z - p.z) ** 2 < 140 * 140) ? 'fire' : null;
+  const see = kind && !viewer.indoors ? { kind: kind as 'air' | 'chase' | 'fire', place: placeName(world.getZoneName(p.x, p.z)), driving: driving.active } : null;
+  if (see && !newsAsked) {
+    newsAsked = true;
+    void import('./newsHeli').then((m) => {
+      newsHeli = new m.NewsHeli({ scene, lou: catHolder.position, solid: viewer.solid, ready: (o) => renderer.compileAsync(o, camera, scene) });
+    });
+  }
+  newsHeli?.update(dt, see);
+}
 const newsDesk = (): NewsDesk => {
   const p = catHolder.position;
   const s = onRealMap ? sinceMidnight(Date.now()) : null;
   const w = world.weather.state;
-  return { stats: S.stats, homes: S.homes.length, cars: S.cars.length, stars: wanted.stars, place: placeName(world.getZoneName(p.x, p.z)), night: world.atmosphere.night > 0.5, weather: w.rain > 0.2 ? 'rain' : w.dust > 0.3 ? 'dust' : '', toMidnight: s === null || s > 600 ? null : -s / 60 };
+  return { stats: S.stats, homes: S.homes.length, cars: S.cars.length, stars: wanted.stars, place: placeName(world.getZoneName(p.x, p.z)), sky: !!newsHeli?.there, night: world.atmosphere.night > 0.5, weather: w.rain > 0.2 ? 'rain' : w.dust > 0.3 ? 'dust' : '', toMidnight: s === null || s > 600 ? null : -s / 60 };
 };
 void import('./crashes').then((m) => {
   crashes = new m.Crashes({
@@ -3885,6 +3902,7 @@ function step(now: number, render = true): void {
   crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
   const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
   sfx.setSiren(wail > 0.02, wail);
+  tickNews(dt);
   radio?.frame(started ? dt : 0, driving.active ? driving.car : null, !!money.ofCar(driving.car), newsDesk);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
@@ -4240,6 +4258,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     missions,
     /** Check and dev builds: the wrecks, the fires and who came for them (crashes.ts). */
     crashes: () => crashes,
+    news: () => newsHeli,
     care,
     cone: (on: boolean) => wardrobe?.cone(on),
     /** Check and dev builds: the cab game and the delivery job (null on the old map). */

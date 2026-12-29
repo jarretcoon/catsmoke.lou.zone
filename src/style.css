@@ -2501,6 +2501,44 @@ html[data-hand="left"] .title-touch .hand-l {
 html[data-contrast="high"] .car-radio {
   background: #000;
 }
+/* The news helicopter's line (newsHeli.ts): low on the left, over the key hints */
+.news-strap {
+  position: absolute;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: 4.6rem;
+  display: flex;
+  align-items: stretch;
+  max-width: min(44rem, 74vw);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #10151f;
+  pointer-events: none;
+  z-index: 9;
+}
+.news-strap[hidden] {
+  display: none;
+}
+.news-strap > * {
+  display: flex;
+  align-items: center;
+  padding: 0.38rem 0.75rem;
+}
+.news-strap b {
+  background: #c8141f;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.news-strap i {
+  background: #14366f;
+  color: #ffd46b;
+  font-style: normal;
+  white-space: nowrap;
+}
+.news-strap span {
+  background: rgba(246, 248, 250, 0.96);
+}
 /* The cab game's clock, where to, and tips: top middle, under the toast's line */
 .cab-hud {
   position: absolute;

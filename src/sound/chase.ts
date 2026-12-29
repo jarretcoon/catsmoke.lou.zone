@@ -64,6 +64,7 @@ export class Chase {
     this.seen.clear();
     for (const c of cues.chaseVehicles) this.visit(c, c.kind, c.group.position, c.state, dt, x, y, z, indoors);
     if (cues.chaseHeli) this.visit(cues.chaseHeli, 'heli', cues.chaseHeli.position, 'drive', dt, x, y, z, indoors);
+    if (cues.newsHeli) this.visit(cues.newsHeli, 'heli', cues.newsHeli.position, 'leave', dt, x, y, z, indoors);
     for (const [ref, voice] of this.voices) {
       if (!this.seen.has(ref)) {
         voice.loop.stop(0.6);

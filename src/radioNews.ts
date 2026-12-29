@@ -11,6 +11,8 @@ export interface NewsDesk {
   place: string;
   night: boolean;
   weather: string;
+  /** Their own helicopter is over him now. */
+  sky: boolean;
   /** Minutes to the new year, when it is that night; otherwise null. */
   toMidnight: number | null;
 }
@@ -57,6 +59,7 @@ const FILLER: readonly string[] = [
 ];
 
 const NOW: ReadonlyArray<(d: NewsDesk) => string | null> = [
+  (d) => (d.sky ? `Sky 970 is over ${d.place} right now. Our pilot can see the cat. The cat can see our pilot.` : null),
   (d) => (d.stars >= 4 ? `We are hearing sirens near ${d.place}. Stay inside. Or go out, it is a free country.` : d.stars > 0 ? `Police want a word with a driver near ${d.place}. He is hard to miss: he is a cat.` : null),
   (d) => (d.toMidnight === null ? null : d.toMidnight > 60 ? `It is New Year's Eve. The Boulevard is closed to cars, and the fireworks go up in about ${Math.round(d.toMidnight / 60)} hours.` : d.toMidnight > 1 ? `${Math.round(d.toMidnight)} minutes to midnight. Find a spot, and somebody to kiss.` : 'Happy New Year, Las Vegas!'),
   (d) => (/storm|rain/i.test(d.weather) ? 'It is raining. In Las Vegas. Slow down, all of you, nobody here has done this before.' : /wind|dust/i.test(d.weather) ? 'There is a wind advisory. Hold on to your hat, your umbrella and your toupee.' : null),
