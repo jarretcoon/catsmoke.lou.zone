@@ -8,11 +8,14 @@ const mix = (a: readonly number[], b: readonly number[], t: number): [number, nu
 const ease = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const WHITE = [240, 236, 226] as const;
 
-/** What each brightness of Lou's fur becomes: his stripes (about 55) the dark, his fur (about 120) the light, his belly (about 175) and bib (over 215) paler or white. */
+/**
+ * What each brightness of Lou's fur becomes: his stripes (about 55) the dark, his fur (about 120) the light, his belly and the rims of his eyes (about 175) a little
+ * paler, and his bib and muzzle (over 215) white on those who have that. On a black cat paler means hardly at all: grey rings round the eyes look like a mask.
+ */
 export function coatTable(dark: string, light: string, white: boolean): Uint8Array {
-  const d = rgb(dark), l = rgb(light), pale = mix(l, WHITE, white ? 0.97 : 0.22), out = new Uint8Array(768);
+  const d = rgb(dark), l = rgb(light), black = Math.max(...l) < 80, belly = mix(l, WHITE, black ? 0.03 : 0.22), bib = white ? mix(l, WHITE, 0.97) : belly, out = new Uint8Array(768);
   for (let v = 0; v < 256; v++) {
-    const base = mix(d, l, ease(38, 138, v)), c = mix(base, pale, ease(white ? 142 : 160, white ? 186 : 220, v)), grain = v < 38 ? 0.55 + (v / 38) * 0.45 : 1;
+    const c = mix(mix(mix(d, l, ease(38, 138, v)), belly, ease(150, 195, v)), bib, ease(black ? 200 : 178, black ? 224 : 212, v)), grain = v < 38 ? 0.55 + (v / 38) * 0.45 : 1;
     for (let k = 0; k < 3; k++) out[v * 3 + k] = Math.max(0, Math.min(255, Math.round(c[k] * grain)));
   }
   return out;

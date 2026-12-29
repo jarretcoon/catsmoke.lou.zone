@@ -167,7 +167,8 @@ export function steal(t: Thief, a: Around, rule: Rules, dt: number): Turn {
   t.run -= dt;
   t.think -= dt;
   if (t.think <= 0) { t.think = 0.35; t.way = escape(t, a, lou) ?? t.way; }
-  move(rule.speed, 12, t.way);
+  // (off like a shot: whoever sprints the moment it happens has to run for it too)
+  move(rule.secs - t.secs < 1.8 ? rule.speed * 1.55 : rule.speed, 12, t.way);
   if (t.run <= 0 && d > 6) { t.mode = 'tease'; t.left = 1.3; }
   return '';
 }

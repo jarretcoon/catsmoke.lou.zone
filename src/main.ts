@@ -2789,7 +2789,7 @@ let strays: import('./gameplay/strays').Strays | null = null;
 let straysAsked = false;
 let straysIn = 5;
 function tickStrays(dt: number): void {
-  if (!onRealMap || !started || touchUi) return;
+  if (!onRealMap || !started) return;
   // (not in the first seconds of a game: the street itself is still filling in then)
   if (!straysAsked && !viewer.indoors && (straysIn -= dt) < 0) {
     straysAsked = true;
@@ -2804,7 +2804,8 @@ function tickStrays(dt: number): void {
           going.vz = driving.active ? Math.cos(catYaw) * driving.speed : catVelocity.z;
           return going;
         },
-        easy: () => !riding && !driving.active && !rag.active && wanted.stars === 0 && !crowd.anyChasing() && !missions.isActive() && !doorCat?.on && !menuOpen() && !phone.isOpen() && restaurants.cat.state === 'idle',
+        // (a player who has left the keyboard is not robbed all night)
+        easy: () => motion.idleTime < 25 && !riding && !driving.active && !rag.active && wanted.stars === 0 && !crowd.anyChasing() && !missions.isActive() && !doorCat?.on && !menuOpen() && !phone.isOpen() && restaurants.cat.state === 'idle',
         solid: onFoot.solid,
         ground: onFoot.ground,
         water: world.waterZones,

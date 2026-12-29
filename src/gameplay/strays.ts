@@ -50,7 +50,7 @@ const NOWHERE = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest'
 /** "0.9 miles north": from one place to another (north is -z). */
 export function wayTo(dx: number, dz: number): string {
   const mi = Math.hypot(dx, dz) / FAR_FROM_HOME, way = NOWHERE[Math.round((Math.atan2(dx, -dz) / (Math.PI * 2)) * 8 + 8) % 8];
-  return mi < 0.95 ? `${Math.max(1, Math.round((mi * 1760) / 50)) * 50} yards ${way}` : `${mi.toFixed(1)} miles ${way}`;
+  return mi < 0.4 ? `${Math.max(1, Math.round((mi * 1760) / 50)) * 50} yards ${way}` : `${mi.toFixed(1)} miles ${way}`;
 }
 
 export class Strays {
@@ -209,7 +209,7 @@ export class Strays {
             row.cat = c;
             this.draw(c, row.mind, 0.016, true);
             // hello with F: the spot goes about with the cat, for it is the cat's own place in the world
-            row.spot = { kind: 'talk', position: c.root.position, radius: 1.7, label: s.name, hint: 'say hello', say: () => this.hello(s) };
+            row.spot = { kind: 'talk', position: c.root.position, radius: 2, label: s.name, hint: 'say hello', say: () => this.hello(s) };
             h.spots.push(row.spot);
           }, () => this.here.delete(s.id));
         } else if (e && d > GOES) this.away(s.id);
@@ -299,7 +299,7 @@ export class Strays {
     if (!g || g.car || d > 45) return this.dukeGoes();
     if (!e.spot) {
       t.left = 90;
-      e.spot = { kind: 'talk', position: e.cat.root.position, radius: 1.7, label: 'Duke', hint: 'say hello', say: () => this.dukeSays() };
+      e.spot = { kind: 'talk', position: e.cat.root.position, radius: 2, label: 'Duke', hint: 'say hello', say: () => this.dukeSays() };
       this.h.spots.push(e.spot);
     }
     t.left -= dt;

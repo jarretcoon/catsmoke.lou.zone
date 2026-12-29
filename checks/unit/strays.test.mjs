@@ -65,20 +65,24 @@ test('it gets out of the way of a car', () => {
 
 const chase = (louSpeed, over = {}) => {
   const lou = { x: 0, z: 0, vx: 0, vz: 0, car: false }, a = field({ lou, ...over }), t = newThief(-14, 0, Math.PI / 2), log = [];
+  let took = 0;
   run(90, (dt) => {
     const r = steal(t, a, DUKE, dt);
     if (r) log.push(r);
+    if (log.length === 1) took += dt;
     if (log.includes('grab')) {
       const d = Math.hypot(t.x - lou.x, t.z - lou.z) || 1, x = lou.x + ((t.x - lou.x) / d) * louSpeed * dt, z = lou.z + ((t.z - lou.z) / d) * louSpeed * dt;
       lou.vx = (x - lou.x) / dt; lou.vz = (z - lou.z) / dt; lou.x = x; lou.z = z;
     }
     return r !== 'gone';
   });
-  return { log, t, lou };
+  return { log, t, lou, took };
 };
 
 test('Duke is caught by a cat who sprints, and not by one who walks', () => {
-  assert.deepEqual(chase(9).log, ['grab', 'caught', 'gone']);
+  const run = chase(9);
+  assert.deepEqual(run.log, ['grab', 'caught', 'gone']);
+  assert.ok(run.took > 3 && run.took < 20, `the chase took ${run.took.toFixed(1)} s`);
   assert.deepEqual(chase(5.2).log, ['grab', 'away', 'gone']);
   assert.deepEqual(chase(0).log, ['grab', 'away', 'gone']);
 });

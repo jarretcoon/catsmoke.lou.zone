@@ -118,7 +118,5 @@ export const DUKE = {
 } as const;
 
 export const strayBy = (id: string): Stray | undefined => STRAYS.find((s) => s.id === id);
-/** What a save may hold: known cats, each once. */
-export const cleanStrays = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && !!strayBy(x)))] : []);
 /** What meeting the last of them is worth. */
 export const ALL_MET = { cash: 500, text: 'Every stray in town knows Lou now. They left him something: $500, in a shoe.' } as const;
