@@ -10,9 +10,10 @@ import { DOORS } from '../../../src/realMap/doors.ts';
 import { solidsOf } from './districts-headless.mjs';
 import { eastRoadsIn, pavement, roadsIn } from './paved.mjs';
 import { reach } from './reach.mjs';
+import { valleyPlace } from './valley-place.mjs';
 
 const areas = ['south', 'strip', 'strat', 'downtown'].flatMap((a) => fs.readdirSync(`data/osm/areas/${a}`).filter((f) => /^e.*json$/.test(f)).flatMap((f) => JSON.parse(fs.readFileSync(`data/osm/areas/${a}/${f}`, 'utf8')).areas ?? []));
-const mapped = (id) => areas.find((a) => a.id === id)?.polys[0].o;
+const onStrip = (id) => areas.find((a) => a.id === id)?.polys[0].o;
 export const within = (ring, x, z) => {
   let hit = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) if (ring[i][1] > z !== ring[j][1] > z && x < ((ring[j][0] - ring[i][0]) * (z - ring[i][1])) / (ring[j][1] - ring[i][1]) + ring[i][0]) hit = !hit;
@@ -24,14 +25,17 @@ const at = (d, s, out) => [d.x + d.out[1] * s + d.out[0] * out, d.z - d.out[0] *
  * `o`: name; hero and room: [file, district id]; row; outlines: [[ring, map id]]; claims: other map ids; box: [x0, x1, z0, z1] round all of it; posts:
  * [[what, x, z, radius]]; doors: [{ d, start (metres before it), into: [[name, x, z]] }]; rooms: [{ x0, x1, z0, z1, h, name }]; inHouse: [[ring, height]] for
  * those rooms; ways: boxes [x0, x1, z0, z1] between rooms; catalogs; games; seats; floor (square metres); alley: how far the map itself lets an alley run
- * under the outline (metres).
+ * under the outline (metres). A casino of the valley has `valley` { place, x, z } instead of hero (valley-place.mjs).
  */
 export async function smallCasino(test, o) {
   const [x0, x1, z0, z1] = o.box;
-  const paved = pavement([...roadsIn(x0, x1, z0, z1), ...eastRoadsIn(x0, x1, z0, z1)]);
+  const there = o.valley ? await valleyPlace({ ...o.valley, room: o.room }) : null;
+  const paved = there?.paved ?? pavement([...roadsIn(x0, x1, z0, z1), ...eastRoadsIn(x0, x1, z0, z1)]);
+  const mapped = there?.mapped ?? onStrip;
+  const claimed = there?.claims ?? HERO_IDS;
   const street = (x, z, r) => paved(x, z).length > 0 || [0, 1, 2, 3, 4, 5, 6, 7].some((k) => paved(x + Math.cos(k * 0.785) * r, z + Math.sin(k * 0.785) * r).length > 0);
-  const built = await solidsOf([o.hero[0], o.room[0]], '?district=strip&map=real', ['shopCatalogs.ts']);
-  const hero = built.builders.get(o.hero[1]);
+  const built = there?.built ?? (await solidsOf([o.hero[0], o.room[0]], '?district=strip&map=real', ['shopCatalogs.ts']));
+  const hero = there?.hero ?? built.builders.get(o.hero[1]);
   const room = built.builders.get(o.room[1]);
   const open = [...hero.colliders.flatMap((c) => splitSolid(c, o.row.rooms)?.out ?? [c]), ...room.colliders];
   const step = ({ d }) => Array.from({ length: Math.ceil((d.half * 2 + 1) / 0.2) + 1 }, (_, i) => {
@@ -43,7 +47,7 @@ export async function smallCasino(test, o) {
   const [ix, iz] = first.inside ?? at(first.d, 0, -2.6);
 
   test('1 it stands on the map’s outlines, and nobody draws them twice', () => {
-    for (const id of [...o.outlines.map((l) => l[1]), ...(o.claims ?? [])]) assert.ok(HERO_IDS.has(id), id);
+    for (const id of [...o.outlines.map((l) => l[1]), ...(o.claims ?? [])]) assert.ok(claimed.has(id), id);
     for (const [ring, id] of o.outlines) {
       const real = mapped(id);
       assert.ok(real, id);
@@ -118,5 +122,5 @@ export async function smallCasino(test, o) {
     assert.ok(now.cells.length * 0.0625 > o.floor, `${Math.round(now.cells.length * 0.0625)} square metres of floor he can walk on`);
     for (const r of o.rooms) for (const [x, z] of [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]]) assert.ok(o.inHouse.some(([ring, h]) => within(ring, x, z) && r.h + 0.4 < h), `${r.name}: ${x}, ${z}`);
   });
-  return { hero, room, open, built, paved, street };
+  return { hero, room, open, built, paved, street, there };
 }
