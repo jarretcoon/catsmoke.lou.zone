@@ -269,7 +269,7 @@ export class Cruiser {
       if (goal) this.overtake(goal);
     }
     const quick = Math.hypot(q.vx, q.vz);
-    let go = this.calm ? this.seg.speed : Math.min(TOP, Math.max(this.seg.speed * 1.35, quick + clamp((Math.min(way, 600) - 40) * 0.12, 0, 17)));
+    let go = this.calm ? this.seg.speed : Math.min(TOP, Math.max(this.seg.speed * 1.35, quick + clamp((Math.min(way, 600) - 40) * 0.16, 0, 25)));
     go = Math.min(go, this.bends(goal));
     go = Math.min(go, this.dodge(w));
     this.v += clamp(go - this.v, -9.5 * dt, 7 * dt);

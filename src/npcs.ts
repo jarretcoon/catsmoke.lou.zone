@@ -795,8 +795,9 @@ function npcGeometry(L: Look, seed: number, lod: number, close = false): THREE.B
 export const torch = { dark: 1 };
 /** The beam, brightest at the torch and gone at its far end. */
 function torchBeam(): THREE.BufferGeometry {
-  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 1, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
-  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = y.getY(i) > 0 ? 1 : 0;
+  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 6, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
+  // (thin long before its end: where it met the road it was a plate with a sharp rim)
+  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = Math.max(0, y.getY(i) / 4.4 + 0.5) ** 2.4;
   return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
 }
 
