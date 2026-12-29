@@ -1,5 +1,6 @@
 // The paint on the true-size Strip's roads that walkers may cross on: the map's marked crossings with their stop lines, and the side roads'
 // mouths. Plain geometry (no three, no page), so checks/unit can hold every walker to it.
+import { crossingAxis, crossingMove, goneCrossing, paintedCrossing } from '../world/crossingAxes.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { carriageway, roadGrid } from './stripClip.ts';
 
@@ -13,7 +14,10 @@ export interface Stripe {
   len?: number;
 }
 
-/** A crossing the map marks, on the tile's own ground (metres from its origin): `n` points to the right of the road's direction `u`. */
+/**
+ * A crossing the map marks, on the tile's own ground (metres from its origin): `n` points to the right of the road's direction `u`, and `c` along the
+ * crosswalk to that side: at a slant to the road where the real one is.
+ */
 interface Marked {
   id: number;
   x: number;
@@ -22,7 +26,9 @@ interface Marked {
   uz: number;
   nx: number;
   nz: number;
-  /** Metres of road to either side. */
+  cx: number;
+  cz: number;
+  /** Metres of road to either side, along the crosswalk. */
   left: number;
   right: number;
   way: Chunk['ways'][number];
@@ -48,6 +54,13 @@ function boxed(ways: readonly Chunk['ways'][number][]): (x: number, z: number, r
   };
 }
 
+/** Where a point lies as a crosswalk sees it: `s` metres along the crosswalk (its right is positive), then `t` metres along the road (on past it is positive). */
+function seenFrom(m: Marked, x: number, z: number): [number, number] {
+  const [dx, dz] = [x - m.x, z - m.z];
+  const s = (dx * m.nx + dz * m.nz) / (m.cx * m.nx + m.cz * m.nz);
+  return [s, (dx - m.cx * s) * m.ux + (dz - m.cz * s) * m.uz];
+}
+
 const isSignal = (n: Chunk['nodes'][number]): boolean => n.tags?.highway === 'traffic_signals' || n.tags?.crossing === 'traffic_signals';
 
 /** The crossings the map marks (signalled, marked, zebra or uncontrolled ones) inside the tile `box`, [x0, z0, x1, z1]. */
@@ -55,10 +68,9 @@ function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [n
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
   const at = boxed(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road'));
-  const marked = /traffic_signals|marked$|zebra|uncontrolled/;
   const out: Marked[] = [];
   for (const n of chunks.flatMap((c) => c.nodes)) {
-    if (n.tags?.highway !== 'crossing' || !marked.test(n.tags.crossing ?? '') || /unmarked/.test(n.tags.crossing ?? '')) continue;
+    if (!paintedCrossing(n.tags) || goneCrossing(n.id)) continue;
     if (n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
     // the road through the node, and which way it runs there (traffic goes with the points on a one-way)
     let way: Chunk['ways'][number] | undefined;
@@ -74,19 +86,23 @@ function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [n
       break;
     }
     if (!way) continue;
-    const x = n.x - ox;
-    const z = n.z - oz;
+    const [mx, mz] = crossingMove(n.id);
+    const x = n.x + mx - ox;
+    const z = n.z + mz - oz;
     // the normal to the driver's right
     const nx = -uz;
     const nz = ux;
+    let [cx, cz] = crossingAxis(n.id) ?? [nx, nz];
+    if (cx * nx + cz * nz < 0) [cx, cz] = [-cx, -cz];
+    const most = 16 / (cx * nx + cz * nz);
     const reach = (side: number): number => {
       let s = 0;
-      while (s < 16 && onCar(x + nx * side * (s + 0.5), z + nz * side * (s + 0.5))) s += 0.5;
+      while (s < most && onCar(x + cx * side * (s + 0.5), z + cz * side * (s + 0.5))) s += 0.5;
       return s;
     };
     const right = reach(1);
     const left = reach(-1);
-    if (right + left >= 4) out.push({ id: n.id, x, z, ux, uz, nx, nz, left, right, way });
+    if (right + left >= 4) out.push({ id: n.id, x, z, ux, uz, nx, nz, cx, cz, left, right, way });
   }
   return out;
 }
@@ -97,15 +113,14 @@ const ONE_ROW_M = 3.2;
 
 /** Whether the paint of crossing `a` at a point is another crossing's to do: the nearer half's in one row, the wider road's where two rows run into each other. */
 function othersPaint(a: Marked, all: readonly Marked[], x: number, z: number): boolean {
-  const mine = Math.abs((x - a.x) * a.nx + (z - a.z) * a.nz);
+  const mine = Math.abs(seenFrom(a, x, z)[0]);
   return all.some((b) => {
     if (b === a) return false;
-    const [dx, dz] = [x - b.x, z - b.z];
-    const across = dx * b.nx + dz * b.nz;
-    const along = Math.abs(dx * b.ux + dz * b.uz);
+    const [across, on] = seenFrom(b, x, z);
+    const along = Math.abs(on);
     if (across < -b.left - 0.3 || across > b.right + 0.3) return false;
     if (Math.abs(a.ux * b.ux + a.uz * b.uz) > SAME_WAY) {
-      const step = Math.abs((b.x - a.x) * a.ux + (b.z - a.z) * a.uz);
+      const step = Math.abs(seenFrom(a, b.x, b.z)[1]);
       return step < ONE_ROW_M && (Math.abs(across) < mine - 0.01 || (Math.abs(Math.abs(across) - mine) <= 0.01 && b.id < a.id));
     }
     const [wa, wb] = [a.left + a.right, b.left + b.right];
@@ -120,53 +135,96 @@ const PAST_M = 40;
 const LINE_M = 2.4;
 const LIGHT_M = 45;
 
+/** The roads of a tile with what is asked of them at a traffic light. */
+interface Lights {
+  about: (x: number, z: number, reach: number) => Chunk['ways'][number][];
+  /** How many ways out there are from a point: more than two is a junction. */
+  arms: (x: number, z: number) => number;
+  /** The directions of the traffic a light at a point is for: with a one-way road, toward the nearer junction on a two-way one, and all of it in the middle of a junction. */
+  faces: (x: number, z: number) => [number, number][];
+  /** Metres along a way from one of its points to the next junction, on over the ways that carry it on; Infinity for none within 60 m. `dir` 1 goes with its points. */
+  toJunction: (way: Chunk['ways'][number], x: number, z: number, dir: number) => number;
+}
+const isOneway = (w: Chunk['ways'][number]): boolean => w.tags?.oneway === 'yes' || w.tags?.junction === 'roundabout';
+function lightsOf(chunks: readonly Chunk[]): Lights {
+  const ways = [...new Map(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road').map((w) => [w.id, w])).values()];
+  const about = boxed(ways);
+  const at = (x: number, z: number): number => Math.round(x * 5) * 4194304 + Math.round(z * 5); // (one number to a point: the map is far smaller than what would make two points share one)
+  const count = new Map<number, number>();
+  for (const w of ways)
+    for (let i = 0; i < w.pts.length; i++) {
+      const k = at(w.pts[i][0], w.pts[i][1]);
+      count.set(k, (count.get(k) ?? 0) + (i > 0 ? 1 : 0) + (i < w.pts.length - 1 ? 1 : 0));
+    }
+  const arms = (x: number, z: number): number => count.get(at(x, z)) ?? 0;
+  const faces = (x: number, z: number): [number, number][] => {
+    const out: [number, number][] = [];
+    for (const way of about(x, z, 0.5)) {
+      const i = way.pts.findIndex(([px, pz]) => Math.hypot(px - x, pz - z) < 0.3);
+      if (i < 0) continue;
+      const a = way.pts[Math.max(0, i - 1)];
+      const b = way.pts[Math.min(way.pts.length - 1, i + 1)];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const u: [number, number] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      const far = (step: number): number => {
+        let m = 0;
+        for (let j = i + step; way.pts[j]; j += step) {
+          m += Math.hypot(way.pts[j][0] - way.pts[j - step][0], way.pts[j][1] - way.pts[j - step][1]);
+          if (arms(way.pts[j][0], way.pts[j][1]) > 2) return m;
+        }
+        return 1e6 + m;
+      };
+      const middle = arms(x, z) !== 2;
+      if (isOneway(way) || middle || far(-1) >= far(1)) out.push(u);
+      if (!isOneway(way) && (middle || far(-1) < far(1))) out.push([-u[0], -u[1]]);
+    }
+    return out;
+  };
+  const toJunction = (from: Chunk['ways'][number], x: number, z: number, dir: number): number => {
+    let way = from;
+    let step = dir;
+    let i = way.pts.findIndex(([px, pz]) => Math.hypot(px - x, pz - z) < 0.3);
+    for (let m = 0; m < 60; ) {
+      const [p, q] = [way.pts[i], way.pts[i + step]];
+      if (!p) return Infinity;
+      if (q) {
+        m += Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (arms(q[0], q[1]) > 2) return m;
+        i += step;
+        continue;
+      }
+      const last: Chunk['ways'][number] = way;
+      const next = about(p[0], p[1], 0.5).find((w) => w !== last && [w.pts[0], w.pts[w.pts.length - 1]].some(([px, pz]) => Math.hypot(px - p[0], pz - p[1]) < 0.3));
+      if (!next) return Infinity;
+      way = next;
+      i = Math.hypot(way.pts[0][0] - p[0], way.pts[0][1] - p[1]) < 0.3 ? 0 : way.pts.length - 1;
+      step = i ? -1 : 1;
+    }
+    return Infinity;
+  };
+  return { about, arms, faces, toJunction };
+}
+
 /**
  * The stop lines at the lights with no crosswalk before them: the big junctions of the Strip, where everybody walks over on a footbridge, and lights that
  * stand on the near side of their crosswalk. The line is where the cars stop, at the light itself, over the road's own lanes.
  */
-function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
+function lightLines(d: District, chunks: readonly Chunk[], { about, arms, faces }: Lights, all: readonly Marked[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
-  const ways = [...new Map(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road').map((w) => [w.id, w])).values()];
-  const about = boxed(ways);
-  const at = (x: number, z: number): number => Math.round(x * 5) * 4194304 + Math.round(z * 5); // (one number to a point: the map is far smaller than what would make two points share one)
-  // how many ways out there are from each point: more than two is a junction
-  const arms = new Map<number, number>();
-  for (const w of ways)
-    for (let i = 0; i < w.pts.length; i++) {
-      const k = at(w.pts[i][0], w.pts[i][1]);
-      arms.set(k, (arms.get(k) ?? 0) + (i > 0 ? 1 : 0) + (i < w.pts.length - 1 ? 1 : 0));
-    }
   const out: Stripe[] = [];
   const seen = new Set<number>();
   for (const n of chunks.flatMap((c) => c.nodes)) {
     if (n.tags?.highway !== 'traffic_signals' || seen.has(n.id) || n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
     seen.add(n.id);
     const on = about(n.x, n.z, 0.5).filter((w) => w.pts.some(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3));
-    if (!on.length || (arms.get(at(n.x, n.z)) ?? 0) !== 2) continue; // (a light in the middle of its junction hangs over all of it)
-    const way = on[0];
-    const i = way.pts.findIndex(([x, z]) => Math.hypot(x - n.x, z - n.z) < 0.3);
-    const a = way.pts[Math.max(0, i - 1)];
-    const b = way.pts[Math.min(way.pts.length - 1, i + 1)];
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    let [ux, uz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-    const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
-    if (!oneway) {
-      // on a two-way road it is for the traffic toward the nearer junction
-      const far = (step: number): number => {
-        let m = 0;
-        for (let j = i + step; way.pts[j]; j += step) {
-          m += Math.hypot(way.pts[j][0] - way.pts[j - step][0], way.pts[j][1] - way.pts[j - step][1]);
-          if ((arms.get(at(way.pts[j][0], way.pts[j][1])) ?? 0) > 2) return m;
-        }
-        return 1e6 + m;
-      };
-      if (far(-1) < far(1)) [ux, uz] = [-ux, -uz];
-    }
+    if (!on.length || arms(n.x, n.z) !== 2) continue; // (a light in the middle of its junction hangs over all of it)
+    const oneway = isOneway(on[0]);
+    const [ux, uz] = faces(n.x, n.z)[0];
     const [nx, nz] = [-uz, ux];
     const [x, z] = [n.x - ox, n.z - oz];
     // a crosswalk before the light has its own line; one right behind it has the line moved back clear of its bars
-    const over = all.filter((m) => Math.abs(m.ux * ux + m.uz * uz) > SAME_WAY && Math.abs((m.x - x) * nx + (m.z - z) * nz) < 3).map((m) => (m.x - x) * ux + (m.z - z) * uz);
+    const over = all.filter((m) => Math.abs(m.ux * ux + m.uz * uz) > SAME_WAY && Math.abs((m.x - x) * nx + (m.z - z) * nz) < 3).map((m) => -seenFrom(m, x, z)[1] * Math.sign(m.ux * ux + m.uz * uz));
     if (over.some((f) => f < -2 && f > -LIGHT_M)) continue;
     const back = Math.max(0, ...over.filter((f) => f >= -2 && f < LINE_M).map((f) => LINE_M - f));
     const [lx, lz] = [x - ux * back, z - uz * back];
@@ -183,7 +241,11 @@ function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[
     const mine = (s: number): boolean => {
       const [px, pz] = [lx + nx * s, lz + nz * s];
       if (!onCar(px, pz) || !onCar(px - ux, pz - uz)) return false;
-      if (all.some((m) => Math.abs((px - m.x) * m.ux + (pz - m.z) * m.uz) < 1.9 && (px - m.x) * m.nx + (pz - m.z) * m.nz > -m.left - 0.3 && (px - m.x) * m.nx + (pz - m.z) * m.nz < m.right + 0.3)) return false;
+      const onBars = (m: Marked): boolean => {
+        const [across, along] = seenFrom(m, px, pz);
+        return Math.abs(along) < 1.9 && across > -m.left - 0.3 && across < m.right + 0.3;
+      };
+      if (all.some(onBars)) return false;
       return !next.some(([ax, az, bx, bz]) => {
         const [dx, dz] = [bx - ax, bz - az];
         const t = Math.max(0, Math.min(1, ((px + ox - ax) * dx + (pz + oz - az) * dz) / (dx * dx + dz * dz || 1)));
@@ -202,25 +264,41 @@ function lightLines(d: District, chunks: readonly Chunk[], all: readonly Marked[
   return out;
 }
 
+/** Bars stand 1.2 m apart; two rows that meet leave no two of them nearer than this. */
+const BAR_APART_M = 0.8;
+
 /**
- * Paint at the crossings the map marks: bars across the carriageway the crossing's node is on, and, where a traffic signal lies ahead of the traffic, a
- * stop line 2.4 m before them. The lights without a crosswalk have their stop lines too.
+ * Paint at the crossings the map marks: bars across the carriageway the crossing's node is on, the row at the slant the real one has and each bar the way of
+ * the traffic, and, where a traffic signal lies ahead of it, a stop line 2.4 m before them. The lights without a crosswalk have their stop lines too.
  */
 export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
-  const signals = chunks.flatMap((c) => c.nodes).filter(isSignal);
+  const roads = lightsOf(chunks);
+  // (a crossing that is itself the signal for its walkers has no traffic of its own to face: it stands for the junction it is at)
+  const signals = chunks.flatMap((c) => c.nodes).filter(isSignal).map((q) => ({ x: q.x, z: q.z, faces: q.tags?.highway === 'traffic_signals' ? roads.faces(q.x, q.z) : null }));
   const out: Stripe[] = [];
   const all = markedCrossings(d, chunks, [box[0] - PAST_M, box[1] - PAST_M, box[2] + PAST_M, box[3] + PAST_M], ox, oz, nextDoor);
-  for (const mark of all) {
-    const { x, z, ux, uz, nx, nz, left, right, way } = mark;
+  const rows = all.map((mark): [Marked, Stripe[]] => {
+    const { x, z, nx, nz, cx, cz, left, right } = mark;
+    const row: Stripe[] = [];
+    for (let s = -left + 0.5; s <= right - 0.3; s += 1.2 / (cx * nx + cz * nz)) if (!othersPaint(mark, all, x + cx * s, z + cz * s)) row.push({ x: x + cx * s, z: z + cz * s, yaw: Math.atan2(nx, nz), w: 3 });
+    return [mark, row];
+  });
+  for (const [mark, row] of rows) {
+    const { x, z, ux, uz, nx, nz, cx, cz, left, right, way } = mark;
     const n = { x: x + ox, z: z + oz };
     if (n.x < box[0] || n.x >= box[2] || n.z < box[1] || n.z >= box[3]) continue;
-    for (let s = -left + 0.5; s <= right - 0.3; s += 1.2) if (!othersPaint(mark, all, x + nx * s, z + nz * s)) out.push({ x: x + nx * s, z: z + nz * s, yaw: Math.atan2(nx, nz), w: 3 });
+    // where the rows of the two halves of a street meet, the last bar of the one stood on the first of the other
+    const onOther = (b: Stripe): boolean => rows.some(([m, other]) => m.id < mark.id && Math.abs(m.x - x) < 60 && Math.abs(m.z - z) < 60
+      && other.some((o) => Math.abs(Math.cos(o.yaw - b.yaw)) > 0.8 && Math.hypot(o.x - b.x, o.z - b.z) < BAR_APART_M));
+    out.push(...row.filter((b) => !onOther(b)));
     // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
     const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
     for (const dir of oneway ? [1] : [1, -1]) {
+      // (a crosswalk that says it is signalled may be the one of the lanes beside it, coming the other way: it counts for those who have the junction before them)
+      const coming = roads.toJunction(way, n.x, n.z, dir) <= roads.toJunction(way, n.x, n.z, -dir);
       const ahead = signals.some((q) => {
         const f = ((q.x - n.x) * ux + (q.z - n.z) * uz) * dir;
-        return f > 2 && f < LIGHT_M && Math.abs((q.x - n.x) * nx + (q.z - n.z) * nz) < 20;
+        return f > 2 && f < LIGHT_M && Math.abs((q.x - n.x) * nx + (q.z - n.z) * nz) < 20 && (q.faces ? q.faces.some(([fx, fz]) => (fx * ux + fz * uz) * dir > 0.5) : coming);
       });
       if (!ahead) continue;
       const [lo, hi] = oneway ? [-left, right] : dir > 0 ? [0.1, right] : [-left, -0.1];
@@ -228,18 +306,18 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
       let [from, to] = [0, 0];
       for (let s = lo, since = lo; s <= hi + 0.01; s += 0.4) {
         // (asked at the bars for the crossing's own row, and where the line itself is for one it would run through)
-        if (othersPaint(mark, all, x + nx * s, z + nz * s) || othersPaint(mark, all, x + nx * s - ux * dir * LINE_M, z + nz * s - uz * dir * LINE_M)) since = s + 0.4;
+        if (othersPaint(mark, all, x + cx * s, z + cz * s) || othersPaint(mark, all, x + cx * s - ux * dir * LINE_M, z + cz * s - uz * dir * LINE_M)) since = s + 0.4;
         else if (s - since > to - from) [from, to] = [since, s];
       }
       if (to - from < 1.5) continue;
       if (hi - to < 0.5) to = hi;
       const mid = (from + to) / 2;
-      out.push({ x: x + nx * mid - ux * dir * LINE_M, z: z + nz * mid - uz * dir * LINE_M, yaw: Math.atan2(ux, uz), w: to - from - 0.3, len: 0.45 });
+      out.push({ x: x + cx * mid - ux * dir * LINE_M, z: z + cz * mid - uz * dir * LINE_M, yaw: Math.atan2(cz, -cx), w: to - from - 0.3, len: 0.45 });
     }
   }
   const lines = out.filter((s) => s.len);
   // (a crosswalk of the next road over can have drawn it already)
-  for (const s of lightLines(d, chunks, all, box, ox, oz, nextDoor)) if (!lines.some((l) => Math.abs((l.x - s.x) * Math.sin(s.yaw) + (l.z - s.z) * Math.cos(s.yaw)) < 6 && Math.abs((l.x - s.x) * Math.cos(s.yaw) - (l.z - s.z) * Math.sin(s.yaw)) < (l.w + s.w) / 2 - 0.6)) out.push(s);
+  for (const s of lightLines(d, chunks, roads, all, box, ox, oz, nextDoor)) if (!lines.some((l) => Math.abs((l.x - s.x) * Math.sin(s.yaw) + (l.z - s.z) * Math.cos(s.yaw)) < 6 && Math.abs((l.x - s.x) * Math.cos(s.yaw) - (l.z - s.z) * Math.sin(s.yaw)) < (l.w + s.w) / 2 - 0.6)) out.push(s);
   return out;
 }
 
@@ -284,7 +362,7 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
   const lit = markedCrossings(d, chunks, box, ox, oz).filter((m) => signals.some((q) => Math.hypot(q.x - ox - m.x, q.z - oz - m.z) < 45));
   lit.sort((p, q) => p.id - q.id);
   // the ends of each: 0 on the left, 1 on the right
-  const end = (m: Marked, e: number): [number, number] => (e ? [m.x + m.nx * m.right, m.z + m.nz * m.right] : [m.x - m.nx * m.left, m.z - m.nz * m.left]);
+  const end = (m: Marked, e: number): [number, number] => (e ? [m.x + m.cx * m.right, m.z + m.cz * m.right] : [m.x - m.cx * m.left, m.z - m.cz * m.left]);
   const mate = new Map<string, [Marked, number]>();
   const pairs: { gap: number; a: Marked; ea: number; b: Marked; eb: number }[] = [];
   lit.forEach((a, i) => {
@@ -297,8 +375,8 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
           const sa = ea ? 1 : -1;
           const sb = eb ? 1 : -1;
           // each goes on where the other ends, in the same direction
-          if (gap > ISLAND_M || a.nx * sa * b.nx * sb + a.nz * sa * b.nz * sb > -0.85) continue;
-          if (gap > 2 && ((bx - ax) * a.nx + (bz - az) * a.nz) * sa < gap * 0.7) continue;
+          if (gap > ISLAND_M || a.cx * sa * b.cx * sb + a.cz * sa * b.cz * sb > -0.85) continue;
+          if (gap > 2 && ((bx - ax) * a.cx + (bz - az) * a.cz) * sa < gap * 0.7) continue;
           pairs.push({ gap, a, ea, b, eb });
         }
   });
@@ -373,10 +451,26 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
 }
 
 /**
- * Painted bars where a walkers' route crosses a carriageway, so that nobody crosses bare asphalt. `routes` are flat [x, z, ...] world polylines. Only a
- * stretch with pavement or ground at both ends that goes across the traffic is a crossing; a route that runs along a road is left unpainted.
+ * Whether a bar of a side road's mouth (`crosswalks`) is one too many: the map marks a crosswalk over the same road there. That one often lies further back
+ * from the corner than the walk does, and downtown had two rows over one road, a car's length apart, and scraps of the second round the corners (12-28).
+ * Across the big street the next row is further off than this.
  */
-export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, lanes: ReadonlyArray<{ points: readonly number[] }>, ox: number, oz: number): Stripe[] {
+const TWICE_M = 9.5;
+const hasCrosswalk = (marked: readonly Stripe[], s: Stripe): boolean => {
+  const [ux, uz] = [Math.sin(s.yaw), Math.cos(s.yaw)];
+  return marked.some((m) => {
+    const [dx, dz] = [m.x - s.x, m.z - s.z];
+    if (dx * dx + dz * dz < 36) return true;
+    return !m.len && Math.abs(dx * ux + dz * uz) < 2 && Math.abs(dx * uz - dz * ux) < TWICE_M && Math.abs(Math.sin(m.yaw) * ux + Math.cos(m.yaw) * uz) > 0.8;
+  });
+};
+
+/**
+ * Painted bars where a walkers' route crosses a carriageway, so that nobody crosses bare asphalt. `routes` are flat [x, z, ...] world polylines. Only a
+ * stretch with pavement or ground at both ends that goes across the traffic is a crossing; a route that runs along a road is left unpainted. `marked`: the
+ * bars there are already; a row that is half one of them or more is not painted again.
+ */
+export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, lanes: ReadonlyArray<{ points: readonly number[] }>, ox: number, oz: number, marked: readonly Stripe[] = []): Stripe[] {
   // whether the nearest lane to a sample runs across the way the walker goes (within 35 degrees of square)
   const across = (s: { x: number; z: number; yaw: number }): boolean => {
     let best = 8;
@@ -421,12 +515,15 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
         }
         off = true;
         // every second sample is a bar: 0.6 m of paint, 0.6 m of road
-        if (started && run.length >= 5 && run.length <= 100 && [0.2, 0.5, 0.8].every((f) => across(run[Math.floor(run.length * f)])))
-          for (let k = 0; k < run.length; k += 2) {
-            const key = `${Math.round(run[k].x)},${Math.round(run[k].z)}`;
-            if (!done.has(key)) out.push({ ...run[k], w: Math.min(3.6, Math.max(2.4, route.width)) });
+        if (started && run.length >= 5 && run.length <= 100 && [0.2, 0.5, 0.8].every((f) => across(run[Math.floor(run.length * f)]))) {
+          const row = run.filter((_, k) => k % 2 === 0).map((s) => ({ ...s, w: Math.min(3.6, Math.max(2.4, route.width)) }));
+          const left = row.filter((s) => !hasCrosswalk(marked, s));
+          for (const s of left.length * 2 > row.length ? left : []) {
+            const key = `${Math.round(s.x)},${Math.round(s.z)}`;
+            if (!done.has(key)) out.push(s);
             done.add(key);
           }
+        }
         run = [];
       }
       carry = s - len;

@@ -154,9 +154,10 @@ export interface Shrub {
 }
 
 /** Low planting down the median bands, staggered about their middle, never over a carriageway (where two run close, one's median can lie under the other). */
-export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.6): Shrub[] {
+export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.6, finished: District = d): Shrub[] {
   const out: Shrub[] = [];
   const onCar = roadGrid(d, carriageway);
+  const bricks = roadGrid(finished, (m) => m === 'median'); // (its junctions open: nothing grows where the median went)
   for (const p of d.parts) {
     if (p.material !== 'median') continue;
     const v = p.positions;
@@ -177,7 +178,7 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
         const x = a.x + (c.x - a.x) * f - ((c.z - a.z) / run) * off;
         const z = a.z + (c.z - a.z) * f + ((c.x - a.x) / run) * off;
         k++;
-        if (w < 1.3 || (seed >>> 16) % 5 === 0 || [-r, 0, r].some((q) => onCar(x + q, z) || onCar(x, z + q)) || keepOut.some((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) continue;
+        if (w < 1.3 || (seed >>> 16) % 5 === 0 || !bricks(x, z) || [-r, 0, r].some((q) => onCar(x + q, z) || onCar(x, z + q)) || keepOut.some((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) continue;
         out.push({ x, y: a.y + (c.y - a.y) * f, z, r, seed });
       }
       walked += run;

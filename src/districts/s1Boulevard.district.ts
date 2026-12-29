@@ -185,7 +185,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cut: [number, number, number, number] = [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]];
   const marked = junctionPaint(generated, near, cut, cx0, cz0, (x, z) => border(x, z) && road.paved(x + cx0, z + cz0, -0.25));
   yield 'junction paint';
-  const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0, marked);
   yield 'side crossings';
   const stripes = [...marked, ...mouths];
   const drawn = yield* openJunctions(roads, lines, stripes, cx0, cz0);
@@ -263,7 +263,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const sz = WELCOME_SIGN_AT.z - cz;
   const onTracks = nearTracks(roads, { x: cx, z: cz });
   const signPark: Rect[] = hasSign ? [signParkKeepOut(sx, sz)] : [];
-  const palms = medianPalms(roads, 16, 3.5, signPark, (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75) && !onTracks(x, z, 1));
+  const palms = medianPalms(roads, 16, 3.5, signPark, (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75) && !onTracks(x, z, 1), drawn);
   yield 'palms placed';
   if (palms.length) {
     const mg = new Merger();
@@ -308,7 +308,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'railroad';
 
   // and between them shrubs, agaves and bunch grass, as on the rest of the Boulevard; the Welcome sign's bed has its own
-  plantBeds(b, medianShrubs(roads, signPark, 3.2).filter((s) => !paved(s.x, s.z, s.r + 0.15) && !onTracks(s.x, s.z, s.r) && !underRail(s.x + cx, s.z + cz, 2, s.r)));
+  plantBeds(b, medianShrubs(roads, signPark, 3.2, drawn).filter((s) => !paved(s.x, s.z, s.r + 0.15) && !onTracks(s.x, s.z, s.r) && !underRail(s.x + cx, s.z + cz, 2, s.r)));
   yield 'median planting';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)

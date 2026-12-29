@@ -2,6 +2,7 @@
 // each section), so a palm stands on the middle of the band it is in, never on a carriageway. Seeds come from the way's id, not from a stream.
 import type { District } from '../world/roadGen.ts';
 import { hash32 } from '../world/hash.ts';
+import { roadGrid } from './stripClip.ts';
 
 /** Metres, district-local: no palm stands inside it (a landmark builds its own). */
 export interface Rect {
@@ -43,9 +44,11 @@ export function medianLawns(palms: readonly Palm[], spacing = 16): Lawn[] {
   return out;
 }
 
-/** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side). */
-export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = [], free: (x: number, z: number) => boolean = () => true): Palm[] {
+/** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side).
+ *  `finished`: the same roads as they are drawn in the end, with their junctions open: where the median went, no palm stands. */
+export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = [], free: (x: number, z: number) => boolean = () => true, finished?: District): Palm[] {
   const out: Palm[] = [];
+  const bricks = finished ? roadGrid(finished, (m) => m === 'median') : () => true;
   const bands = d.parts.filter((p) => p.material === 'median').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const p of bands) {
     const v = p.positions;
@@ -67,7 +70,7 @@ export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: 
         const mz = az + (bz - az) * f;
         const width = w0 + (w1 - w0) * f;
         // the middle of the band; where another carriageway lies over that, to one side on what is left of the median, or no palm
-        const off = width >= minWidth ? [0, 1, -1, 2, -2].find((o) => Math.abs(o) <= width / 2 - 1 && free(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o)) : undefined;
+        const off = width >= minWidth ? [0, 1, -1, 2, -2].find((o) => Math.abs(o) <= width / 2 - 1 && bricks(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o) && free(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o)) : undefined;
         const px = mx - ((bz - az) / len) * (off ?? 0);
         const pz = mz + ((bx - ax) / len) * (off ?? 0);
         if (off !== undefined && !keepOut.some((r) => px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1)) {

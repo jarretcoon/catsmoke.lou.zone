@@ -157,7 +157,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const cut: [number, number, number, number] = [t.x0, t.z0, S2_WEST_EDGE, t.z1];
     const near = streetsOf(data.roads);
     const marked = junctionPaint(generated, near, cut, cx, cz);
-    const stripes = [...marked, ...crosswalks(generated, life.walkways, life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6))];
+    const stripes = [...marked, ...crosswalks(generated, life.walkways, life.lanes, cx, cz, marked)];
     yield 'crossings';
     const drawn = yield* openJunctions(roads, streetLines([{ id: 'south', chunks: near }], [cut[0] - 26, cut[1] - 26, cut[2] + 26, cut[3] + 26]), stripes, cx, cz);
     const paint = new Merger();

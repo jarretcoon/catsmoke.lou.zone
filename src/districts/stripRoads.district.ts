@@ -188,7 +188,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
   const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
   yield 'junction paint';
-  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz, marked);
   yield 'side crossings';
   // (nor is a curb drawn over the floor of a paved court)
   const cut = yield* clipSteps(roads, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
@@ -225,8 +225,9 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
     yield 'bridges';
   }
 
-  // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz));
+  // palms down the planted medians, one every 16 m, as on the Boulevard further south; only where the finished street still has its median (they stood in the
+  // middle of its junctions with Bellagio Drive and at the Wynn, 12-28)
+  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz), drawn);
   if (palms.length) {
     const mg = new Merger();
     let up = 0;
@@ -243,7 +244,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'palms';
 
   const signs = blades(roads, near, cx, cz);
-  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
+  const shrubs = medianShrubs(roads, keepOut, undefined, drawn).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
   const posted = lamps(roads, cx, cz);
   yield 'street plan';
   yield* plantStreet(b, spots, signs, shrubs, posted, [...marked, ...mouths], cx, cz);

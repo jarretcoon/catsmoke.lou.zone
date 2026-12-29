@@ -343,6 +343,40 @@ const SCRAP_ROUND = 0.8;
 const UNDER_ROAD_M = 0.016;
 /** The squares they are looked for in, metres: wider than a curb. */
 const SCRAP_CELL = 0.8;
+/** How far that asphalt reaches on under the roads, a little lower: cut along the scrap's own edge it left a slit of sand round itself in the middle of the junction (Las Vegas Boulevard at Bellagio Drive, 12-28). */
+const SKIRT_M = 0.4;
+const SKIRT_SUNK_M = 0.003;
+
+/** The same triangles (three corners each), with a strip outside every edge that only one of them has and that `car`, a road, lies beyond. */
+function withSkirt(tris: number[], car: OnRoad): number[] {
+  const point = (i: number): string => `${Math.round(tris[i] * 100)},${Math.round(tris[i + 2] * 100)}`;
+  const edges = new Map<string, [number, number, number] | null>();
+  for (let n = 0; n + 8 < tris.length; n += 9) for (let e = 0; e < 3; e++) {
+    const [a, b, c] = [n + e * 3, n + ((e + 1) % 3) * 3, n + ((e + 2) % 3) * 3];
+    const [p, q] = [point(a), point(b)];
+    if (p === q) continue;
+    const key = p < q ? `${p}|${q}` : `${q}|${p}`;
+    edges.set(key, edges.has(key) ? null : [a, b, c]);
+  }
+  const out = [...tris];
+  for (const edge of edges.values()) {
+    if (!edge) continue;
+    const [a, b, c] = edge;
+    const [dx, dz] = [tris[b] - tris[a], tris[b + 2] - tris[a + 2]];
+    const len = Math.hypot(dx, dz);
+    const side = Math.sign(dx * (tris[c + 2] - tris[a + 2]) - dz * (tris[c] - tris[a])) || 1;
+    const s = SKIRT_M / len;
+    // outward, and as far on past both its ends, so that the corners are shut too
+    const [nx, nz] = [dz * side * s, -dx * side * s];
+    if (!car((tris[a] + tris[b]) / 2 + nx * 1.25, (tris[a + 2] + tris[b + 2]) / 2 + nz * 1.25)) continue;
+    const y = [tris[a + 1] - SKIRT_SUNK_M, tris[b + 1] - SKIRT_SUNK_M];
+    const from = [tris[a] + nx - dx * s, y[0], tris[a + 2] + nz - dz * s];
+    const to = [tris[b] + nx + dx * s, y[1], tris[b + 2] + nz + dz * s];
+    const [A, B] = [[tris[a], y[0], tris[a + 2]], [tris[b], y[1], tris[b + 2]]];
+    out.push(...B, ...A, ...from, ...B, ...from, ...to);
+  }
+  return out;
+}
 
 /** Without the scraps of `material` (and their curbs) no longer than `long` that lie in the middle of a junction, where the cars turn, with asphalt round
  *  at least `round` of them. One that a post stands on is an island and stays. */
@@ -440,13 +474,15 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
       const [x, z] = [(v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3];
       if (outside(x, z) || !gone.has(key(x, z))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
-      else if (p.material === material) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
+      // (the top of its curb too: left out, the ground showed as a light ring in the middle of the junction)
+      else if (p.material === material || (Math.abs(v[a + 1] - v[b + 1]) < 0.03 && Math.abs(v[a + 1] - v[c + 1]) < 0.03)) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
     }
     if (kept.length === p.indices.length) return [p];
     const rest = { ...p, indices: Uint32Array.from(kept) };
     if (!paved.length) return [rest];
-    const count = paved.length / 3;
-    return [rest, { ...p, id: `${p.id}|filled`, material: 'corner', positions: new Float32Array(paved), uvs: Float32Array.from({ length: count * 2 }, (_, k) => paved[(k >> 1) * 3 + (k % 2) * 2]), indices: Uint32Array.from({ length: count }, (_, k) => k) }];
+    const flat = withSkirt(paved, car);
+    const count = flat.length / 3;
+    return [rest, { ...p, id: `${p.id}|filled`, material: 'corner', positions: new Float32Array(flat), uvs: Float32Array.from({ length: count * 2 }, (_, k) => flat[(k >> 1) * 3 + (k % 2) * 2]), indices: Uint32Array.from({ length: count }, (_, k) => k) }];
   });
 }
 
