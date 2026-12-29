@@ -10,7 +10,7 @@ import { look, run } from './roadsideKit.ts';
 import type { Paint } from './roadsideKit.ts';
 
 /** What a picture shows on each floor. */
-export type Face = 'rooms' | 'windows' | 'arches' | 'office' | 'glass' | 'shop';
+export type Face = 'rooms' | 'windows' | 'arches' | 'office' | 'glass' | 'shop' | 'screen' | 'lobby' | 'cafe' | 'hall';
 
 const lampGlow = (g: Ctx, x: number, y: number, r: number): void => {
   const s = g.createRadialGradient(x, y, 1, x, y, r);
@@ -24,6 +24,14 @@ function ground(g: Ctx, w: number, h: number, dark: boolean, s: Skin, m: number)
   fill(g, s.wall[dark ? 1 : 0], 0, 0, w, h);
   const r = run(53);
   for (let i = 0; i < 160; i++) fill(g, r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.035)', r() * w, r() * h, 7, 4);
+  if (s.base) {
+    const [foot, bw, bh] = [h - s.base[0] * m, 0.24 * m, 0.085 * m];
+    fill(g, s.base[dark ? 2 : 1], 0, foot, w, h - foot);
+    for (let y = h, k = 0; y > foot; y -= bh, k++) {
+      fill(g, 'rgba(0,0,0,0.16)', 0, y - 1, w, 1);
+      for (let x = k % 2 ? 0 : bw / 2; x < w; x += bw) fill(g, r() < 0.3 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)', x, y - bh, bw - 1, bh - 1);
+    }
+  }
   if (!s.brick) return;
   const [bw, bh] = [0.4 * m, 0.2 * m];
   for (let y = 0, k = 0; y < h; y += bh, k++) {
@@ -44,6 +52,68 @@ function pane(g: Ctx, dark: boolean, s: Skin, m: number, x: number, foot: number
   fill(g, dark ? '#2e2b27' : '#b8b3a6', x + (ww / 2 - 0.5) * m, foot - 0.68 * m, m, 0.46 * m);
   for (let q = 0; q < 6; q++) fill(g, 'rgba(0,0,0,0.28)', x + (ww / 2 - 0.45) * m, foot - (0.64 - q * 0.07) * m, 0.9 * m, 1.5);
 }
+
+/** Two bays of glass from the floor to the ceiling: tables, lamps, people's heads behind it. */
+function parlour(g: Ctx, w: number, h: number, m: number, dark: boolean, s: Skin, y0: number, y1: number): void {
+  fill(g, dark ? '#24221f' : s.frame, 0, h - y1 * m, w, (y1 - y0) * m);
+  const r = run(677);
+  for (let i = 0; i < 6; i++) {
+    const [x, pw] = [(i * w) / 6 + 0.05 * m, w / 6 - 0.1 * m];
+    const [top, tall] = [h - (y1 - 0.08) * m, (y1 - y0 - 0.14) * m];
+    const sky = g.createLinearGradient(0, top, 0, top + tall);
+    sky.addColorStop(0, dark ? '#ffd9a0' : '#7d929c');
+    sky.addColorStop(1, dark ? '#8a5a30' : '#2f3b41');
+    g.fillStyle = sky;
+    g.fillRect(x, top, pw, tall);
+    fill(g, dark ? '#4a2f1a' : '#262f33', x + pw * 0.12, h - (y0 + 0.75) * m, pw * 0.76, 0.07 * m);
+    fill(g, dark ? '#4a2f1a' : '#262f33', x + pw * 0.46, h - (y0 + 0.72) * m, pw * 0.08, 0.6 * m);
+    if (r() < 0.6) {
+      disc(g, dark ? '#5a3a24' : '#3a4549', x + pw * 0.28, h - (y0 + 1.22) * m, 0.12 * m);
+      fill(g, dark ? '#6a3a3a' : '#46535a', x + pw * 0.28 - 0.17 * m, h - (y0 + 1.1) * m, 0.34 * m, 0.5 * m);
+    }
+    disc(g, dark ? '#fff4d4' : '#a9b8be', x + pw * 0.6, h - (y1 - 0.42) * m, 0.09 * m);
+    if (!dark) fill(g, 'rgba(214,232,240,0.20)', x, top, pw * 0.4, tall);
+  }
+}
+/** A wall of pierced blocks between white piers. */
+const screen = (s: Skin): Paint => (g, w, h, dark) => {
+  const m = w / (BAY * 2);
+  ground(g, w, h, dark, s, m);
+  const [y0, y1, q] = [0.3, Math.max(1.4, h / m - 0.4), 0.3];
+  for (let i = 0; i < 2; i++) for (let x = i * BAY + 0.5; x < i * BAY + 3.5 - 0.01; x += q) for (let y = y0; y < y1 - q * 0.6; y += q) {
+    const [px, py, d] = [(x + q / 2) * m, h - (y + q / 2) * m, q * 0.5 * m];
+    fill(g, dark ? 'rgba(255,214,150,0.10)' : 'rgba(0,0,0,0.10)', px - d, py - d, d * 2, d * 2);
+    g.fillStyle = dark ? '#1c1a17' : '#5b564e';
+    g.beginPath();
+    g.moveTo(px - d * 0.8, py);
+    g.lineTo(px, py - d * 0.8);
+    g.lineTo(px + d * 0.8, py);
+    g.lineTo(px, py + d * 0.8);
+    g.fill();
+    fill(g, s.wall[dark ? 1 : 0], px - d * 0.14, py - d, d * 0.28, d * 2);
+    fill(g, s.wall[dark ? 1 : 0], px - d, py - d * 0.14, d * 2, d * 0.28);
+  }
+  if (dark) for (const x of [0, BAY]) lampGlow(g, x * m, h - 1.9 * m, 1.6 * m);
+};
+/** A lobby all glass at the ground, windows on the floors over it. */
+const lobby = (s: Skin, floors: readonly number[]): Paint => (g, w, h, dark) => {
+  const m = w / (BAY * 2);
+  ground(g, w, h, dark, s, m);
+  parlour(g, w, h, m, dark, s, 0.45, 2.7);
+  const r = run(419);
+  for (const y0 of floors.slice(1)) for (let i = 0; i < 2; i++) pane(g, dark, s, m, (i * BAY + 1.05) * m, h - y0 * m, 1.9, 1.3, r() < 0.4, false);
+};
+/** Tall glass from the floor nearly to the ceiling: the hall of a big hotel. */
+const hall = (s: Skin): Paint => (g, w, h, dark) => {
+  const m = w / (BAY * 2);
+  ground(g, w, h, dark, s, m);
+  parlour(g, w, h, m, dark, s, 0.12, h / m - 0.7);
+};
+/** A cafe's glass under a gallery of rooms. */
+const cafe = (s: Skin, floors: readonly number[], first: number): Paint => (g, w, h, dark) => {
+  rooms(s, floors, first)(g, w, h, dark);
+  parlour(g, w, h, w / (BAY * 2), dark, s, 0.05, 2.6);
+};
 
 /** Two bays of rooms: a door, its number, a lamp, a window with a cooler. */
 const rooms = (s: Skin, floors: readonly number[], first: number): Paint => (g, w, h, dark) => {
@@ -181,6 +251,7 @@ const shop = (s: Skin, floors: readonly number[]): Paint => (g, w, h, dark) => {
 export function wallOf(b: DistrictBuilder, key: string, s: Skin, face: Face, floors: readonly number[], eaves: number, first = 1): THREE.MeshStandardMaterial {
   const paint: Record<Face, () => Paint> = {
     rooms: () => rooms(s, floors, first), windows: () => windows(s, floors), arches: () => arches(s, floors), office: () => office(s), glass: () => black(s, floors), shop: () => shop(s, floors),
+    screen: () => screen(s), hall: () => hall(s), lobby: () => lobby(s, floors), cafe: () => cafe(s, floors, first),
   };
   return look(b, `motel ${key} ${face} ${floors.length} ${eaves} ${first}`, 512, Math.round((512 / (BAY * 2)) * eaves), paint[face](), { night: 0.8, rough: face === 'glass' ? 0.25 : 0.85 });
 }
@@ -205,7 +276,21 @@ export const asphalt = (b: DistrictBuilder): THREE.MeshStandardMaterial => look(
 
 // ---------------------------------------------------------------- rails
 
-export type Rail = 'bars' | 'crossed' | 'boards' | 'lattice';
+/** Clay tiles in rows, four metres of them. */
+export const clay = (b: DistrictBuilder, c: number): THREE.MeshStandardMaterial => look(b, `motel clay ${c}`, 512, 512, (g, w, h, dark) => {
+  const of = (k: number): string => `rgb(${[c >> 16, (c >> 8) & 255, c & 255].map((v) => Math.min(255, Math.round(v * k * (dark ? 0.3 : 1)))).join(',')})`;
+  const r = run(61);
+  const [cw, rh] = [w / 18, h / 11];
+  for (let j = 0; j < 11; j++) for (let i = 0; i < 18; i++) {
+    const k = 0.9 + r() * 0.26;
+    fill(g, of(k * 0.6), i * cw, j * rh, cw, rh);
+    fill(g, of(k), i * cw + cw * 0.18, j * rh, cw * 0.64, rh - 3);
+    fill(g, of(k * 1.16), i * cw + cw * 0.34, j * rh, cw * 0.2, rh - 4);
+    fill(g, of(0.42), i * cw, (j + 1) * rh - 3, cw, 3);
+  }
+}, { night: 0.5, rough: 0.9 });
+
+export type Rail = 'bars' | 'crossed' | 'boards' | 'lattice' | 'lines';
 /** Two bays of a rail, clear between its bars. */
 export const railOf = (kind: Rail, iron: string): Paint => (g, w, h, dark) => {
   g.clearRect(0, 0, w, h);
@@ -216,7 +301,12 @@ export const railOf = (kind: Rail, iron: string): Paint => (g, w, h, dark) => {
   };
   shut(0, 0, w, h * 0.09);
   shut(0, h * 0.88, w, h * 0.09);
-  if (kind === 'bars') for (let i = 0; i < 26; i++) shut(((i + 0.5) * w) / 26 - 2, 0, 4, h * 0.95);
+  if (kind === 'lines') {
+    // rods along it, a dark disc in the middle of each bay
+    for (const y of [0.26, 0.42, 0.58, 0.74]) shut(0, h * y, w, h * 0.045);
+    for (let i = 0; i <= 4; i++) shut((i * w) / 4 - 3, 0, 6, h * 0.95);
+    for (const x of [0.25, 0.75]) disc(g, dark ? '#0c1c22' : '#24424e', w * x, h * 0.5, h * 0.27);
+  } else if (kind === 'bars') for (let i = 0; i < 26; i++) shut(((i + 0.5) * w) / 26 - 2, 0, 4, h * 0.95);
   else if (kind === 'boards') for (let i = 0; i < 18; i++) shut((i * w) / 18 + 2, h * 0.05, w / 18 - 5, h * 0.88);
   else {
     const n = kind === 'crossed' ? 6 : 22;

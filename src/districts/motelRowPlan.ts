@@ -5,8 +5,9 @@ export type P = readonly [number, number];
 
 /** What a side is. `.` a bare wall; `w` windows; `b` windows with small balconies; `d` rooms with their doors at the ground; `g` rooms behind a gallery, every
  * floor; `u` a gallery from the first floor up over arched windows; `a` arched windows between stone piers; `o` an office all of glass; `k` black glass;
- * `s` shops under dark arches; `x` nothing: another block stands there. */
-export type Side = '.' | 'w' | 'b' | 'd' | 'g' | 'u' | 'a' | 'o' | 'k' | 's' | 'x';
+ * `s` shops under dark arches; `x` nothing: another block stands there; `v` a gallery from the first floor up over a screen of pierced blocks; `q` such a
+ * screen alone; `l` a lobby's glass with windows over it; `h` a gallery every floor, all glass behind the lowest. */
+export type Side = '.' | 'w' | 'b' | 'd' | 'g' | 'u' | 'a' | 'o' | 'k' | 's' | 'x' | 'v' | 'q' | 'l' | 'h';
 
 export interface Block {
   /** World metres, the outside on the right of whoever walks it; a letter for the side from each corner to the next. */
@@ -19,6 +20,8 @@ export interface Block {
   /** How far the roof hangs over, and a roof of tiles instead of a flat one: how far it leans in, how high. */
   readonly over?: number;
   readonly hip?: readonly [number, number];
+  /** A box of four corners under a ridge roof this much higher than its eaves; its first side is a gable. */
+  readonly gable?: number;
   /** Floors whose posts carry arches. */
   readonly arched?: readonly number[];
   /** A stair up to the gallery of this side, along its front from this many metres on. */
@@ -30,6 +33,8 @@ export interface Skin {
   /** What lamps throw up it at night. */
   readonly wash: string;
   readonly brick?: boolean;
+  /** Brown brick up to this height, by day and by night. */
+  readonly base?: readonly [number, string, string];
   readonly door: readonly [string, string];
   readonly frame: string;
 }
@@ -47,6 +52,28 @@ export interface WallBoard {
   readonly paint?: 'hibiscus' | 'cactus' | 'doodles';
 }
 
+/** Letters that stand off a wall: block, side, metres along it to their middle, the height of their middle. */
+export interface Letters {
+  readonly on: readonly [number, number, number, number];
+  readonly text: string;
+  readonly w: number;
+  readonly h: number;
+  readonly c: number;
+  readonly font?: string;
+  readonly out?: number;
+  /** Dark after sunset. */
+  readonly dead?: boolean;
+}
+/** A flat roof over a way in: block, side, from and to along it; its under side, how thick, how far out, its colour, posts of another at its front. */
+export interface Canopy {
+  readonly on: readonly [number, number, number, number];
+  readonly y: number;
+  readonly thick: number;
+  readonly out: number;
+  readonly c: number;
+  readonly posts?: number;
+}
+
 export interface Motel {
   readonly key: string;
   /** The map's building, and others that go with it. */
@@ -59,7 +86,7 @@ export interface Motel {
   /** The gallery's floors and roof edge, its posts, its rail, the roof. */
   readonly slab: number;
   readonly post: number;
-  readonly rail: 'bars' | 'crossed' | 'boards' | 'lattice';
+  readonly rail: 'bars' | 'crossed' | 'boards' | 'lattice' | 'lines';
   readonly iron: string;
   readonly roof: number;
   /** The office door: its middle on the wall, the way it looks. */
@@ -69,6 +96,18 @@ export interface Motel {
   /** More signs of its own: where, the way they look, which (motelRowSigns.ts). */
   readonly more?: readonly (readonly [number, number, number, string])[];
   readonly boards?: readonly WallBoard[];
+  readonly letters?: readonly Letters[];
+  /** Belts: block, side, foot, top, how far out, colour, and from and to along the side if not all of it. */
+  readonly bands?: readonly (readonly [number, number, number, number, number, number, number?, number?])[];
+  /** Piers: block, side, metres along it to the first, the step to the next, how many, width, foot, top, how far out, colour. */
+  readonly piers?: readonly (readonly [number, number, number, number, number, number, number, number, number, number])[];
+  readonly canopies?: readonly Canopy[];
+  /** Low walls and iron fences: the line, the height, the colour. */
+  readonly lows?: readonly (readonly [readonly P[], number, number])[];
+  readonly fences?: readonly (readonly [readonly P[], number, number])[];
+  readonly hedges?: readonly (readonly P[])[];
+  /** Tall cactus: x, z, height. */
+  readonly cacti?: readonly (readonly [number, number, number])[];
   /** Rows of bulbs along the eaves: block, side. */
   readonly bulbs?: readonly (readonly [number, number])[];
   /** The colour of the tiles along the edge of its high roofs. */

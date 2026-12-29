@@ -5,38 +5,35 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import '../world/motelRowCatalogs.ts';
+import '../world/motelTownCatalogs.ts';
 import { Yard } from './boneyardKit.ts';
 import { gallery, indent } from './galleryKit.ts';
 import { Faces, tint } from './hallKit.ts';
-import { Frame, Kit, box, bulbs, hangCell, local, solid, solidRing } from './heroChapelKit.ts';
+import { Frame, Kit, box, bulbs, hangCell, house, local, solid, solidRing } from './heroChapelKit.ts';
 import { footprintColliders } from './heroNynyKit.ts';
-import { std } from './heroParisKit.ts';
 import { clearing, lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
-import { asphalt, bare, cactus, doodles, hibiscus, officeDoor, plaque, railOf, wallOf } from './motelRowArt.ts';
+import { bare, cactus, clay, doodles, hibiscus, officeDoor, plaque, railOf, wallOf } from './motelRowArt.ts';
 import type { Face } from './motelRowArt.ts';
-import { BAY, DEEP, MOTELS, STAIR, districtId } from './motelRowPlan.ts';
+import { ALL_MOTELS } from './motelRowIds.ts';
+import { BAY, DEEP, STAIR, districtId } from './motelRowPlan.ts';
 import type { Block, Motel, P } from './motelRowPlan.ts';
 import { RAISE_MOTEL } from './motelRowSigns.ts';
+import { sideOf, trim, yard } from './motelYard.ts';
+import { TOWN_EXTRA } from './motelTownExtras.ts';
+import type { Extra } from './motelTownExtras.ts';
+import { RAISE_TOWN } from './motelTownSigns.ts';
 import { Sheet } from './placeKit.ts';
 import type { Cell } from './placeKit.ts';
-import { FAN, SHRUB, plant } from './plantingKit.ts';
 import { boards, inset, mansard } from './roadsideKit.ts';
 import { raiseDistrict } from './rowKit.ts';
-import { plantLotCars } from './s2LotCars.ts';
-import type { LotCar } from './s2LotCarSelect.ts';
 import { PLANTING_NEAR } from './seenFrom.ts';
-import { standers } from './standers.ts';
 
-const COLORS = [0xe8e8e4, 0x1c1e22, 0x8d9298, 0x7c1f24, 0x24406e, 0xb9b2a0, 0x3a4a3c, 0xc9ccd0];
-const FACE: Readonly<Record<string, Face>> = { d: 'rooms', g: 'rooms', u: 'rooms', w: 'windows', b: 'windows', a: 'arches', o: 'office', k: 'glass', s: 'shop' };
+const FACE: Readonly<Record<string, Face>> = { d: 'rooms', g: 'rooms', u: 'rooms', w: 'windows', b: 'windows', a: 'arches', o: 'office', k: 'glass', s: 'shop', q: 'screen', l: 'lobby' };
+/** Sides behind a gallery: on every floor, or from the first one up over a wall of its own. */
+const OPEN = 'guvh';
+const UPSTAIRS: Readonly<Record<string, Face>> = { u: 'arches', v: 'screen' };
 
-/** A side of a block: its corners, its length, a front whose u runs along it from its first corner. */
-function sideOf(bl: Block, i: number, o: { x: number; z: number }): { a: P; c: P; l: number; F: Frame } {
-  const [a, c] = [bl.ring[i], bl.ring[(i + 1) % bl.ring.length]];
-  const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-  return { a, c, l, F: new Frame(a[0] - o.x, a[1] - o.z, Math.atan2(-(c[1] - a[1]) / l, (c[0] - a[0]) / l)) };
-}
 /** Whether an outline turns outward at this corner, not into a yard. */
 function convex(ring: readonly P[], i: number): boolean {
   const n = ring.length;
@@ -73,7 +70,7 @@ function* walls(b: DistrictBuilder, m: Motel): Generator<string> {
     const { floors, eaves, ring } = bl;
     const plain = face(`${name} bare`, () => bare(b, name, skin));
     const wall = (f: Face, fl: readonly number[], e: number): Faces => face(`${name} ${f} ${fl.length} ${e}`, () => wallOf(b, name, skin, f, fl, e));
-    const open = (i: number): boolean => kinds[i] === 'g' || kinds[i] === 'u';
+    const open = (i: number): boolean => OPEN.includes(kinds[i]);
     for (const [i, kind] of kinds.entries()) {
       if (kind === 'x') continue;
       const { a, c, l, F } = sideOf(bl, i, O);
@@ -87,8 +84,8 @@ function* walls(b: DistrictBuilder, m: Motel): Generator<string> {
         if (kind === 'b') balconies(b, k, sheet, rail, F, l, floors, m.slab);
         continue;
       }
-      const from = kind === 'u' ? floors[1] : 0;
-      if (from) wall('arches', [0], from).band([a, c], 0, from, BAY * 2, from, { whole: 2 });
+      const from = UPSTAIRS[kind] ? floors[1] : 0;
+      if (from) wall(UPSTAIRS[kind], [0], from).band([a, c], 0, from, BAY * 2, from, { whole: 2 });
       // (where two galleries meet at an outer corner the second begins behind the first)
       const before = (i + kinds.length - 1) % kinds.length;
       const e0 = open(before) && convex(ring, i) ? DEEP : 0;
@@ -98,12 +95,12 @@ function* walls(b: DistrictBuilder, m: Motel): Generator<string> {
       const flight = bl.stairs?.find((s) => s[0] === i);
       const way = flight ? stair(b, k, F, flight[1], floors[1], m) : null;
       const gaps = way ? Array.from({ length: bays }, (_, j) => j).filter((j) => e0 + j * w < way[1] && e0 + (j + 1) * w > way[0]) : [];
-      const posts = gallery({ wall: wall('rooms', floors, eaves), slab, post, under, sheet, rail, o: O }, a, c, { deep: DEEP, bay: BAY, floors, eaves, arched: bl.arched ?? [], rise: 0.95, ends: [e0, 0], from, rooms: 2, gaps });
+      const posts = gallery({ wall: wall(kind === 'h' ? 'cafe' : 'rooms', floors, eaves), slab, post, under, sheet, rail, o: O }, a, c, { deep: DEEP, bay: BAY, floors, eaves, arched: bl.arched ?? [], rise: 0.95, ends: [e0, 0], from, rooms: 2, gaps });
       for (const [x, z] of posts) b.collider(x - O.x - 0.13, x - O.x + 0.13, z - O.z - 0.13, z - O.z + 0.13, from, eaves, true);
       for (const y of floors.filter((f) => f > 0.1)) {
-        // (a wide box that runs askew is a row of steps: its edge gets small ones of its own, or it would stick out over the stair)
+        // (a wide box that runs askew is a row of steps: its edge gets small ones of its own, or it would stick out over the stair, or leave a notch in the floor)
         solid(b, F, e0, l, -DEEP, askew(F) ? -0.4 : 0.06, y - 0.3, y, false);
-        if (askew(F)) for (const v of [-0.1, -0.32]) thin(b, F, e0, l, v, y - 0.3, y, false);
+        if (askew(F)) for (const v of [-0.1, -0.32, -0.56, -0.8]) thin(b, F, e0, l, v, y - 0.3, y, false);
         for (let j = 0; j < bays; j++) {
           const [s0, s1] = [e0 + j * w, e0 + (j + 1) * w];
           const parts = way && gaps.includes(j) && y === floors[1] ? [[s0, Math.min(s1, way[0])], [Math.max(s0, way[1]), s1]] : [[s0, s1]];
@@ -120,13 +117,21 @@ function* walls(b: DistrictBuilder, m: Motel): Generator<string> {
       yield 'motel gallery';
     }
     // solid: the rooms behind the galleries, the roof over all
-    const deep = (up: boolean): number[] => kinds.map((q) => (q === 'g' || (up && q === 'u') ? DEEP : 0));
-    const low = kinds.includes('u') ? floors[1] : 0;
+    // (behind a gallery that runs askew a little deeper than drawn: the boxes are steps, and their corners would narrow the way along it)
+    const deep = (up: boolean): number[] => kinds.map((q, i) => (q === 'g' || q === 'h' || (up && UPSTAIRS[q]) ? DEEP + (askew(sideOf(bl, i, O).F) ? 0.12 : 0) : 0));
+    const low = kinds.some((q) => UPSTAIRS[q]) ? floors[1] : 0;
     const some = kinds.some((_, i) => open(i));
     const at = (r: readonly P[]): [number, number][] => local(r, O).map(([x, z]) => [x, z]);
-    if (low) footprintColliders(b, at(ring), 0, low);
+    if (low) footprintColliders(b, at(deep(false).some((q) => q) ? indent(ring, deep(false)) : ring), 0, low);
     footprintColliders(b, at(some ? indent(ring, deep(true)) : ring), low, eaves + 0.38, 1);
     if (some) solidRing(b, local(ring, O), eaves, eaves + 0.38);
+    if (bl.gable) {
+      const { l, F } = sideOf(bl, 0, O);
+      const d = Math.hypot(ring[2][0] - ring[1][0], ring[2][1] - ring[1][1]);
+      house(k, F.at(l / 2, 0), { w: l, d, eaves, rise: bl.gable, over: bl.over ?? 0.35, overFront: kinds[0] === 'x' ? 0 : 0.35, overBack: kinds[2] === 'x' ? 0 : 0.35, wall: k.plain, c: new THREE.Color(skin.wall[0]).getHex(), roof: m.roof, trim: m.slab, sides: false, gableOnly: true });
+      yield 'motel ridge';
+      continue;
+    }
     const rim = inset(ring, -(bl.over ?? 0.14));
     slab.band(rim, eaves + 0.02, eaves + 0.38, 4, 4, { closed: true });
     under.deck(rim, eaves + 0.02, 4, true);
@@ -145,7 +150,7 @@ function* walls(b: DistrictBuilder, m: Motel): Generator<string> {
   tint(b, post, m.post);
   tint(b, under, 'porch');
   tint(b, roof, m.roof);
-  tint(b, tiles, m.roof);
+  tiles.mesh(b, clay(b, m.roof));
   tint(b, cap, m.cap ?? 0);
   yield 'motel trim';
 }
@@ -204,7 +209,7 @@ function stair(b: DistrictBuilder, k: Kit, F: Frame, s0: number, top: number, m:
     solid(b, F, u, u + STAIR.run, v0, v1, Math.max(0, y - 0.9), y, false);
   }
   box(k.plain, F, s1, end, top - 0.14, top, v0 - 0.06, v1, 0xbdb8ac);
-  solid(b, F, s1, end, v0 - 0.06, v1, top - 0.3, top, false);
+  solid(b, F, s1, end, v0 - (askew(F) ? 0.65 : 0.06), v1, top - 0.3, top, false);
   for (const v of [v0 + 0.04, v1 - 0.04]) k.metal.bar(F.p(s0 - 0.1, 0.02, v), F.p(s1, top - 0.12, v), 0.16, iron);
   for (const [u, v] of [[end - 0.06, v1 - 0.06], [s1 + 0.06, v1 - 0.06]]) {
     box(k.metal, F, u - 0.05, u + 0.05, 0, top + 1, v - 0.05, v + 0.05, iron);
@@ -253,17 +258,18 @@ function* front(b: DistrictBuilder, m: Motel): Generator<string> {
     if (!q.paint) box(k.plain, F, q.on[2] - q.w / 2 - 0.05, q.on[2] + q.w / 2 + 0.05, q.on[3] - 0.05, q.on[3] + q.h + 0.05, 0, 0.12, new THREE.Color(q.back ?? '#ffffff').multiplyScalar(0.7).getHex());
     hangCell(k.art, k.art.cell(px, Math.round((px * q.h) / q.w), paint), F, q.on[2], q.on[3], q.w, q.h, q.paint ? 0.05 : 0.13);
   }
+  yield* trim(b, k, m);
   if (m.bulbs) for (const [n, i] of m.bulbs) {
     const { l, F } = sideOf(m.blocks[n], i, O);
     bulbs(k.lamp, F, [[0, m.blocks[n].eaves + 0.2], [l, m.blocks[n].eaves + 0.2]], (m.blocks[n].over ?? 0.14) + 0.03, 0.4, 0.06);
   }
-  EXTRA[m.key]?.(b, k, m);
+  (EXTRA[m.key] ?? TOWN_EXTRA[m.key])?.(b, k, m);
   yield 'motel office';
   const y = new Yard(b, true);
   const art = new Sheet(b, 512, true);
   for (const [sx, sz, yaw, which] of [[...m.sign, m.key] as const, ...(m.more ?? [])]) {
     const F = new Frame(sx - O.x, sz - O.z, yaw);
-    const [raise, light] = RAISE_MOTEL[which];
+    const [raise, light] = RAISE_MOTEL[which] ?? RAISE_TOWN[which];
     raise({ y, art, F, wide: 2.2 });
     for (const v of [2.6, -2.6]) b.light(light, 2.2, 15, ...F.p(0, 4.6, v), 0);
     yield 'motel sign';
@@ -272,7 +278,6 @@ function* front(b: DistrictBuilder, m: Motel): Generator<string> {
   yield* art.build(0, 0.8, { side: THREE.DoubleSide, roughness: 0.55, alphaTest: 0.4 });
 }
 
-type Extra = (b: DistrictBuilder, k: Kit, m: Motel) => void;
 const EXTRA: Readonly<Record<string, Extra>> = {
   /** White posts that lean out over the terrace, a white rail between them. */
   thunderbird: (b, k, m) => {
@@ -328,44 +333,11 @@ const EXTRA: Readonly<Record<string, Extra>> = {
   },
 };
 
-// ---------------------------------------------------------------- the yard
-
-function* yard(b: DistrictBuilder, m: Motel, road: Lanes): Generator<string> {
-  const O = m.at;
-  const k = Kit.of(b, 'block');
-  const [paved, lawn] = [new Faces(O), new Faces(O)];
-  for (const r of m.yards ?? []) paved.deck(r, 0.02, 4);
-  for (const r of m.lawns ?? []) lawn.deck(r, 0.03, 4);
-  paved.mesh(b, asphalt(b), false);
-  lawn.mesh(b, std(b, { color: 0x4c7a30, roughness: 1 }), false);
-  const R = makeRng(hashString(`${m.key} cars`));
-  const cars: LotCar[] = [];
-  for (const [x, z, dx, dz, n, yaw] of m.cars ?? []) for (let i = 0; i <= n; i++) {
-    const [cx, cz] = [x + dx * i, z + dz * i];
-    // the line between two places, then the car
-    const F = new Frame(cx - dx / 2 - O.x, cz - dz / 2 - O.z, yaw);
-    if (!road.blocks(cx - dx / 2, cz - dz / 2, 2.3)) box(k.plain, F, -0.06, 0.06, 0.022, 0.034, -2.3, 2.3, 0xd9d6cc, false);
-    if (i === n || R() > 0.62 || road.blocks(cx, cz, 2.4)) continue;
-    cars.push({ x: cx - O.x + (R() - 0.5) * 0.2, z: cz - O.z, yaw: yaw + (R() < 0.25 ? Math.PI : 0), kind: R() < 0.55 ? 0 : R() < 0.7 ? 1 : 3, color: COLORS[Math.floor(R() * COLORS.length)] });
-  }
-  plantLotCars(b, cars);
-  yield 'motel cars';
-  const green: number[] = [];
-  for (const [x, z, h] of m.palms ?? []) green.push(FAN, x, z, h);
-  for (const [x, z, s] of m.shrubs ?? []) green.push(SHRUB, x, z, s);
-  if (green.length) yield* plant(b, green, O, (x, z, r) => road.blocks(x, z, r));
-  const POSES = ['phone', 'talk', 'pockets', 'sip', 'free'] as const;
-  standers(b, 'motel', (m.folk ?? []).filter(([x, z]) => !road.blocks(x, z, 0.5)).map(([x, z, yaw], i) => ({ x: x - O.x, y: 0, z: z - O.z, yaw, pose: POSES[(i + hashString(m.key)) % POSES.length] })));
-  yield 'motel people';
-  yield* k.finish();
-  yield* boards(b).build(0.1, 0.9, { roughness: 0.5, alphaTest: 0.4, side: THREE.DoubleSide });
-}
-
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   const road = await lanes();
   const open = await clearing(registry);
   const ids: string[] = [];
-  for (const m of MOTELS) {
+  for (const m of ALL_MOTELS) {
     const all: P[] = [...m.blocks.flatMap((q) => q.ring), [m.sign[0], m.sign[1]], ...(m.yards ?? []).flat(), ...(m.lawns ?? []).flat(), ...(m.cars ?? []).flatMap(([x, z, dx, dz, n]): P[] => [[x, z], [x + dx * n, z + dz * n]])];
     const [xs, zs] = [all.map((p) => p[0]), all.map((p) => p[1])];
     ids.push(...await raiseDistrict(open, {
