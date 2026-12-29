@@ -189,7 +189,9 @@ interface Beside {
 /** A drive or a parking aisle that lies on the ground all the way: it stays there, for there is a door on it, or a lot. */
 const grounded = (r: Road): boolean => r.w.cls === 'service' && r.top < 0.05;
 
-function besides(net: Net, roads: Road[]): Beside[] {
+/** (`levelSteps` hands the frame back after so many roads.) */
+const A_STEP = 24;
+function* besides(net: Net, roads: Road[]): Generator<string, Beside[], void> {
   const byNode = new Map<number, Road[]>();
   for (const r of roads) for (const n of new Set(r.w.nodes)) (byNode.get(n) ?? byNode.set(n, []).get(n)!).push(r);
   /** The roads a road shares a node with; and with them those they do. */
@@ -203,7 +205,9 @@ function besides(net: Net, roads: Road[]): Beside[] {
   const out: Beside[] = [];
   const up = roads.filter((r) => r.top > 0.05);
   const is = new Set(up);
+  let n = 0;
   for (const a of up) {
+    if (n++ % A_STEP === A_STEP - 1) yield 'side by side';
     let known: Set<Road> | undefined;
     const kin = (): Set<Road> => (known ??= kinOf(a));
     for (const b of roads) {
@@ -235,11 +239,12 @@ function placeAt(net: Net, w: ChunkWay, t: number): number {
 /** Two places that are to be at one height (node or knot numbers). `halves`: on the two halves of one street. */
 type Link = [p: number, q: number, halves: boolean];
 /** Which places are to be at one height. Puts the knots it needs into `net.knots`. */
-function linked(net: Net, beside: readonly Beside[]): Link[] {
+function* linked(net: Net, beside: readonly Beside[]): Generator<string, Link[], void> {
   const links: Link[] = [];
   // Of three roads side by side each has the places of the other two, so it is done again until there are no more. `met`: a place has its fellow on that road.
   const met = new Set<string>();
   for (let round = 0, more = true; more && round < ROUNDS; round++) {
+    if (round) yield 'side by side';
     more = false;
     for (const { a, b, runs, within, halves } of beside) {
       const link = (ta: number, tb: number): void => {
@@ -512,14 +517,20 @@ function withoutHumps({ lines, along, first }: Lines, pairs: readonly number[][]
   }));
 }
 
-/** Brings what lies side by side to one height (see the head of this file): changes `net.h`, and gives the roads the knots it needs. */
-export function levelled(net: Net): void {
+/**
+ * Brings what lies side by side to one height (see the head of this file): changes `net.h`, and gives the roads the knots it needs. A piece at a time: over a few square miles
+ * it is a quarter of a second, and the page does it too, in the middle of the game.
+ */
+export function* levelSteps(net: Net): Generator<string, void, void> {
   const roads = roadsOf(net);
+  yield 'roads';
   if (!roads.some((r) => r.top > 0.05)) return;
-  const beside = besides(net, roads);
+  const beside = yield* besides(net, roads);
   if (!beside.length) return;
+  yield 'side by side';
   // under a bridge a road has places of its own, and so has the bridge
   const crossings = passing(net, roads);
+  yield 'bridges';
   const spans = (of: ReadonlySet<Road>): void => {
     for (const c of crossings) for (const [r, t, by] of [[c.low, c.t, c.half], [c.over, c.s, c.wide]] as const) if (of.has(r)) for (const e of bothSides(r.w, t, by)) placeAt(net, r.w, e);
   };
@@ -537,7 +548,9 @@ export function levelled(net: Net): void {
     back(a.w, t);
     if (there) back(b.w, there.t);
   }
-  const links = linked(net, beside);
+  yield 'places';
+  const links = yield* linked(net, beside);
+  yield 'links';
   // the roads that have a part in it, and what they reach
   const lists = new Map<Road, { of: readonly Station[]; at: Station[] }>();
   const known = (r: Road): readonly Station[] => {
@@ -570,6 +583,7 @@ export function levelled(net: Net): void {
   const taking = roads.filter((r) => known(r).some((s) => far.has(s.n)));
   spans(new Set(taking.filter((r) => !first.has(r))));
   for (const l of net.knots.values()) l.sort((p, q) => p.t - q.t);
+  yield 'reach';
   // a bridge comes no lower over what it crosses, and that goes no higher than leaves the bridge the room every bridge has (or what it had)
   const most = new Map<number, number>();
   const least = new Map<number, number>();
@@ -596,6 +610,7 @@ export function levelled(net: Net): void {
     const h = net.h.get(n) ?? 0;
     if (street && h < LANDED_M) most.set(n, Math.min(most.get(n) ?? Infinity, h));
   }
+  yield 'room';
   // every such place by its number, its own height, and between what it may lie
   const ids = new Map<number, number>();
   const own: number[] = [];
@@ -642,7 +657,9 @@ export function levelled(net: Net): void {
   let pairs = links.flatMap(([p, q, halves]) => (ids.has(p) && ids.has(q) ? [[ids.get(p)!, ids.get(q)!, p, q, Number(halves)]] : []));
   pairs.sort((a, b) => Math.abs(own[a[0]] - own[a[1]]) - Math.abs(own[b[0]] - own[b[1]]) || a[2] - b[2] || a[3] - b[3]);
   const places: Places = { own, lo, hi, keep, bends, ways };
+  yield 'limits';
   let h = solved(places, pairs);
+  yield 'heights';
   // Where a road would get a hump (or a dip) of it that it had not, the two are left as they were there: a wall between a ramp and a street is no fault, a hump in the street is.
   const lines = measured(onward(taking.map((r) => known(r).map((s) => ({ i: ids.get(s.n)!, p: s.p })))), own);
   for (let turn = 0; turn < ROUNDS; turn++) {
@@ -650,6 +667,7 @@ export function levelled(net: Net): void {
     if (!less) break;
     if (less.length < pairs.length) h = solved(places, less);
     pairs = less;
+    yield 'heights';
   }
   // (what hardly moved goes back to where it was, but where that would make a road too steep)
   const fits = (i: number, at: number): boolean => ways[i].every((w) => at - h[w.to] <= Math.max(w.out, h[i] - h[w.to]) + 1e-9 && h[w.to] - at <= Math.max(w.back, h[w.to] - h[i]) + 1e-9);

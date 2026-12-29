@@ -6,7 +6,7 @@ import { buildCorners } from './corners.ts';
 import { DRIVE_FLARE_M, FREEWAY_FLARE_M, carriedOn, clipCurve, knotted, rounded, type Curve, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
-import { buildNet, heightAt, heightsOf, isDeck, isLink, isUnderground, offGround, primOf, stationsOf, type Net } from './network.ts';
+import { heightAt, heightsOf, isDeck, isLink, isUnderground, netSteps, offGround, primOf, stationsOf, whole, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, medianReach, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { splitsApart } from './splits.ts';
@@ -28,13 +28,15 @@ const dress01 = (id: string, seed: number): number => hash32(id, seed) / 4294967
 /** Flattens the chunk sets; one way (or tagged node) may be carried by exactly one chunk of exactly one set. */
 const nets: { chunks: unknown; net: Net }[] = [];
 /** The road network of some chunks. What is drawn, the lanes and the paving of one tile all start from the same one, so the last few are kept. */
-export function netOf(sets: BuildInput['sets']): Net {
+export const netOf = (sets: BuildInput['sets']): Net => whole(netOfSteps(sets));
+/** The same a piece at a time, for a builder on the page's own thread: whoever asks for the network of these chunks after it has it ready. */
+export function* netOfSteps(sets: BuildInput['sets']): Generator<string, Net, void> {
   const only = sets.length === 1 ? sets[0].chunks : null;
   const had = only && nets.find((n) => n.chunks === only);
   if (had) return had.net;
   const { ways, feats } = gather(sets);
   const apart = splitsApart(ways);
-  const net = buildNet(apart.ways, feats);
+  const net = yield* netSteps(apart.ways, feats);
   net.splits = apart.splits;
   net.mapped = ways;
   if (only) nets.unshift({ chunks: only, net });
@@ -151,8 +153,10 @@ export function streetLines(sets: BuildInput['sets'], cut: [number, number, numb
   return out;
 }
 
-export function buildDistrict(input: BuildInput): District {
-  const net = netOf(input.sets);
+export const buildDistrict = (input: BuildInput): District => whole(districtSteps(input));
+/** The same a piece at a time, for a builder on the page's own thread. */
+export function* districtSteps(input: BuildInput): Generator<string, District, void> {
+  const net = yield* netOfSteps(input.sets);
   const seed = input.seed ?? 0;
   const first = net.ways[0]?.pts[0] ?? [0, 0];
   const origin = input.origin ?? (input.cut ? { x: (input.cut[0] + input.cut[2]) / 2, z: (input.cut[1] + input.cut[3]) / 2 } : { x: first[0], z: first[1] });
@@ -166,9 +170,11 @@ export function buildDistrict(input: BuildInput): District {
     const clipped = lines(w, input.cut);
     if (clipped.length) drawn.push([w, clipped]);
   }
+  yield 'cut';
   const slabs = drawn.some(([w]) => climbs(net, w) || primOf(w, net) === 'P1') ? slabsNear(net, lines, input) : null;
+  yield 'slabs';
   for (const [w, clipped] of drawn) {
-    built++;
+    if (++built % 24 === 0) yield 'ways';
     for (const piece of clipped) {
       pieces++;
       buildPiece(out, net, w, piece, seed, slabs);
@@ -176,8 +182,11 @@ export function buildDistrict(input: BuildInput): District {
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
   // the corners first: a signal mast asks where all the pavement is, the curb returns' too
+  yield 'ways';
   buildCorners(out, net, halfWidth(net), lines, inCut);
+  yield 'corners';
   buildSignals(out, net, seed, inCut);
+  yield 'signals';
   buildCrossings(out, net, seed, inCut);
   if (input.signs !== false) buildExitSigns(out, net, seed, inCut);
   const parts = [...out.meshes.values()].filter((m) => m.idx.length > 0).sort((a, b) => cmpStr(a.id, b.id)).map((m) => m.toPart());

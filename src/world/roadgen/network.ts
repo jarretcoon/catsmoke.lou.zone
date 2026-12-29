@@ -4,7 +4,7 @@
 import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, MEDIAN_MAX_M, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { depthAt, SUNK_TAG } from './sunk.ts';
 import { arcLengths, atT, dir, dist } from './geom.ts';
-import { levelled, type Knot } from './levels.ts';
+import { levelSteps, type Knot } from './levels.ts';
 import type { Split } from './splits.ts';
 import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
 
@@ -235,7 +235,16 @@ function withCrossingNodes(w: ChunkWay, level: readonly Level[]): ChunkWay {
   return nodes.length === w.nodes.length ? w : { ...w, nodes, pts };
 }
 
-export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
+/** All the steps of something at once. */
+export function whole<T>(steps: Generator<string, T, void>): T {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+export const buildNet = (rawWays: ChunkWay[], feats: ChunkNode[]): Net => whole(netSteps(rawWays, feats));
+/** The same a piece at a time. Nobody else may have the net before it is done. */
+export function* netSteps(rawWays: ChunkWay[], feats: ChunkNode[]): Generator<string, Net, void> {
   const atGrade = bridgesOverNothing(rawWays);
   const level = levelCrossings([...rawWays].sort((a, b) => a.id - b.id), [...feats].sort((a, b) => a.id - b.id));
   const ways = rawWays.map((w) => (atGrade.has(w.id) ? withoutStructure(w) : w)).map((w) => (level.length && w.k === 'rail' && !isDeck(w) ? withCrossingNodes(w, level) : w));
@@ -245,9 +254,12 @@ export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
   for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
   const under = new Set(rawWays.filter((o) => isCoveredService(o) && rawWays.some((b) => atGrade.has(b.id) && crossesInPlan(b, o))).map((o) => o.id));
   const net: Net = { under, ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), level, flat: new Set(), atGrade, knots: new Map(), alone: new Map() };
+  yield 'net';
   solveHeights(net);
+  yield 'climbs';
   findPairs(net);
-  levelled(net);
+  yield 'pairs';
+  yield* levelSteps(net);
   return net;
 }
 

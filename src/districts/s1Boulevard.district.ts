@@ -64,7 +64,8 @@ import type { CartPath } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
-import { netOf } from '../world/roadgen/build.ts';
+import { districtSteps, netOfSteps } from '../world/roadgen/build.ts';
+import type { BuildInput } from '../world/roadgen/types.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import { guideSigns } from './exitSignPlan.ts';
@@ -109,14 +110,14 @@ function withWalks(sets: Chunk[]): Chunk[] {
 }
 
 /** The generated road data of one S1 district (no three.js: the lab and the tests read it too). Walks, curbs and medians stop where a road crosses them. */
-export const roadsOf = (index: number, sets: Chunk[]): District => clipAcross(planOf(index, sets));
+export const roadsOf = (index: number, sets: Chunk[]): District => clipAcross(buildDistrict(planOf(index, sets)));
 
-function planOf(index: number, sets: Chunk[]): District {
+function planOf(index: number, sets: Chunk[]): BuildInput {
   const z0 = S1_Z[index];
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz }, signs: false });
+  return { id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz }, signs: false };
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
@@ -158,9 +159,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cx0 = (S1_X[0] + S1_X[1]) / 2;
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
-  const net = netOf([{ id: 'south', chunks: withWalks(data.roads) }]); // (kept: the plan and the lanes both start from it)
+  const net = yield* netOfSteps([{ id: 'south', chunks: withWalks(data.roads) }]); // (kept: the plan and the lanes both start from it)
   yield 'road network';
-  const plan = planOf(index, data.roads);
+  const plan = yield* districtSteps(planOf(index, data.roads));
   yield 'road plan';
   const border = (x: number, z: number, r = 0): boolean => Math.abs(x) > w / 2 - 26 - r || Math.abs(z) > d / 2 - 26 - r;
   const theirs = besideOwn(pavedLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]]), road.paved, cx0, cz0);
