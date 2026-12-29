@@ -604,7 +604,7 @@ function* garden(w: Works, blocked: Blocked): Generator<string> {
   // the lawn, an oval with a low hedge round it
   const lawn = new Faces();
   lawn.flat(Array.from({ length: 28 }, (_, i): P2 => { const a = (i / 28) * Math.PI * 2; return [X(LAWN.x) + Math.cos(a) * LAWN.rx, Z(LAWN.z) + Math.sin(a) * LAWN.rz]; }), 0.05, true, 0x5f9240);
-  lawn.mesh(b, forecourt(b, '#ffffff', '#f4f4f4'), false);
+  lawn.mesh(b, forecourt(b, '#5f9240', '#578839'), false);
   // ---- orange sails on white posts: two slopes of slats that meet in a valley, each bent like a wing
   const sail = (x: number, z: number, yaw: number): void => {
     if (blocked(x, z, 1)) return;
@@ -774,7 +774,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   walk.flat(s(-2751, -2744, 1271, 1435.6), PAVED_Y, true, 0xffffff, 0.7);
   for (const q of [-10.2, 10.2]) green.flat(s(W.drive + q - 2.6, W.drive + q + 2.6, 1452.4, 1541), 0.04, true, 0xb09a78);
   walk.mesh(b, forecourt(b, '#c9bfae', '#a89d8a'), false);
-  green.mesh(b, forecourt(b, '#ffffff', '#f0f0f0'), false);
+  green.mesh(b, forecourt(b, '#b09a78', '#a8926f'), false);
   // lamps of iron with three globes along the houses and the drive
   const post = (x: number, z: number): void => {
     if (blocked(x, z, 0.4)) return;

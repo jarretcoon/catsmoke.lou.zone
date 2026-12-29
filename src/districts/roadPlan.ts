@@ -39,6 +39,7 @@ import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { closeBoulevard, partyGates } from '../realMap/streetParty.ts';
 import type { Gate } from '../realMap/streetParty.ts';
+import { VALLEY_ROOFS } from '../metro/valleyIds.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs } from './stripStreetPlan.ts';
 import type { Blade, Lamp, Shrub } from './stripStreetPlan.ts';
 import { nearDeck } from './decks.ts';
@@ -141,6 +142,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
   const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
+  if (valley) for (const [x0, x1, z0, z1] of VALLEY_ROOFS) if (x1 > tile.x0 && x0 < tile.x1 && z1 > tile.z0 && z0 < tile.z1) keepOut.push({ x0: x0 - cx, x1: x1 - cx, z0: z0 - cz, z1: z1 - cz });
   netOf([{ id: 'south', chunks: localChunks(tile, sets) }]); // (kept: the lanes, the plan and the paving all start from it)
   yield 'road network';
   // out there every street is next to a tile nobody has built yet, so what they share is worked out here and not in the middle of another step

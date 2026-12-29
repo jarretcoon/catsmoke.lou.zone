@@ -704,7 +704,7 @@ function* garden(w: Works, blocked: Blocked): Generator<string> {
     rows.push(CYPRESS, ...world(u, v), 2.4);
     for (const q of [-2.4, 2.4]) rows.push(SHRUB, ...world(u + q, v), 0.7);
   }
-  lawn.mesh(b, forecourt(b, '#ffffff', '#f4f4f4'), false);
+  lawn.mesh(b, forecourt(b, '#5d8a3c', '#558036'), false);
   yield* w.lay({ up: { ...LIGHTS, reach: 5 }, night: 0.22 });
   sitters(b, (s) => s.kind === 'lounger' || s.kind === 'stool', (i) => i % 7 === 2);
   // ---- date palms in a grove along the east wing, in rows by the water, before both doors

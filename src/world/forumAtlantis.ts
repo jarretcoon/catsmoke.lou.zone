@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { WorldBuilder } from './builder';
+import { fishParts, placed } from './fishKit';
 import { basic, mat } from './props';
 import { signAtlas } from './grandTextures';
 import { gated, gold, Kit, marbleWhite, quad, statue, texMat } from './grandInteriors';
@@ -18,20 +19,6 @@ const AZ = -137;
 const TANK_R = 3.0;
 const TANK_Y0 = 1.0;
 const TANK_H = 4.4;
-
-/** A small reef fish (body, tail, dorsal fin) of length `len`, pointing along +x, centred on the origin. */
-export function fishParts(len: number): THREE.BufferGeometry[] {
-  const body = new THREE.SphereGeometry(1, 8, 6).scale(len * 0.5, len * 0.2, len * 0.1);
-  const tail = new THREE.ConeGeometry(len * 0.17, len * 0.3, 4).scale(1, 1, 0.25).rotateZ(-Math.PI / 2).translate(-len * 0.58, 0, 0);
-  const fin = new THREE.ConeGeometry(len * 0.1, len * 0.22, 4).scale(1, 1, 0.25).translate(-len * 0.05, len * 0.24, 0);
-  return [body, tail, fin];
-}
-
-export function placed(g: THREE.BufferGeometry, x: number, y: number, z: number, ry: number): THREE.BufferGeometry {
-  g.rotateY(ry);
-  g.translate(x, y, z);
-  return g;
-}
 
 export function buildForumAtlantis(b: WorldBuilder): void {
   const g = new THREE.Group();
