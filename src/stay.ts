@@ -108,6 +108,11 @@ export class Stay {
     }
   }
 
+  /** The room he is in, by its key. */
+  room(): HotelRoom | null {
+    return this.moving ? null : this.at;
+  }
+
   private here(): HotelRoom | undefined {
     const p = this.g.cat();
     return roomHolding(p.x, p.y + 0.3, p.z);

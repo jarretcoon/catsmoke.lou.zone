@@ -3607,6 +3607,13 @@ function placeName(zone: string): string {
   return riding?.fly && y > 25 ? `Over ${name.replace(/^Off /, '')}` : name;
 }
 function trackZone(): void {
+  // (up in a room he is nowhere near what is under it on the ground)
+  const room = stay.room();
+  if (room) {
+    toDoor = null;
+    zoneEl.textContent = `${room.hotel} • ${room.name} • ${world.getDaylightLabel()}`;
+    return;
+  }
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
     lastZone = z;
