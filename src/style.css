@@ -3059,3 +3059,22 @@ html[data-motion="reduce"] *::after {
 .party-count.is-new { animation: party-count 0.95s ease-out; }
 @keyframes party-count { from { transform: translate(-50%, -50%) scale(1.45); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1); opacity: 1; } to { transform: translate(-50%, -50%) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .party-count.is-new { animation: none; } }
+
+/* the elevator doors, and a night's sleep (stay.ts) */
+.stay-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  animation: stay-in 0.35s ease-out both;
+  transition: opacity 0.45s ease-in;
+  pointer-events: all;
+}
+.stay-veil--off {
+  opacity: 0;
+  animation: none;
+  pointer-events: none;
+}
+@keyframes stay-in {
+  from { opacity: 0; }
+}

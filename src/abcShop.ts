@@ -100,7 +100,8 @@ export const ABC_ITEMS: AbcItem[] = [
 
 export interface AbcShopCallbacks {
   getCash: () => number;
-  setCash: (amount: number) => void;
+  /** `what` it went on, for the bank's list. */
+  setCash: (amount: number, what?: string) => void;
   /** Apply the item; ok:false refuses it (no charge) with a message. */
   apply: (item: AbcItem) => { ok: boolean; msg: string };
   owns: (id: string) => boolean;
@@ -146,7 +147,7 @@ export class AbcShopController {
     this.dialog.innerHTML = `
       <div class="casino-header">
         <div><h1>${this.label}</h1><p class="casino-sub">${this.catalog.sub}</p></div>
-        <div class="casino-bank-wrap"><span class="stat-label">Cash</span><strong class="casino-bank">$${cash}</strong></div>
+        <div class="casino-bank-wrap"><span class="stat-label">To spend</span><strong class="casino-bank">$${cash.toLocaleString('en-US')}</strong></div>
       </div>
       ${cats.length > 1 ? `<div class="abc-tabs" role="tablist">${cats.map((c) => `<button type="button" role="tab" class="abc-tab${c === this.tab ? ' abc-tab--on' : ''}" data-tab="${c}">${c}</button>`).join('')}</div>` : ''}
       <div class="abc-grid">${items
@@ -188,7 +189,7 @@ export class AbcShopController {
       this.status = res.msg;
       return this.render();
     }
-    if (!owned) this.callbacks.setCash(this.callbacks.getCash() - item.price);
+    if (!owned) this.callbacks.setCash(this.callbacks.getCash() - item.price, this.label);
     this.sfx.playCash();
     this.status = res.msg;
     this.callbacks.onOutcome(res.msg);
