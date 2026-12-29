@@ -48,6 +48,7 @@ export const CAPTIONS = {
   'music:day': '[Soft lounge music]',
   'music:night': '[Night-time synth music]',
   'music:inside': '[Smoky jazz]',
+  'music:radio': '[The car radio]',
 } as const;
 
 export type CueName = keyof typeof CAPTIONS;

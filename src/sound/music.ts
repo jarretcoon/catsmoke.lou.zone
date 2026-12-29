@@ -20,6 +20,8 @@ import type { Places, PlaceKind } from './places';
 
 export type Mood = 'day' | 'night' | 'inside';
 export const MOODS: readonly Mood[] = ['day', 'night', 'inside'];
+/** What the band can play: the three moods, and what is only on a car's radio (src/radio.ts). */
+export type Style = Mood | 'country' | 'lowrider' | 'fiesta' | 'rock' | 'surf';
 
 interface Chord {
   /** The bass note (MIDI). */
@@ -54,9 +56,12 @@ interface MoodSpec {
   padCut: number;
   bassWave: OscillatorType;
   kickLevel: number;
+  /** What the chords are played on, when it is not the electric piano, and the melody, when it is not the bell. */
+  chordOn?: 'guitar' | 'squeezebox' | 'fuzz';
+  leadOn?: 'twang' | 'whine' | 'squeezebox' | 'fuzz';
 }
 
-const SPECS: Record<Mood, MoodSpec> = {
+const SPECS: Record<Style, MoodSpec> = {
   day: {
     bpm: 88,
     swing: 0.12,
@@ -144,7 +149,160 @@ const SPECS: Record<Mood, MoodSpec> = {
     bassWave: 'sine',
     kickLevel: 0.35,
   },
+  // a train beat, a bass that walks from the root to the fifth, a strummed guitar and a twangy one on top
+  country: {
+    bpm: 104,
+    swing: 0.1,
+    chords: [
+      { root: 43, keys: [55, 59, 62, 67], pad: [55, 59, 62] }, // G
+      { root: 48, keys: [55, 60, 64, 67], pad: [55, 60, 64] }, // C
+      { root: 43, keys: [55, 59, 62, 67], pad: [55, 59, 62] }, // G
+      { root: 38, keys: [54, 57, 62, 66], pad: [54, 57, 62] }, // D
+    ],
+    scale: [67, 69, 71, 74, 76, 79, 81],
+    kick: [0, 8],
+    hat: [2, 3, 6, 10, 11, 14],
+    clap: [4, 12],
+    bass: [
+      [0, 0, 1, 5],
+      [8, 7, 0.9, 5],
+      [14, 9, 0.5, 2],
+    ],
+    keys: [4, 7, 12, 14],
+    arp: [],
+    tune: [0, 2, 4, 6, 8, 10, 12, 14],
+    tuneChance: 0.5,
+    padWave: 'triangle',
+    padCut: 420,
+    bassWave: 'sine',
+    kickLevel: 0.4,
+    chordOn: 'guitar',
+    leadOn: 'twang',
+  },
+  // slow and low: a syncopated synth bass and that high whine
+  lowrider: {
+    bpm: 92,
+    swing: 0.08,
+    chords: [
+      { root: 43, keys: [58, 62, 65, 69], pad: [58, 62, 65] }, // Gm9
+      { root: 39, keys: [58, 62, 63, 67], pad: [55, 58, 63] }, // Ebmaj7
+      { root: 36, keys: [58, 60, 63, 67], pad: [55, 58, 63] }, // Cm7
+      { root: 38, keys: [57, 60, 63, 66], pad: [54, 57, 60] }, // D7b9
+    ],
+    scale: [79, 82, 84, 86, 89, 91],
+    kick: [0, 7, 10],
+    hat: [0, 2, 4, 6, 8, 10, 12, 14],
+    clap: [4, 12],
+    bass: [
+      [0, 0, 1, 3],
+      [3, 0, 0.7, 2],
+      [6, 12, 0.6, 1],
+      [7, 0, 0.9, 3],
+      [10, 10, 0.7, 2],
+      [13, 7, 0.7, 2],
+    ],
+    keys: [2, 10],
+    arp: [],
+    tune: [0, 3, 6, 8, 11, 14],
+    tuneChance: 0.36,
+    padWave: 'sawtooth',
+    padCut: 520,
+    bassWave: 'sawtooth',
+    kickLevel: 0.85,
+    leadOn: 'whine',
+  },
+  // the bass on the beat, the squeezebox after it
+  fiesta: {
+    bpm: 118,
+    swing: 0,
+    chords: [
+      { root: 48, keys: [60, 64, 67, 72], pad: [60, 64, 67] }, // C
+      { root: 43, keys: [59, 62, 65, 67], pad: [59, 62, 65] }, // G7
+      { root: 41, keys: [57, 60, 65, 69], pad: [57, 60, 65] }, // F
+      { root: 43, keys: [59, 62, 65, 67], pad: [59, 62, 65] }, // G7
+    ],
+    scale: [72, 74, 76, 77, 79, 81, 83, 84],
+    kick: [0, 8],
+    hat: [2, 6, 10, 14],
+    clap: [4, 12],
+    bass: [
+      [0, 0, 1, 3],
+      [4, 7, 0.8, 3],
+      [8, 0, 1, 3],
+      [12, 7, 0.8, 3],
+    ],
+    keys: [2, 6, 10, 14],
+    arp: [],
+    tune: [0, 1, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14],
+    tuneChance: 0.55,
+    padWave: 'triangle',
+    padCut: 300,
+    bassWave: 'triangle',
+    kickLevel: 0.45,
+    chordOn: 'squeezebox',
+    leadOn: 'squeezebox',
+  },
+  // three chords, a drummer who means it
+  rock: {
+    bpm: 134,
+    swing: 0,
+    chords: [
+      { root: 40, keys: [52, 59, 64], pad: [52, 59] }, // E5
+      { root: 43, keys: [55, 62, 67], pad: [55, 62] }, // G5
+      { root: 45, keys: [57, 64, 69], pad: [57, 64] }, // A5
+      { root: 38, keys: [50, 57, 62], pad: [50, 57] }, // D5
+    ],
+    scale: [64, 67, 69, 71, 74, 76, 79],
+    kick: [0, 6, 8, 11],
+    hat: [0, 2, 4, 6, 8, 10, 12, 14],
+    clap: [4, 12],
+    bass: [0, 2, 4, 6, 8, 10, 12, 14].map((s): BassNote => [s, 0, s % 4 ? 0.7 : 1, 2]),
+    keys: [0, 3, 6, 8, 11, 14],
+    arp: [],
+    tune: [0, 2, 4, 6, 8, 10, 12, 14],
+    tuneChance: 0.3,
+    padWave: 'sawtooth',
+    padCut: 260,
+    bassWave: 'sawtooth',
+    kickLevel: 0.9,
+    chordOn: 'fuzz',
+    leadOn: 'fuzz',
+  },
+  // the drive-in's: a fast twang over a galloping drum
+  surf: {
+    bpm: 152,
+    swing: 0,
+    chords: [
+      { root: 45, keys: [57, 60, 64, 69], pad: [57, 60, 64] }, // Am
+      { root: 43, keys: [55, 59, 62, 67], pad: [55, 59, 62] }, // G
+      { root: 41, keys: [53, 57, 60, 65], pad: [53, 57, 60] }, // F
+      { root: 40, keys: [52, 56, 59, 64], pad: [52, 56, 59] }, // E
+    ],
+    scale: [57, 59, 60, 62, 64, 65, 68, 69],
+    kick: [0, 6, 8],
+    hat: [0, 2, 4, 6, 8, 10, 12, 14],
+    clap: [4, 10, 12],
+    bass: [
+      [0, 0, 1, 2],
+      [4, 0, 0.8, 2],
+      [6, 7, 0.7, 2],
+      [8, 12, 0.9, 2],
+      [12, 7, 0.8, 2],
+    ],
+    keys: [4, 12],
+    arp: [],
+    tune: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+    tuneChance: 0.7,
+    padWave: 'triangle',
+    padCut: 300,
+    bassWave: 'triangle',
+    kickLevel: 0.55,
+    chordOn: 'guitar',
+    leadOn: 'twang',
+  },
 };
+/** A song on the radio is this many bars; the next one is in another key, a little faster or slower. */
+const SONG_BARS = 40;
 
 /** How loud the music is in each kind of place (1 = the full bed). Clubs and arenas have their own sound. */
 export const MUSIC_BY_PLACE: Record<PlaceKind, number> = {
@@ -180,7 +338,7 @@ const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 /** The levels of the voices (the whole band is then set by the Music slider, the place and the duck). */
 const L = { pad: 0.034, keys: 0.12, bass: 0.34, kick: 0.62, hat: 0.1, clap: 0.1, arp: 0.075, bell: 0.075, send: 0.5 };
 /** Each mood's overall level, so the three sound equally loud (measured: about 0.075 RMS at full level). */
-const TRIM: Record<Mood, number> = { day: 1.75, night: 1.75, inside: 1.35 };
+const TRIM: Record<Style, number> = { day: 1.75, night: 1.75, inside: 1.35, country: 1.55, lowrider: 1.9, fiesta: 2, rock: 2.3, surf: 1.8 };
 /** The most notes sounding at once; the busiest voices are the first dropped. */
 const MAX_NOTES = 20;
 
@@ -201,9 +359,14 @@ function rng(seed: number): () => number {
  * the game: Music (below) feeds it, and a test can feed it an OfflineAudioContext.
  */
 export class Band {
-  mood: Mood;
+  mood: Style;
   /** The mood the next bar will switch to. */
-  want: Mood;
+  want: Style;
+  /** Songs played so far: only the radio's come to an end. */
+  song = 0;
+  private shift = 0;
+  private pace = 1;
+  private fuzz: WaveShaperNode | null = null;
   /** Notes sounding now. */
   live = 0;
   private bar = 0;
@@ -223,7 +386,8 @@ export class Band {
     private ctx: BaseAudioContext,
     out: AudioNode,
     seed = 1,
-    mood: Mood = 'day',
+    mood: Style = 'day',
+    private radio = false,
   ) {
     this.mood = this.want = mood;
     this.mix = ctx.createGain();
@@ -236,6 +400,7 @@ export class Band {
     this.noise = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = this.rand() * 2 - 1;
+    if (radio) this.tuneUp();
     // an echo for the melody and the arpeggio
     this.send = ctx.createGain();
     this.send.gain.value = 1;
@@ -256,8 +421,14 @@ export class Band {
     wet.connect(this.dest);
   }
 
+  /** Another song: its own key and pace. */
+  private tuneUp(): void {
+    this.shift = Math.floor(this.rand() * 8) - 4;
+    this.pace = 0.94 + this.rand() * 0.14;
+  }
+
   /** Switch mood at the start of the next bar. */
-  setMood(m: Mood): void {
+  setMood(m: Style): void {
     this.want = m;
   }
 
@@ -276,13 +447,21 @@ export class Band {
       this.delay.delayTime.setTargetAtTime(this.beat(this.mood) * 0.75, t, 0.4);
       this.mix.gain.setTargetAtTime(TRIM[this.mood], t, 0.3);
     }
+    if (this.radio && this.pos === 0 && this.bar >= SONG_BARS) {
+      // the end of the song: the band lets go for a bar, and starts the next one
+      this.stop(t);
+      this.bar = 0;
+      this.song++;
+      this.tuneUp();
+      return this.beat(this.mood) * 4;
+    }
     const spec = SPECS[this.mood];
     const stepLen = this.beat(this.mood) / 4;
     if (this.pos === 0 && this.bar % 2 === 0) {
       this.idx = (this.bar >> 1) % spec.chords.length;
-      this.playPad(spec, spec.chords[this.idx], t, stepLen * 32);
+      this.playPad(spec, this.inKey(spec.chords[this.idx]), t, stepLen * 32);
     }
-    const chord = spec.chords[this.idx];
+    const chord = this.inKey(spec.chords[this.idx]);
     // off-beat eighths fall a little late: that is the swing
     const late = this.pos % 4 === 2 ? spec.swing * stepLen : 0;
     const at = t + late;
@@ -291,7 +470,7 @@ export class Band {
     if (spec.hat.includes(p)) this.hat(at + (this.rand() - 0.5) * 0.008, 0.6 + this.rand() * 0.4);
     if (spec.clap.includes(p)) this.clap(at);
     for (const [s, semi, vel, len] of spec.bass) if (s === p) this.bass(spec, chord.root + semi, at, vel, len * stepLen);
-    if (spec.keys.includes(p)) this.chord(chord, at, spec.swing > 0.15 ? 0.85 : 1);
+    if (spec.keys.includes(p)) this.chord(chord, at, spec.swing > 0.15 ? 0.85 : 1, spec.chordOn, stepLen);
     const k = spec.arp.indexOf(p);
     if (k >= 0) this.arp(chord, k, at);
     if (spec.tune.includes(p) && this.rand() < spec.tuneChance && at - this.last > stepLen * 2.5) {
@@ -305,8 +484,13 @@ export class Band {
     return stepLen;
   }
 
-  private beat(m: Mood): number {
-    return 60 / SPECS[m].bpm;
+  private beat(m: Style): number {
+    return 60 / (SPECS[m].bpm * this.pace);
+  }
+
+  private inKey(c: Chord): Chord {
+    const up = (n: number): number => n + this.shift;
+    return this.shift ? { root: up(c.root), keys: c.keys.map(up), pad: c.pad.map(up) } : c;
   }
 
   // ---------------------------------------------------------------- the notes
@@ -422,9 +606,67 @@ export class Band {
   }
 
   /** An electric-piano chord: a sine and its octave, with a short bright tine on top, spread a hair apart. */
-  private chord(chord: Chord, t: number, vel: number): void {
+  private chord(chord: Chord, t: number, vel: number, on?: MoodSpec['chordOn'], stepLen = 0.1): void {
     if (this.busy()) return;
+    if (on === 'guitar') {
+      // a strum: down the strings, a few milliseconds each
+      chord.keys.forEach((m, i) => this.pluck(m, t + i * 0.014, L.keys * vel * 0.55, 0.5, 2100));
+      return;
+    }
+    if (on === 'squeezebox') {
+      for (const m of chord.keys) this.reed(m, t, stepLen * 1.3, L.keys * 0.2);
+      return;
+    }
+    if (on === 'fuzz') {
+      chord.keys.forEach((m, i) => this.driven(m, t, stepLen * 2.2, 0.16, i === 0));
+      return;
+    }
     chord.keys.forEach((m, i) => this.key(m, t + i * 0.011 + this.rand() * 0.006, vel * (0.85 + this.rand() * 0.3)));
+  }
+
+  /** A string: bright for a moment, then only its fundamental. */
+  private pluck(midi: number, t: number, peak: number, len: number, bright: number, wet = false): void {
+    const cut = this.ctx.createBiquadFilter();
+    cut.type = 'lowpass';
+    cut.Q.value = 1.4;
+    cut.frequency.setValueAtTime(bright * 1.8, t);
+    cut.frequency.exponentialRampToValueAtTime(Math.max(300, bright * 0.35), t + 0.25);
+    cut.connect(this.dest);
+    if (wet) cut.connect(this.send);
+    const a = this.tone('sawtooth', hz(midi), t, len, peak, 0.003, cut);
+    this.tone('triangle', hz(midi), t, len * 1.2, peak * 0.7, 0.003, cut);
+    this.take(a, () => cut.disconnect());
+  }
+
+  /** An accordion's: two reeds a hair apart, and they stop when the bellows do. */
+  private reed(midi: number, t: number, len: number, peak: number): void {
+    const cut = this.ctx.createBiquadFilter();
+    cut.type = 'lowpass';
+    cut.frequency.value = 2600;
+    cut.connect(this.dest);
+    const a = this.tone('square', hz(midi), t, len, peak, 0.012, cut, -8);
+    this.tone('sawtooth', hz(midi), t, len, peak * 0.8, 0.012, cut, 9);
+    this.take(a, () => cut.disconnect());
+  }
+
+  /** Through an amplifier that is too small for it. */
+  private driven(midi: number, t: number, len: number, peak: number, count = true): void {
+    if (!this.fuzz) {
+      const curve = new Float32Array(1025);
+      for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i - 512) / 512) * 6) * 0.42;
+      this.fuzz = this.ctx.createWaveShaper();
+      this.fuzz.curve = curve;
+      const box = this.ctx.createBiquadFilter();
+      box.type = 'lowpass';
+      box.frequency.value = 2900;
+      const out = this.ctx.createGain();
+      out.gain.value = 0.34;
+      this.fuzz.connect(box);
+      box.connect(out);
+      out.connect(this.dest);
+    }
+    const a = this.tone('sawtooth', hz(midi), t, len, peak, 0.004, this.fuzz, 3);
+    if (count) this.take(a);
   }
 
   private key(midi: number, t: number, vel: number): void {
@@ -454,7 +696,18 @@ export class Band {
   private bell(spec: MoodSpec, t: number): void {
     if (this.busy(-4)) return;
     const i = Math.min(spec.scale.length - 1, Math.max(0, this.tuneAt(spec.scale.length)));
-    const f = hz(spec.scale[i]);
+    const f = hz(spec.scale[i] + this.shift);
+    if (spec.leadOn === 'twang') return this.pluck(spec.scale[i] + this.shift, t, L.bell * 1.5, 0.7, 3000, true);
+    if (spec.leadOn === 'squeezebox') return this.reed(spec.scale[i] + this.shift, t, 0.17, L.bell * 0.62);
+    if (spec.leadOn === 'fuzz') return this.driven(spec.scale[i] + this.shift, t, 0.45, 0.3);
+    if (spec.leadOn === 'whine') {
+      // it slides up to its note
+      const a = this.tone('sine', f, t, 1.1, L.bell * 0.8, 0.05, this.send);
+      a.frequency.setValueAtTime(f * 0.89, t);
+      a.frequency.exponentialRampToValueAtTime(f, t + 0.09);
+      this.take(a);
+      return;
+    }
     const out = this.ctx.createGain();
     out.connect(this.dest);
     out.connect(this.send);
@@ -537,7 +790,9 @@ const AHEAD = 0.7;
 
 export interface MusicState {
   playing: boolean;
-  mood: Mood;
+  mood: Style;
+  /** Songs the car's radio has played through since it was tuned in. */
+  song: number;
   /** The place-and-slider level the music is fading to, 0..1. */
   level: number;
   ducked: number;
@@ -556,7 +811,8 @@ export class Music {
   private moodSince = 0;
   private quiet = 0;
   private tickNo = 0;
-  private told: Mood | null = null;
+  private told: Style | null = null;
+  private station: Style | 'off' | null = null;
   private fountains = false;
   private sphere = false;
 
@@ -578,9 +834,16 @@ export class Music {
     }
   }
 
+  /** The car's radio: what it plays, 'off', or null once he is out of the car (then it is the place's own music again). */
+  tune(to: Style | 'off' | null): void {
+    if (to === this.station) return;
+    this.station = to;
+    this.halt();
+  }
+
   /** What is playing (for the tests and the captions). */
   get state(): MusicState {
-    return { playing: !!this.band, mood: this.band?.mood ?? this.mood, level: this.level, ducked: bus.ducked, notes: this.band?.live ?? 0 };
+    return { playing: !!this.band, mood: this.band?.mood ?? this.mood, song: this.band?.song ?? 0, level: this.level, ducked: bus.ducked, notes: this.band?.live ?? 0 };
   }
 
   private tick(): void {
@@ -595,7 +858,9 @@ export class Music {
   private run(): void {
     const ctx = bus.ctx;
     const mus = bus.out('mus');
-    const wanted = getMusic() > 0.01 && this.level > 0.02;
+    const radio = this.station !== 'off' && this.station;
+    const level = radio ? 1 : this.station ? 0 : this.level;
+    const wanted = getMusic() > 0.01 && level > 0.02;
     if (!ctx || !mus || !bus.audible || !this.started || !wanted) {
       // nothing to hear: stop after a moment (a club's own sound, a muted game, a hidden tab), and cost nothing
       if (this.band && (!bus.audible || !this.started || (this.quiet += 0.1) > 2.5)) this.halt();
@@ -607,20 +872,20 @@ export class Music {
       out.gain.value = 0;
       out.connect(mus);
       this.out = out;
-      this.band = new Band(ctx, out, (Math.random() * 1e9) | 0, this.mood);
+      this.band = new Band(ctx, out, (Math.random() * 1e9) | 0, radio || this.mood, !!radio);
       this.next = ctx.currentTime + 0.12;
       this.applied = -1;
     }
     const band = this.band;
     if (band.mood !== this.told) {
       this.told = band.mood;
-      bus.cue(band.mood === 'day' ? 'music:day' : band.mood === 'night' ? 'music:night' : 'music:inside');
+      bus.cue(radio ? 'music:radio' : band.mood === 'day' ? 'music:day' : band.mood === 'night' ? 'music:night' : 'music:inside');
     }
     // follow the mood once it has held for a couple of seconds (a doorway does not change the tune)
-    if (this.mood !== band.want && performance.now() - this.moodSince > 1500) band.setMood(this.mood);
-    if (Math.abs(this.level - this.applied) > 0.01) {
-      this.out.gain.setTargetAtTime(this.level, ctx.currentTime, this.applied < 0 ? 1.4 : 0.8); // the first time: a slow fade in
-      this.applied = this.level;
+    if (!radio && this.mood !== band.want && performance.now() - this.moodSince > 1500) band.setMood(this.mood);
+    if (Math.abs(level - this.applied) > 0.01) {
+      this.out.gain.setTargetAtTime(level, ctx.currentTime, radio ? 0.15 : this.applied < 0 ? 1.4 : 0.8); // the first time: a slow fade in
+      this.applied = level;
     }
     if (this.tickNo++ % WATCH_EVERY === 0) this.watch();
     // the notes, a little ahead of the clock

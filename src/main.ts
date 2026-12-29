@@ -33,6 +33,8 @@ import { bus } from './sound/bus';
 import { placeKind } from './sound/places';
 import { cues } from './sound/cues';
 import { soundscape } from './sound/soundscape';
+import type { Radio } from './radio';
+import type { NewsDesk } from './radioNews';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -2575,7 +2577,8 @@ window.addEventListener('keydown', (e) => {
       triggerBeg();
       break;
     case 'KeyQ':
-      triggerSteal();
+      if (driving.active) turnRadio();
+      else triggerSteal();
       break;
     case 'KeyX':
       triggerDance();
@@ -2678,6 +2681,22 @@ const nearCars = createNearCars(scene); // close-up detail over the plain car mo
 let lastBumpHonk = -9;
 /** Dents that stay, fires, blasts and who comes for them (crashes.ts): fetched while he looks round. */
 let crashes: Crashes | null = null;
+/** The radio of what he drives (radio.ts). Not on a phone: there is no knob to turn there. */
+let radio: Radio | null = null;
+void import('./radio').then((m) => {
+  if (!touchUi) radio = new m.Radio(soundscape.music, m.radioDisplay(turnRadio));
+});
+function turnRadio(): void {
+  if (!radio || !driving.active) return;
+  statsNote('feat', 'radio');
+  radio.turn();
+}
+const newsDesk = (): NewsDesk => {
+  const p = catHolder.position;
+  const s = onRealMap ? sinceMidnight(Date.now()) : null;
+  const w = world.weather.state;
+  return { stats: S.stats, homes: S.homes.length, cars: S.cars.length, stars: wanted.stars, place: placeName(world.getZoneName(p.x, p.z)), night: world.atmosphere.night > 0.5, weather: w.rain > 0.2 ? 'rain' : w.dust > 0.3 ? 'dust' : '', toMidnight: s === null || s > 600 ? null : -s / 60 };
+};
 void import('./crashes').then((m) => {
   crashes = new m.Crashes({
     scene, camera, cars: world.trafficVehicles, driving, lou: catHolder.position,
@@ -3841,6 +3860,7 @@ function step(now: number, render = true): void {
   crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
   const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
   sfx.setSiren(wail > 0.02, wail);
+  radio?.frame(started ? dt : 0, driving.active ? driving.car : null, !!money.ofCar(driving.car), newsDesk);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
