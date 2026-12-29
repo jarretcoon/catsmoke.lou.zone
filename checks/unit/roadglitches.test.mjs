@@ -15,7 +15,8 @@ import { crossingAxis, crossingMove, goneCrossing, paintedCrossing } from '../..
 import * as R from '../../src/world/realScale.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { drawnLines, goesOnTo, netOf, pavedLines, streetLines } from '../../src/world/roadgen/build.ts';
-import { heightsOf } from '../../src/world/roadgen/network.ts';
+import { STEEPER } from '../../src/world/roadgen/levels.ts';
+import { DECK_GRADE, gradeOf, heightAt, heightsOf, isDeck, isUnderground, stationsOf } from '../../src/world/roadgen/network.ts';
 import { MEDIAN_MAX_M } from '../../src/world/roadgen/consts.ts';
 import { primOf } from '../../src/world/roadgen/network.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
@@ -232,11 +233,6 @@ test('every tile of the map is drawn once, and looked over', () => {
       if (worst > 0.6) found.out += worst;
       if (worst > 8) found.far.push(`${worst.toFixed(1)} m at ${at(hx + cx, hz + cz)}`);
     }
-    // a freeway's shoulder over somebody's lanes, and two roads in one plane on a bridge
-    for (const [top, ...under] of stacks(roads.parts).values()) {
-      if (top[2] === 'shoulder' && under.some((q) => q[2].startsWith('road/') && top[0] - q[0] < 0.4)) found.grey++;
-      else if (top[0] > 1 && under.length && top[0] - under[0][0] < 1e-4 && wayOf(top[1]) !== wayOf(under[0][1]) && top[2] !== under[0][2]) found.one++;
-    }
     // rows of bars end where they meet: not through each other, not past each other, and no stop line runs through them
     const rowsOf = new Map();
     const spot = (x, z, i = 0, j = 0) => (Math.floor(x / 6) + i) * 100003 + Math.floor(z / 6) + j;
@@ -327,6 +323,11 @@ test('every tile of the map is drawn once, and looked over', () => {
     const run = openJunctions(cut, streetLines(args.sets, [t.box[0] - 26, t.box[1] - 26, t.box[2] + 26, t.box[3] + 26]), [...marked, ...mouths], cx, cz);
     let step = run.next();
     while (!step.done) step = run.next();
+    // as they are drawn: a freeway's shoulder over somebody's lanes, and two roads in one plane on a bridge
+    for (const [top, ...under] of stacks(step.value.parts).values()) {
+      if (top[2] === 'shoulder' && under.some((q) => q[2].startsWith('road/') && top[0] - q[0] < 0.4)) found.grey++;
+      else if (top[0] > 1 && under.length && top[0] - under[0][0] < 1e-4 && wayOf(top[1]) !== wayOf(under[0][1]) && top[2] !== under[0][2]) found.one++;
+    }
     const seen = roadAt(step.value.parts);
     for (const s of [...marked, ...mouths]) if (seen.covered(s.x, R.y(s.x + cx, s.z + cz) + (s.y ?? 0), s.z)) found.hidden.push(at(s.x + cx, s.z + cz));
     for (const p of roads.parts) {
@@ -438,7 +439,7 @@ test('crosswalks and stop lines lie on the road, at its height: none on the grou
 });
 
 test('where a ramp joins a freeway its shoulder does not lie across the lanes, and on a bridge the two roads are not in one plane (they flickered)', () => {
-  assert.ok(found.grey < 3000, `${found.grey} m2 of lanes lie under a shoulder`);
+  assert.ok(found.grey < 700, `${found.grey} m2 of lanes lie under a shoulder`);
   assert.ok(found.one < 100, `${found.one} m2 of two roads in one plane`);
 });
 
@@ -565,6 +566,80 @@ test('roads that meet are at one height where they meet: no step from one bridge
   assert.deepEqual([...steps], []);
 });
 
+test('roads that lie side by side are at one height: no step between a ramp and the freeway it leaves, nor between the two halves of a street', () => {
+  const steps = new Map();
+  const halves = new Map();
+  const steep = [];
+  const border = new Map();
+  let [stepM, halfM, along] = [0, 0, 0];
+  const inside = (t, [x, z]) => x >= t.box[0] && x < t.box[2] && z >= t.box[1] && z < t.box[3];
+  for (const t of TILES) {
+    const net = netOf([{ id: 'south', chunks: t.chunks }]);
+    const roads = net.ways.filter((w) => w.k === 'road' && w.pts.length > 1 && !isUnderground(w) && !w.tags.sunk);
+    const half = new Map(roads.map((w) => [w.id, specsOf(w, primOf(w, net), net)[0].width / 2]));
+    const pieces = [];
+    const cells = new Map();
+    for (const w of roads) {
+      const on = stationsOf(net, w);
+      const up = on.some((s) => s.h > 0.05);
+      for (let i = 0; i + 1 < on.length; i++) {
+        const [a, b] = [on[i], on[i + 1]];
+        const long = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1]);
+        if (long < 0.01) continue;
+        const it = { w, up, a: a.p, u: [(b.p[0] - a.p[0]) / long, (b.p[1] - a.p[1]) / long], long, ha: a.h, hb: b.h };
+        pieces.push(it);
+        for (let s = 0; s < long + 20; s += 20) {
+          const key = `${Math.floor((a.p[0] + it.u[0] * Math.min(s, long)) / 40)},${Math.floor((a.p[1] + it.u[1] * Math.min(s, long)) / 40)}`;
+          (cells.get(key) ?? cells.set(key, new Set()).get(key)).add(it);
+        }
+        const mid = [(a.p[0] + b.p[0]) / 2, (a.p[1] + b.p[1]) / 2];
+        const most = isDeck(w) ? DECK_GRADE : gradeOf(w) + STEEPER;
+        if (up && long > 2 && w.cls !== 'service' && Math.abs(b.h - a.h) / long > most + 0.002 && inside(t, mid)) steep.push(`${((100 * Math.abs(b.h - a.h)) / long).toFixed(0)}% ${w.tags.name ?? w.cls} ${at(...mid)}`);
+      }
+      // (what two pieces of the map both draw is as high in the one as in the other where it goes over from this to that)
+      if (up) for (let i = 0; i + 1 < w.pts.length; i++) for (const [n, v] of [[0, t.box[0]], [0, t.box[2]], [1, t.box[1]], [1, t.box[3]]]) {
+        const f = (v - w.pts[i][n]) / (w.pts[i + 1][n] - w.pts[i][n]);
+        const o = w.pts[i][1 - n] + (w.pts[i + 1][1 - n] - w.pts[i][1 - n]) * f;
+        if (!(f >= 0 && f <= 1) || o < t.box[1 - n] || o > t.box[3 - n]) continue;
+        const key = `${w.tags.name ?? w.cls} ${at(...(n ? [o, v] : [v, o]))}`;
+        (border.get(key) ?? border.set(key, []).get(key)).push(heightAt(net, w)(i + f));
+      }
+    }
+    for (const it of pieces) if (it.up) for (let s = 2; s < it.long; s += 4) {
+      const p = [it.a[0] + it.u[0] * s, it.a[1] + it.u[1] * s];
+      if (!inside(t, p)) continue;
+      const h = it.ha + ((it.hb - it.ha) * s) / it.long;
+      along += 4;
+      const pair = net.pair.get(it.w.id);
+      const near = new Map();
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(`${Math.floor(p[0] / 40) + i},${Math.floor(p[1] / 40) + j}`) ?? []) {
+        if (o.w === it.w || Math.abs(o.u[0] * it.u[0] + o.u[1] * it.u[1]) < 0.906) continue; // (within 25 degrees: running the same way)
+        const f = (p[0] - o.a[0]) * o.u[0] + (p[1] - o.a[1]) * o.u[1];
+        if (f < 0 || f > o.long) continue;
+        const d = Math.abs((p[0] - o.a[0]) * o.u[1] - (p[1] - o.a[1]) * o.u[0]);
+        if (d < (near.get(o.w.id)?.d ?? 30)) near.set(o.w.id, { d, step: Math.abs(o.ha + ((o.hb - o.ha) * f) / o.long - h), w: o.w });
+      }
+      for (const [id, n] of near) {
+        const name = `${it.w.tags.name ?? it.w.cls} and ${n.w.tags.name ?? n.w.cls} ${at(...p)}`;
+        if (n.d < half.get(it.w.id) + half.get(id) + 1 && n.step > 0.2 && n.step < 1.6) {
+          stepM += 4;
+          steps.set([it.w.id, id].sort().join('/'), name);
+        } else if (pair && !/^(motorway|trunk)/.test(it.w.cls) && (pair.id === id || pair.facing.includes(id)) && n.step > 0.2 && n.step < 4) {
+          halfM += 4;
+          halves.set([it.w.id, id].sort().join('/'), name);
+        }
+      }
+    }
+  }
+  const off = [...border].filter(([, hs]) => Math.max(...hs) - Math.min(...hs) > 0.1).map(([k, hs]) => `${(Math.max(...hs) - Math.min(...hs)).toFixed(1)} m ${k}`);
+  assert.ok(along > 15000 && border.size > 50, `${along} m of raised road, ${border.size} places on a border`);
+  // (where one must climb at once and the other must not there is a wall between them: 1.7 percent, and it was 6.4; of the halves 0.8, and it was 6.3)
+  assert.ok(stepM < along * 0.02, `${stepM} m of ${along} m of raised road has a step beside it: ${say([...steps.values()])}`);
+  assert.ok(halfM < along * 0.01, `${halfM} m of ${along} m has its other half at another height: ${say([...halves.values()])}`);
+  assert.deepEqual(off, [], say(off));
+  assert.deepEqual(steep, [], say(steep));
+});
+
 /** Laid flat on purpose, with what crosses them: the terminals' decks (airportPlan.ts), Desert Inn Road in its cutting, Sunset Road over the connector's two
  *  links, the Beltway's ramp that ends past the edge, and the two ramps that wind down beneath Harmon Circle. */
 const FLAT = [[1950, 2450, 2390, 3250], [2700, 3000, 3900, 3250], [1700, -1640, 1850, -1580], [2340, 4780, 2450, 4830], [2100, 5600, 2170, 5680], [-440, 630, -370, 710]];
@@ -575,8 +650,8 @@ test('a road that crosses another without meeting it goes over it or under it, a
   for (const t of TILES) {
     const net = netOf([{ id: 'south', chunks: t.chunks }]);
     const pieces = net.ways.filter((w) => w.k === 'road' && w.cls !== 'service').flatMap((w) => {
-      const h = heightsOf(net, w);
-      return w.pts.slice(1).map((q, i) => ({ w, a: w.pts[i], b: q, ha: h[i], hb: h[i + 1] }));
+      const on = stationsOf(net, w);
+      return on.slice(1).map((q, i) => ({ w, a: on[i].p, b: q.p, ha: on[i].h, hb: q.h }));
     });
     const cells = new Map();
     pieces.forEach((p, k) => {
