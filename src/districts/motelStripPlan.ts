@@ -1,5 +1,5 @@
-// Seven motels and garden apartments on the Strip or a block or two off it, in numbers, after the map's outlines (OpenStreetMap), aerial photographs and photographs from the street: the Travelodge
-// on the Boulevard, the Motel 6 on Tropicana Avenue, the Red Roof Inn on Paradise Road, the El Mirador on the Boulevard the Nirvana across from Mandalay Bay, the Diplomat's white wings round a garden and the arches of the Paradise Royale. The same kind of numbers as the Boulevard's (motelRowPlan.ts);
+// Eight motels and garden apartments on the Strip or a block or two off it, in numbers, after the map's outlines (OpenStreetMap), aerial photographs and photographs from the street: the Travelodge
+// on the Boulevard, the Motel 6 on Tropicana Avenue, the Red Roof Inn on Paradise Road, the El Mirador on the Boulevard the Nirvana across from Mandalay Bay, the Diplomat's white wings round a garden, the arches of the Paradise Royale and the Howard Johnson's two long houses. The same kind of numbers as the Boulevard's (motelRowPlan.ts);
 // motelRow.district.ts builds them, motelStripSigns.ts makes their signs and what only they have.
 import type { Motel } from './motelRowPlan.ts';
 import { front } from './motelTownPlan.ts';
@@ -28,6 +28,11 @@ export const NW = front([23.55, 2558.73], [23.57, 2576.5]);
 export const DP = front([1622.45, -1272.4], [1622.65, -1263.28]);
 /** The Paradise Royale: its lobby, seen from Paradise Road; the arches on the garden. */
 export const PR = front([1840.74, 950.64], [1841.25, 916.27]);
+
+/** The Howard Johnson: its desk in the corner of the short house, the yard west of it, the long house along the same drive. */
+export const HJ = front([639.31, 1716.89], [628.47, 1716.98]);
+const HJW = front([612.5, 1681.22], [612.8, 1717.22]);
+const HJL = front([613.19, 1785.92], [613.66, 1917.11]);
 
 const [NAVY, SKY] = [0x24467c, 0x3a86b8];
 
@@ -202,5 +207,27 @@ export const STRIP_MOTELS: readonly Motel[] = [
     cacti: [[1874, 934, 2.2], [1862, 929.6, 1.8]],
     shrubs: [[1870, 926.6, 0.7], [1868, 938, 0.8], [1874.4, 929, 0.7], [1863, 922, 0.6], [1720, 926.6, 0.8], [1730, 933.4, 0.8], [1772, 927.4, 0.8]],
     folk: [[...PR.at(16, 2.4), PR.yaw - 0.4], [1744, 936, 0.2]],
+  },
+  {
+    key: 'howard-johnson',
+    ids: ['relation/6138881'],
+    name: 'Howard Johnson',
+    hint: 'a room with a blue door',
+    at: { x: 621, z: 1800 },
+    skins: [{ wall: ['#f0eee8', '#4a4945'], wash: 'rgba(255,216,160,0.3)', door: ['#24407c', '#0e1a34'], frame: '#e4e6e6' }],
+    // the short house with the desk toward the avenue, the long one behind it
+    blocks: [
+      { ring: [[603.09, 1732.76], [639.45, 1732.45], [639.31, 1716.89], [628.47, 1716.98], [628.17, 1681.09], [612.5, 1681.22], [612.8, 1717.22], [602.96, 1717.3]], sides: 'g.og.gw.', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.9, hip: [5.4, 1.9], stairs: [[0, 14], [3, 22], [5, 22]] },
+      { ring: [[629.63, 1916.91], [629.19, 1785.8], [639.96, 1785.71], [639.84, 1770.15], [603.36, 1770.44], [603.48, 1786], [613.19, 1785.92], [613.66, 1917.11], [603.81, 1917.11], [603.93, 1932.58], [640.32, 1932.3], [640.2, 1916.83]], sides: 'gw.w.wgw.w.w', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.9, hip: [5.4, 1.9], stairs: [[0, 60], [6, 60]] },
+    ],
+    slab: 0xb9502e, post: 0xf4f4f0, rail: 'bars', iron: '#f2f3f1', roof: 0xb58a62,
+    door: HJ.way(3, 0),
+    sign: [622, 1674.6, Math.PI],
+    bands: [[0, 0, 5.3, 5.62, 0.92, 0xc05a34], [0, 1, 5.3, 5.62, 0.92, 0xc05a34], [0, 2, 5.3, 5.62, 0.92, 0xc05a34], [0, 3, 5.3, 5.62, 0.92, 0xc05a34], [0, 4, 5.3, 5.62, 0.92, 0xc05a34], [0, 5, 5.3, 5.62, 0.92, 0xc05a34], [1, 0, 5.3, 5.62, 0.92, 0xc05a34], [1, 2, 5.3, 5.62, 0.92, 0xc05a34], [1, 3, 5.3, 5.62, 0.92, 0xc05a34], [1, 4, 5.3, 5.62, 0.92, 0xc05a34], [1, 6, 5.3, 5.62, 0.92, 0xc05a34]],
+    boards: [{ on: [0, 2, 5.4, 3], w: 9.6, h: 1.05, lines: ['Howard Johnson'], back: '#1f55b0', ink: '#ffffff' }, { on: [1, 3, 25.4, 2.9], w: 13, h: 2, lines: ['HOWARD JOHNSON'], back: '#2a68b4', ink: '#ffffff' }],
+    cars: [HJW.cars(3.4, 3.7, 6, 2.8), HJL.cars(9, 3.6, 9, 2.9), HJL.cars(82, 3.6, 9, 2.9)],
+    palms: [[616, 1674, 9], [631, 1674.6, 9.6], [607.6, 1767, 8.4], [633, 1766.8, 9.2], [608, 1936, 9]],
+    shrubs: [[614, 1676.4, 0.8], [618.6, 1677, 0.7], [626, 1677, 0.8], [612, 1767.6, 0.7], [628, 1767.4, 0.8]],
+    folk: [[...HJ.at(6.4, 2.2), HJ.yaw - 0.5], [...HJL.at(40, 3), HJL.yaw + 0.4]],
   },
 ];

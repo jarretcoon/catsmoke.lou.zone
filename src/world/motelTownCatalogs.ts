@@ -159,6 +159,15 @@ Object.assign(CATALOGS, {
       smokes('mdi-pack', 'Pack From the Gardener', 'He was going to quit.'),
     ],
   },
+  'motel-howard-johnson': {
+    title: 'Howard Johnson', sub: 'East Tropicana Avenue • rooms from the yard', greeting: 'Upstairs or down?', bye: 'Ice is under the stairs',
+    items: [
+      keep('mhj-key', 'Room 1007', 'Blue door, ground floor, easy on short legs.', 32, [14, 'Behind the Blue Door']),
+      food('mhj-clam', 'Fried Clams', 'They used to be famous for these. He never forgot. Tips ×1.4 for 2 min.', 9, 1.4, 1, 120, '🦪', 'LOU’S PICK'),
+      drink('mhj-shake', 'Orange Shake', 'The colour of the old roofs. 🍹 for 50 s.', 5, 50, {}),
+      smokes('mhj-pack', 'Pack From the Desk', 'The clerk looks at him, then at the pack, then away.'),
+    ],
+  },
   'motel-paradise-royale': {
     title: 'Paradise Royale', sub: '4505 Paradise Road • studios and townhomes', greeting: 'Studio, one bedroom, or the top arch?', bye: 'First month is on the wall',
     items: [

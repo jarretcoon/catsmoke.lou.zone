@@ -157,9 +157,18 @@ function royale(t: Tools): void {
   paper(t, 2.2, 1.1, 0, 1.75, 0.09, face('#8a2438', '#a02c44', [['STORAGE UNITS', 0.36, 0.3, '#f6e4b8', SANS], ['ASK INSIDE', 0.72, 0.2, '#f6e4b8', SANS]]));
 }
 
+/** Blue over a line of orange, the way the boards on its walls are; no photograph shows the one on the avenue. */
+function hojo(t: Tools): void {
+  planter(t, 3, 1, 0.5, 0xb9502e);
+  for (const u of [-1.7, 1.7]) column(t, u, 0.3, 0.5, 7.4, 0xf0eee8);
+  tin(t, plate(5, 2.5), 0, 6.1, 0.5, 0x1f55b0, { edge: 0xe8e8e2 });
+  neon(t, 'Howard Johnson', 0, 6.5, 4.4, 0.8, 0.26, 0xffffff, { font: SCRIPT, face: 0xf6f5f0, r: 0.012, d: 0.03 });
+  paper(t, 4.7, 0.72, 0, 5.36, 0.26, face('#c2582c', '#a8441e', [['ROOMS • POOL', 0.52, 0.6, '#ffffff', SANS]]));
+}
+
 export const RAISE_STRIP: Readonly<Record<string, readonly [(t: Tools) => void, number]>> = {
   'travelodge-strip': [travelodge, 0xb8d0ff], 'motel-6-tropicana': [motelSix, 0xb8ccff], 'red-roof-paradise': [redRoof, 0xff9a80],
-  'el-mirador': [elMirador, 0xffb088], nirvana: [nirvana, 0xffd8e8], diplomat: [diplomat, 0xfff0d8], 'paradise-royale': [royale, 0xffe8c8],
+  'el-mirador': [elMirador, 0xffb088], nirvana: [nirvana, 0xffd8e8], diplomat: [diplomat, 0xfff0d8], 'paradise-royale': [royale, 0xffe8c8], 'howard-johnson': [hojo, 0xb8ccff],
 };
 
 function motelSixDrive(b: DistrictBuilder, k: Kit, m: Motel): void {

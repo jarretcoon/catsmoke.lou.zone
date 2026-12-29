@@ -104,6 +104,60 @@ Object.assign(CATALOGS, {
       keep('ely-ball', 'Tennis Ball', 'Bright green. There is no court. Nobody can explain it.', 4),
     ],
   },
+  'courtyard-convention': {
+    title: 'Courtyard by Marriott', sub: '3275 Paradise Road • the Bistro in the lobby', greeting: 'Here for the convention, or for the courtyard?', bye: 'The pool is through there',
+    items: [
+      drink('cyc-coffee', 'Bistro Coffee', 'Sprint feels easy. 🍹 for 45 s.', 4, 45, {}, 'LOU’S PICK'),
+      food('cyc-turkey', 'Turkey Sandwich', 'He opens it, takes the turkey, closes it. Tips ×1.4 for 2 min.', 13, 1.4, 1, 120, '🥪'),
+      keep('cyc-key', 'Key Card', 'Second floor, garden side. He asked for the garden side.', 38, [16, 'Garden View']),
+      keep('cyc-badge', 'Lost Convention Badge', 'It says Gary, Regional Sales. He wears it well.', 4),
+    ],
+  },
+  'residence-convention': {
+    title: 'Residence Inn', sub: '3225 Paradise Road • suites with a fireplace', greeting: 'Staying a week? A month?', bye: 'Breakfast is at half past six',
+    items: [
+      keep('ric-key', 'Suite Key', 'A kitchen, a fireplace, a stair of its own. He lives by the fireplace.', 42, [18, 'In Residence']),
+      food('ric-waffle', 'Breakfast Waffle', 'He gets the corner with the syrup. Tips ×1.4 for 2 min.', 8, 1.4, 1, 120, '🧇', 'LOU’S PICK'),
+      keep('ric-log', 'Fireplace Log', 'Burns for three hours. So does he.', 6),
+      drink('ric-juice', 'Little Orange Juice', 'Gone in one lap. 🍹 for 35 s.', 3, 35, {}),
+    ],
+  },
+  'hilton-karen': {
+    title: 'Hilton Grand Vacations', sub: '455 Karen Avenue', greeting: 'Do you have ninety minutes for a tour?', bye: 'We will call you',
+    items: [
+      keep('hgk-tour', 'Seat on the Tour', 'Ninety minutes. He slept for eighty eight and got the gift.', 5, [20, 'Survived the Tour']),
+      keep('hgk-week', 'One Fifty-Second of a Suite', 'The third week of February, for ever.', 190, [40, 'Part Owner']),
+      food('hgk-cookies', 'Sales Office Cookies', 'Take two. They want you to. Tips ×1.25 for 90 s.', 2, 1.25, 1, 90, '🍪', 'LOU’S PICK'),
+      keep('hgk-towel', 'Pool Towel', 'Blue and white. Still warm.', 9),
+    ],
+  },
+  'desert-rose': {
+    title: 'Desert Rose Resort', sub: '5051 Duke Ellington Way', greeting: 'Wine hour is at five. It is always nearly five', bye: 'Smell the roses',
+    items: [
+      keep('dsr-key', 'Villa Key', 'Three rooms, one balcony, no slot machines.', 40, [18, 'Desert Rose']),
+      drink('dsr-red', 'Glass of House Red', 'Free at five. It is a quarter to. 🍹 for 75 s.', 6, 75, {}, 'LOU’S PICK'),
+      food('dsr-plate', 'Cheese Plate', 'He looks after the cheese. You may have the plate. Tips ×1.5 for 2 min.', 12, 1.5, 1, 120, '🧀'),
+      keep('dsr-rose', 'A Red Rose', 'From the wall by the drive. Nobody saw.', 3),
+    ],
+  },
+  'towneplace-stadium': {
+    title: 'TownePlace Suites', sub: '4920 Dean Martin Drive • across the freeway from the Strip', greeting: 'Here for the game?', bye: 'Go team',
+    items: [
+      keep('tpl-key', 'Suite Key', 'With a stove. He has plans.', 36, [15, 'Home Team']),
+      food('tpl-dog', 'Hot Dog off the Patio Grill', 'Guests cook, he supervises. Tips ×1.4 for 2 min.', 6, 1.4, 1, 120, '🌭', 'LOU’S PICK'),
+      drink('tpl-lemon', 'Pitcher of Lemonade', 'For the table. He is the table. 🍹 for 60 s.', 7, 60, {}),
+      keep('tpl-foam', 'Foam Finger', 'Silver and black. Bigger than the cat.', 14),
+    ],
+  },
+  'staybridge-stadium': {
+    title: 'Staybridge Suites', sub: '5735 Dean Martin Drive', greeting: 'The evening social starts at five', bye: 'Take a cookie with you',
+    items: [
+      keep('sts-key', 'Studio Key', 'Fourth floor, a balcony over the freeway. He counts trucks.', 37, [15, 'Long Stay']),
+      food('sts-social', 'Plate From the Social', 'Meatballs. Seven went out, two arrived. Tips ×1.45 for 2 min.', 7, 1.45, 1, 120, '🍽️', 'LOU’S PICK'),
+      drink('sts-tea', 'Iced Tea', 'No sugar, two ice cubes, one paw. 🍹 for 45 s.', 3, 45, {}),
+      keep('sts-cards', 'Deck of Cards', 'From the shelf with the board games. The queen is missing.', 5),
+    ],
+  },
   marriage: {
     title: 'Marriage License Bureau', sub: '201 East Clark • open till midnight', greeting: 'Both of you here? Good. Names, please', bye: 'Congratulations! The chapels are that way',
     items: [
