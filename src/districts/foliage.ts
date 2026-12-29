@@ -1,6 +1,6 @@
 // Trees with leaves, for the true-size Strip: a pine and a canopy tree made of flat cards that carry a painted, cut-out bough, on a bent trunk. One small
 // picture and one material a district, and everything planted together is one draw call. A card has four corners, so a whole tree is lighter than the solid
-// cones and balls it replaces (a pine about 120 corners, a canopy tree about 150, against 114 and 1,200).
+// cones and balls it replaces (a pine about 120 corners, a canopy tree about 270, against 114 and 1,200).
 import * as THREE from 'three';
 import { soft } from './leafBlob.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -8,6 +8,8 @@ import { keptCanvas, sharedPicture } from '../world/sharedPicture.ts';
 
 const W = 512;
 const H = 256;
+/** Pixels to one of the numbers above: from under a tree its leaves have to be leaves. */
+const SHARP = 2;
 /** The picture's two parts, as texture coordinates: a pine bough (its stem at the left) and a clump of leaves. The bark takes its white from the middle of the
  *  clump's last leaf: a patch of its own would have to lie in a part, and was a solid square in the corner of every clump. */
 const BOUGH = [0.004, 0.496] as const;
@@ -24,8 +26,9 @@ function run(seed: number): () => number {
 }
 
 function paint(): THREE.CanvasTexture {
-  const canvas = keptCanvas(W, H);
+  const canvas = keptCanvas(W * SHARP, H * SHARP);
   const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.scale(SHARP, SHARP);
   g.clearRect(0, 0, W, H);
   // a breath of green everywhere, so the cut edges do not go black when the picture is shrunk
   g.fillStyle = 'rgba(150,165,130,0.06)';
@@ -62,14 +65,41 @@ function paint(): THREE.CanvasTexture {
       }
     }
   }
-  // the clump: leaves thick in the middle and loose at the rim
-  for (let i = 0; i < 620; i++) {
-    const a = r() * Math.PI * 2;
-    const d = Math.pow(r(), 0.62) * (92 + 20 * Math.sin(a * 5 + 1));
-    g.fillStyle = tones[Math.min(4, Math.floor(r() * 3.2 + (i < 260 ? 2 : 0)))];
+  // the clump: twigs, and on them leaves with a point and a rib, dark ones first, thick in the middle and loose at the rim
+  g.strokeStyle = '#6f6350';
+  for (let i = 0; i < 9; i++) {
+    const a = i * 0.698 + r() * 0.4;
+    g.lineWidth = 2.4 - (i % 3) * 0.6;
     g.beginPath();
-    g.ellipse(384 + Math.cos(a) * d, 128 + Math.sin(a) * d, 9.5, 4.6, r() * Math.PI, 0, Math.PI * 2);
+    g.moveTo(384, 128);
+    g.quadraticCurveTo(384 + Math.cos(a + 0.3) * 50, 128 + Math.sin(a + 0.3) * 50, 384 + Math.cos(a) * 98, 128 + Math.sin(a) * 98);
+    g.stroke();
+  }
+  const COUNT = 1900;
+  for (let i = 0; i < COUNT; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.pow(r(), 0.6) * (94 + 17 * Math.sin(a * 5 + 1) + 9 * Math.sin(a * 13 + 2));
+    const t = i / COUNT;
+    const long = 5.4 + r() * 3.4;
+    const wide = long * (0.4 + r() * 0.16);
+    g.save();
+    g.translate(384 + Math.cos(a) * d, 128 + Math.sin(a) * d);
+    g.rotate(a + (r() - 0.5) * 2.6);
+    g.fillStyle = tones[Math.min(4, Math.floor(r() * 2.2 + (1 - t) * 3.1))];
+    g.beginPath();
+    g.moveTo(-long, 0);
+    g.quadraticCurveTo(0, -wide * 1.7, long, 0);
+    g.quadraticCurveTo(0, wide * 1.7, -long, 0);
     g.fill();
+    if (t > 0.45) {
+      g.strokeStyle = 'rgba(90,104,74,0.55)';
+      g.lineWidth = 0.7;
+      g.beginPath();
+      g.moveTo(-long, 0);
+      g.lineTo(long * 0.8, 0);
+      g.stroke();
+    }
+    g.restore();
   }
   g.fillStyle = '#ffffff';
   g.beginPath();
@@ -112,29 +142,29 @@ export class Foliage {
   }
 
   /** A card seen from both sides. The back has its own triangles on the same corners: a two-sided material would turn the light round and blacken it. */
-  private card(at: readonly [V, V, V, V], heart: V, part: readonly [number, number], c: THREE.Color, shades: readonly [number, number]): void {
+  private card(at: readonly [V, V, V, V], heart: V, part: readonly [number, number], c: THREE.Color, shades: readonly [number, number] | ((p: V) => number)): void {
     const uv = [[part[0], 0.004], [part[1], 0.004], [part[1], 0.996], [part[0], 0.996]];
-    const k = at.map((p, i) => this.vertex(p, [p[0] - heart[0], (p[1] - heart[1]) * 0.8 + 0.5, p[2] - heart[2]], uv[i][0], uv[i][1], c, shades[i === 1 || i === 2 ? 1 : 0]));
+    const k = at.map((p, i) => this.vertex(p, [p[0] - heart[0], (p[1] - heart[1]) * 0.8 + 0.5, p[2] - heart[2]], uv[i][0], uv[i][1], c, typeof shades === 'function' ? shades(p) : shades[i === 1 || i === 2 ? 1 : 0]));
     this.idx.push(k[0], k[1], k[2], k[0], k[2], k[3], k[2], k[1], k[0], k[3], k[2], k[0]);
   }
 
-  /** An open tapering limb with four sides. */
-  private limb(a: V, z: V, r0: number, r1: number, c: THREE.Color): void {
+  /** An open tapering limb with four sides, or more where it is looked at from beside it. */
+  private limb(a: V, z: V, r0: number, r1: number, c: THREE.Color, sides = 4): void {
     const d = new THREE.Vector3(z[0] - a[0], z[1] - a[1], z[2] - a[2]).normalize();
     const s = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize();
     const t = d.clone().cross(s);
     const first = this.corners;
     for (const [p, r] of [[a, r0], [z, r1]] as const) {
-      for (let i = 0; i < 4; i++) {
-        const cos = Math.cos((i * Math.PI) / 2);
-        const sin = Math.sin((i * Math.PI) / 2);
+      for (let i = 0; i < sides; i++) {
+        const cos = Math.cos((i * Math.PI * 2) / sides);
+        const sin = Math.sin((i * Math.PI * 2) / sides);
         const n: V = [s.x * cos + t.x * sin, s.y * cos + t.y * sin, s.z * cos + t.z * sin];
         this.vertex([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, DOT[0], DOT[1], c);
       }
     }
-    for (let i = 0; i < 4; i++) {
-      const j = (i + 1) % 4;
-      this.idx.push(first + i, first + j, first + 4 + j, first + i, first + 4 + j, first + 4 + i);
+    for (let i = 0; i < sides; i++) {
+      const j = (i + 1) % sides;
+      this.idx.push(first + i, first + j, first + sides + j, first + i, first + sides + j, first + sides + i);
     }
   }
 
@@ -173,7 +203,12 @@ export class Foliage {
     const c = LEAVES[Math.floor(r() * 3)];
     const up = h * 0.36;
     const fork: V = [x + (r() - 0.5) * 0.5, y + up, z + (r() - 0.5) * 0.5];
-    this.limb([x, y - 0.2, z], fork, 0.12 + h * 0.018, 0.12, BARK);
+    // a foot that spreads, and a trunk that is not quite straight
+    const girth = 0.11 + h * 0.016;
+    const knee: V = [x + (fork[0] - x) * 0.2 + (r() - 0.5) * 0.16, y + up * 0.52, z + (fork[2] - z) * 0.2 + (r() - 0.5) * 0.16];
+    this.limb([x, y - 0.15, z], [x, y + 0.34, z], girth * 1.75, girth * 1.05, BARK, 7);
+    this.limb([x, y + 0.3, z], knee, girth * 1.06, girth * 0.9, BARK, 7);
+    this.limb(knee, fork, girth * 0.9, 0.12, BARK, 6);
     const a0 = r() * 6.28;
     const heads: Array<[V, number]> = [[[fork[0], y + h * 0.82, fork[2]], h * 0.25]];
     for (let k = 0; k < 3; k++) {
@@ -183,16 +218,45 @@ export class Foliage {
       heads.push([head, h * (0.23 + r() * 0.04)]);
     }
     for (const [head, size] of heads) {
-      for (let i = 0; i < 6; i++) {
-        // four stand round the clump, two lie across it
-        const a = i * 0.785 + r() * 0.5;
-        const tip = i < 4 ? 0.25 + (r() - 0.5) * 0.5 : 1.25 + r() * 0.3;
-        const s = size * (1.05 + r() * 0.3);
-        const u: V = [Math.cos(a) * s, 0, Math.sin(a) * s];
-        const v: V = [-Math.sin(a) * Math.sin(tip) * s, Math.cos(tip) * s * 0.82, Math.cos(a) * Math.sin(tip) * s];
-        const m: V = [head[0] + (r() - 0.5) * size * 0.5, head[1] + (r() - 0.5) * size * 0.3, head[2] + (r() - 0.5) * size * 0.5];
+      // lit as one round head, darker towards its middle and its underside
+      const heart: V = [(head[0] * 2 + fork[0]) / 3, head[1] - size * 0.45, (head[2] * 2 + fork[2]) / 3];
+      const shade = (p: V): number => {
+        const out = Math.hypot(p[0] - head[0], p[1] - head[1], p[2] - head[2]) / size;
+        const high = (p[1] - head[1]) / size;
+        return Math.min(1.12, Math.max(0.5, 0.66 + 0.2 * out + 0.2 * high));
+      };
+      for (let i = 0; i < 13; i++) {
+        // four stand through the clump and give it its outline; the others lie all round it like scales, smaller
+        const through = i < 4;
+        const s = size * (through ? 0.92 + r() * 0.24 : 0.56 + r() * 0.2);
+        let m: V;
+        let u: V;
+        let v: V;
+        if (through) {
+          const a = i * 0.785 + r() * 0.5;
+          const tip = 0.25 + (r() - 0.5) * 0.7;
+          m = [head[0] + (r() - 0.5) * size * 0.4, head[1] + (r() - 0.5) * size * 0.25, head[2] + (r() - 0.5) * size * 0.4];
+          u = [Math.cos(a) * s, 0, Math.sin(a) * s];
+          v = [-Math.sin(a) * Math.sin(tip) * s, Math.cos(tip) * s * 0.82, Math.cos(a) * Math.sin(tip) * s];
+        } else {
+          const n = i - 4;
+          const rise = 1 - (1.62 * (n + 0.5)) / 9;
+          const a = n * 2.39996 + r() * 0.6;
+          const flat = Math.sqrt(1 - rise * rise);
+          const out = new THREE.Vector3(Math.cos(a) * flat, rise, Math.sin(a) * flat);
+          m = [head[0] + out.x * size * 0.66, head[1] + out.y * size * 0.52, head[2] + out.z * size * 0.66];
+          // (it leans out of the round, so its edge is not one either)
+          out.x += (r() - 0.5) * 1.1;
+          out.y += (r() - 0.5) * 0.9;
+          out.z += (r() - 0.5) * 1.1;
+          out.normalize();
+          const across = new THREE.Vector3(-Math.sin(a), (r() - 0.5) * 0.8, Math.cos(a)).cross(out).normalize();
+          const along = out.clone().cross(across);
+          u = [across.x * s, across.y * s, across.z * s];
+          v = [along.x * s, along.y * s, along.z * s];
+        }
         const p = (q: number, w: number): V => [m[0] + u[0] * q + v[0] * w, m[1] + u[1] * q + v[1] * w, m[2] + u[2] * q + v[2] * w];
-        this.card([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], [head[0], head[1] - size * 0.4, head[2]], CLUMP, c, [0.92, 0.92]);
+        this.card([p(-1, -1), p(1, -1), p(1, 1), p(-1, 1)], heart, CLUMP, c, shade);
       }
     }
   }
@@ -246,12 +310,28 @@ export class Foliage {
   }
 }
 
+/** So close (metres, along the light) nothing throws a shadow on leaves: they are a few flat cards, and each drew a hard edge across the next. What stands farther off still does. */
+const NO_SHADE_M = 4.5;
+/** (near 1, far 260: vegasWorld.ts) */
+const SHADOW_DEPTH_M = 259;
+function unshaded(sh: THREE.WebGLProgramParametersWithUniforms): void {
+  sh.vertexShader = sh.vertexShader.replace(
+    '#include <shadowmap_vertex>',
+    `#include <shadowmap_vertex>
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  vDirectionalShadowCoord[ 0 ].z -= ${(NO_SHADE_M / SHADOW_DEPTH_M).toFixed(5)};
+#endif`
+  );
+}
+
 const made = new WeakMap<object, THREE.Material>();
 /** The one leaf material of a district. */
 export function foliageMaterial(b: DistrictBuilder): THREE.Material {
   let m = made.get(b);
   if (!m) {
     m = b.res.material(soft(new THREE.MeshStandardMaterial({ map: sharedPicture(b.res, 'leaves', paint), vertexColors: true, alphaTest: 0.38, roughness: 1 })));
+    m.onBeforeCompile = unshaded;
+    m.customProgramCacheKey = () => 'leaves';
     made.set(b, m);
   }
   return m;
