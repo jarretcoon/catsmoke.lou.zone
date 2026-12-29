@@ -174,7 +174,7 @@ export function buildDistrict(input: BuildInput): District {
   buildCorners(out, net, halfWidth(net), lines, inCut);
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
-  buildExitSigns(out, net, seed, inCut);
+  if (input.signs !== false) buildExitSigns(out, net, seed, inCut);
   const parts = [...out.meshes.values()].filter((m) => m.idx.length > 0).sort((a, b) => cmpStr(a.id, b.id)).map((m) => m.toPart());
   const partIds = new Set(parts.map((p) => p.id));
   const colliders = out.colliders.filter((c) => partIds.has(c.part)).sort((a, b) => cmpStr(a.id, b.id));

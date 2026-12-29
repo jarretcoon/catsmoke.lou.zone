@@ -32,6 +32,7 @@ import { plantGates } from './partyEnds.ts';
 import { plantStreet } from './stripStreet.ts';
 import { hidesSign } from './neonTrailPlan.ts';
 import { plantHydrants } from './hydrantKit.ts';
+import { hangGuides } from './exitSigns.ts';
 import { bridgesOn } from './roadPlan.ts';
 import { plannedRoads } from './roadPlanner.ts';
 import { roadSets } from './roadSources.ts';
@@ -97,6 +98,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield* plantStreet(b, plan.spots, plan.signs, plan.shrubs, plan.posted, plan.stripes, cx, cz);
   plantHydrants(b, plan.hydrants, cx, cz);
   yield 'street';
+  if (plan.guides.length) yield* hangGuides(b, plan.guides);
 
   const { stops } = plan;
   plantStops(b, stops);
