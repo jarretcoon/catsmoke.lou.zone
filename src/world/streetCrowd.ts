@@ -709,7 +709,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     viewer.noises.push({ x: a.x, z: a.z, kind: 'thump' });
   };
   /** The shock of something loud at (x, z): everyone within earshot flinches and looks; the closest take a step back. */
-  const noise = (n: { x: number; z: number; kind: 'crash' | 'horn' | 'thump' }) => {
+  const noise = (n: { x: number; z: number; kind: 'crash' | 'horn' | 'thump' | 'blast' }) => {
     const reach = n.kind === 'crash' ? 24 : n.kind === 'horn' ? 15 : 7;
     for (let i = 0; i < N; i++) {
       const a = agents[i];

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { PlatformBox } from './world/builder';
+import { repairCar } from './carDamage';
 import { openSpot } from './catPhysics';
 import { CAR_HALF_WIDTH, type Hit, type Obb, obbHit } from './world/carBody';
 import { type FarCar, farCars, nearestFarCar, openSeat, releaseFarCar, stealReach } from './world/carPool';
@@ -32,6 +33,27 @@ export interface Drove {
   wrecked?: boolean;
 }
 
+/** Another car he ran into in this step: one of the full cars or an instanced one, the way from it to his (nx, nz), the closing speed (m/s), and the push it got: `j` times `w`. */
+export interface Knock {
+  car?: TrafficCar;
+  far?: FarCar;
+  nx: number;
+  nz: number;
+  rel: number;
+  j: number;
+  w: number;
+}
+/** From this closing speed on it counts, m/s. */
+const KNOCK = 4.5;
+
+/** Back in service: in the shop first. */
+function asNew(c: TrafficCar): void {
+  if (!c.dmg && !c.burnt) return;
+  repairCar(c.mesh);
+  c.dmg = 0;
+  c.burnt = false;
+}
+
 const HANDS_OFF = { ahead: 0, turn: 0, lift: 0 };
 /** How high over a lake a flying car stays, m: it cannot land there. */
 const OVER_WATER = 0.7;
@@ -59,7 +81,9 @@ export class PlayerDriving {
   readonly d = new Drivetrain();
   spec: VehicleSpec = specOf({ halfLen: 2.5 });
   /** Ditched cars: how long ago, and the speed they are still rolling at (they brake to a stop where they are). */
-  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number; dx?: number; dz?: number; craft?: Craft }> = [];
+  private readonly abandoned: Array<{ car: TrafficCar; t: number; roll: number; dx?: number; dz?: number; spin?: number; craft?: Craft }> = [];
+  /** Who he hit in this step (src/crashes.ts deals with them). */
+  readonly knocks: Knock[] = [];
   /** The Roadster off the ground: how it flies (realMap/flyModel.ts). null on its wheels. */
   craft: Craft | null = null;
   private readonly fwd = new THREE.Vector3();
@@ -129,7 +153,7 @@ export class PlayerDriving {
     let best: TrafficCar | null = null;
     let bestD = Infinity;
     for (const c of cars) {
-      if (c.hijacked || c.away) continue;
+      if (c.hijacked || c.away || c.burnt) continue;
       const d = c.mesh.position.distanceTo(pos);
       if (d < stealReach(c.halfLen) && d < bestD) {
         bestD = d;
@@ -193,6 +217,7 @@ export class PlayerDriving {
    * a car that just went by with a hand's width to spare (0 when nothing did).
    */
   update(dt: number, input: DriveInput, colliders: readonly PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): Drove {
+    this.knocks.length = 0;
     if (this.spec.hover && sky.space && (this.craft || (input.lift ?? 0) > 0)) return this.fly(dt, input, others, buses);
     const car = this.car!;
     const d = this.d;
@@ -496,6 +521,7 @@ export class PlayerDriving {
         continue;
       }
       const hh = this.hit;
+      this.note(j, w, o);
       const share = w / (1 + w);
       op.x -= hh.nx * (hh.depth + 0.01) * share;
       op.z -= hh.nz * (hh.depth + 0.01) * share;
@@ -545,11 +571,13 @@ export class PlayerDriving {
       bb.yaw = f.yaw;
       bb.hl = f.halfLen - 0.3;
       bb.hw = CAR_HALF_WIDTH;
-      const w = f.parked ? 0 : THREE.MathUtils.clamp(spec.mass / massOf({ kind: f.kind, halfLen: f.halfLen }), 0.12, 6);
+      // one that stands in a lot is a wall, unless it is hit hard: then it is shoved out of its place (src/crashes.ts takes it from here)
+      const w = (f.parked ? (Math.hypot(d.vx, d.vz) > 7 ? 0.55 : 0) : 1) * THREE.MathUtils.clamp(spec.mass / massOf({ kind: f.kind, halfLen: f.halfLen }), 0.12, 6);
       const j = this.contact(p, a, bb, w, Math.sin(f.yaw) * f.speed, Math.cos(f.yaw) * f.speed, inertia);
       if (j === null) continue;
       const hh = this.hit;
-      if (w > 0) {
+      this.note(j, w, undefined, f);
+      if (w > 0 && !f.parked) {
         // it slides sideways off its lane and takes its share of the speed (shoved along or slowed), then drifts back
         const share = w / (1 + w);
         f.lat -= (hh.nx * f.latAx + hh.nz * f.latAz) * (hh.depth + 0.01) * share * 1.6;
@@ -561,6 +589,11 @@ export class PlayerDriving {
       }
     }
     return nearMiss;
+  }
+
+  private note(j: number, w: number, car?: TrafficCar, far?: FarCar): void {
+    const rel = (j * (1 + w)) / 1.3;
+    if (rel > KNOCK) this.knocks.push({ car, far, nx: this.hit.nx, nz: this.hit.nz, rel, j, w });
   }
 
   /** The trailer against walls and poles: whatever it touches pushes the tractor (and so the whole rig) back and takes the speed. */
@@ -602,6 +635,16 @@ export class PlayerDriving {
       d.jolt((-shove.x / len) * vn * 1.1, (-shove.z / len) * vn * 1.1, 0, Math.min(0.5, -vn * 0.03));
       this.impact = Math.max(this.impact, -vn);
     }
+  }
+
+  /** A car that was hit so hard that it does not drive on: it slides away the way it was hit, turning, and stands there. */
+  strand(o: TrafficCar, dx: number, dz: number, speed: number): void {
+    o.parked = true;
+    o.hijacked = false;
+    o.speed = 0;
+    this.shove(o, dx, dz, speed);
+    const yaw = o.mesh.rotation.y, side = dx * Math.cos(yaw) - dz * Math.sin(yaw);
+    this.abandoned.find((a) => a.car === o)!.spin = THREE.MathUtils.clamp(side * speed * 0.16 * (Math.random() < 0.5 ? 1 : -1), -1.6, 1.6);
   }
 
   /** A parked car that was hit hard slides away the way it was hit (and slows at the same rate the ditched ones do). */
@@ -670,7 +713,7 @@ export class PlayerDriving {
         continue;
       }
       if (a.roll > 0.1) this.rollAbandoned(a, dt, colliders, others);
-      if (a.t < 40 || c.mesh.position.distanceTo(catPos) < (c.far ? 130 : 80)) continue;
+      if (a.t < 40 || c.mesh.position.distanceTo(catPos) < (c.burnt ? 260 : c.far ? 130 : 80)) continue;
       if (c.far) {
         // a car that came out of a far road or lot: it goes back to its district instead of popping up in traffic
         releaseFarCar(c);
@@ -680,6 +723,7 @@ export class PlayerDriving {
       if (c.restore && c.restoreWhen) {
         // a vehicle with rounds of its own (the airport crew): it goes back once the cat is far from where it belongs
         if (c.restoreWhen(catPos)) {
+          asNew(c);
           c.restore(others);
           this.abandoned.splice(i, 1);
         }
@@ -688,6 +732,7 @@ export class PlayerDriving {
       if (REAL && c.restore) {
         // a Deuce he left somewhere on the true-size map: back on its route once he cannot see it any more
         if (c.mesh.position.distanceTo(catPos) < 340) continue;
+        asNew(c);
         c.restore(others);
         this.abandoned.splice(i, 1);
         continue;
@@ -698,6 +743,7 @@ export class PlayerDriving {
       const sx = c.axis === 'z' ? lane : c.dir === 1 ? STRIP.flamingoWest + 6 : STRIP.flamingoEast - 6;
       const sz = c.axis === 'z' ? (c.dir === 1 ? STRIP.north + 10 : STRIP.south - 10) : lane;
       if ((sx - catPos.x) ** 2 + (sz - catPos.z) ** 2 < 340 * 340) continue;
+      asNew(c);
       if (c.restore) {
         c.restore(others);
         this.abandoned.splice(i, 1);
@@ -717,7 +763,7 @@ export class PlayerDriving {
   }
 
   /** A car Lou bailed out of at speed keeps going straight, braking, until it stops or something is in the way. */
-  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number }, dt: number, colliders: readonly PlatformBox[], others: TrafficCar[]): void {
+  private rollAbandoned(a: { car: TrafficCar; roll: number; dx?: number; dz?: number; spin?: number }, dt: number, colliders: readonly PlatformBox[], others: TrafficCar[]): void {
     const c = a.car;
     const p = c.mesh.position;
     const sn = Math.sin(c.mesh.rotation.y);
@@ -754,5 +800,6 @@ export class PlayerDriving {
     }
     p.x = nx;
     p.z = nz;
+    if (a.spin) c.mesh.rotation.y += a.spin * dt * Math.min(1, a.roll / 6);
   }
 }

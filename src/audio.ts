@@ -322,8 +322,8 @@ export class SoundFX {
     this.engine = null;
   }
 
-  /** A police car's wail while Lou drives it (and a beat of quiet when it stands): a triangle wave sweeping 620 to 1380 Hz every 3.5 s. */
-  public setSiren(on: boolean): void {
+  /** A siren's wail: the police car Lou drives (and a beat of quiet when it stands), or whoever comes to a crash, `loud` 0 to 1 by how near: a triangle wave sweeping 620 to 1380 Hz every 3.5 s. */
+  public setSiren(on: boolean, loud = 1): void {
     if (!on) {
       if (!this.siren) return;
       this.siren.osc.stop();
@@ -352,7 +352,7 @@ export class SoundFX {
       this.siren = { osc, lfo, gain };
       bus.cue('driveSiren');
     }
-    this.siren.gain.gain.setTargetAtTime(this.enabled ? 0.03 : 0, ctx.currentTime, 0.12);
+    this.siren.gain.gain.setTargetAtTime(this.enabled ? 0.03 * loud : 0, ctx.currentTime, 0.12);
   }
 
   /** The backup alarm of a truck, bus or tug in reverse: one short beep, called every frame it reverses and spaced by itself. */
@@ -496,6 +496,40 @@ export class SoundFX {
         osc.stop(at + h.dur + 0.02);
       }
     }
+  }
+
+  /** An explosion, `near` 0 (far off: only the low end arrives) to 1: a thump that falls in pitch under a long roar. */
+  public playBoom(near: number): void {
+    const ctx = this.ensureCtx();
+    if (!ctx || near <= 0.01) return;
+    bus.cue('crash');
+    const now = ctx.currentTime, loud = this.enabled ? 0.12 + 0.5 * near * near : 0;
+    const len = Math.floor(ctx.sampleRate * 2.2), buffer = ctx.createBuffer(1, len, ctx.sampleRate), data = buffer.getChannelData(0);
+    let low = 0;
+    for (let i = 0; i < len; i++) {
+      low += ((Math.random() * 2 - 1) - low) * 0.12;
+      data[i] = low * 3.2 * Math.min(1, i / 300) * Math.exp(-i / (len * 0.2));
+    }
+    const src = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+    src.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(220 + 2600 * near, now);
+    filter.frequency.exponentialRampToValueAtTime(110, now + 1.6);
+    gain.gain.value = loud;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.out(ctx));
+    src.start(now);
+    const thump = ctx.createOscillator(), tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(92, now);
+    thump.frequency.exponentialRampToValueAtTime(28, now + 0.7);
+    tg.gain.setValueAtTime(Math.max(0.0005, loud * 0.9), now);
+    tg.gain.exponentialRampToValueAtTime(0.0004, now + 0.9);
+    thump.connect(tg);
+    tg.connect(this.out(ctx));
+    thump.start(now);
+    thump.stop(now + 0.95);
   }
 
   public playCrash(): void {

@@ -12,6 +12,7 @@ import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
 import type { Door } from './realMap/doors.ts';
 import type { DoorLight } from './realMap/doorLight.ts';
+import type { Crashes } from './crashes';
 import type { NewYear } from './realMap/newYear.ts';
 import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
@@ -114,7 +115,8 @@ import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
 import { hiddenIndoors } from './world/grandInteriors';
 import { Ambience } from './ambience';
-import { STRIP, trafficHonk } from './world/strip';
+import { STRIP, trafficHonk, type TrafficCar } from './world/strip';
+import { trouble } from './world/trouble';
 import { GraphicsQuality, startingQuality, type Quality } from './quality';
 import { setGroundDetail } from './world/groundDetail';
 import { wadeCurrent, wadeFactor } from './world/garageFlood';
@@ -1108,7 +1110,7 @@ const roadsterFx = new RoadsterFx();
 /** He flew the Roadster into something at more than a hundred miles an hour. */
 function wreckRoadster(): void {
   const { x, y, z } = driving.car!.mesh.position;
-  sky.space?.blast(x, y, z, 7, driving.velocity.x, driving.velocity.z);
+  trouble.down('car', x, y, z, driving.velocity.x, driving.velocity.z, driving.car!.color ?? 0xe8eaec);
   const own = driving.car!;
   driving.scrap();
   money.wrecked(own);
@@ -2509,6 +2511,49 @@ const driveLights = new DriveLights();
 const trafficBrakes = new TrafficBrakeLights(scene);
 const nearCars = createNearCars(scene); // close-up detail over the plain car models
 let lastBumpHonk = -9;
+/** Dents that stay, fires, blasts and who comes for them (crashes.ts): fetched while he looks round. */
+let crashes: Crashes | null = null;
+void import('./crashes').then((m) => {
+  crashes = new m.Crashes({
+    scene, camera, cars: world.trafficVehicles, driving, lou: catHolder.position,
+    toast: showToast,
+    boom: (near) => sfx.playBoom(near),
+    shake: (n) => void (reduceMotion() || (camShake = Math.max(camShake, n))),
+    ready: (o) => renderer.compileAsync(o, camera, scene),
+    burst: (...a) => driveFx.crash(...a),
+    thrown: blownOut,
+    blown: (dx, dz, hard) => {
+      if (driving.active || riding) return;
+      startRagdoll(new THREE.Vector3(dx * 9 * hard, 3 + 4 * hard, dz * 9 * hard));
+    },
+    bowl: (x, z, r) => {
+      viewer.noises.push({ x, z, kind: 'blast', r });
+      let n = 0;
+      for (const npc of crowd.allPeople()) {
+        const dx = npc.mesh.position.x - x, dz = npc.mesh.position.z - z;
+        if (npc.knock || dx * dx + dz * dz > r * r) continue;
+        crowd.knockdown(npc, dx, dz, 6);
+        n++;
+      }
+      return n;
+    },
+  });
+}).catch(() => {}); // (without it the cars only dent)
+/** His car blew up under him. */
+function blownOut(car: TrafficCar): void {
+  const { x, y, z } = car.mesh.position, own = money.ofCar(car);
+  const riderLeft = cab?.reading().state === 'riding';
+  driving.exit(tmpV, []);
+  cab?.update(0, { impact: 0, nearMiss: 0 });
+  money.wrecked(car);
+  sfx.stopEngine();
+  btnBus.innerHTML = 'Ride <kbd>G</kbd>';
+  degen.add(300, 'Hot Wheels');
+  catHolder.position.set(x, y + 1.9, z);
+  const u = Math.random() * Math.PI * 2;
+  startRagdoll(new THREE.Vector3(Math.cos(u) * 6, 8, Math.sin(u) * 6));
+  showToast(own ? `That was one of his nine lives, and all of the ${money.nameOf(own)}.` : riderLeft ? 'That was one of his nine lives. His fare walks from here.' : 'That was one of his nine lives.', 4200);
+}
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
 /** Mode changes (into a car, onto a ride, out again) glide the boom length and the aim instead of cutting (src/gameCamera.ts). */
@@ -3457,11 +3502,14 @@ function step(now: number, render = true): void {
       sfx.playWhoosh(0.5);
       if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.3, res.landed! * 0.04));
     }
+    crashes?.struck(driving.knocks);
     if (res.crashed) {
       sfx.playCrash();
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
       const wreck = driving.car!;
-      wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + Math.min(0.45, (res.impact - 4) * 0.02)); // each hard hit wrecks it a little more
+      const worse = THREE.MathUtils.clamp((res.impact - 5) * 0.0125, 0.02, 0.32); // each hard hit wrecks it a little more: five or six at street speed, three flat out
+      if (crashes) crashes.hurt(wreck, worse);
+      else wreck.dmg = Math.min(1, (wreck.dmg ?? 0) + worse);
       dentCar(wreck.mesh, hitFromImpulse(driving.velocity.x - vBeforeX, driving.velocity.z - vBeforeZ, driving.heading, wreck.halfLen, 0.95, res.impact)); // and the body shows it
       const nose = driving.d.forward < 0 ? -1 : 1;
       driveFx.crash(wreck.mesh.position.x + Math.sin(driving.heading) * wreck.halfLen * 0.8 * nose, wreck.mesh.position.y, wreck.mesh.position.z + Math.cos(driving.heading) * wreck.halfLen * 0.8 * nose, driving.velocity.x, driving.velocity.z, wreck.color ?? 0x9aa0a6);
@@ -3491,7 +3539,6 @@ function step(now: number, render = true): void {
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
     sfx.setDrive(driving.speed, driving.d.rpm, driving.d.load, driving.d.skid, !!driving.spec.backup && driving.d.forward < -0.6);
-    sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
     runInto(carPos, driving.velocity, Math.abs(driving.speed), 1.79);
@@ -3581,6 +3628,9 @@ function step(now: number, render = true): void {
   }
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
+  crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
+  const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
+  sfx.setSiren(wail > 0.02, wail);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
@@ -3925,6 +3975,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     restaurants,
     /** Check and dev builds: the missions of the map in use (start, snapshot). */
     missions,
+    /** Check and dev builds: the wrecks, the fires and who came for them (crashes.ts). */
+    crashes: () => crashes,
     /** Check and dev builds: the cab game (null on the old map). */
     cab,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */

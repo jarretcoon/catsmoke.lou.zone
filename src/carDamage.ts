@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { crumple, type Hit } from './carDent';
+import { crumple, type Hit } from './carDent.ts';
 
 /**
  * Dents on a car's body. The car's own meshes (the baked paint, chrome and trim, the glass, the lamps) get a private copy of their
@@ -55,8 +55,33 @@ export function dentCar(car: THREE.Object3D, hit: Hit): void {
   }
 }
 
-/** Beat the dents out: the car's own geometry back on every mesh. */
+const PAINT = 'charOrig';
+let char: THREE.MeshStandardMaterial | null = null;
+/** What burnt paint looks like. */
+export const charred = (): THREE.MeshStandardMaterial => (char ??= new THREE.MeshStandardMaterial({ color: 0x17140f, roughness: 0.97, metalness: 0.15 }));
+/** Burnt out: everything on it black and dull, the glass gone. `repairCar` puts it back. */
+export function charCar(car: THREE.Object3D): void {
+  const black = charred();
+  car.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || mesh.userData[PAINT]) return;
+    const m = mesh.material as THREE.MeshStandardMaterial;
+    mesh.userData[PAINT] = m;
+    if (Array.isArray(m)) mesh.material = m.map(() => black) as unknown as THREE.Material;
+    else if (m.transparent) mesh.visible = false;
+    else mesh.material = black;
+  });
+}
+
+/** Beat the dents out: the car's own geometry back on every mesh, and its paint and glass. */
 export function repairCar(car: THREE.Object3D): void {
+  car.traverse((o) => {
+    const mesh = o as THREE.Mesh, m = mesh.userData[PAINT] as THREE.Material | undefined;
+    if (!m) return;
+    if (!Array.isArray(m) && m.transparent) mesh.visible = true;
+    mesh.material = m;
+    delete mesh.userData[PAINT];
+  });
   for (const ch of car.children) {
     const mesh = ch as THREE.Mesh;
     const orig = mesh.userData?.[ORIG] as THREE.BufferGeometry | undefined;

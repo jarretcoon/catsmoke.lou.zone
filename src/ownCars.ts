@@ -113,7 +113,17 @@ export class OwnCars {
 
   /** It is gone from the street (a wreck that was towed). */
   lose(id: string): void {
-    this.drop(id);
+    const body = this.bodies.get(id);
+    if (!body?.burnt) return this.drop(id);
+    // what is left of it lies there till nobody sees it
+    this.bodies.delete(id);
+    body.owned = undefined;
+    body.restoreWhen = (p) => p.distanceTo(body.mesh.position) > 200;
+    body.restore = (cars) => {
+      this.scene.remove(body.mesh);
+      const i = cars.indexOf(body);
+      if (i >= 0) cars.splice(i, 1);
+    };
   }
 
   /** The body shop: as new again. */

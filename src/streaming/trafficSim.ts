@@ -150,6 +150,8 @@ export interface TrafficSim {
   eta(c: number): number;
   /** It is nobody's any more: it drives off like any other car. */
   letGo(c: number): void;
+  /** Its driver goes this many times the road's speed. */
+  rush(c: number, times: number): void;
   /** Buses: the stop it stands at with its doors open (an index into `stops`), or -1. */
   readonly atStop: Int32Array;
   /** Buses: somebody rides it, so it never leaves the road; 2 when it has come to the end of the line. */
@@ -1854,6 +1856,9 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       if (state[c] !== 1 || !goals[c] || atStop[c] >= 0) return 0;
       const secs = goals[c]!.curbs.length ? timeOver(goals[c]!, seg0(c), S[c]) : Infinity;
       return secs < Infinity ? secs : sim.toGo(c) / 4.2 + 3;
+    },
+    rush(c, times) {
+      eager[c] = times;
     },
     letGo(c) {
       goals[c] = null;
