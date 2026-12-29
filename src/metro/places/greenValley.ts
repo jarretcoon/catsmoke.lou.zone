@@ -13,7 +13,7 @@ import type { Kit } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
@@ -22,7 +22,7 @@ import type { Site } from '../../districts/rowKit.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { GREEN_VALLEY as W } from './greenValleyPlan.ts';
-import { Works, archPane, ashlar, deck, driveway, hip, inside, loungers, near, once, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, Works, archPane, ashlar, deck, driveway, hip, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -535,8 +535,8 @@ function* front(w: Works): Generator<string> {
   b.light(0xffc478, 9, 24, ...F.p(0, 4.4, 7), 0);
   yield* w.lay({ up: { ...LIGHTS, reach: 12 }, night: 0.18 });
   const paved = new Faces();
-  paved.flat(([[-13, 0.1], [13, 0.1], [13, 18], [-13, 18]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#b09a86', '#7f6a5a'), false);
+  paved.flat(([[-13, 0.1], [13, 0.1], [13, 18], [-13, 18]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#b09a86', '#7f6a5a'), false);
   const at = (u: number, v: number, yaw: number) => ({ x: F.g(u, v)[0], y: 0, z: F.g(u, v)[1], yaw: F.yaw + yaw, pose: 'talk' as const });
   standers(b, 'gvr-door', [at(5.4, 6, 1), at(6.4, 6.8, -2), at(-5.8, 8, 0.6)]);
   yield 'green valley door';
@@ -612,8 +612,12 @@ function* drive(w: Works): Generator<string> {
   b.light(0xffc478, 10, 26, ...P.p(0, 5, -8), 0);
   yield* w.lay({ up: { ...LIGHTS, night: 0.5, reach: 10 }, night: 0.22 });
   const paved = new Faces();
-  paved.flat(([[-16, -23.4], [22, -23.4], [22, 14], [-16, 14]] as const).map(([u, v]) => P.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#a08d7c', '#776456'), false);
+  paved.flat(([[-16, -23.4], [22, -23.4], [22, 14], [-16, 14]] as const).map(([u, v]) => P.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#a08d7c', '#776456'), false);
+  // gravel under the wood by the street and in the drive's loop (the map has one great car park there, stalls and all)
+  const soil = new Faces();
+  soil.flat(near([...W.drive.slice(1, 10), ...W.loop.slice(1, 4), [7333, 10447], [7333, 10430], [7287, 10430], [7337, 10552]], O), LOT_Y - 0.002, true, 0xffffff, 3);
+  soil.mesh(b, overLot(b, '#b09878', '#a48c6c'), false);
   driveway(b, smooth(near(W.drive, O), 4).slice(0, -8), 8.4, 0.03);
   driveway(b, smooth(near(W.loop, O), 4).slice(0, -4), 6.4, 0.034);
   yield 'green valley drive';

@@ -14,7 +14,6 @@ import { Faces } from '../../districts/heroFaces.ts';
 import type { P2 } from '../../districts/heroFaces.ts';
 import { belt } from '../../districts/heroNorthKit.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
@@ -25,7 +24,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { SOUTH_POINT as W } from './southPointPlan.ts';
-import { Works, archPane, cornice, deck, flutes, hip, lattice, loungers, near, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, Works, archPane, cornice, deck, flutes, hip, lattice, loungers, near, overLot, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
@@ -560,8 +559,8 @@ function* porch(w: Works, blocked: Blocked): Generator<string> {
   }
   yield* w.lay({ up: { glow: 0xffd48a, night: 0.52, y: 0, reach: 14 }, night: 0.28 });
   const paved = new Faces();
-  paved.flat(([[-h - 1, 0.1], [h + 1, 0.1], [h + 1, d + 3], [-h - 1, d + 3]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#b98f6c', '#8f6a4c'), false);
+  paved.flat(([[-h - 1, 0.1], [h + 1, 0.1], [h + 1, d + 3], [-h - 1, d + 3]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#b98f6c', '#8f6a4c'), false);
   // the valets' stand, two benches, box trees in pots
   box(k.plain, F, 9, 10.7, 0, 1.12, 2.6, 3.2, 0x6b4426);
   box(k.plain, F, 8.9, 10.8, 1.12, 1.18, 2.5, 3.3, 0x2a211b);

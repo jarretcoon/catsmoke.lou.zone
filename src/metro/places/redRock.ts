@@ -13,7 +13,6 @@ import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { belt } from '../../districts/heroNorthKit.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
@@ -24,7 +23,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { RED_ROCK as W } from './redRockPlan.ts';
-import { Walk, Works, ashlar, deck, inside, loungers, near, once, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
+import { LOT_Y, Walk, Works, ashlar, deck, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
@@ -412,8 +411,8 @@ function* fronts(w: Works): Generator<string> {
   hangCell(k.art, plate, F, 8.4, 2.2, 2.6, 0.8, 17.48);
   yield* w.lay({ up: { glow: 0xffe4c8, night: 0.28, y: 0, reach: 8 }, night: 0.2 });
   const paved = new Faces();
-  paved.flat(([[-10.4, 0.1], [12.8, 0.1], [12.8, 26], [-10.4, 26]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#c4a487', '#9a7a5e'), false);
+  paved.flat(([[-10.4, 0.1], [12.8, 0.1], [12.8, 26], [-10.4, 26]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#c4a487', '#9a7a5e'), false);
   // two benches, two stone bowls, the smokers
   for (const s of [-1, 1]) {
     box(k.plain, F, s * 5.2 - 0.95, s * 5.2 + 0.95, 0.38, 0.48, 12, 12.55, WOOD);
@@ -450,8 +449,8 @@ function* drive(w: Works, blocked: Blocked): Generator<string> {
     solid(b, F, u - 1.7, u + 1.7, v - 1.7, v + 1.7, 0, y);
   }
   const paved = new Faces();
-  paved.flat(([[p.u0 - 2, 0.1], [p.u1 + 2, 0.1], [p.u1 + 2, p.v1 + 12], [p.u0 - 2, p.v1 + 12]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#c4a487', '#9a7a5e'), false);
+  paved.flat(([[p.u0 - 2, 0.1], [p.u1 + 2, 0.1], [p.u1 + 2, p.v1 + 12], [p.u0 - 2, p.v1 + 12]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#c4a487', '#9a7a5e'), false);
   // a bell stand and a trolley, and the sign that says where the door is
   box(k.plain, F, 5.4, 7.2, 0, 1.1, 2.4, 3, WOOD); box(k.plain, F, 5.3, 7.3, 1.1, 1.17, 2.3, 3.1, DARK); solid(b, F, 5.3, 7.3, 2.3, 3.1, 0, 1.17);
   const [gx, gz] = [-5.4, 3.4];
