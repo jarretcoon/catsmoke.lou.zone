@@ -156,7 +156,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const plan = planOf(index, data.roads);
   yield 'road plan';
   const border = (x: number, z: number, r = 0): boolean => Math.abs(x) > w / 2 - 26 - r || Math.abs(z) > d / 2 - 26 - r;
-  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25), (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r));
+  const nextDoor = (x: number, z: number): boolean => border(x, z) && road.paved(x + cx0, z + cz0, -0.25, `s1-${index}`); // (its id in laneClear.ts)
+  const generated = yield* clipSteps(plan, nextDoor, (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r, `s1-${index}`));
   yield 'road clip';
   const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
   yield 'streets';
@@ -183,7 +184,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'paths';
   const near = withWalks(data.roads);
   const cut: [number, number, number, number] = [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]];
-  const marked = junctionPaint(generated, near, cut, cx0, cz0, (x, z) => border(x, z) && road.paved(x + cx0, z + cz0, -0.25));
+  const marked = junctionPaint(generated, near, cut, cx0, cz0, nextDoor);
   yield 'junction paint';
   const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0, marked);
   yield 'side crossings';
