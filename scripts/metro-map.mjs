@@ -9,7 +9,7 @@ import { centroid, elongation, inRing, isHome, ringArea } from '../src/world/bui
 import { CELL_M, MARGIN_M, TILE_M, cellAt, cellName, packLine } from '../src/metro/cells.ts';
 import { AREA_TAGS, classifyArea } from './osm-areas.mjs';
 import { atGrade } from '../src/districts/atGrade.ts';
-import { CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
+import { AREAS, CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
 import { aprons } from './metro-aprons.mjs';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
@@ -316,6 +316,11 @@ for (const w of ways.values()) if (w.k === 'road') {
 const seen = new Set();
 const count = { homes: 0, homesByStreet: 0, large: 0, filled: 0, put: 0, buildings: 0, flats: 0, land: 0, paved: 0 };
 const taken = (id) => (seen.has(id) ? true : (seen.add(id), false));
+// (what the hand-built map draws past its own ground, too: nothing is drawn twice, and nothing is put on it)
+for (const a of AREAS) {
+  seen.add(a.id);
+  if (a.k === 'building') for (const p of a.polys) file({ kind: 'building', ring: p.o });
+}
 const levelsOf = (t) => { const v = Number.parseFloat(t['building:levels'] ?? ''); if (v > 0) return Math.min(9, Math.round(v)); const h = Number.parseFloat(t.height ?? ''); return h > 0 ? (h > 5.4 ? 2 : 1) : 0; };
 /** What the land is for, where the map says so: it sorts out the buildings that are only 'yes' (three in four), and is paved round them. */
 const PLACE = { school: 'school', college: 'university', university: 'university', hospital: 'hospital' };
@@ -434,7 +439,7 @@ const chance = (x, z, n) => { const v = Math.sin(Math.round(x) * 12.9898 + Math.
 const mapped = new Map();
 for (const c of cells.values()) for (const h of c.homes) { const k = `${Math.floor(h.x / 100)} ${Math.floor(h.z / 100)}`; mapped.set(k, (mapped.get(k) ?? 0) + 1); }
 const housesBy = (x, z) => { let n = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += mapped.get(`${Math.floor(x / 100) + i} ${Math.floor(z / 100) + j}`) ?? 0; return n; };
-for (const w of [...ways.values()].filter((q) => q.k === 'road' && /^(residential|living_street)$/.test(q.cls) && !handIds.has(q.id)).sort((a, b) => a.id - b.id)) {
+for (const w of [...ways.values()].filter((q) => q.k === 'road' && /^(residential|living_street)$/.test(q.cls)).sort((a, b) => a.id - b.id)) {
   const lot = 15.2 + chance(w.pts[0][0], w.pts[0][1], 9) * 3.6; // (a tract's lots are all as wide)
   let left = 9;
   for (let i = 1; i < w.pts.length; i++) {

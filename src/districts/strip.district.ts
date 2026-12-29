@@ -51,6 +51,7 @@ import { plantLotLamps } from './s1LotLights.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import { EAST_BLOCKS, inEastBlocks } from './airportPlan.ts';
+import { NORTH_DATA_Z, PARADISE_DATA_X, WEST_DATA_X } from './handGround.ts';
 import type { Named } from './streetNames.ts';
 import { nearestSpot } from './verge.ts';
 import { withAddedLots } from './addedLots.ts';
@@ -104,6 +105,12 @@ const FAR_WEST_Z = [HARMON_Z, TROPICANA_Z, 2300, ...WEST_Z];
 const FAR_WEST_TILES = FAR_WEST_Z.slice(1).map((z1, i) => [`fw${i + 1}`, FAR_WEST_X.south, X0, FAR_WEST_Z[i], z1] as const);
 const FAR_WEST_IDS = new Set(FAR_WEST_TILES.map(([id]) => `strip-${id}`));
 const NORTH_TILES = NORTH_ROWS.flatMap(([row, z0, z1]) => ([['w', X0_NORTH, -460], ['c', -460, 440], ['e', 440, z1 <= BEND_Z ? X1_NORTH : X1]] as const).map(([col, x0, x1]) => [`${row}-${col}`, x0, x1, z0, z1] as const));
+/** Paving where the tile's data ends short of its box (handGround.ts): past that the valley has its own houses and gardens. */
+const FLOORS: Record<string, Partial<Box>> = {
+  s: { x1: -45 },
+  'r0-w': { x0: WEST_DATA_X, z0: NORTH_DATA_Z }, 'r1-w': { x0: WEST_DATA_X }, 'r2-w': { x0: WEST_DATA_X }, 'r3-w': { x0: WEST_DATA_X }, 'r0-c': { z0: NORTH_DATA_Z }, 'r0-e': { z0: NORTH_DATA_Z },
+  p1: { x1: PARADISE_DATA_X }, p2: { x1: PARADISE_DATA_X },
+};
 
 interface Box {
   x0: number;
@@ -126,7 +133,7 @@ const TILES: { id: string; box: Box; floor: Box }[] = [
   ['se', 440, X1, S1_NORTH, Z_SOUTH],
 ].map(([id, x0, x1, z0, z1]) => {
   const box = { x0: x0 as number, x1: x1 as number, z0: z0 as number, z1: z1 as number };
-  return { id: `strip-${id}`, box, floor: id === 's' ? { ...box, x1: -45 } : box };
+  return { id: `strip-${id}`, box, floor: { ...box, ...FLOORS[id as string] } };
 });
 /** Stretches of the palm row left open for the footbridges (cars lane): Park Avenue, and the two sides of Tropicana. */
 const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640]];
