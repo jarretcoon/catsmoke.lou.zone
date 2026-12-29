@@ -133,12 +133,12 @@ export function kingBed(c: RoomCtx, bedZ: number): void {
     k.cyl(metal, L.metal, x0 + 0.26, 0.74, z, 0.018, 0.06, 0.34, 10);
     k.cyl(glow, 0xffdca0, x0 + 0.26, 1.02, z, 0.11, 0.16, 0.24, 16);
     b.collider(x0, x0 + 0.54, z - 0.27, z + 0.27, 0, 0.58, false);
-    b.light(0xffd9a0, 5, 6, x0 + 0.5, 1.15, z);
+    b.light(0xffd9a0, 1.5, 6, x0 + 1.0, 1.45, z);
   }
   k.box(satin, DARK, x0 + 0.36, 0.585, bedZ - 1.24, 0.17, 0.04, 0.13);
   k.quad(art(r), 0xffffff, x0 + 0.075, 2.14, bedZ, 1.7, 0.85, Math.PI / 2);
   k.box(satin, DARK, x0 + 0.05, 2.14, bedZ, 0.04, 0.91, 1.76);
-  b.seat({ kind: 'bench', x: x0 + 1.55, y: 0, z: bedZ, h: 0.62, yaw: Math.PI / 2, furniture: true, reach: 1.6 });
+  b.seat({ kind: 'bench', as: 'bed', x: x0 + 1.55, y: 0, z: bedZ, h: 0.62, yaw: Math.PI / 2, furniture: true, reach: 1.6 });
   b.shopSpots.push({ kind: 'store', catalog: `stay-bed-${r.id}`, position: new THREE.Vector3(x0 + 2.55, 0, bedZ), radius: 1.0, label: 'The bed', hint: 'sleep till it is light, or till it is dark' });
 }
 
@@ -163,7 +163,7 @@ export function wetAndOut(c: RoomCtx, o: { hall: number; deep: number }): void {
   k.box(vcMat(0.04, 0.95), 0xb8c4c8, x0 + 0.05, 1.6, bz - 0.95, 0.02, 0.95, 1.2);
   for (const s of [-1, 1]) k.box(glow, 0xfff4e0, x0 + 0.055, 1.6, bz - 0.95 + s * 0.63, 0.02, 0.95, 0.035);
   b.collider(x0, x0 + 0.6, bz - 1.64, bz - 0.27, 0, 0.86, false);
-  b.light(0xfff2de, 4, 4, x0 + 0.9, 2.2, bz - 1);
+  b.light(0xfff2de, 1.8, 4, x0 + 1.05, 2.2, bz - 1);
   k.cyl(vcMat(0.12), 0xffffff, x0 + 0.52, 0.2, bz - 1.86, 0.17, 0.13, 0.4, 16);
   k.box(vcMat(0.12), 0xffffff, x0 + 0.17, 0.58, bz - 1.86, 0.2, 0.4, 0.4);
   k.box(vcMat(0.12), 0xffffff, x0 + 0.52, 0.42, bz - 1.86, 0.42, 0.04, 0.38);
@@ -190,7 +190,7 @@ export function wetAndOut(c: RoomCtx, o: { hall: number; deep: number }): void {
   k.cyl(metal, L.metal, ox, 1.52, back + 0.065, 0.014, 0.014, 0.02, 8, 0, Math.PI / 2);
   k.box(matte, WHITE, ox, 1.3, back + 0.065, 0.2, 0.27, 0.006);
   k.box(glow, 0xfff2da, ox, H - 0.02, back + 1.4, 0.18, 0.02, 0.18);
-  b.light(0xffecc8, 5, 6, ox, H - 0.4, back + 1.4);
+  b.light(0xffecc8, 1.7, 6, ox, H - 0.5, back + 1.4);
   b.shopSpots.push({ kind: 'store', catalog: `stay-door-${r.id}`, position: new THREE.Vector3(ox, 0, back + 0.85), radius: 1.2, label: 'The door', hint: 'down to the street' });
 }
 

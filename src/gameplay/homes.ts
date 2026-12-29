@@ -24,7 +24,7 @@ export const HOMES: readonly Home[] = [
     at: [854.25, 92.3], looks: 3, floor: 44.86, w: 6, d: 12, look: { accent: 0x3a5268, wall: 0xf2f1ec, carpet: '#8a9098', weave: '#dfe4e8', runner: 0x3a7a9a, wood: 0xb8a48a, metal: 0xb8bec4 },
   },
   {
-    id: 'home-ogden', hotel: 'The Ogden', name: 'Loft, 13th floor', say: 'Fremont Street to the right, the zipline straight ahead, the whole Strip lit up behind it.', price: 0, buy: 345000, feet: 1040, front: 'The Ogden Front Desk', out: [2990.6, -6123.5, Math.PI],
+    id: 'home-ogden', hotel: 'The Ogden', name: 'Loft, 13th floor', say: 'Container Park and Fremont East right below, and the whole valley behind them.', price: 0, buy: 345000, feet: 1040, front: 'The Ogden Front Desk', out: [2990.6, -6123.5, Math.PI],
     at: [2976, -6079], looks: 0, floor: 62.2, w: 6.6, d: 12.5, look: { accent: 0x8a3b2c, wall: 0xe9e4da, carpet: '#4a4440', weave: '#d8742c', runner: 0xd8742c, wood: 0x6a4a34, metal: 0x3c4046 },
   },
   {
@@ -36,7 +36,7 @@ export const HOMES: readonly Home[] = [
     at: [-145.1, 840], looks: 1, floor: 105.8, w: 6.6, d: 12.5, look: { accent: 0xd8b02c, wall: 0xf4f3ee, carpet: '#d8d2c4', weave: '#e0b838', runner: 0xe0b838, wood: 0x4a3c30, metal: 0xc2c6cc },
   },
   {
-    id: 'home-waldorf', hotel: 'Waldorf Astoria', name: 'Residence, 45th floor', say: 'Somebody carries the bags. Somebody else carries Lou.', price: 0, buy: 1650000, feet: 1980, kiosk: [-103.85, 985.5, Math.PI / 2], out: [-100.5, 985.5, Math.PI / 2],
+    id: 'home-waldorf', hotel: 'Waldorf Astoria', name: 'Residence, 45th floor', say: 'Somebody carries the bags. Somebody else carries Lou.', price: 0, buy: 1650000, feet: 1980, kiosk: [-103.85, 985.5, Math.PI / 2], out: [-102.4, 987.2, Math.PI / 2],
     at: [-103.1, 988.8], looks: 1, floor: 150.5, w: 8.4, d: 13, look: { accent: 0x1e3040, wall: 0xf0ece2, carpet: '#b8ac98', weave: '#8a7a5c', runner: 0x2c4a60, wood: 0x3a2a20, metal: 0xc9a86a },
   },
 ];

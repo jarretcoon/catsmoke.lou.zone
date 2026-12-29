@@ -102,7 +102,7 @@ export function buildCondo(r: Home): (b: WorldBuilder) => void {
     k.cyl(matte, 0x120e0c, tx + 0.04, 0.29, tz - 0.26, 0.13, 0.13, 0.02, 18, 0, 0, Math.PI / 2);
     k.cyl(metal, 0xe8e4da, tx + 0.02, 1.24, tz + 0.42, 0.003, 0.003, 0.4, 5);
     k.add(new THREE.SphereGeometry(0.045, 12, 9), cloth, 0xf2f2f2, tx + 0.02, 1.02, tz + 0.42);
-    b.seat({ kind: 'bench', x: tx + 0.26, y: 0, z: tz + 0.14, h: 1.48, yaw: 0, furniture: true, reach: 1.7 });
+    b.seat({ kind: 'bench', as: 'tree', x: tx + 0.26, y: 0, z: tz + 0.14, h: 1.48, yaw: 0, furniture: true, reach: 1.7 });
 
     // ---- the sofa with its back to the left wall, scratched at one end, a rug and a low table
     const sz = -2.75, sofa = new THREE.Color(L.accent).lerp(new THREE.Color(0xb8b2a8), 0.45).getHex();
@@ -118,7 +118,7 @@ export function buildCondo(r: Home): (b: WorldBuilder) => void {
     }
     for (let i = 0; i < 7; i++) k.box(cloth, 0xe8dcc4, x0 + 0.985, 0.36 + (i % 3) * 0.05, sz + 1.03 + i * 0.022, 0.006, 0.2 + (i % 2) * 0.1, 0.006, 0, (i % 3) * 0.12 - 0.12);
     b.collider(x0, x0 + 1.0, sz - 1.2, sz + 1.2, 0, 0.54, false);
-    b.seat({ kind: 'bench', x: x0 + 0.68, y: 0, z: sz, h: 0.53, yaw: Math.PI / 2, furniture: true, reach: 1.7 });
+    b.seat({ kind: 'bench', as: 'sofa', x: x0 + 0.68, y: 0, z: sz, h: 0.53, yaw: Math.PI / 2, furniture: true, reach: 1.7 });
     k.box(satin, L.wood, x0 + 2.0, 0.34, sz, 0.62, 0.05, 1.1);
     for (const s of [-1, 1]) for (const q of [-1, 1]) k.box(metal, L.metal, x0 + 2.0 + q * 0.27, 0.16, sz + s * 0.5, 0.025, 0.32, 0.025);
     b.collider(x0 + 1.69, x0 + 2.31, sz - 0.55, sz + 0.55, 0, 0.37, false);
@@ -222,13 +222,13 @@ export function buildCondo(r: Home): (b: WorldBuilder) => void {
     for (let i = 0; i < 6; i++) k.add(new THREE.SphereGeometry(0.04, 10, 8), satin, i % 3 ? 0x7ab83a : 0xe8d048, ix + 0.05 + Math.cos(i * 1.05) * 0.075 * (i ? 1 : 0), 1.0 + (i ? 0 : 0.03), i1 - 0.4 + Math.sin(i * 1.05) * 0.075 * (i ? 1 : 0));
     for (let i = 0; i < 4; i++) k.box(matte, [0xf4f0e8, 0xe8dcc0, 0xf4f0e8, 0xd8e4f0][i], ix - 0.1 + i * 0.02, 0.928 + i * 0.004, i0 + 0.5, 0.22, 0.003, 0.11, 0.3 + i * 0.5);
     b.shopSpots.push({ kind: 'talk', position: new THREE.Vector3(ix - 1.15, 0, i0 + 0.35), radius: 0.8, label: 'The mail', hint: 'four envelopes', say: () => 'Three are from the bank. One says TO THE CAT OF THE HOUSE. That is a catalog.' });
-    b.light(0xffe2b4, 7, 7, ix, 1.7, (i0 + i1) / 2);
+    b.light(0xffe2b4, 2.6, 7, ix - 0.3, 2.35, (i0 + i1) / 2); // (soft, and well off anything white: close to it the counter and the walls burn out)
 
     // ---- a lamp by the sofa, a tall plant by the glass
     k.cyl(metal, L.metal, x0 + 0.42, 0.78, sz + 1.62, 0.013, 0.013, 1.56, 8);
     k.cyl(metal, L.metal, x0 + 0.42, 0.012, sz + 1.62, 0.15, 0.15, 0.024, 18);
     k.cyl(glow, 0xffdca0, x0 + 0.42, 1.66, sz + 1.62, 0.13, 0.2, 0.28, 18);
-    b.light(0xffe0b0, 7, 8, x0 + 0.8, 1.75, sz + 1.3);
+    b.light(0xffe0b0, 2.6, 8, x0 + 1.5, 1.9, sz + 1.0);
     k.cyl(satin, WHITE, x0 + 0.42, 0.2, -0.62, 0.2, 0.15, 0.4, 18);
     k.cyl(matte, 0x2a1c12, x0 + 0.42, 0.39, -0.62, 0.18, 0.18, 0.02, 16);
     k.cyl(matte, 0x6a5238, x0 + 0.42, 0.72, -0.62, 0.014, 0.022, 0.7, 7);

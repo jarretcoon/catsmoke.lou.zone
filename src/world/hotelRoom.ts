@@ -96,7 +96,7 @@ export function buildHotelRoom(r: HotelRoom): (b: WorldBuilder) => void {
       for (const s of [-1, 1]) for (const t of [-1, 1]) k.cyl(metal, L.metal, s * 0.32, 0.1, t * 0.28, 0.016, 0.012, 0.2, 7);
     });
     b.collider(cx - 0.42, cx + 0.42, cz - 0.42, cz + 0.38, 0, 0.42, false);
-    b.seat({ kind: 'bench', x: cx, y: 0, z: cz, h: 0.43, yaw: 0, furniture: true, reach: 1.4 });
+    b.seat({ kind: 'bench', as: 'armchair', x: cx, y: 0, z: cz, h: 0.43, yaw: 0, furniture: true, reach: 1.4 });
     k.cyl(satin, L.wood, cx - 0.85, 0.5, cz + 0.05, 0.24, 0.24, 0.03, 20);
     k.cyl(metal, L.metal, cx - 0.85, 0.25, cz + 0.05, 0.02, 0.14, 0.5, 12);
     k.cyl(vcMat(0.1, 0.1), 0xc8dce0, cx - 0.85, 0.53, cz + 0.05, 0.07, 0.06, 0.03, 14);
@@ -105,7 +105,7 @@ export function buildHotelRoom(r: HotelRoom): (b: WorldBuilder) => void {
     k.cyl(metal, L.metal, x0 + 0.5, 0.75, -0.75, 0.014, 0.014, 1.5, 8);
     k.cyl(metal, L.metal, x0 + 0.5, 0.015, -0.75, 0.15, 0.15, 0.03, 16);
     k.cyl(glow, 0xffdca0, x0 + 0.5, 1.6, -0.75, 0.13, 0.19, 0.28, 16);
-    b.light(0xffe0b0, 6, 7, x0 + 0.7, 1.7, -1);
+    b.light(0xffe0b0, 2.4, 7, x0 + 1.3, 1.9, -1.2);
 
     // ---- the bathroom, the closet and the way out
     wetAndOut(c, { hall: HALL, deep: BATH_D });
