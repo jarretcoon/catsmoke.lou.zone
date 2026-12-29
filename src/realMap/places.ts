@@ -43,7 +43,7 @@ export function mapSwitch(search: string, touch: boolean): MapSwitch | null {
 const GOALS_NOT_YET: ReadonlySet<string> = new Set();
 
 /** Goals only the real map has: the cab game drives its Boulevard, and the old neon signs stand on it. */
-const GOALS_REAL_ONLY: ReadonlySet<string> = new Set(['cab', 'neon']);
+const GOALS_REAL_ONLY: ReadonlySet<string> = new Set(['cab', 'neon', 'strays']);
 
 /** Can goal `id` be done on the map in use? The tracker never sends Lou to something that is not there. */
 export function goalPossible(id: string, search: string): boolean {
