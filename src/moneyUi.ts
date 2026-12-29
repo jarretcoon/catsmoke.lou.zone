@@ -13,6 +13,8 @@ export interface MoneyHooks {
   sound(kind: 'cash' | 'no' | 'tap'): void;
   /** The valet brings one; what to say about it. */
   bring(id: string): string;
+  /** A car he just bought is handed over: what to say, and whether there is something to see outside. */
+  deliver(id: string): { say: string; show: boolean };
   /** As new again. */
   mend(id: string): void;
   /** Something changed that a save should have. */
@@ -190,9 +192,11 @@ function act(a: string, s: Look, h: MoneyHooks): void {
       if (!d.ok) return done(d.why, 'no');
       h.setCash(d.cash);
       s.model = null;
-      const where = h.bring(d.car.id);
-      h.toast(`Lou bought a ${m.name}!`);
-      return done(`Keys in paw. ${where}`);
+      const given = h.deliver(d.car.id);
+      h.toast(given.show ? given.say : `Lou bought a ${m.name}!`);
+      done(`Keys in paw. ${given.say}`);
+      if (given.show) (document.getElementById('money-dialog') as HTMLDialogElement | null)?.close();
+      return;
     }
     case 'sell': {
       const c = h.cars().find((q) => q.id === arg)!, name = modelOf(c.model)!.name, left = sell(b, h.cars(), cash, arg);

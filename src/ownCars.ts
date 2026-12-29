@@ -101,6 +101,16 @@ export class OwnCars {
     return at;
   }
 
+  /** It stands ready here, unless something is in the way. */
+  put(id: string, x: number, z: number, yaw: number): boolean {
+    const c = this.cars().find((q) => q.id === id);
+    if (!c || this.traffic.some((v) => v.owned !== id && Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 2)) return false;
+    this.drop(id);
+    c.at = [x, 0, z, yaw];
+    this.build(c);
+    return true;
+  }
+
   /** It is gone from the street (a wreck that was towed). */
   lose(id: string): void {
     this.drop(id);

@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { MONTH, pay, purse, tick } from './bank.ts';
-import { modelOf, type OwnedCar } from './garage.ts';
+import { modelOf, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { MoneyHooks, MoneyView } from './moneyUi';
 import type { OwnCars } from './ownCars';
@@ -52,6 +52,7 @@ export class Money {
       toast: (m) => g.toast(m, 4200),
       sound: g.sound,
       bring: (id) => this.bring(id),
+      deliver: (id) => this.deliver(id),
       mend: (id) => {
         const c = g.state().cars.find((q) => q.id === id);
         if (c) c.damage = 0;
@@ -87,6 +88,25 @@ export class Money {
     if (!at) return 'He is sitting in it.';
     const yards = Math.round(Math.hypot(at.x - cat.x, at.z - cat.z) * 1.0936);
     return yards < 12 ? 'It is right next to him.' : `The valet left it at the curb, ${yards} yards away.`;
+  }
+
+  /** A new car: a dealer that has a show for it does it; anywhere else the valet drives it round. */
+  private deliver(id: string): { say: string; show: boolean } {
+    const c = this.g.state().cars.find((q) => q.id === id), m = c && modelOf(c.model), cat = this.g.cat();
+    if (!c || !m) return { say: '', show: false };
+    const detail: Vend = {
+      x: cat.x,
+      z: cat.z,
+      kind: m.kind,
+      color: c.color,
+      done: (x, z, yaw) => {
+        if (!this.own?.put(id, x, z, yaw)) this.bring(id);
+        this.g.toast(`Here it is: his own ${this.nameOf(c)}!`, 4200);
+        this.g.save();
+      },
+    };
+    window.dispatchEvent(new CustomEvent<Vend>('catsmoke:vend', { detail }));
+    return detail.taken ? { say: 'Look up: here it comes, down the tower.', show: true } : { say: this.bring(id), show: false };
   }
 
   /** His record of a car, if it is his. */

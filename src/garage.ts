@@ -53,6 +53,16 @@ function newCar(cars: readonly OwnedCar[], m: Model, color: number): OwnedCar {
 
 export type Deal = { ok: true; cash: number; car: OwnedCar } | { ok: false; why: string };
 /** All of it at once. */
+/** What a dealer that hands its cars over with a show is told (`catsmoke:vend`): where he stands, which car, and what to call when it stands ready. */
+export interface Vend {
+  x: number;
+  z: number;
+  kind: OwnKind;
+  color: number;
+  /** Somebody is doing it. */
+  taken?: boolean;
+  done: (x: number, z: number, yaw: number) => void;
+}
 export function buy(b: Bank, cars: OwnedCar[], cash: number, m: Model, color: number): Deal {
   if (cars.length >= MOST) return { ok: false, why: `He has ${MOST} cars. Sell one first.` };
   const left = pay(b, cash, m.price, m.name);
