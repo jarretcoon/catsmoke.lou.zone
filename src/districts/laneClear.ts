@@ -12,9 +12,8 @@ import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
-import { innerWays } from './edgePlan.ts';
-import type { EdgeRoads } from './edgePlan.ts';
 import { openLanes } from './laneOpenings.ts';
+import { seamRoads } from './seamRoads.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 
@@ -22,7 +21,6 @@ const read = (files: Record<string, () => Promise<Chunk>>): Promise<Chunk[]> => 
 const SOUTH = import.meta.glob('../../data/osm/chunks/south/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const NORTH = import.meta.glob('../../data/osm/chunks/strip/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const STRAT = import.meta.glob('../../data/osm/chunks/strat/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
-const EDGE = import.meta.glob('../../data/street/edge-roads.json', { import: 'default' }) as Record<string, () => Promise<EdgeRoads>>;
 const DOWNTOWN = import.meta.glob('../../data/osm/chunks/downtown/e*.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 
 /** S1's own districts (s1Boulevard.district.ts, S1_X and S1_Z; checks/unit/lanesolids.test.mjs holds them equal): the road tiles begin where they end. */
@@ -168,7 +166,7 @@ export const lanesOf = (sets: Chunk[]): Lanes => lanesFrom(sets, []);
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */
 export function lanes(): Promise<Lanes> {
-  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN), Object.values(EDGE)[0]()]).then(([south, north, strat, downtown, edge]) => lanesFrom([...oneOwner(oneOwner(oneOwner(south, north), strat), downtown), ...innerWays(edge)]));
+  loaded ??= Promise.all([read(SOUTH), read(NORTH), read(STRAT), read(DOWNTOWN), seamRoads()]).then(([south, north, strat, downtown, seam]) => lanesFrom([...oneOwner(oneOwner(oneOwner(south, north), strat), downtown), seam]));
   return loaded;
 }
 

@@ -11,14 +11,14 @@ import { drawnInLanes } from '../checks/unit/lib/drawn-in-lanes.mjs';
 const CELL = 0.8;
 const FILE = 'data/street/walk-solids.json';
 /** The districts that lay the streets and send people along them. */
-const ROADS = ['s1Boulevard', 's2TownSquare', 'stripRoads', 'airportRoads', 'downtownRoads', 'cityEdgeRoads'];
+const ROADS = ['s1Boulevard', 's2TownSquare', 'stripRoads', 'airportRoads', 'downtownRoads'];
 /** The districts somebody laid out, not a rule: what is placed by rule (scripts/forecourts.mjs) keeps clear of these. */
 const BY_HAND = /^(hero|chain-|motel-|planting|street-bridge|downtown-3-fremont|s2)/;
 
 /** Everything that is built on the ground: all but the insides, the road tiles (their posts are gone round in the game: buildRoads) and the street's
  * furniture, which is stood out of the walkers' way after this list (scripts/street-spots.mjs). */
 export const builtDistricts = () =>
-  solidsOf(fs.readdirSync('src/districts').filter((f) => /\.district\.ts$/.test(f) && !/^(inside|stripRoads|airportRoads|downtownRoads|cityEdge|streetLife)/.test(f)).sort().map((f) => f.replace('.district.ts', '')));
+  solidsOf(fs.readdirSync('src/districts').filter((f) => /\.district\.ts$/.test(f) && !/^(inside|stripRoads|airportRoads|downtownRoads|streetLife)/.test(f)).sort().map((f) => f.replace('.district.ts', '')));
 
 /** Every path the game has people walk along the streets, as the crowd gets it (world/districtLife.ts), the footbridges aside. */
 export async function streetWalks() {

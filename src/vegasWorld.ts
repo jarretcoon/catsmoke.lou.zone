@@ -40,7 +40,6 @@ import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
 import type { DistrictOpenings } from './streaming/districtHost.ts';
-import type { Metro } from './metro/keeper';
 import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
@@ -231,7 +230,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
-  let metro: Metro | null = null; // `?map=real`: the valley round the hand-built map, square by square
+  let metro: { update(x: number, z: number): void } | null = null; // `?map=real`: the valley round the hand-built map, square by square
   if (real) {
     // every district file there is: downloaded all together, registered one after another (one may register another's ids first)
     heroesLoaded = Promise.all([

@@ -58,8 +58,8 @@ export interface Took {
 }
 
 export const G = 9.81;
-/** The city that is there to fly over. */
-export const SKY = { minX: -9000, maxX: 11000, minZ: -13000, maxZ: 12000, high: 760 } as const;
+/** The city that is there to fly over: the whole valley, from the foot of Red Rock to Lake Las Vegas and from the Speedway road down to Sloan (data/metro). */
+export const SKY = { minX: -20500, maxX: 21000, minZ: -23500, maxZ: 18000, high: 760 } as const;
 export const HELI_FLY = { top: 62, back: 16, up: 10, down: 9, spool: 2.4, reach: 3, tall: 3.7 } as const;
 interface PlaneFly {
   readonly rotate: number;

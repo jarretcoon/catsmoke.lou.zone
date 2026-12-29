@@ -77,7 +77,7 @@ import { withoutPolesIn } from './s1Median.ts';
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 
-/** The site's paving stops at the Beltway: south of it is open ground, up to the walls at the edge of the city (cityEdge.district.ts). */
+/** The site's paving stops at the Beltway: south of it is open ground. */
 const BELTWAY_Z = 5700;
 /** Lou looks into these windows from a yard away: 130 dots a metre. */
 const SHEET_SCALE = 1.5;

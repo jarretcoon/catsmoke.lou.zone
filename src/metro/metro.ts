@@ -3,8 +3,13 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { createMetro } from './keeper.ts';
 import type { Metro } from './keeper.ts';
+import { cellName } from './cells.ts';
 import type { CellFile, MetroIndex } from './cells.ts';
-import { roadRows } from './metroRoads.ts';
+import { valleySquares } from '../realMap/mapDrawing.ts';
+import { homeRows } from './metroHouses.ts';
+import { squareOf } from './metroMap.ts';
+import { roadRows, streets } from './metroRoads.ts';
+import { townRows } from './metroTown.ts';
 
 const CELLS = import.meta.glob('../../data/metro/c*.json', { import: 'default' }) as Record<string, () => Promise<CellFile>>;
 const INDEX = import.meta.glob('../../data/metro/index.json', { import: 'default' }) as Record<string, () => Promise<MetroIndex>>;
@@ -15,7 +20,12 @@ export async function openMetro(registry: DistrictRegistry<DistrictBuilder>): Pr
     registry,
     index,
     read: (name) => CELLS[`../../data/metro/${name}.json`](),
-    rows: (file, ix) => roadRows(file, ix),
+    rows: (file, ix) => {
+      const net = streets(file);
+      valleySquares.set(cellName(...file.cell), squareOf(file, net.sets[0]));
+      return [...roadRows(file, ix, net), ...homeRows(file), ...townRows(file, ix, net.shared)];
+    },
+    gone: (name) => void valleySquares.delete(name),
     failed: (name, e) => console.warn(`Metro: ${name}:`, e),
   });
 }

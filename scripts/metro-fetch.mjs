@@ -1,16 +1,18 @@
 // node scripts/metro-fetch.mjs <cache dir> : the whole Las Vegas valley from OpenStreetMap, for scripts/metro-map.mjs. Run by hand, never from CI: 25 boxes, four questions each
-// (roads, signals and stops, what the land is used for, building outlines), one request at a time with a pause between them, to the Overpass API. What is there already is kept.
+// (roads, signals and stops, what the land is used for, building outlines), one request at a time with a pause between them, to a public Overpass server. What is there already is kept.
 // The answers are © OpenStreetMap contributors, ODbL 1.0 (data/osm/NOTICE.md).
 import fs from 'node:fs';
 import path from 'node:path';
+import { VALLEY } from './metro-box.mjs';
 
-export const VALLEY = [35.94, -115.42, 36.34, -114.92];
 const [ROWS, COLS] = [5, 5];
-const URL_ = 'https://overpass-api.de/api/interpreter';
+// (private.coffee's server is open to any project; the main one, overpass-api.de, is for small one-off questions only: do not ask it for a valley)
+const URL_ = 'https://overpass.private.coffee/api/interpreter';
 const ROADS = 'way[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street)(_link)?$"]';
 const ASK = {
   roads: `${ROADS}; out body geom qt;`,
-  nodes: `${ROADS}; node(w)[highway~"^(traffic_signals|stop|crossing|give_way|turning_circle|turning_loop|motorway_junction)$"]; out body qt;`,
+  // (every one in the box; metro-map.mjs keeps those on a street it has)
+  nodes: `node[highway~"^(traffic_signals|stop|crossing|give_way|turning_circle|turning_loop|motorway_junction)$"]; out body qt;`,
   land: '(way[landuse]; way[leisure]; way[natural~"^(water|wetland|scrub|sand|wood)$"]; way[amenity~"^(school|college|university|hospital|parking)$"]; way[aeroway~"^(aerodrome|runway|taxiway|apron)$"]; way[railway=rail]; relation[landuse]; relation[leisure]; relation[natural=water]; relation[amenity~"^(school|hospital)$"];); out body geom qt;',
   buildings: '(way[building]; relation[building];); out body geom qt;',
 };

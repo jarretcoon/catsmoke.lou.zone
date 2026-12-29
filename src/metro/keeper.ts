@@ -25,6 +25,8 @@ export interface MetroParts<Ctx> {
   read(name: string): Promise<CellFile>;
   /** The districts of a square. */
   rows(file: CellFile, index: MetroIndex): DistrictInput<Ctx>[];
+  /** A square everybody has left. */
+  gone?(name: string): void;
   /** A file that could not be fetched (it is asked for again when somebody is near and has moved on). */
   failed?(name: string, e: unknown): void;
 }
@@ -36,7 +38,7 @@ export function cellDistance(i: number, j: number, x: number, z: number): number
   return Math.hypot(dx, dz);
 }
 
-export function createMetro<Ctx>({ registry, index, read, rows, failed }: MetroParts<Ctx>): Metro {
+export function createMetro<Ctx>({ registry, index, read, rows, gone, failed }: MetroParts<Ctx>): Metro {
   const there = new Set(index.cells.map(([i, j]) => cellName(i, j)));
   const opened = new Map<string, { i: number; j: number; ids: string[] }>();
   const names = new Set<string>();
@@ -85,6 +87,7 @@ export function createMetro<Ctx>({ registry, index, read, rows, failed }: MetroP
         for (const id of c.ids) registry.remove(id);
         opened.delete(name);
         names.delete(name);
+        gone?.(name);
       }
     },
     async open(x, z) {

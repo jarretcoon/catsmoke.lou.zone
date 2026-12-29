@@ -345,7 +345,7 @@ const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'fes
 /** A planted island in a parking lot or beside a walk: in Las Vegas that is stones and desert shrubs, not grass. */
 const isPlanter = (a: Area): boolean => a.k === 'grass' && a.cls === 'garden' && (a.tags.surface === 'dirt' || (a.tags.surface === undefined && a.polys.reduce((s, p) => s + polyArea(p), 0) < 400));
 /** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
-export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || isLawn(a);
+export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || a.k === 'yard' || isLawn(a);
 
 /**
  * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
@@ -405,6 +405,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         continue;
       }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
+    } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
+      for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {

@@ -133,7 +133,7 @@ export class StripMap {
   }
 
   private clamp(): void {
-    const own = this.bounds;
+    const own = this.base?.world ?? this.bounds;
     const lb = this.activeLayer()?.bounds();
     const b = lb ? { minX: Math.min(own.minX, lb.minX), maxX: Math.max(own.maxX, lb.maxX), minZ: Math.min(own.minZ, lb.minZ), maxZ: Math.max(own.maxZ, lb.maxZ) } : own;
     this.cx = Math.min(b.maxX, Math.max(b.minX, this.cx));

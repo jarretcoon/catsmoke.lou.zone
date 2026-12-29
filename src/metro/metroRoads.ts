@@ -9,32 +9,22 @@ import { lanesOf } from '../districts/laneClear.ts';
 import type { Lanes } from '../districts/laneClear.ts';
 import { ROADS_NEAR } from '../districts/seenFrom.ts';
 import { buildRoads } from '../districts/stripRoads.district.ts';
-import type { StripTile } from '../districts/stripTiles.ts';
-import { cellAt, streetsOf } from './cells.ts';
-import type { CellFile, MetroIndex } from './cells.ts';
-
-export interface RoadTile extends StripTile {
-  /** Only the freeways and the bridges: a hand-built district lays the streets under them (Town Square). */
-  freeways: boolean;
-}
-/** The road districts of a square. */
-export const roadTiles = (index: MetroIndex, cell: readonly [number, number]): RoadTile[] =>
-  index.roads.flatMap(([x0, z0, x1, z1, only]) => {
-    const [i, j] = cellAt((x0 + x1) / 2, (z0 + z1) / 2);
-    return i === cell[0] && j === cell[1] ? [{ id: `metro-roads-${x0}_${z0}`, x0, x1, z0, z1, freeways: only === 1 }] : [];
-  });
-export const freewaysOnly = (c: Chunk): Chunk => ({ ...c, ways: c.ways.filter((w) => w.cls.startsWith('motorway') || w.tags.bridge) });
+import { freewaysOnly, roadTiles, streetsOf } from './cells.ts';
+import type { CellFile, MetroIndex, RoadTile } from './cells.ts';
 
 function* build(b: DistrictBuilder, tile: RoadTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
-  yield* buildRoads(b, tile, sets, shared, new Set(), { driven: (l) => l, exit: () => false });
+  yield* buildRoads(b, tile, sets, shared, true);
   foldColours(b);
   yield 'one-coloured things';
 }
 
-export function roadRows(file: CellFile, index: MetroIndex): DistrictInput<DistrictBuilder>[] {
+/** The streets of a square, and where they may not be stood on. */
+export function streets(file: CellFile): { sets: Chunk[]; shared: Lanes } {
   const sets = [streetsOf(file)];
+  return { sets, shared: lanesOf(sets) };
+}
+export function roadRows(file: CellFile, index: MetroIndex, { sets, shared }: { sets: Chunk[]; shared: Lanes }): DistrictInput<DistrictBuilder>[] {
   const freeways = [freewaysOnly(sets[0])];
-  const shared = lanesOf(sets);
   return roadTiles(index, file.cell).map((tile) => ({
     id: tile.id,
     bounds: { minX: tile.x0, maxX: tile.x1, minZ: tile.z0, maxZ: tile.z1 },

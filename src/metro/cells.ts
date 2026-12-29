@@ -23,7 +23,7 @@ export interface CellFile {
   ways: [number, number, number, number[], Line][];
   /** Signals, stops and crossings: [node id, x cm, z cm, tags]. */
   nodes: [number, number, number, number][];
-  /** Houses, seven numbers each: x and z in decimetres (steps from the last house), the way its front faces (degrees), its width and depth in decimetres, storeys, how far its front is from the street's edge in decimetres. */
+  /** Houses, ten numbers each: x and z in decimetres (steps from the last house), the way its front faces (degrees), its width and depth in decimetres, storeys (0: not known), and how far its lot goes in decimetres: before its door (to the walk), behind it, to its left and to its right (as one looks out of its back). */
   houses: number[];
   /** All other buildings, lots, parks and water: [id, kind, class, tags, polygons of rings]. */
   areas: [string, string, string, number, Line[][]][];
@@ -76,18 +76,21 @@ export interface Home {
   wide: number;
   deep: number;
   storeys: number;
-  /** From the front wall to the edge of the street's walk. */
+  /** From its garage door to the edge of the street's walk, from its back wall to the lot's, and from its sides to the lot's: left is west when it faces north. */
   front: number;
+  back: number;
+  left: number;
+  right: number;
   seed: number;
 }
 export function homesOf(file: CellFile): Home[] {
   const out: Home[] = [];
   let [x, z] = [0, 0];
   const h = file.houses;
-  for (let i = 0; i < h.length; i += 7) {
+  for (let i = 0; i < h.length; i += 10) {
     x += h[i];
     z += h[i + 1];
-    out.push({ x: x / 10, z: z / 10, deg: h[i + 2], wide: h[i + 3] / 10, deep: h[i + 4] / 10, storeys: h[i + 5], front: h[i + 6] / 10, seed: ((Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) >>> 0) % 1000003 });
+    out.push({ x: x / 10, z: z / 10, deg: h[i + 2], wide: h[i + 3] / 10, deep: h[i + 4] / 10, storeys: h[i + 5], front: h[i + 6] / 10, back: h[i + 7] / 10, left: h[i + 8] / 10, right: h[i + 9] / 10, seed: ((Math.imul(x, 73856093) ^ Math.imul(z, 19349663)) >>> 0) % 1000003 });
   }
   return out;
 }
@@ -103,3 +106,20 @@ export interface MetroIndex {
 }
 export const cellName = (i: number, j: number): string => `c${i}_${j}`;
 export const cellAt = (x: number, z: number): [number, number] => [Math.floor(x / CELL_M), Math.floor(z / CELL_M)];
+
+export interface RoadTile {
+  id: string;
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  /** Only the freeways and the bridges: a hand-built district lays the streets under them (Town Square). */
+  freeways: boolean;
+}
+/** The road districts of a square. */
+export const roadTiles = (index: MetroIndex, cell: readonly [number, number]): RoadTile[] =>
+  index.roads.flatMap(([x0, z0, x1, z1, only]) => {
+    const [i, j] = cellAt((x0 + x1) / 2, (z0 + z1) / 2);
+    return i === cell[0] && j === cell[1] ? [{ id: `metro-roads-${x0}_${z0}`, x0, x1, z0, z1, freeways: only === 1 }] : [];
+  });
+export const freewaysOnly = (c: Chunk): Chunk => ({ ...c, ways: c.ways.filter((w) => w.cls.startsWith('motorway') || w.tags.bridge) });

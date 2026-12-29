@@ -1,14 +1,14 @@
 // node scripts/metro-map.mjs <raw dir of scripts/metro-fetch.mjs> : packs the valley round the hand-built map into data/metro/ (src/metro/cells.ts says how it is packed):
 //   c<i>_<j>.json  two miles square: streets, houses, everything else that stands or lies there
 //   index.json     which squares there are, and the boxes of the districts (src/districts/metro*.district.ts)
-//   seam.json      the streets that go on out of the hand-built map, for its own tiles (what data/street/edge-roads.json was)
+// and data/street/seam.json, the streets along the border that the hand-built map's own downloads do not have, for its tiles (src/districts/seamRoads.ts)
 // What the hand-built map draws itself is left out. All of it is derived from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0 (data/osm/NOTICE.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import { centroid, elongation, inRing, isHome, ringArea } from '../src/world/buildingGen.ts';
 import { CELL_M, MARGIN_M, TILE_M, cellAt, cellName, packLine } from '../src/metro/cells.ts';
 import { AREA_TAGS, classifyArea } from './osm-areas.mjs';
-import { atGrade } from '../src/districts/edgePlan.ts';
+import { atGrade } from '../src/districts/atGrade.ts';
 import { CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
@@ -51,6 +51,38 @@ const handIds = new Set(handWays.map((w) => w.id));
 const handPairs = new Set(handWays.flatMap((w) => w.nodes.slice(1).map((n, i) => pair(w.nodes[i], n))));
 const ways = new Map(handWays.map((w) => [w.id, w]));
 const strangers = [];
+/** The hand-built map's roads by 60 m squares. */
+const HAND_M = 60;
+const handSegs = new Map();
+for (const w of handWays) if (w.k === 'road') for (let i = 1; i < w.pts.length; i++) {
+  const [a, b] = [w.pts[i - 1], w.pts[i]];
+  const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20) || 1;
+  for (const k of new Set(Array.from({ length: n + 1 }, (_, q) => `${Math.floor((a[0] + ((b[0] - a[0]) * q) / n) / HAND_M)} ${Math.floor((a[1] + ((b[1] - a[1]) * q) / n) / HAND_M)}`))) handSegs.set(k, [...(handSegs.get(k) ?? []), [a, b]]);
+}
+/** How much of a line lies on a road the hand-built map has, whatever their numbers and points (a road cut in two since, with a point more, is the same road): 0 to 1. */
+function onHand(pts) {
+  let [all, on] = [0, 0];
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!l) continue;
+    const n = Math.ceil(l / 8);
+    for (let k = 0; k < n; k++) {
+      const [x, z] = [a[0] + ((b[0] - a[0]) * (k + 0.5)) / n, a[1] + ((b[1] - a[1]) * (k + 0.5)) / n];
+      const [p, q] = [Math.floor(x / HAND_M), Math.floor(z / HAND_M)];
+      all += l / n;
+      if ([-1, 0, 1].some((dp) => [-1, 0, 1].some((dq) => (handSegs.get(`${p + dp} ${q + dq}`) ?? []).some(([c, d]) => {
+        const [dx, dz] = [d[0] - c[0], d[1] - c[1]];
+        const m = Math.hypot(dx, dz) || 1;
+        if (Math.abs((dx * (b[0] - a[0]) + dz * (b[1] - a[1])) / m / l) < 0.94) return false;
+        const t = Math.max(0, Math.min(1, ((x - c[0]) * dx + (z - c[1]) * dz) / m / m));
+        return Math.hypot(c[0] + dx * t - x, c[1] + dz * t - z) < 4;
+      })))) on += l / n;
+    }
+  }
+  return all ? on / all : 0;
+}
+let copies = 0;
 for (const e of read('roads')) {
   if (e.type !== 'way' || !e.geometry || ways.has(e.id) || !CLASS.has(e.tags?.highway) || e.tags.area === 'yes') continue;
   const w = { id: e.id, k: 'road', cls: e.tags.highway, tags: pick(e.tags, WAY_TAGS), nodes: e.nodes, pts: e.geometry.map(at) };
@@ -66,10 +98,13 @@ for (const e of read('roads')) {
     Object.assign(w, { nodes: w.nodes.slice(a, b + 1), pts: w.pts.slice(a, b + 1) });
     strangers.push(w.id);
   }
+  if (onHand(w.pts) > 0.6) { copies++; continue; }
+  // (the county lights its streets; the map says so of one in fifty)
+  if (w.cls !== 'service' && w.tags.lit === undefined) w.tags.lit = 'yes';
   ways.set(w.id, w);
 }
 for (const e of read('land')) if (e.type === 'way' && e.tags?.railway === 'rail' && e.geometry && !ways.has(e.id)) ways.set(e.id, { id: e.id, k: 'rail', cls: 'rail', tags: pick(e.tags, WAY_TAGS), nodes: e.nodes, pts: e.geometry.map(at) });
-say(ways.size, 'ways,', handIds.size, 'of them the hand-built map has;', strangers.length, 'cut short');
+say(ways.size, 'ways,', handIds.size, 'of them the hand-built map has;', strangers.length, 'cut short,', copies, 'left out as copies');
 
 const uses = new Map();
 for (const w of ways.values()) for (const n of w.nodes) uses.set(n, (uses.get(n) ?? 0) + 1);
@@ -159,7 +194,8 @@ say(roadBoxes.length, 'road districts');
 /** An element's polygons, outer ring first; the pieces of a relation's rings are joined where they touch. */
 function polysOf(e) {
   const close = (r) => { const [a, b] = [r[0], r[r.length - 1]]; return a && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.02 ? r.slice(0, -1) : null; };
-  if (e.type === 'way') { const r = e.geometry && close(e.geometry.map(at)); return r && r.length > 2 ? [{ o: r, h: [] }] : []; }
+  const turned = (r, s) => (ringArea(r) * s < 0 ? r.reverse() : r); // (outer rings run one way, holes the other, as the hand-built map has them: the other way round, walls are inside out)
+  if (e.type === 'way') { const r = e.geometry && close(e.geometry.map(at)); return r && r.length > 2 ? [{ o: turned(r, 1), h: [] }] : []; }
   const join = (role) => {
     const lines = (e.members ?? []).filter((m) => m.type === 'way' && m.geometry && (m.role === role || (role === 'outer' && !m.role))).map((m) => m.geometry.map(at));
     const out = [];
@@ -179,8 +215,8 @@ function polysOf(e) {
     }
     return out;
   };
-  const inner = join('inner');
-  return join('outer').map((o) => ({ o, h: inner.filter((h) => inRing(h[0], o)) }));
+  const inner = join('inner').map((r) => turned(r, -1));
+  return join('outer').map((o) => ({ o: turned(o, 1), h: inner.filter((h) => inRing(h[0], o)) }));
 }
 const thinRing = (r, m) => { if (r.length < 5) return r; const out = []; for (let i = 0; i < r.length; i++) { const a = out[out.length - 1] ?? r[r.length - 1]; const b = r[i]; const c = r[(i + 1) % r.length]; const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1; if (Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / l > m) out.push(b); } return out.length > 2 ? out : r; };
 /** A ring's part inside a box. */
@@ -235,11 +271,98 @@ function tight(ring) {
   }
   return best;
 }
+/** How far out of one side of a house the way is free: the least distance along `u` from (x, z) to what lies within `half` of that line, up to `far`. */
+function outTo(x, z, u, half, far, things) {
+  let free = far;
+  let what = null;
+  const [rx, rz] = [-u[1], u[0]];
+  for (const t of things) {
+    // its corners in the ray's own terms, clipped to the band
+    let r = t.ring.map(([px, pz]) => [(px - x) * u[0] + (pz - z) * u[1], (px - x) * rx + (pz - z) * rz]);
+    for (const [v, s] of [[-half, 1], [half, -1]]) {
+      const out = [];
+      for (let i = 0; i < r.length; i++) {
+        const [a, b] = [r[i], r[(i + 1) % r.length]]; const [ia, ib] = [(a[1] - v) * s >= 0, (b[1] - v) * s >= 0];
+        if (ia) out.push(a);
+        if (ia !== ib) out.push([a[0] + ((b[0] - a[0]) * (v - a[1])) / (b[1] - a[1]), v]);
+      }
+      r = out;
+      if (!r.length) break;
+    }
+    if (!r.length) continue;
+    const near0 = Math.min(...r.map((p) => p[0]));
+    const far0 = Math.max(...r.map((p) => p[0]));
+    if (far0 < 0.4) continue; // behind him
+    const d = Math.max(0, near0);
+    if (d < free) { free = d; what = t; }
+  }
+  return { free, what };
+}
+/** What stands or runs near a place, by squares of 60 m: houses, buildings, and the streets as wide as they are with their walks. */
+const around = new Map();
+const file = (t) => {
+  const xs = t.ring.map((p) => p[0]); const zs = t.ring.map((p) => p[1]);
+  for (let i = Math.floor(Math.min(...xs) / 60); i <= Math.floor(Math.max(...xs) / 60); i++) for (let j = Math.floor(Math.min(...zs) / 60); j <= Math.floor(Math.max(...zs) / 60); j++) { const k = `${i} ${j}`; const l = around.get(k); if (l) l.push(t); else around.set(k, [t]); }
+};
+const nearBy = (x, z) => { const out = new Set(); for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const t of around.get(`${Math.floor(x / 60) + i} ${Math.floor(z / 60) + j}`) ?? []) out.add(t); return [...out]; };
+for (const w of ways.values()) if (w.k === 'road') {
+  const half = (HALF[w.cls] ?? (w.cls.startsWith('motorway') || w.cls.startsWith('trunk') ? 12 : 5)) + (w.cls === 'service' ? -2 : 1.7);
+  for (let i = 1; i < w.pts.length; i++) {
+    const [a, b] = [w.pts[i - 1], w.pts[i]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const [nx, nz] = [(-(b[1] - a[1]) / l) * half, ((b[0] - a[0]) / l) * half];
+    file({ kind: 'street', ring: [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]] });
+  }
+}
 const seen = new Set();
-const count = { homes: 0, homesByStreet: 0, buildings: 0, land: 0 };
+const count = { homes: 0, homesByStreet: 0, large: 0, buildings: 0, flats: 0, land: 0, paved: 0 };
 const taken = (id) => (seen.has(id) ? true : (seen.add(id), false));
 const levelsOf = (t) => { const v = Number.parseFloat(t['building:levels'] ?? ''); if (v > 0) return Math.min(9, Math.round(v)); const h = Number.parseFloat(t.height ?? ''); return h > 0 ? (h > 5.4 ? 2 : 1) : 0; };
-for (const e of read('buildings')) {
+/** What the land is for, where the map says so: it sorts out the buildings that are only 'yes' (three in four), and is paved round them. */
+const PLACE = { school: 'school', college: 'university', university: 'university', hospital: 'hospital' };
+const zoneOf = (t) => (/^(retail|commercial|industrial|residential|religious)$/.test(t.landuse ?? '') ? t.landuse : PLACE[t.amenity] ?? (t.landuse === 'education' ? 'school' : null));
+const PUBLIC = ['name', 'shop', 'amenity', 'tourism', 'office', 'leisure', 'man_made', 'building:part'];
+const plain = (t) => t.building === 'yes' && !PUBLIC.some((k) => t[k] !== undefined);
+const land = [...new Map(read('land').map((e) => [`${e.type}/${e.id}`, e])).values()];
+const zones = land.flatMap((e) => {
+  const use = zoneOf(e.tags ?? {});
+  return use ? polysOf(e).map((p) => ({ id: `${e.type}/${e.id}`, use, p, size: Math.abs(ringArea(p.o)), built: 0, parked: 0, flats: 0 })) : [];
+});
+const zoneGrid = new Map();
+for (const z of zones) {
+  const xs = z.p.o.map((q) => q[0]); const zs = z.p.o.map((q) => q[1]);
+  for (let i = Math.floor(Math.min(...xs) / 400); i <= Math.floor(Math.max(...xs) / 400); i++) for (let j = Math.floor(Math.min(...zs) / 400); j <= Math.floor(Math.max(...zs) / 400); j++) { const k = `${i} ${j}`; zoneGrid.set(k, [...(zoneGrid.get(k) ?? []), z]); }
+}
+const zoneAt = (x, z) => (zoneGrid.get(`${Math.floor(x / 400)} ${Math.floor(z / 400)}`) ?? []).filter((q) => inRing([x, z], q.p.o)).sort((p, q) => p.size - q.size)[0];
+/** Every building's middle and size, by squares of 80 m: among houses a big plain one is a house too, among its like it is flats. */
+const sizes = new Map();
+const buildings = [...new Map(read('buildings').map((e) => [`${e.type}/${e.id}`, e])).values()];
+for (const e of buildings) {
+  const [p] = polysOf(e);
+  if (!p) continue;
+  const [x, z] = centroid(p.o); const size = Math.abs(ringArea(p.o)); const k = `${Math.floor(x / 80)} ${Math.floor(z / 80)}`;
+  sizes.set(k, [...(sizes.get(k) ?? []), [x, z, size]]);
+  const on = zoneAt(x, z);
+  if (on) on.built += size;
+}
+const amongHouses = (x, z) => {
+  let [small, mid] = [0, 0];
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz, size] of sizes.get(`${Math.floor(x / 80) + i} ${Math.floor(z / 80) + j}`) ?? []) if (Math.hypot(px - x, pz - z) < 80) { if (size >= 100 && size < 420) small++; else if (size >= 420 && size < 1600) mid++; }
+  return small >= mid;
+};
+/** The neighborhood casinos by name (the map says 'yes' of most): not a warehouse for being big. */
+const CASINO = /casino|resort|gambling|hotel|^south point$|(boulder|santa fe|sunset) station/i;
+const NOT_CASINO = /regal|century|parking|garage|self park|cinema|theat|police|fire|apartments/i;
+const BUSINESS = new Set(['retail', 'commercial', 'industrial', 'school', 'university', 'hospital', 'religious']);
+const FLATS = { retail: 'retail', industrial: 'industrial', school: 'school', university: 'university', hospital: 'hospital', religious: 'church' };
+/** What a building the map knows nothing of is, by its land, its size and what stands round it. */
+function kindOf(id, x, z, size, use) {
+  if (FLATS[use]) return FLATS[use];
+  const by = streetBy(x, z);
+  const busy = by && /^(primary|secondary|tertiary)$/.test(by.cls) && by.d < 70;
+  if (use === 'commercial' || (use !== 'residential' && busy)) return size > 5000 ? 'retail' : ['offices', 'office', 'retail'][Number(id.replace(/\D/g, '')) % 3];
+  return size >= 400 ? 'flats' : 'yes';
+}
+say(zones.length, 'pieces of land with a use');
+for (const e of buildings) {
   const id = `${e.type}/${e.id}`;
   if (taken(id)) continue;
   const c = classifyArea(e.tags ?? {});
@@ -254,22 +377,50 @@ for (const e of read('buildings')) {
   const a = { id, ...c, tags, polys };
   const size = Math.abs(ringArea(polys[0].o));
   if (size < 24) continue; // a shed
-  if (polys.length === 1 && size >= 55 && isHome(a, Math.max(71, size), elongation(polys[0].o))) {
+  const use = zoneAt(x, z)?.use;
+  const long = elongation(polys[0].o);
+  const large = plain(e.tags) && size >= 420 && size < 800 && long < 2.4 && !BUSINESS.has(use) && /^(residential|living_street)$/.test(streetBy(x, z)?.cls ?? '') && amongHouses(x, z);
+  if (polys.length === 1 && size >= 55 && !(BUSINESS.has(use) && plain(e.tags)) && (large || isHome(a, Math.max(71, size), long))) {
+    if (large) count.large++;
     const t = tight(polys[0].o);
     const by = streetBy(t.x, t.z);
     const dirs = [[...t.u, t.b, t.a], [-t.u[0], -t.u[1], t.b, t.a], [-t.u[1], t.u[0], t.a, t.b], [t.u[1], -t.u[0], t.a, t.b]];
     const face = dirs.reduce((p, q) => { const s = (d) => (by ? d[0] * by.u[0] + d[1] * by.u[1] : -d[1]); return s(q) > s(p) ? q : p; });
     const deg = Math.round((Math.atan2(face[0], -face[1]) * 180) / Math.PI + 360) % 360;
-    const front = by ? Math.max(0, Math.min(40, by.d - face[3] / 2 - HALF[by.cls] - 1.6)) : 6;
-    cell(i, j).homes.push([Math.round(t.x * 10), Math.round(t.z * 10), deg, Math.round(face[2] * 10), Math.round(face[3] * 10), levelsOf(e.tags), Math.round(front * 10)]);
+    const home = { kind: 'home', x: t.x, z: t.z, u: [face[0], face[1]], wide: face[2], deep: face[3], deg, storeys: levelsOf(e.tags), ring: polys[0].o };
+    file(home);
+    cell(i, j).homes.push(home);
     count.homes++;
     if (by) count.homesByStreet++;
     continue;
   }
+  if (plain(e.tags)) a.cls = kindOf(id, x, z, size, use);
+  else if (size > 1400 && CASINO.test(e.tags.name ?? '') && !NOT_CASINO.test(e.tags.name)) a.cls = 'casino';
+  if (a.cls === 'apartments' && size < 2500) a.cls = 'flats';
+  if (a.cls === 'flats') { count.flats++; const on = zoneAt(x, z); if (on) on.flats += size; }
+  for (const p of polys) file({ kind: 'building', ring: p.o });
   cell(i, j).areas.push({ ...a, polys: polys.map((p) => ({ o: thinRing(p.o, 0.12), h: p.h.map((h) => thinRing(h, 0.12)) })) });
   count.buildings++;
 }
-for (const e of read('land')) {
+// how far each lot goes: halfway to the next house, all the way to a street's walk, a step short of anything else
+for (const c of cells.values()) c.homes = c.homes.map((h) => {
+  const things = nearBy(h.x, h.z).filter((t) => t !== h);
+  const look = (u, from, half, far, none) => {
+    const { free, what } = outTo(h.x, h.z, u, half, from + far, things);
+    if (!what) return none;
+    const room = Math.max(0, free - from);
+    return what.kind === 'street' ? room : what.kind === 'home' ? room / 2 : Math.max(0, room - 0.6);
+  };
+  const [fx, fz] = h.u; // out of its front door
+  const front = look([fx, fz], h.deep / 2, Math.min(3, h.wide / 3), 30, 7);
+  const back = look([-fx, -fz], h.deep / 2, h.wide / 2 - 0.5, 28, 9);
+  const left = look([fz, -fx], h.wide / 2, h.deep / 2 - 0.5, 16, 3.5);
+  const right = look([-fz, fx], h.wide / 2, h.deep / 2 - 0.5, 16, 3.5);
+  const dm = (v, a, b) => Math.round(Math.max(a, Math.min(b, v)) * 10);
+  return [Math.round(h.x * 10), Math.round(h.z * 10), h.deg, Math.round(h.wide * 10), Math.round(h.deep * 10), h.storeys, dm(front, 0, 30), dm(back - 0.05, 0.4, 14), dm(left, 0.3, 9), dm(right, 0.3, 9)];
+});
+say('lots');
+for (const e of land) {
   const id = `${e.type}/${e.id}`;
   if (e.tags?.railway || taken(id)) continue;
   const c = classifyArea(e.tags ?? {});
@@ -297,12 +448,30 @@ for (const e of read('land')) {
     count.land++;
   }
 }
+// the ground round shops, offices, works and schools: a car park where the map has the shops and not their car park, plain asphalt under all else
+for (const e of land) if (e.tags?.amenity === 'parking') for (const p of polysOf(e)) { const on = zoneAt(...centroid(p.o)); if (on) on.parked += Math.abs(ringArea(p.o)); }
+for (const q of zones) {
+  const flats = q.flats > q.size * 0.1 && q.flats > q.built * 0.75; // (a block of flats stands in its car park)
+  if (!(BUSINESS.has(q.use) || flats) || q.size < 900 || q.built / q.size < 0.05 || q.p.o.some(([x, z]) => onGround(x, z))) continue;
+  const stalls = (q.use === 'retail' || q.use === 'commercial' || flats) && q.parked / q.size < 0.12;
+  const xs = q.p.o.map((p) => p[0]); const zs = q.p.o.map((p) => p[1]);
+  const whole = Math.max(...xs) - Math.min(...xs) < 500 && Math.max(...zs) - Math.min(...zs) < 500;
+  const [mx, mz] = centroid(q.p.o);
+  const pieces = whole ? [[Math.floor(mx / TILE_M), Math.floor(mz / TILE_M), q.p.o]] : [];
+  if (!whole) for (let i = Math.floor(Math.min(...xs) / TILE_M); i <= Math.floor(Math.max(...xs) / TILE_M); i++) for (let j = Math.floor(Math.min(...zs) / TILE_M); j <= Math.floor(Math.max(...zs) / TILE_M); j++) { const o = clip(q.p.o, boxOf(i, j, TILE_M)); if (o.length > 2 && Math.abs(ringArea(o)) > 200) pieces.push([i, j, o]); }
+  for (const [i, j, o] of pieces) {
+    const c = cells.get(cellName(Math.floor((i * TILE_M) / CELL_M), Math.floor((j * TILE_M) / CELL_M)));
+    if (!c) continue;
+    c.areas.push({ id: `${q.id}+${i},${j}`, k: stalls ? 'parking' : 'yard', cls: stalls ? 'surface' : q.use, tags: {}, polys: [{ o: thinRing(o, 0.25), h: [] }] });
+    count.paved++;
+  }
+}
 say(JSON.stringify(count));
 
 // ---------------------------------------------------------------- the files
 
 fs.mkdirSync(OUT, { recursive: true });
-for (const f of fs.readdirSync(OUT)) if (/^(c-?\d+_-?\d+|index|seam)\.json$/.test(f)) fs.rmSync(path.join(OUT, f));
+for (const f of fs.readdirSync(OUT)) if (/^(c-?\d+_-?\d+|index)\.json$/.test(f)) fs.rmSync(path.join(OUT, f));
 const tileCount = new Map();
 let bytes = 0;
 const kept = [];
@@ -316,6 +485,8 @@ for (const c of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
   const homes = c.homes.sort((a, b) => Math.floor(a[0] / 8000) - Math.floor(b[0] / 8000) || Math.floor(a[1] / 8000) - Math.floor(b[1] / 8000) || a[0] - b[0] || a[1] - b[1]);
   let [px, pz] = [0, 0];
   const houses = homes.flatMap((h) => { const r = [h[0] - px, h[1] - pz, ...h.slice(2)]; [px, pz] = h; return r; });
+  // (a sliver a clip or the thinning left, turned over or with nothing in it, is no ground)
+  c.areas = c.areas.map((a) => ({ ...a, polys: a.polys.filter((p) => ringArea(p.o) > 1).map((p) => ({ o: p.o, h: p.h.filter((h) => ringArea(h) < -0.5) })) })).filter((a) => a.polys.length);
   const areas = c.areas.sort((a, b) => (a.id < b.id ? -1 : 1)).map((a) => [a.id, a.k, a.cls, tagOf(a.tags), a.polys.map((p) => [packLine(p.o), ...p.h.map(packLine)])]);
   const put = (x, z, k) => { const t = `${Math.floor(x / TILE_M)} ${Math.floor(z / TILE_M)}`; const n = tileCount.get(t) ?? [0, 0]; n[k]++; tileCount.set(t, n); };
   for (const h of homes) put(h[0] / 10, h[1] / 10, 0);
@@ -328,5 +499,9 @@ for (const c of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
 const blocks = [...tileCount].map(([k, [h, a]]) => [...k.split(' ').map(Number), h, a]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 fs.writeFileSync(path.join(OUT, 'index.json'), `${JSON.stringify({ _license: LICENSE, cells: kept, roads: roadBoxes, blocks })}\n`);
 const seam = [...ways.values()].filter((w) => !handIds.has(w.id) && ROAD_TILES.some((t) => meets(w.pts, t, REACH)));
-fs.writeFileSync(path.join(OUT, 'seam.json'), `${JSON.stringify({ _license: LICENSE, ways: seam.map((w) => ({ ...w, tags: w.tags })), whole: [], inner: seam.map((w) => w.id), closed: [], portals: [] })}\n`);
+const had = new Set(CHUNKS.flatMap((c) => c.nodes).map((n) => n.id));
+const onSeam = new Set(seam.flatMap((w) => w.nodes));
+const seamNodes = [...features.values()].filter((n) => !had.has(n.id) && onSeam.has(n.id));
+const lines = (rows) => rows.sort((a, b) => a.id - b.id).map((r) => JSON.stringify(r)).join(',\n');
+fs.writeFileSync('data/street/seam.json', `{"_license":${JSON.stringify(LICENSE)},"_source":"scripts/metro-map.mjs","ways":[\n${lines(seam)}\n],"nodes":[\n${lines(seamNodes)}\n]}\n`);
 say(kept.length, 'files,', (bytes / 1e6).toFixed(1), 'MB;', blocks.length, 'squares with houses or lots;', seam.length, 'ways over the seam');
