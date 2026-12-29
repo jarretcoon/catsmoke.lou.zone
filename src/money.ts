@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { MONTH, pay, purse, tick } from './bank.ts';
-import { modelOf, type OwnedCar, type Vend } from './garage.ts';
+import { modelOf, repairPrice, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { Desk, MoneyHooks, MoneyView } from './moneyUi';
 import type { OwnCars } from './ownCars';
@@ -127,6 +127,12 @@ export class Money {
   }
   nameOf(car: OwnedCar): string {
     return modelOf(car.model)?.name.replace(/,.*/, '') ?? 'car';
+  }
+  fixPrice(car: OwnedCar): number {
+    return repairPrice(car);
+  }
+  paintsOf(car: OwnedCar): readonly number[] | undefined {
+    return modelOf(car.model)?.colors;
   }
   /** He flew it into something: it is a wreck, and the insurance has it towed. */
   wrecked(car: TrafficCar): void {

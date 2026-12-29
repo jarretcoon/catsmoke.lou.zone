@@ -23,6 +23,8 @@ export interface CrashGame {
   driving: PlayerDriving;
   lou: THREE.Vector3;
   toast: (msg: string, ms?: number) => void;
+  /** A medic has seen to Lou: what he says. */
+  treated: () => string;
   /** The sound of it, `near` 0 to 1. */
   boom: (near: number) => void;
   shake: (n: number) => void;
@@ -229,7 +231,7 @@ export class Crashes {
     this.asked = true;
     void import('./realMap/rescue')
       .then((m) => {
-        this.rescue = new m.Rescue({ scene: this.g.scene, cars: this.g.cars, blaze: this.blaze, lou: this.g.lou, toast: (m, ms) => this.say(m, ms), ready: this.g.ready });
+        this.rescue = new m.Rescue({ scene: this.g.scene, cars: this.g.cars, blaze: this.blaze, lou: this.g.lou, toast: (m, ms) => this.say(m, ms), treated: this.g.treated, ready: this.g.ready });
         for (const w of this.waiting) this.rescue.call(...w);
         this.waiting = [];
       })

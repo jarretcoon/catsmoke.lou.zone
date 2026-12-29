@@ -1,13 +1,15 @@
 // `?map=real` (src/realMap/places.ts): the flag, the named places and the frame they are written in.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { dry, layout, offRoad, stands } from '../startSpots.mjs';
 import { INSIDES } from '../../src/gameplay/insides.ts';
+import { cellAt, cellName } from '../../src/metro/cells.ts';
 import { chooseDoor, doorHint, doorMarkers, DOORS } from '../../src/realMap/doors.ts';
 import { Squares, boulevardX, mapBase, spread } from '../../src/realMap/mapDrawing.ts';
 import { isRealMap, mapSwitch, nearestPlace, placeFor, REAL_PLACES } from '../../src/realMap/places.ts';
 import { MILE_M, SIGN_X, SIGN_Z } from '../../src/realScale.ts';
+import { PICTURE } from '../../src/realMap/valleyPicture.ts';
 import { WALL_OUT } from '../../src/world/sphere/inside/plan.ts';
 
 test('the true-size map is the game, but for ?map=old and for a phone that does not ask for it', () => {
@@ -138,7 +140,11 @@ test('the map drawing covers every starting place and is drawn from built ground
   assert.ok(map.roads.length > 1000 && map.buildings.length > 500, 'the drawing is all but empty');
   // all over the city, not only along the Boulevard: the west side, the streets behind the Strat, the blocks east of downtown and by the airport
   for (const [x, z] of [[-1900, -700], [985, -4400], [3600, -6300], [4300, 5200]]) assert.ok(map.buildings.some((r) => Math.hypot(r[0] - x, r[1] - z) < 450), `no building drawn near ${x},${z}`);
-  for (const d of DOORS) assert.ok(d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ, `${d.name} is off the map`);
+  // (out in the valley the maps show its picture instead of the drawing, and there is a square of streets there)
+  const P = PICTURE;
+  const inValley = (d) => d.x > P.minX && d.x < P.minX + P.size && d.z > P.minZ && d.z < P.minZ + P.size && existsSync(`data/metro/${cellName(...cellAt(d.x, d.z))}.json`);
+  const drawn = (d) => (d.x > minX && d.x < maxX && d.z > minZ && d.z < maxZ) || inValley(d);
+  for (const d of DOORS) assert.ok(drawn(d), `${d.name} is off the map`);
 });
 
 test('the airfield on the map has its four runways, each over an apron or a taxiway that leads to it, and they are painted', () => {

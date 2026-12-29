@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { COLORS, SHAPES, riseTime, type Shape, type Shell, type Site } from '../realMap/newYearShow.ts';
 
-export const SLOTS = 160;
+export const SLOTS = 256;
 export const STARS = 128;
 const TRAIL = 3;
 /** How fast stars fall and how hard the air stops them, by shape. */

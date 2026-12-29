@@ -421,7 +421,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
         if (polyArea(poly) < 400) continue;
-        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 4.5);
+        // (the thousands of lots of scripts/metro-aprons.mjs have a plant every other place: they were a third of all the valley's corners)
+        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, a.id.startsWith('lot/') ? 9.5 : 4.5);
         for (const [x, z] of spots) {
           if (++planted % 24 === 0) yield 'plants round the lots';
           const wx = x + origin[0];

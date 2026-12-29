@@ -17,6 +17,8 @@ export interface RescueGame {
   blaze: Blaze;
   lou: THREE.Vector3;
   toast: (msg: string, ms?: number) => void;
+  /** The medic is done with Lou: what he says. */
+  treated: () => string;
   ready: (o: THREE.Object3D) => Promise<unknown>;
 }
 type Person = ReturnType<typeof buildHuman>;
@@ -324,7 +326,7 @@ export class Rescue {
       h.rig.hips.position.y += (0.55 - h.rig.hips.position.y) * Math.min(1, dt * 6);
     } else idleRig(h.rig, this.clock, h.seed, dt);
     if (c.t < 5) return false;
-    if (his) this.g.toast('The medic: “Eight left. Maybe let somebody else drive.”', 4200);
+    if (his) this.g.toast(this.g.treated(), 4200);
     h.rig.hips.position.y = 0.95;
     return true;
   }

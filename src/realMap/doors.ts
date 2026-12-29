@@ -23,6 +23,7 @@ export interface Door {
 
 export const DOORS: readonly Door[] = [
   { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
+  { inside: 'inside-pet-hospital', x: 2860.03, z: -9.9, glyph: '🐾', color: '#b9e08a', name: 'Paradise Pet Hospital', tells: 160 },
   { inside: 'inside-metro-station', x: -96, z: 3374.5, glyph: '🚓', color: '#7fa8ff', name: 'Metro station door', tells: 200 },
   { inside: 'hero-shelby', x: -633.3, z: 4726, glyph: '🏁', color: '#6f9bff', name: 'Shelby museum door', landmark: true },
   { inside: 'hero-west-air', x: 175.5, z: 3465.6, glyph: '🛩️', color: '#c9b48a', name: 'NetJets lobby door', tells: 260, landmark: true },
@@ -48,6 +49,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-cabana', x: 703, z: -1139.1, glyph: '🍹', color: '#ff7a5a', name: 'Cabana Bar & Casino' },
   { inside: 'inside-dottys-west', x: -779.3, z: -3209.9, glyph: '☕', color: '#e8c274', name: 'Dotty’s door (Sahara)' },
   { inside: 'inside-dottys-east', x: 4802.8, z: 1441.1, glyph: '☕', color: '#e8c274', name: 'Dotty’s door (Eastern)' },
+  { inside: 'inside-south-point', x: -164.6, z: 11491.8, glyph: '🎰', color: '#e8b04a', name: 'South Point door' },
   { inside: 'inside-t3', x: 2997, z: 3145.7, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 3, Door 55' },
   { inside: 'inside-abc-fremont', x: 2431, z: -6257, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-golden-nugget', x: 2530, z: -6203, glyph: '🎰', color: '#ffd24d', name: 'Golden Nugget door' },

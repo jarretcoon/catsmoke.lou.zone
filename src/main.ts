@@ -65,7 +65,7 @@ import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers, releaseFarCar, renewCar } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
 import { closePeople } from './world/closePeople';
 import { freeRig, stepRigs } from './world/rig';
@@ -100,6 +100,10 @@ import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
+import { VetCare } from './vetCare';
+import { CarCare, nextPaint, type CareCar } from './carCareGame';
+import { VET_ID } from './realMap/vetFacts.ts';
+import { reported } from './bank.ts';
 import { LANDING, PAVEMENT, SQUEEZED, STATION_AT, STATION_ID, inWorld } from './realMap/metroStationFacts.ts';
 import { means } from './reach.ts';
 import type { InReach } from './reach.ts';
@@ -523,7 +527,7 @@ if (S.vip) world.unlockVip();
 
 const swag = () => swagFor(S.cosmetics.equipped);
 const buff = { tip: 1, speed: 1, t: 0, label: '' };
-const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
+const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * care.tips * carCare.tips * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
 
 // ---------------------------------------------------------------- HUD
 function updateHUD(): void {
@@ -564,6 +568,9 @@ function save(): void {
   if (door) [S.position, S.yaw] = [[door[0], 0.3, door[1]], door[2]];
   // a game saved in the cell goes on before the station's door
   if (jail.shut) [S.position, S.yaw] = [[CELL_OUT[0], 0.2, CELL_OUT[1]], PAVEMENT.yaw];
+  // and one saved in the dark on the way to the vet before the hospital
+  const away = care.outside();
+  if (away) [S.position, S.yaw] = [[away[0], 0.2, away[1]], 0];
   S.timePreset = world.getTimePreset();
   S.mission = missions.snapshot();
   localSaveBackend.save(S);
@@ -677,6 +684,7 @@ const stay = new Stay({
     }
   },
   slept: () => {
+    care.rested();
     const day = world.getNight() < 0.5;
     world.setTimePreset(day ? 'night' : 'day');
     updateMoodButton();
@@ -1058,7 +1066,7 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
-  if (onRealMap && rideSkip.busy) return; // (in the dark between two places: they catch him when he is there)
+  if (onRealMap && (rideSkip.busy || care.down)) return; // (out cold, or in the dark between two places: they catch him when he is there)
   if (jail.phase === 'held') return wanted.clearAll(); // (nobody is arrested in a cell)
   const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
   const bail = bailFor(S.cash, lawyer < 1);
@@ -1125,7 +1133,7 @@ function wreckRoadster(): void {
   sky.space?.aloft();
   catHolder.position.set(x, y + 0.6, z);
   startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
-  showToast('That was one of his nine lives, and all of the Roadster.');
+  care.hurt(1, '', 'That was one of his nine lives, and all of the Roadster.');
 }
 
 function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
@@ -1150,10 +1158,111 @@ function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
   degen.add(500, 'Unscheduled Landing');
   viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
   crime(1);
-  exitRide();
+  exitRide('');
+  care.hurt(1, '', 'That was one of his nine lives.');
   startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
   return false;
 }
+
+// Hurt too badly on the real-size map (src/vetCare.ts): it goes dark, and he comes to at the vet's.
+const care = new VetCare({
+  state: () => S,
+  purse: () => money.purse(),
+  setPurse: (n, what) => money.setPurse(n, what),
+  mark: (by) => reported(S.bank, by),
+  toast: (m, ms) => showToast(m, ms),
+  skip: (to) => rideSkip.start(to),
+  room: () => world.streaming?.loader.state(VET_ID),
+  fetch: (x, z) => {
+    if (riding) exitRide('');
+    if (driving.active) exitCar();
+    endRagdoll();
+    putLou(x, z);
+    landedAt(x, z);
+  },
+  put: (x, z, yaw) => {
+    putLou(x, z);
+    catYaw = yaw;
+    camYaw = yaw + Math.PI;
+  },
+  lieDown: () => startFlop(),
+  cone: (on) => wardrobe?.cone(on),
+  clearWanted: () => wanted.clearAll(),
+  cash: () => sfx.playCash(),
+  changed: () => {
+    updateHUD();
+    save();
+  },
+});
+
+care.reset();
+
+// Car washes and body shops of the valley (src/carCareGame.ts has the rules, src/metro/carCare.ts builds them).
+const CAR_PAINTS = [0xe8eaed, 0x16171b, 0x7b828c, 0xa8242c, 0x244e86, 0x3b6e52, 0xd8a828] as const;
+const PAINTED = new Set(['sedan', 'suv', 'sport', 'van', 'pickup', 'moto', 'cobra', 'gt40', 'gt500', 'roadster']);
+let careWay: typeof import('./realMap/careWay') | null = null;
+let dentedCar: TrafficCar | null = null;
+let hotFor = 0;
+function careCar(): CareCar | null {
+  const car = driving.active ? driving.car : null;
+  if (!car) return null;
+  const own = money.ofCar(car);
+  const damage = car.dmg ?? 0;
+  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
+}
+const carCare = new CarCare({
+  purse: () => money.purse(),
+  pay: (n, what) => {
+    money.setPurse(money.purse() - n, what);
+    sfx.playCash();
+    updateHUD();
+    save();
+  },
+  toast: (m, ms) => showToast(m, ms),
+  stars: () => wanted.stars,
+  coolOff: (n) => wanted.lose(n),
+  seen: () => wanted.watched,
+  dark: () => world.getDaylightLabel() === 'Neon Night',
+  sell: (n) => {
+    const car = driving.car!;
+    exitCar();
+    driving.forget(car);
+    releaseFarCar(car);
+    money.setPurse(money.purse() + n, 'Sold a car');
+    degen.add(120, 'No Papers');
+    sfx.playCash();
+    showToast(`$${n.toLocaleString('en-US')}, counted twice. By morning it is in nine boxes on its way to nine places.`, 5200);
+    updateHUD();
+    save();
+  },
+  renew: (paint) => {
+    const car = driving.car!;
+    const own = money.ofCar(car);
+    const list: readonly number[] = (own && money.paintsOf(own)) || CAR_PAINTS;
+    renewCar(car, paint ? nextPaint(list, car.color!) : undefined);
+    if (own) Object.assign(own, { damage: 0, color: car.color });
+    save();
+  },
+  washed: () => degen.add(60, 'Squeaky Clean'),
+  brushed: (dx, dz) => {
+    startRagdoll(new THREE.Vector3(dx * 7, 5, dz * 7));
+    if (S.isLit) S.isLit = false;
+    showToast('Shampooed, brushed and furious. A wet cat gets better tips for a while.', 4600);
+    updateHUD();
+  },
+});
+/** Once a frame. */
+function stepCarCare(dt: number): void {
+  const p = catHolder.position;
+  carCare.step(dt, p, riding || p.y > 3 ? null : careCar());
+  const car = driving.active ? driving.car : null;
+  // half a minute in a car that is not his, after dark: somebody has seen it
+  if (careWay && car?.far && hotFor < 30 && PAINTED.has(car.kind ?? '') && world.getDaylightLabel() === 'Neon Night' && (hotFor += dt) >= 30) showToast(`Unknown number: “Nice car. Not yours. I buy at night, no papers. ${careWay.wayToShop(p.x, p.z, true)}.”`, 7000);
+  if (!car || car === dentedCar || (car.dmg ?? 0) < 0.35 || !PAINTED.has(car.kind ?? '')) return;
+  dentedCar = car;
+  if (careWay) showToast(`That is a lot of dents. A body shop takes them out: ${careWay.wayToShop(p.x, p.z)}.`, 5200);
+}
+if (isRealMap(location.search)) void import('./realMap/careWay').then((m) => (careWay = m));
 
 // Caught on the real-size map (src/realMap/arrest.ts): it goes dark as when a ride is skipped, and he comes to in the cell of the Metro station.
 const CELL = { name: 'the Metro station', ...((([x, z]) => ({ x, z }))(inWorld(LANDING.x, LANDING.z))), room: STATION_ID };
@@ -1208,6 +1317,8 @@ function payBail(): void {
 }
 function stepArrest(dt: number): void {
   if (!onRealMap) return;
+  if (started && !anyDialogOpen()) care.step(dt, catHolder.position);
+  if (started && !anyDialogOpen()) stepCarCare(dt);
   Object.assign(jail.record, { busts: S.stats.busted, stars: wanted.stars });
   const how = jail.update(dt, catHolder.position, riding ? NOWHERE : moveDir);
   // (a moment after the light is back: the line that names a new place comes first, and would take this one away)
@@ -1469,6 +1580,7 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.perks = carry.perks;
       S.legacy = carry.legacy;
     }
+    care.reset();
     catHolder.position.copy(world.spawn);
     // the camera is there at once: it glided in from the old map's start, up to two miles off, and a slow first second was a picture without Lou
     if (onRealMap) camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
@@ -2019,7 +2131,7 @@ function putLou(x: number, z: number): void {
 const skipReady = (to: SkipTarget): boolean =>
   (to.room ? world.streaming.loader.state(to.room) === 'loaded' : !!trafficCalls.hire?.curb(to.x, to.z)) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id) ?? ''));
 function stepSkip(dt: number): void {
-  rideSkip.update(dt, jail.phase === 'taken' ? arrestSkip : {
+  rideSkip.update(dt, jail.phase === 'taken' ? arrestSkip : care.taken ? { ...care.skip, ready: (to) => care.gone() || skipReady(to) } : {
     still: () => !!skipped && riding === skipped,
     leave: (to) => {
       const kind = riding!.kind;
@@ -2045,7 +2157,10 @@ function stepSkip(dt: number): void {
       putLou(lou[0], lou[1]);
     },
   });
-  if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
+  if (rideSkip.at) {
+    putLou(rideSkip.at.x, rideSkip.at.z);
+    airTime = 0; // (held up in the dark is no jump)
+  }
   rideDark.style.opacity = String(Math.max(rideSkip.dark, riding?.dark?.() ?? 0));
 }
 
@@ -2428,6 +2543,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyF':
       if (driving.active && driving.spec.water) break; // (held: the water cannon)
+      if (driving.active && carCare.use(catHolder.position, careCar()!)) break;
       triggerInteract();
       break;
     case 'KeyT':
@@ -2455,8 +2571,9 @@ window.addEventListener('keydown', (e) => {
       } else showToast('Honk is for the car. Steal one with [G].');
       break;
     case 'KeyZ':
-      if (rag.active) endRagdoll();
-      else if (driving.active || riding || restaurants.cat.state === 'eating') notNow('flop');
+      if (rag.active) {
+        if (!care.down) endRagdoll();
+      } else if (driving.active || riding || restaurants.cat.state === 'eating') notNow('flop');
       else {
         startFlop();
         degen.add(10, 'Dramatic Flop');
@@ -2528,6 +2645,7 @@ void import('./crashes').then((m) => {
     ready: (o) => renderer.compileAsync(o, camera, scene),
     burst: (...a) => driveFx.crash(...a),
     thrown: blownOut,
+    treated: () => care.treated(),
     hero: () => {
       S.cash += 100;
       sfx.playCash();
@@ -2582,7 +2700,8 @@ function blownOut(car: TrafficCar): void {
   catHolder.position.set(x, y + 1.9, z);
   const u = Math.random() * Math.PI * 2;
   startRagdoll(new THREE.Vector3(Math.cos(u) * 6, 8, Math.sin(u) * 6));
-  showToast(own ? `That was one of his nine lives, and all of the ${money.nameOf(own)}.` : riderLeft ? 'That was one of his nine lives. His fare walks from here.' : 'That was one of his nine lives.', 4200);
+  const singed = 'He is singed and he is up. One more like that and he is out cold.';
+  care.hurt(0.6, own ? `That was all of the ${money.nameOf(own)}. ${singed}` : riderLeft ? `His fare walks from here. ${singed}` : singed, own ? `That was one of his nine lives, and all of the ${money.nameOf(own)}.` : riderLeft ? 'That was one of his nine lives. His fare walks from here.' : 'That was one of his nine lives.');
 }
 const camWant = new THREE.Vector3();
 const camLook = new THREE.Vector3();
@@ -2896,7 +3015,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
@@ -3080,7 +3199,8 @@ function vehicleBumps(): void {
       if (car.speed > 5) {
         startRagdoll(car.axis === 'z' ? new THREE.Vector3(side * 6, 7 + car.speed * 0.25, fwd) : new THREE.Vector3(fwd, 7 + car.speed * 0.25, side * 6));
         degen.add(Math.round(car.speed * 8), 'Hood Ornament');
-        showToast('SPLAT… just kidding. Nine lives, baby.');
+        if (onRealMap) care.hurt(Math.min(0.5, 0.12 + car.speed * 0.016), 'SPLAT… just kidding. He walks it off.', 'SPLAT. That was one of his nine lives.');
+        else showToast('SPLAT… just kidding. Nine lives, baby.');
       } else {
         catVelocity.y = 5.8;
         if (car.axis === 'z') catVelocity.x = side * 7.4;
@@ -3098,7 +3218,8 @@ function vehicleBumps(): void {
       startRagdoll(new THREE.Vector3(c * side + s * 8, 9, -s * side + c * 8));
       degen.add(120, 'Deuce Bumper Sticker');
       sfx.playMeow();
-      showToast('Flattened by The Deuce. Next time wait at a gold stop and press [G].');
+      if (onRealMap) care.hurt(0.45, 'Flattened by The Deuce. Next time wait at a gold stop and press [G].', 'Flattened by The Deuce, and that was one of his nine lives.');
+      else showToast('Flattened by The Deuce. Next time wait at a gold stop and press [G].');
     }
   }
 }
@@ -3127,7 +3248,7 @@ function chaosStep(dt: number, moving: boolean): void {
       }
     }
     // a hit ends on its own after a few seconds; a flop lasts until he is moved (or Z again): he rolls up (catMotion's GetUp)
-    if (rag.kind === 'flop' ? rag.t > 1.2 && moving : (rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6) {
+    if (!care.down && (rag.kind === 'flop' ? rag.t > 1.2 && moving : (rag.t > 1.2 && isGrounded && speed < 0.8 && moving) || rag.t > 6)) {
       endRagdoll();
       if (catModel) catModel.position.y = 0;
     }
@@ -3226,9 +3347,11 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
 function updatePrompt(): void {
   let text = '';
   promptUse = null;
+  const shopTalk = driving.active ? carCare.prompt(catHolder.position, careCar()!) : null;
   const foodPrompt = restaurants.promptFor(catHolder.position), own = driving.active ? money.ofCar(driving.car) : undefined;
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  else if (shopTalk) [text, promptUse] = [shopTalk, 'fix'];
   else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
   else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
   else if (riding) {
@@ -3714,7 +3837,7 @@ function step(now: number, render = true): void {
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
   else if (motionMode === 'drive' && driving.craft) stateEl.textContent = `Flying ${Math.round((driving.craft.y * 3.281) / 5) * 5} ft · ${Math.round(Math.abs(driving.speed) * 2.237)} mph${driving.craft.hurt > 0.04 ? ` · damage ${Math.round(driving.craft.hurt * 100)}%` : ''}`;
   else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') && !driving.spec.hover ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
-  else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
+  else if (motionMode === 'rag') stateEl.textContent = care.status ?? 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
     stateEl.textContent = cur === actions.Pounce || pounceTimer > 0 ? 'POUNCE!' : cur === actions.Beg ? 'Hustling' : cur === actions.Steal ? 'Swiping!' : cur === actions.Dance && actions.Dance ? 'Dancing' : cur === actions.GetUp && actions.GetUp ? 'Getting up' : S.deviceMode === 'vape' ? 'Ripping Vape' : 'Taking a Drag';
@@ -3781,7 +3904,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
@@ -4026,6 +4149,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     missions,
     /** Check and dev builds: the wrecks, the fires and who came for them (crashes.ts). */
     crashes: () => crashes,
+    care,
+    cone: (on: boolean) => wardrobe?.cone(on),
     /** Check and dev builds: the cab game (null on the old map). */
     cab,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */

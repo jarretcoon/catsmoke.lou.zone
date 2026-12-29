@@ -1,7 +1,7 @@
 // What [F] does where Lou stands, for the key bar and the touch button (src/hud.ts). main.ts knows it from the spot itself, so nothing is guessed from the
 // words of the prompt ("Blackjack Table" is no meal, and a bar is no slot machine).
 
-export type UseKind = 'shop' | 'order' | 'drink' | 'play' | 'bowl' | 'golf' | 'talk' | 'vip' | 'eat' | 'mission' | 'bail' | 'gamble' | 'sit' | 'up';
+export type UseKind = 'shop' | 'order' | 'drink' | 'play' | 'bowl' | 'golf' | 'talk' | 'vip' | 'eat' | 'mission' | 'bail' | 'gamble' | 'fix' | 'sit' | 'up';
 
 export const USE_LABELS: Readonly<Record<UseKind, readonly [label: string, icon: string]>> = {
   shop: ['Shop', '🛍️'],
@@ -16,6 +16,7 @@ export const USE_LABELS: Readonly<Record<UseKind, readonly [label: string, icon:
   mission: ['Mission', '⭐'],
   bail: ['Bail', '🚓'],
   gamble: ['Gamble', '🎰'],
+  fix: ['Body shop', '🔧'],
   sit: ['Sit', '🪑'],
   up: ['Get up', '🪑'],
 };

@@ -406,12 +406,10 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   yield* finishLeds(b);
 }
 
-/** Registers one landmark's district. */
-export async function raiseDistrict(registry: DistrictRegistry<DistrictBuilder>, s: Site): Promise<string[]> {
-  if (registry.has(s.id)) return [s.id];
+/** One landmark as a district (the valley's are registered with their square: metro/landmarks.ts). */
+export function siteRow(s: Site): DistrictInput<DistrictBuilder> {
   const { x0, x1, z0, z1 } = s.site;
-  await ensureTerrain({ minX: x0, minZ: z0, maxX: x1, maxZ: z1 });
-  registry.add({
+  return {
     id: s.id,
     bounds: { minX: x0 - s.seenFrom, maxX: x1 + s.seenFrom, minZ: z0 - s.seenFrom, maxZ: z1 + s.seenFrom },
     origin: { x: s.origin.x, z: s.origin.z },
@@ -419,6 +417,14 @@ export async function raiseDistrict(registry: DistrictRegistry<DistrictBuilder>,
     near: s.near,
     estimate: s.estimate,
     build: (b) => raise(b, s),
-  });
+  };
+}
+
+/** Registers one landmark's district. */
+export async function raiseDistrict(registry: DistrictRegistry<DistrictBuilder>, s: Site): Promise<string[]> {
+  if (registry.has(s.id)) return [s.id];
+  const { x0, x1, z0, z1 } = s.site;
+  await ensureTerrain({ minX: x0, minZ: z0, maxX: x1, maxZ: z1 });
+  registry.add(siteRow(s));
   return [s.id];
 }

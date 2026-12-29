@@ -297,6 +297,23 @@ export function openUpCar(tc: TrafficCar): void {
   if (open) tc.opened = true;
 }
 
+/** Out of the shop: no dents and no soot, and with `color` in that paint (the cabin stays as open as it was). */
+export function renewCar(tc: TrafficCar, color?: number): void {
+  repairCar(tc.mesh);
+  tc.dmg = 0;
+  if (color === undefined || tc.color === undefined || !tc.kind) return;
+  tc.color = color;
+  const built = buildVehicle(tc.kind, color, tc.opened === true, hasTurningWheels(tc.kind));
+  bakeGroup(built.group);
+  for (const ch of [...tc.mesh.children]) {
+    tc.mesh.remove(ch);
+    ch.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+  }
+  for (const ch of [...built.group.children]) tc.mesh.add(ch);
+  tc.mesh.userData.wheelRig = built.group.userData.wheelRig;
+  tc.mesh.userData.wing = built.group.userData.wing;
+}
+
 /** Where Lou stands in a car with an open cabin, or null when its body is closed. */
 export function openSeat(tc: TrafficCar): THREE.Vector3 | null {
   return tc.opened && tc.kind ? driverSeat(tc.kind) : null;
