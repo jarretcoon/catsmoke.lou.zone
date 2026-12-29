@@ -10,7 +10,8 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { RESORTS_OSM } from './heroResortsMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
-import { HAND, giantScreen, resortsSign, roofNames } from './heroResortsSign.ts';
+import { resortsBase } from './heroResortsBase.ts';
+import { HAND, clubScreen, endScreen, giantScreen, resortsSign, roofNames } from './heroResortsSign.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds } from './ledBoards.ts';
 
@@ -19,7 +20,6 @@ const BOUNDS = { minX: 320, maxX: 806, minZ: -2390, maxZ: -1870 };
 const H = 205;
 
 const GLASS: FacadeStyle = { wall: '#5c1710', glass: '#641b10', trim: '#a4604a', pattern: 'banded', bayW: 2.6, floorH: 3.6, lit: 0.07, light: '#ffc98a', rough: 0.55 };
-const BASE: FacadeStyle = { wall: '#e2ded6', glass: '#3c4650', trim: '#c9c2b6', pattern: 'ribbon', bayW: 6, floorH: 5.5, lit: 0.4, light: '#ffd9a0' };
 const BOX: FacadeStyle = { wall: '#45444a', glass: '#201f24', trim: '#57565c', pattern: 'stone', bayW: 7, floorH: 8, lit: 0.04 };
 const DECK: FacadeStyle = { wall: '#cfc9bf', glass: '#2c2824', trim: '#e2ddd3', pattern: 'deck', bayW: 6, floorH: 3.4, lit: 0.6, light: '#ffe0b0' };
 
@@ -50,12 +50,12 @@ function along(path: ReadonlyArray<Pt>, s: number, out: number): { x: number; z:
   throw new Error('resorts: a face needs two points');
 }
 
-/** The screen wraps the curve of the west wing. */
+/** The screen wraps the curve of the west wing, edge to edge: 294 ft high and 340 wide, its head 108 ft under the roof (the resort's fact sheet, and photographs). */
 function screen(b: DistrictBuilder, y0: number): void {
   const total = length(WEST_WING);
-  const from = 9;
-  const span = total - 20;
-  const lo = y0 + 42;
+  const from = 0.8;
+  const span = total - 1.6;
+  const lo = y0 + 82.4;
   const hi = y0 + 172;
   const steps = 24;
   const pos: number[] = [];
@@ -107,6 +107,9 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'pylons';
 
   screen(b, y0);
+  // on the end of the east pylon, looking out over the Boulevard
+  const out = Math.atan2(19.7, 10.6);
+  endScreen(b, 679.7 + Math.sin(out) * 3.5, -2132.65 + Math.cos(out) * 3.5, y0, out);
   const cutOut = roofNames(b);
   const name = (path: ReadonlyArray<Pt>, s: number, w: number, h: number, text: string, font = "700 #px Georgia, serif") => {
     const p = along(path, s, 1.8);
@@ -123,27 +126,20 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
 function* podiums(b: DistrictBuilder, y0: number): Generator<string, void, void> {
   const tops = solid(b, 0xbdb7ac, 0.85);
   for (const [id, height, style] of [
-    ['way/972129019', 22, BASE],
+    ['way/972129019', 22, null],
     ['way/972129022', 34, BOX],
     ['way/972129020', 24, DECK],
   ] as const) {
     const ring = RESORTS_OSM[id];
-    const skin = new Skin(style);
-    skin.prism(ring, y0, y0 + height, lamps(y0, height, 0.3), y0);
-    skin.mesh(b);
+    if (style) {
+      const skin = new Skin(style);
+      skin.prism(ring, y0, y0 + height, lamps(y0, height, 0.3), y0);
+      skin.mesh(b);
+    } else resortsBase(b, ring, y0);
     roof(b, ring, y0 + height + 0.05, tops);
     footprintColliders(b, ring, y0, y0 + height, 4);
     yield 'base';
   }
-  // the red band round the foot of the casino
-  const band = new Pile();
-  const base = RESORTS_OSM['way/972129019'];
-  for (let i = 0; i < base.length; i++) {
-    const a = base[i];
-    const c = base[(i + 1) % base.length];
-    band.bar(new THREE.Vector3(a[0], y0 + 7, a[1]), new THREE.Vector3(c[0], y0 + 7, c[1]), 0.8, 4);
-  }
-  band.mesh(b, glowing(b, 0xb81820, 0xe01822, 0.9, 0.04));
   // the RW on the theatre's street face
   const [a, c] = [RESORTS_OSM['way/972129022'][3], RESORTS_OSM['way/972129022'][4]];
   const mx = (a[0] + c[0]) / 2;
@@ -171,6 +167,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* towers(b, y0);
   yield* podiums(b, y0);
   resortsSign(b, y0);
+  clubScreen(b, y0);
   yield 'sign';
   yield* merge(b);
   yield* finishLeds(b);
@@ -185,7 +182,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 21000, geometryMB: 0.8, canvasMB: 14 }, // measured: 20,326 vertices, 0.7 MB, 13.6 MB of facade, screen and sign canvases
+    estimate: { vertices: 28000, geometryMB: 1.1, canvasMB: 23 }, // facade, screen and sign canvases
     build,
   });
   return [ID];

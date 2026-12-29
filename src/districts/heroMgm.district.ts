@@ -1,6 +1,6 @@
 // MGM Grand, built by hand at true size on the map's footprints (`?district=heroMgm`): the green glass cross of the hotel, the gold
 // lion on the Tropicana corner, the tall sign on the Boulevard, the stone front with its screens, the Garden Arena and the three
-// Signature towers behind. None of its doors open yet, so no door is painted as open.
+// Signature towers behind. Level Up, on the street, is open (heroMgmStreet.ts); the casino's own doors are not yet, so none is painted as open.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -8,6 +8,7 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { MGM_OSM } from './heroMgmMap.ts';
 import { buildLion } from './heroMgmLion.ts';
+import { mgmStreet } from './heroMgmStreet.ts';
 import { Pile, Skin, board, box, canvasTexture, footprintColliders, glowing, merge, roof, solid, throughHaze, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
 import { clearing } from './laneClear.ts';
 import { finishLeds, led } from './ledBoards.ts';
@@ -190,17 +191,18 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   const along: Pt = [FRONT_N[1], -FRONT_N[0]]; // to the right as you face the front
   const at = (u: number, out: number): [number, number] => [mid[0] + along[0] * u + FRONT_N[0] * out, mid[1] + along[1] * u + FRONT_N[1] * out];
   for (const [u, w, h] of [[-7.2, 6.4, 25], [0, 8, 31], [7.2, 6.4, 25]] as const) {
-    const day = canvasTexture(b, Math.round(w * 14), Math.round(h * 14), (c) => fret('#8d8270', '#f0e8d4')(c, Math.round(w * 14), Math.round(h * 14)));
-    const night = canvasTexture(b, Math.round(w * 14), Math.round(h * 14), (c) => fret('#0a1668', '#4f7dff')(c, Math.round(w * 14), Math.round(h * 14)));
+    const day = canvasTexture(b, Math.round(w * 28), Math.round(h * 28), (c) => fret('#8d8270', '#f0e8d4')(c, Math.round(w * 28), Math.round(h * 28)));
+    const night = canvasTexture(b, Math.round(w * 28), Math.round(h * 28), (c) => fret('#0a1668', '#4f7dff')(c, Math.round(w * 28), Math.round(h * 28)));
     const m = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ map: day, emissive: 0xffffff, emissiveMap: night, emissiveIntensity: 0, roughness: 0.6 })));
     b.nightGlow(m, 0, 0.85);
     const [px, pz] = at(u, 0.9);
-    for (const [g, mat, out] of [[new THREE.BoxGeometry(w, h, 1.4), solid(b, 0xcfc4ab), 0], [new THREE.PlaneGeometry(w - 0.4, h - 0.4), m, 0.72]] as const) {
+    for (const [g, mat, out] of [[new THREE.BoxGeometry(w, h, 1.4), solid(b, 0xcfc4ab), 0], [new THREE.PlaneGeometry(w - 0.4, h - 0.4), m, 0.82]] as const) {
       const panel = new THREE.Mesh(g, mat);
       panel.position.set(px + FRONT_N[0] * out, y0 + h / 2, pz + FRONT_N[1] * out);
       panel.rotation.y = ry;
       b.add(panel);
     }
+    footprintColliders(b, [at(u - w / 2, 0), at(u + w / 2, 0), at(u + w / 2, 1.6), at(u - w / 2, 1.6)], y0, y0 + h);
     yield 'fret';
   }
   // the tall screens either side of it
@@ -224,7 +226,7 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   }
   // show boards along the front and down the Tropicana side
   const [lx, lz] = at(-24.5, 0.9);
-  board(b, 10, 13, lx, y0 + 12, lz, ry, 10, poster('#0d3b33', '#04110f', 'MGM GRAND', 'BOX OFFICE CLOSED', GOLD), 1);
+  board(b, 10, 13, lx, y0 + 12, lz, ry, 10, poster('#0d3b33', '#04110f', 'MGM GRAND', 'HOTEL AND CASINO', GOLD), 1);
   const [rx, rz] = at(24, 0.9);
   led(b, {
     w: 7, h: 15, px: 24, hold: 8,
@@ -254,7 +256,11 @@ function* podium(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     const pz = fz + Math.cos(t - 0.6) * 15;
     kerb.add(new THREE.BoxGeometry(4.4, 1.1, 0.9), px, y0 + 0.55, pz, 0, t - 0.6);
     water.add(new THREE.BoxGeometry(0.16, 2.6 + (i % 3) * 0.5, 0.16), px - Math.sin(t - 0.6) * 1.6, y0 + 1.4, pz - Math.cos(t - 0.6) * 1.6);
-    b.collider(px - 1.2, px + 1.2, pz - 1.2, pz + 1.2, y0, y0 + 1.1, true);
+    // along the whole of its length: one square in the middle left a way through between it and the next
+    for (const s of [-1.5, 0, 1.5]) {
+      const [sx, sz] = [px + Math.cos(t - 0.6) * s, pz - Math.sin(t - 0.6) * s];
+      b.collider(sx - 0.7, sx + 0.7, sz - 0.7, sz + 0.7, y0, y0 + 1.1, true);
+    }
   }
   kerb.mesh(b, solid(b, 0xd2c6ac, 0.85), true);
   const spray = b.res.material(throughHaze(new THREE.MeshStandardMaterial({ color: 0xcfe6f2, emissive: 0x9fd4ff, emissiveIntensity: 0.05, roughness: 0.2, transparent: true, opacity: 0.55 })));
@@ -359,6 +365,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   for (const z of [980, 898, 822]) b.building(545, z, 60, 60, '#d6d2c8', 'The Signature');
   yield* hotel(b, y0);
   yield* podium(b, y0);
+  yield* mgmStreet(b, y0);
   yield* pylon(b, y0);
   yield* behind(b, y0);
   yield* merge(b);

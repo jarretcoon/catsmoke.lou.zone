@@ -28,6 +28,12 @@ export interface StorePlan {
   paving: ReadonlyArray<readonly [u: number, v: number]>;
   /** The sign on the pole: where, and which way it looks. */
   sign: readonly [u: number, v: number, yaw: number];
+  /** A tower with a stepped cornice, like the newer ones, instead of the tile roof. */
+  cornice?: boolean;
+  /** The drive-thru windows: v of each. */
+  drive?: readonly number[];
+  /** White posts with red bands between the tables and the cars. */
+  posts?: ReadonlyArray<readonly [u: number, v: number]>;
 }
 
 const WALL = 5.8;
@@ -111,12 +117,20 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
   solid(-DOOR / 2, DOOR / 2, -0.55, 0, TOWER, DOOR + 0.3);
   box(wall, STUCCO, -T, T, WALL - 0.4, TOWER, 0, 4.6);
   box(wall, STUCCO, -T - 0.3, T + 0.3, TOWER, TOWER + 0.22, -0.85, 4.9);
-  const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1);
-  roof.rotateY(Math.PI / 4);
-  roof.scale(2 * T + 0.9, 1.35, 6);
-  const tiles = new THREE.Mesh(roof, clayTileMat());
-  tiles.castShadow = true;
-  b.add(tiles, 0, TOWER + 0.22 + 1.35 / 2, 2);
+  if (p.cornice) {
+    // three steps out, a hair of red under them, and the flat roof inside
+    [[0.22, 0.16, 0.42], [0.38, 0.2, 0.56], [0.58, 0.26, 0.72]].forEach(([y, h, out]) => box(wall, y > 0.5 ? 0xe9e2d2 : STUCCO, -T - out, T + out, TOWER + y, TOWER + y + h, -0.55 - out, 4.6 + out));
+    box(satin, RED, -T - 0.02, T + 0.02, TOWER - 0.32, TOWER - 0.27, -0.57, 4.62);
+    for (const s of [-1, 1]) for (const [y, h, out] of [[0, 0.14, 0.3], [0.14, 0.2, 0.44]]) box(wall, STUCCO, s < 0 ? -U - out : U, s < 0 ? -U : U + out, WALL + y, WALL + y + h, -out, V + out);
+    for (const s of [-1, 1]) for (const [y, h, out] of [[0, 0.14, 0.3], [0.14, 0.2, 0.44]]) box(wall, STUCCO, s < 0 ? -U : T + 0.02, s < 0 ? -T - 0.02 : U, WALL + y, WALL + y + h, -out, 0.3);
+  } else {
+    const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1);
+    roof.rotateY(Math.PI / 4);
+    roof.scale(2 * T + 0.9, 1.35, 6);
+    const tiles = new THREE.Mesh(roof, clayTileMat());
+    tiles.castShadow = true;
+    b.add(tiles, 0, TOWER + 0.22 + 1.35 / 2, 2);
+  }
 
   // ---- the arrow on the tower, and again at the back of both long sides, on a panel that stands a little proud
   const logo = new THREE.MeshStandardMaterial({ map: inNOutLogo(), transparent: true, roughness: 0.45, emissive: 0xffffff, emissiveMap: inNOutLogo(), emissiveIntensity: 0.05 });
@@ -165,7 +179,7 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
     pane(side, v, 2.6, 1.35, 3.05);
     awning(side * U, v, 3.0, 3.2, (side * Math.PI) / 2);
   }
-  for (const v of [13.5, 17.5]) {
+  for (const v of p.drive ?? [13.5, 17.5]) {
     pane(-side, v, 1.7, 1.3, 2.5);
     awning(-side * U, v, 2.2, 2.75, (-side * Math.PI) / 2);
   }
@@ -175,18 +189,25 @@ export function innoutStore(b: WorldBuilder, p: StorePlan): void {
   paving.rotateX(-Math.PI / 2);
   k.add(paving, vcMat(0.95), 0xb9b2a4, 0, 0.045, 0);
   box(vcMat(0.95), 0xb9b2a4, -DOOR / 2, DOOR / 2, 0, 0.045, 0, FRONT + 0.1);
-  for (const [u, v] of p.tables) table(b, k, u, v);
+  for (const [u, v] of p.tables) picnicTable(b, k, u, v);
   p.palms.forEach(([u, v, tall], i) => {
     b.add(palmTree(tall, false, i + 3), u, 0, v);
     solid(u - 0.22, u + 0.22, v - 0.22, v + 0.22, tall);
   });
 
+  for (const [u, v] of p.posts ?? []) {
+    k.cyl(satin, 0xf4f2ec, u, 0.52, v, 0.085, 0.085, 1.04, 12);
+    for (const [y, h] of [[0.86, 0.12], [0.68, 0.05]]) k.cyl(satin, RED, u, y, v, 0.09, 0.09, h, 12);
+    solid(u - 0.1, u + 0.1, v - 0.1, v + 0.1, 1.04);
+  }
+
   pole(b, k, p.sign);
   k.flush(b.root);
 }
 
-/** A concrete picnic table: the top, a bench on each long side (he can sit on either), a red umbrella. Its length runs along v. */
-function table(b: WorldBuilder, k: Kit, u: number, v: number): void {
+/** A concrete picnic table: the top, a bench on each long side (he can sit on either, unless the restaurant seats people there), a red umbrella. Its length
+ *  runs along v. */
+export function picnicTable(b: WorldBuilder, k: Kit, u: number, v: number, { shade = true, seats = true } = {}): void {
   const stone = vcMat(0.9);
   const satin = vcMat(0.5);
   k.box(stone, 0xcfc3ae, u, 0.73, v, 0.76, 0.08, 1.8);
@@ -195,8 +216,9 @@ function table(b: WorldBuilder, k: Kit, u: number, v: number): void {
   for (const s of [-1, 1]) {
     k.box(stone, 0xcfc3ae, u + s * 0.72, 0.43, v, 0.3, 0.08, 1.8);
     for (const e of [-0.6, 0.6]) k.box(stone, 0xbfb29c, u + s * 0.72, 0.2, v + e, 0.22, 0.4, 0.16);
-    b.seat({ kind: 'bench', x: u + s * 0.72, y: 0, z: v, h: 0.47, yaw: (-s * Math.PI) / 2, exitBack: true });
+    if (seats) b.seat({ kind: 'bench', x: u + s * 0.72, y: 0, z: v, h: 0.47, yaw: (-s * Math.PI) / 2, exitBack: true });
   }
+  if (!shade) return;
   k.cyl(satin, 0xf2f2f0, u, 1.35, v, 0.03, 0.03, 2.4, 8);
   // eight panels, red and white by turns, and the drop at the rim
   for (let i = 0; i < 8; i++) {
@@ -280,6 +302,34 @@ export const DEAN_MARTIN_STORE: StorePlan = {
   sign: [-30, -28.2, 0],
 };
 
+/** 4705 University Road, on the corner of the university's campus: 13.4 m of front to the east, tables before it, the drive-thru lane round the back. */
+export const UNLV_STORE: StorePlan = {
+  half: 6.7,
+  depth: 20,
+  back: [-6.1, 6.1, 23],
+  address: '4705',
+  tables: [
+    [-4.7, -2.9],
+    [3.4, -2.9],
+    [6.1, -2.9],
+  ],
+  palms: [],
+  paving: [
+    [8.3, -5.5],
+    [-8.3, -5.5],
+    [-8.3, 7],
+    [-6.7, 7],
+    [-6.7, 0],
+    [6.7, 0],
+    [6.7, 7],
+    [8.3, 7],
+  ],
+  sign: [-2.4, -14.6, Math.PI / 2],
+  cornice: true,
+  drive: [7.6, 11.4],
+  posts: [-7.7, -5.8, -3.9, -2, 0, 2, 3.9, 5.8, 7.7].map((u) => [u, -5] as const),
+};
+
 /**
  * The west front of the one on BLVD's roof, for as long as its room is there: the wall behind the painted windows is open under the awning (insides.ts), and
  * these are its frames, the doors' posts, and the board over them on the inside. v is where the old wall stood.
@@ -332,6 +382,8 @@ export const BLVD_PLAN: RoomPlan = {
   order: 0.5,
   pickup: 4.2,
 };
+
+export const UNLV_PLAN: RoomPlan = { ...BLVD_PLAN, name: 'In-N-Out (UNLV)', width: 12.8, depth: 19.25 };
 
 export const DEAN_MARTIN_PLAN: RoomPlan = {
   name: 'In-N-Out (Dean Martin Drive)',

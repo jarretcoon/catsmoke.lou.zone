@@ -259,6 +259,13 @@ function candyFigure(k: Kit, x: number, z: number, ry: number, color: number, s:
     }
     const smile = new THREE.TorusGeometry(0.42 * s, 0.06 * s, 6, 16, Math.PI);
     k.add(smile, black, 0x111111, 0, cy - 0.05 * s, 0.8 * s, 0, 0, Math.PI);
+    // the white m on the belly: three legs and two arches, tipped to lie on the shell
+    const bz = (x: number, y: number) => 0.85 * s * Math.sqrt(1 - (y / bh) ** 2 - (x / bw) ** 2);
+    const tip = Math.atan(((0.8 / bh ** 2) * 0.85 ** 2 * s) / bz(0, 0.8));
+    k.at(0, cy, 0, 0, () => {
+      for (const x of [-0.32, 0, 0.32]) k.box(white, 0xffffff, x * s, -0.88 * s, bz(x, 0.88) + 0.01 * s, 0.11 * s, 0.36 * s, 0.06 * s, 0, tip);
+      for (const x of [-0.16, 0.16]) k.add(new THREE.TorusGeometry(0.16 * s, 0.055 * s, 6, 8, Math.PI), white, 0xffffff, x * s, -0.7 * s, bz(x, 0.68) + 0.01 * s, 0, tip);
+    });
   });
 }
 
@@ -515,19 +522,19 @@ export function buildMMsWorldWalkIn(b: WorldBuilder): void {
       mobile.rotation.y = t * 0.04;
     });
 
-    // ---- the spokescandies: giant Red and Yellow on daises in the middle, the others at the door and the corners
-    for (const [x, z, c, s, kind] of [
-      [45, 386.6, CANDY[0], 1.45, 'plain'],
-      [45, 397.8, CANDY[2], 1.2, 'peanut'],
-      [33.9, 389.2, CANDY[3], 0.62, 'lady'],
-      [33.9, 398.8, CANDY[4], 0.62, 'plain'],
-      [57.8, 378.6, CANDY[1], 0.62, 'plain'],
-      [57.8, 401.4, CANDY[5], 0.62, 'plain'],
-    ] as Array<[number, number, number, number, 'plain' | 'peanut' | 'lady']>) {
+    // ---- the spokescandies: giant Red and Yellow on daises in the middle, looking at who comes in; two either side of the way in, two in the far corners
+    for (const [x, z, c, s, kind, ry] of [
+      [45, 386.6, CANDY[0], 1.45, 'plain', -1.2],
+      [45, 397.8, CANDY[2], 1.2, 'peanut', -1.9],
+      [33.9, 389.2, CANDY[3], 0.62, 'lady', -0.5],
+      [33.9, 398.8, CANDY[4], 0.62, 'plain', -2.6],
+      [57.8, 378.6, CANDY[1], 0.62, 'plain', -0.8],
+      [57.8, 401.4, CANDY[5], 0.62, 'plain', -2.3],
+    ] as Array<[number, number, number, number, 'plain' | 'peanut' | 'lady', number]>) {
       const r = s > 1 ? 1.75 : 0.95;
       k.cyl(body, 0xf0e4c8, x, 0.25, z, r, r + 0.1, 0.5, 20);
       k.cyl(glow, c, x, 0.52, z, r - 0.05, r - 0.05, 0.04, 20);
-      candyFigure(k, x, z, Math.PI / 2 + (z < 392 ? 0.3 : -0.3), c, s, kind);
+      candyFigure(k, x, z, ry, c, s, kind);
     }
 
     // ---- the MY M&M'S station

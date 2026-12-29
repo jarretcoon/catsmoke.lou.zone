@@ -51,12 +51,16 @@ export interface FarCar {
   parked: boolean;
   /** Which plain model is drawn (nearCarDetail.ts SPECS), so it gets its close-up detail; none for cars that have their own. */
   look?: number;
+  /** What it is called in the steal prompt, for one that is none of the plain kinds (a Metro cruiser). */
+  label?: string;
+  /** Such a car's own body, and what the traffic has to know about it. */
+  special?: () => { group: THREE.Group; car: Partial<TrafficCar> };
   /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
   hide?: () => void;
 }
 
 /** A full car's length (props.car) by kind; the far models are close enough that reach and the prompt use these. */
-const LENGTH: Record<CarKind, number> = { sedan: 4.7, suv: 5.0, taxi: 4.75, limo: 7.6, sport: 4.45, van: 5.3, bus: 12.2, pickup: 5.85, truck: 6.9, moto: 2.35 };
+const LENGTH: Record<CarKind, number> = { sedan: 4.58, suv: 4.78, taxi: 4.68, limo: 7.6, sport: 4.52, van: 5.4, bus: 12.2, pickup: 5.58, truck: 6.9, moto: 2.35, cobra: 3.9, gt40: 4.18, gt500: 4.72, roadster: 4.25 };
 
 export const farCars: FarCar[] = [];
 
@@ -141,8 +145,9 @@ export function farKind(model: number, color: number): CarKind {
   return model === 0 ? 'sedan' : 'suv';
 }
 
-/** The shared far models (westKit.getCarGeos, farCars.ts): 0 sedan, 1 SUV, 2 cargo van, which is a full van when Lou takes it; taxi yellow stays a taxi. */
+/** The shared far models (westKit.getCarGeos, farCars.ts): 0 sedan, 1 SUV, 2 cargo van, which is a full van when Lou takes it, 3 pickup; taxi yellow stays a taxi. */
 export function farKindShared(model: number, color: number): CarKind {
+  if (model === 3) return 'pickup'; // a yellow pickup is no taxi
   if (color === 0xf2c230 || color === 0xf4c430) return 'taxi';
   return model === 0 ? 'sedan' : model === 1 ? 'suv' : 'van';
 }
@@ -244,8 +249,9 @@ export function nearestFarCar(pos: THREE.Vector3, bestD = Infinity): FarCar | nu
 /** Build the full car for a far car, standing exactly where the instance was, and add it to the traffic. */
 export function promoteFarCar(far: FarCar): TrafficCar {
   far.hide?.();
-  const built = buildCar(far.kind, far.color);
-  bakeGroup(built.group);
+  const own = far.special?.();
+  const built = own ? { group: own.group, length: far.halfLen * 2 - 0.6 } : buildCar(far.kind, far.color);
+  if (!own) bakeGroup(built.group);
   built.group.position.set(far.x, far.y, far.z);
   built.group.rotation.y = far.yaw;
   scene!.add(built.group);
@@ -261,6 +267,7 @@ export function promoteFarCar(far: FarCar): TrafficCar {
     kind: far.kind,
     color: far.color,
     far,
+    ...own?.car,
   };
   far.taken = true;
   far.freed = false;
@@ -286,6 +293,7 @@ export function openUpCar(tc: TrafficCar): void {
   for (const ch of [...tc.mesh.children]) tc.mesh.remove(ch);
   for (const ch of [...built.group.children]) tc.mesh.add(ch);
   tc.mesh.userData.wheelRig = built.group.userData.wheelRig;
+  tc.mesh.userData.wing = built.group.userData.wing;
   if (open) tc.opened = true;
 }
 

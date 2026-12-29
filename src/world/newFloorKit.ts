@@ -3,7 +3,7 @@ import { CATALOGS } from '../shopCatalogs';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, buildPeople, glowMat, vcMat, glassMat, type GateBox, type PeopleLists } from './interiorKit';
 import { sofaSeats } from './seats';
-import { canvasTex, lazyInterior, mapLit } from './themedKit';
+import { canvasTex, lazyParts, mapLit } from './themedKit';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { SignSheet, islandBar, pile, storefront, wrapDraw } from './walkinKit';
@@ -43,24 +43,30 @@ export class Fitout {
     if (fn) this.draws.push(fn);
   }
 
-  /** An island bar with its stools, its keepers and its card. Round when d is 0 (w across). */
-  bar(x: number, z: number, w: number, d: number, look: BarLook, catalog: string, label: string, hint: string, seed: number): void {
+  /** An island bar with its stools, its keepers and its card. Round when d is 0 (w across). `y`: the floor it stands on, for one upstairs. */
+  bar(x: number, z: number, w: number, d: number, look: BarLook, catalog: string, label: string, hint: string, seed: number, y = 0): void {
     const round = d === 0;
     const hw = w / 2 + (round ? 0.25 : 0.1);
     const hd = round ? hw : d / 2 + 0.1;
-    this.b.collider(x - hw, x + hw, z - hd, z + hd, 0, 1.15, true);
+    this.b.collider(x - hw, x + hw, z - hd, z + hd, y, y + 1.15, true);
     // the line in front of the counter, on the side that faces the middle of the floor: its reach covers the stools
     this.b.shopSpots.push({
       kind: 'bar',
       catalog,
-      position: new THREE.Vector3(round ? x : x - w / 2 + 0.8, 0, z + hd + 1.2),
-      end: round ? undefined : new THREE.Vector3(x + w / 2 - 0.8, 0, z + hd + 1.2),
+      position: new THREE.Vector3(round ? x : x - w / 2 + 0.8, y, z + hd + 1.2),
+      end: round ? undefined : new THREE.Vector3(x + w / 2 - 0.8, y, z + hd + 1.2),
       radius: 2,
       label,
       hint,
     });
-    this.draws.push((k, ppl) => islandBar(k, x, z, w, round ? w : d, look, ppl, seed, round));
-    this.b.zone(label, x - hw - 2, x + hw + 2, z - hd - 2, z + hd + 2);
+    this.draws.push((k, ppl) => {
+      const here: PeopleLists = { seated: [], standing: [] };
+      k.at(0, y, 0, 0, () => islandBar(k, x, z, w, round ? w : d, look, here, seed, round));
+      for (const p of here.seated) ppl.seated.push({ ...p, y: (p.y ?? 0) + y });
+      for (const p of here.standing) ppl.standing.push({ ...p, y: (p.y ?? 0) + y });
+    });
+    // (a zone has no height: one upstairs would name the floor below it)
+    if (!y) this.b.zone(label, x - hw - 2, x + hw + 2, z - hd - 2, z + hd + 2);
   }
 
   /** The front desk against a wall: `rot` turns its guest side (0 looks to +z). */
@@ -100,19 +106,19 @@ export class Fitout {
     });
   }
 
-  /** A counter or shop in the wall that answers F, `w` wide, looking out along `rot`. */
-  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number): void {
+  /** A counter or shop in the wall that answers F, `w` wide, looking out along `rot`. `y`: the floor it stands on, for one upstairs. */
+  shop(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glass = 0xfff0d8, sales?: number, show?: (k: Kit, x: number, z: number, i: number) => void, y = 0): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     const out = 1.2;
-    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, 0, z + Math.cos(rot) * out), radius: 2.1, label, hint });
-    this.draws.push((k, _ppl, sheet) => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales));
+    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, y, z + Math.cos(rot) * out), radius: 2.1, label, hint });
+    this.draws.push((k, _ppl, sheet) => k.at(0, y, 0, 0, () => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show)));
   }
 
   /**
    * A food counter in the wall that answers F, `w` wide, looking out along `rot`: the menu in lights behind a clerk, cups, and a glass case of what it sells.
-   * Its name hangs over all that, so nothing stands in front of it.
+   * Its name hangs over all that, so nothing stands in front of it. `y`: the floor it stands on, for one upstairs.
    */
-  food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }): void {
+  food(x: number, z: number, rot: number, w: number, h: number, frame: number, sign: { text: string; fg: string; bg: string; family?: string; sub?: string }, catalog: string, label: string, hint: string, glow: number, wares: [number, number], clerk: { shirt: number; vest: number }, y = 0): void {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     // what the counter really sells, with its prices, half on each board
     const { items } = CATALOGS[catalog];
@@ -125,11 +131,11 @@ export class Fitout {
         ctx.font = '600 18px Georgia, serif';
         ctx.textBaseline = 'middle';
         mine.forEach((d, i) => {
-          const y = ((i + 0.5) * mh) / mine.length;
+          const line = ((i + 0.5) * mh) / mine.length;
           ctx.textAlign = 'left';
-          ctx.fillText(d.name, 12, y, mw - 76);
+          ctx.fillText(d.name, 12, line, mw - 76);
           ctx.textAlign = 'right';
-          ctx.fillText(`$${d.price}`, mw - 12, y);
+          ctx.fillText(`$${d.price}`, mw - 12, line);
         });
       }),
     );
@@ -137,11 +143,11 @@ export class Fitout {
     const at = (u: number, n: number): [number, number] => [x + sx * n + sz * u, z + sz * n - sx * u];
     const [ax, az] = at(-w / 2, 0.5);
     const [cx, cz] = at(w / 2, 1.1);
-    this.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), 0, 1.35, true);
+    this.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), y, y + 1.35, true);
     const [px0, pz0] = at(0, 1.6);
-    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(px0, 0, pz0), radius: 2, label, hint });
+    this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(px0, y, pz0), radius: 2, label, hint });
     this.draws.push((k, ppl, sheet) => {
-      k.at(x, 0, z, rot, () => {
+      k.at(x, y, z, rot, () => {
         k.box(vcMat(0.7), 0x2a2018, 0, h / 2, 0.05, w, h, 0.1);
         for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.12), h / 2, 0.55, 0.24, h, 1.1);
         k.box(vcMat(0.4, 0.5), frame, 0, h - 0.1, 0.55, w, 0.2, 1.1);
@@ -177,7 +183,7 @@ export class Fitout {
         k.box(glowMat(), 0x9ad0e8, w * 0.24, 1.33, 0.72, 0.3, 0.2, 0.03, Math.PI);
       });
       const [qx, qz] = at(w * 0.24, 0.3);
-      ppl.standing.push({ x: qx, z: qz, rot, shirt: clerk.shirt, vest: clerk.vest });
+      ppl.standing.push({ x: qx, y, z: qz, rot, shirt: clerk.shirt, vest: clerk.vest });
     });
   }
 
@@ -226,15 +232,26 @@ export class Fitout {
     });
   }
 
-  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. */
+  /** Draws everything added so far into a kit of the room's own (a room with moving parts, or with more people than one batch). */
+  each(k: Kit, ppl: PeopleLists): void {
+    for (const d of this.draws) d(k, ppl, this.sheet);
+  }
+
+  /** Everything added so far is drawn as one piece when Lou is near and the room can be seen. It is put together one thing at a time (see WorldBuilder.prebuild). */
   finish(id: string, gate: GateBox): void {
     const { draws, sheet } = this;
-    lazyInterior(this.b, `interior:${id}-look`, gate, (group) => {
+    lazyParts(this.b, `interior:${id}-look`, gate, function* (group) {
       const k = new Kit();
       const ppl: PeopleLists = { seated: [], standing: [] };
-      for (const d of draws) d(k, ppl, sheet);
-      k.flush(group);
+      let n = 0;
+      yield* sheet.painting();
+      for (const d of draws) {
+        d(k, ppl, sheet);
+        yield `look ${++n}`;
+      }
+      yield* k.flushing(group);
       buildPeople(group, 'sit', ppl.seated);
+      yield 'seated';
       buildPeople(group, 'stand', ppl.standing);
       return [];
     });
@@ -242,8 +259,11 @@ export class Fitout {
 }
 
 const carpets = new Map<string, THREE.MeshStandardMaterial>();
-/** A property's own carpet: a seamless tile painted once. `wrap` draws a motif at a spot and again over the edges it crosses. */
-export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingContext2D, S: number, wrap: (x: number, y: number, r: number, fn: (x: number, y: number) => void) => void) => void): THREE.MeshStandardMaterial {
+/**
+ * A property's own carpet: a seamless tile painted once. `wrap` draws a motif at a spot and again over the edges it crosses. A `gloss` (0 to 1) makes it a
+ * floor of stone: smooth, without a pile.
+ */
+export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingContext2D, S: number, wrap: (x: number, y: number, r: number, fn: (x: number, y: number) => void) => void) => void, gloss = 0): THREE.MeshStandardMaterial {
   let m = carpets.get(id);
   if (!m) {
     m = mapLit(
@@ -256,11 +276,11 @@ export function carpet(id: string, base: string, paint: (ctx: CanvasRenderingCon
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           paint(ctx, w, (x, y, r, fn) => wrapDraw(w, h, x, y, r, fn));
-          pile(ctx, w, h, 11, 7000);
+          if (!gloss) pile(ctx, w, h, 11, 7000);
         },
         true,
       ),
-      0.94,
+      gloss ? 1 - gloss : 0.94,
     );
     carpets.set(id, m);
   }

@@ -21,6 +21,12 @@ const keep = (id: string, name: string, desc: string, price: number, degen?: [nu
 const cat = (title: string, sub: string, greeting: string, bye: string, items: AbcItem[]): ShopCatalog => ({ title, sub, greeting, bye, items });
 
 const MORE: Record<string, ShopCatalog> = {
+  'paris-rewards': cat('Caesars Rewards', 'Paris Las Vegas, under the tower\'s leg • cards and gifts', 'Bonjour! Card, please.', 'Bonne chance!', [
+    keep('prw-card', 'Players Card, Name of Lou', 'His own name in raised letters, on a curly cord.', 5, [10, 'Card Carrying Cat']),
+    drink('prw-champagne', 'Welcome Champagne', 'One small glass, poured very slowly. 🍹 for 2 min.', 15, 120),
+    food('prw-macarons', 'Box of Macarons', 'Six colors. Lou eats the pink one first. Tips ×1.3 for 2 min.', 14, 1.3, 1, 120, '🍪', 'LOU’S PICK'),
+    keep('prw-tower', 'Tiny Eiffel Tower', 'Four inches tall and heavier than it looks.', 18),
+  ]),
   'street-level-up': cat('Level Up', 'MGM Grand, on the Boulevard • arcade games, pool and a bar', 'Tokens or drinks?', 'Game over', [
     food('stu-tokens', 'Cup of Tokens', 'Lou bats them off the machine one by one. Tips ×1.3 for 3 min.', 10, 1.3, 1, 180, '🕹️', 'LOU’S PICK'),
     food('stu-sliders', 'Two Sliders', 'Eaten between levels. Tips ×1.2 for 2 min.', 14, 1.2, 1, 120, '🍔'),
@@ -77,6 +83,8 @@ const MORE: Record<string, ShopCatalog> = {
   'street-harley': cat('Las Vegas Harley-Davidson', 'By the Welcome sign • tees, pins and leather', 'Afternoon. Mind the paint.', 'Ride safe', [
     keep('sth-tee', 'Las Vegas Dealer Tee', 'Everyone who rides in goes home with one.', 45, [10, 'Easy Rider']),
     keep('sth-pin', 'Vest Pin', 'Lou has no vest. Yet.', 9),
+    keep('sth-chip', 'Dealer Poker Chip', 'Riders collect one from every store they pass. This is the big one.', 6),
+    item('sth-cap', 'Wear', 'Orange and Black Cap', 'Wearable • +1 Swag. It smells of new leather.', 34, { wear: 'trucker-hat' }),
     item('sth-shades', 'Wear', 'Road Shades', 'Wearable • +1 Swag', 25, { wear: 'cheap-shades' }),
   ]),
   'street-bakery': cat('JF Bakery', 'Las Vegas Blvd, across from Mandalay Bay', 'Good morning! Everything is still warm.', 'See you tomorrow', [

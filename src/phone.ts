@@ -5,6 +5,7 @@ import { GOALS } from './goals';
 import { legendGoals, legendUnlocked, nextLegendGoal } from './legend';
 import type { MapFeature, MapMarker } from './minimap';
 import type { MapBase } from './realMap/mapDrawing.ts';
+import { newYear, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap } from './realMap/places.ts';
 import { MISSIONS } from './missions';
 import { PhotoMode, type PhotoHooks } from './phoneCamera';
@@ -51,11 +52,13 @@ export interface PhoneHooks {
   sound(kind: 'open' | 'close' | 'text' | 'tap' | 'shutter'): void;
   getTime(): TimePreset;
   setTime(p: TimePreset): void;
+  /** The fireworks: send some up, and the seconds until the first shell of the one that is on (below 0: since), or null. */
+  party: { start(): void; left(): number | null };
   scene: THREE.Scene;
   photo: Pick<PhotoHooks, 'canvas' | 'camera' | 'cat' | 'catYaw' | 'render'>;
 }
 
-type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings';
+type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings' | 'party';
 type Screen = 'lock' | 'home' | AppId;
 type RideKind = 'waymo' | 'uber' | 'cab';
 type RideState = 'requested' | 'arriving' | 'arrived' | 'riding' | 'done' | 'cancelled' | 'unavailable';
@@ -80,9 +83,10 @@ const ALL_APPS: Array<{ id: AppId; label: string; icon: string; key: string }> =
   { id: 'rides', label: 'Rides', icon: '🚘', key: '4' },
   { id: 'messages', label: 'Messages', icon: '💬', key: '5' },
   { id: 'settings', label: 'Settings', icon: '⚙️', key: '6' },
+  { id: 'party', label: 'Fireworks', icon: '🎆', key: '7' },
 ];
-const APPS = ALL_APPS;
-const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings' };
+const APPS = ALL_APPS.filter((a) => a.id !== 'party' || isRealMap(location.search));
+const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings', party: 'Fireworks' };
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
   uber: { name: 'Uber', tag: 'A real driver', blurb: 'A person drives. He will mention the fur.' },
@@ -563,7 +567,7 @@ export class Phone {
     // one at a time, a few seconds apart, so they read like texts and not a wall
     if (this.playT - this.lastTextAt < 6) return;
     for (const tr of TRIGGERS) {
-      if (this.saved.fired.includes(tr.id)) continue;
+      if (this.saved.fired.includes(tr.id) || (tr.real && !isRealMap(location.search))) continue;
       if (!tr.when(s, zone, this.playT, stars)) continue;
       this.saved.fired.push(tr.id);
       this.lastTextAt = this.playT;
@@ -723,9 +727,28 @@ export class Phone {
         return this.renderRides();
       case 'messages':
         return this.renderMessages();
+      case 'party':
+        return this.renderParty();
       default:
         this.body.innerHTML = '';
     }
+  }
+
+  // ---- Fireworks
+  private renderParty(): void {
+    const s = sinceMidnight(Date.now()), left = this.hooks.party.left(), year = newYear(Date.now());
+    const until = s !== null && s < 0 ? `Midnight is in ${s < -3600 ? `${Math.floor(-s / 3600)} h ` : ''}${Math.floor((-s % 3600) / 60)} min. The Boulevard is closed to cars from Russell Road to Sahara Avenue.` : `On December 31 the real one goes up at midnight in Las Vegas: eight minutes, for everyone who is playing.`;
+    this.body.innerHTML = `
+      <p class="lp-party-big">America’s Party ${year}</p>
+      <p>Nine rooftops on the Strip, from the MGM Grand to The STRAT, and the Plaza downtown.</p>
+      <p>${until}</p>
+      <button type="button" class="lp-party-go"${left === null ? '' : ' disabled'} data-pad-first>${left === null ? 'Send some up now' : 'They are going up'}</button>
+      <p class="lp-party-tip">Best from high up: the High Roller, the Strat, a parking garage roof or the air.</p>`;
+    this.body.querySelector('.lp-party-go')!.addEventListener('click', () => {
+      this.hooks.sound('tap');
+      this.hooks.party.start();
+      this.close();
+    });
   }
 
   // ---- Map

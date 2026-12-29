@@ -10,6 +10,7 @@ import { curvedTower, stairs, tower } from './buildings';
 import { buildCasinoFloor } from './casinos';
 import { usableDoor } from './interiorKit';
 import { addStool, arcSlots } from './seats';
+import { COASTER, canyon, coasterCar } from './adventureCanyon';
 import { bigTopLight, buildBigTopInterior, buildPromenade } from './circusInterior';
 import { buildLuckySign } from './luckySign';
 import { monorailCar, MONO_CAR } from './monorailCar';
@@ -1120,20 +1121,8 @@ function buildCircusCircus(b: WorldBuilder): void {
 }
 
 // =============================================================== Adventuredome (+ Canyon Blaster coaster)
-function coasterCar(color: number): THREE.Group {
-  const g = new THREE.Group();
-  g.add(mesh(new THREE.BoxGeometry(1.4, 0.5, 1.9), mat(color, 0.35, 0.4), 0, 0.45, 0));
-  g.add(mesh(new THREE.BoxGeometry(1.3, 0.6, 0.15), mat(0x18181c, 0.6), 0, 0.95, -0.7));
-  g.add(mesh(new THREE.BoxGeometry(1.3, 0.6, 0.15), mat(0x18181c, 0.6), 0, 0.95, 0.15));
-  g.add(mesh(new THREE.BoxGeometry(1.2, 0.08, 0.08), mat(0xd8dce4, 0.3, 0.8), 0, 1.1, 0.55));
-  for (const s of [-1, 1]) {
-    for (const z of [-0.6, 0.6]) g.add(part(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 8), mat(0x2a2a2e, 0.5, 0.6), s * 0.55, 0.12, z, 0, 0, HALF_PI));
-  }
-  bakeGroup(g);
-  return g;
-}
-
-export function buildAdventuredome(b: WorldBuilder): void {
+/** `glass`: with the old map's own small dome over it (the true-size map has the real one). */
+export function buildAdventuredome(b: WorldBuilder, glass_ = true): void {
   const xE = xFromO(-317);
   const xW = xFromO(-501);
   const cx = (xE + xW) / 2;
@@ -1142,7 +1131,6 @@ export function buildAdventuredome(b: WorldBuilder): void {
   const rz = 13.9; // stays south of Circus Circus Dr
   const H = 16;
 
-  b.add(part(new THREE.CircleGeometry(1, 48), mat(0x8a4a32, 0.95), cx, 0.02, cz, 0, -HALF_PI)).scale.set(rx, rz, 1);
   // base ring, open where the Promenade's glass link comes in (ellipse angle ~333°)
   const ring = mesh(new THREE.CylinderGeometry(1, 1, 1.0, 48, 1, true, (127 * Math.PI) / 180, (340 * Math.PI) / 180), mat(0xd8cfc4, 0.8, 0, { side: THREE.DoubleSide }), cx, 0.5, cz);
   ring.scale.set(rx, 1, rz);
@@ -1151,10 +1139,10 @@ export function buildAdventuredome(b: WorldBuilder): void {
   b.nightGlow(glass, 0.05, 0.55);
   const dome = mesh(new THREE.SphereGeometry(1, 40, 12, 0, Math.PI * 2, 0, Math.PI / 2), glass, cx, 1.0, cz);
   dome.scale.set(rx, H, rz);
-  b.add(dome);
+  if (glass_) b.add(dome);
   const lattice = mesh(new THREE.SphereGeometry(1.004, 28, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd6ea, wireframe: true, transparent: true, opacity: 0.35 }), cx, 1.0, cz);
   lattice.scale.set(rx, H, rz);
-  b.add(lattice);
+  if (glass_) b.add(lattice);
   // Elliptical wall colliders with a door at ~63° (south-east, toward the parking lot)
   const segs = 20;
   for (let k = 0; k < segs; k++) {
@@ -1178,19 +1166,6 @@ export function buildAdventuredome(b: WorldBuilder): void {
   mergeAdd(b, portal);
   b.add(neonSign('ADVENTUREDOME', '#2a0a1e', '#ff7ac8', 8, 1.5, 'AT CIRCUS CIRCUS', 0.15), dx + Math.sin(nYaw) * 0.6, 6.6, dz + Math.cos(nYaw) * 0.6, nYaw);
 
-  // Canyon rocks
-  const rock = mat(0xa0583a, 0.95);
-  const rocks: THREE.Object3D[] = [];
-  for (const [ox, oz, r, h] of [
-    [-16, 2, 3, 6],
-    [-10, -10, 2.6, 4.5],
-    [11, -10.3, 2.4, 5],
-    [3, -1, 2.0, 3.2],
-  ]) {
-    rocks.push(part(new THREE.ConeGeometry(r, h, 7), rock, cx + ox, h / 2, cz + oz, ox));
-    b.collider(cx + ox - r * 0.6, cx + ox + r * 0.6, cz + oz - r * 0.6, cz + oz + r * 0.6, 0, h * 0.7, true);
-  }
-
   // Track: closed loop of hills inside the dome
   const ctrl: Array<[number, number, number]> = [
     [5, 1.4, 8.6],
@@ -1206,6 +1181,7 @@ export function buildAdventuredome(b: WorldBuilder): void {
     [11, 2.5, 6.5],
     [9, 1.6, 8.4],
   ];
+  const posts: THREE.Object3D[] = [];
   const track = new THREE.CatmullRomCurve3(
     ctrl.map(([ox, y, oz]) => new THREE.Vector3(cx + ox, y, cz + oz)),
     true,
@@ -1220,8 +1196,8 @@ export function buildAdventuredome(b: WorldBuilder): void {
   const railL: THREE.Vector3[] = [];
   const railR: THREE.Vector3[] = [];
   const spine: THREE.Vector3[] = [];
-  const railM = mat(0xdfe3ea, 0.3, 0.85);
-  const supM = mat(0x5a5e66, 0.5, 0.6);
+  const railM = mat(COASTER.rail, 0.35, 0.35);
+  const supM = mat(COASTER.post, 0.45, 0.2);
   for (let i = 0; i < N; i++) {
     const u = i / N;
     const p = track.getPointAt(u);
@@ -1230,13 +1206,14 @@ export function buildAdventuredome(b: WorldBuilder): void {
     railL.push(p.clone().addScaledVector(side, 0.5));
     railR.push(p.clone().addScaledVector(side, -0.5));
     spine.push(new THREE.Vector3(p.x, p.y - 0.3, p.z));
-    if (i % 8 === 0 && p.y > 1.9) rocks.push(mesh(new THREE.CylinderGeometry(0.12, 0.16, p.y - 0.45, 6), supM, p.x, (p.y - 0.45) / 2, p.z));
+    if (i % 12 === 0 && p.y > 1.9) posts.push(mesh(new THREE.CylinderGeometry(0.13, 0.18, p.y - 0.45, 8), supM, p.x, (p.y - 0.45) / 2, p.z));
   }
-  mergeAdd(b, rocks);
+  mergeAdd(b, posts);
+  canyon(b, cx, cz, rx, rz, track);
   const tubes: Array<{ pts: THREE.Vector3[]; r: number; m: THREE.Material }> = [
     { pts: railL, r: 0.08, m: railM },
     { pts: railR, r: 0.08, m: railM },
-    { pts: spine, r: 0.2, m: mat(0xe0401f, 0.45, 0.4) },
+    { pts: spine, r: 0.2, m: mat(COASTER.spine, 0.4, 0.3) },
   ];
   for (const tb of tubes) b.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tb.pts, true), N, tb.r, 6, true), tb.m));
   // loading platform + sign
@@ -1245,7 +1222,7 @@ export function buildAdventuredome(b: WorldBuilder): void {
   b.add(mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.6, 6), mat(0x2a2c32, 0.4, 0.6)), cx + 1, 1.3, cz + 10.9);
 
   // Train + ride
-  const trainCars = [coasterCar(0xd8202a), coasterCar(0xf2c230), coasterCar(0x2a66cc)];
+  const trainCars = [true, false, false, false, false].map(coasterCar);
   for (const c of trainCars) b.scene.add(c);
   const sDwell = 3.5;
   const LAPS = 2;
@@ -1266,7 +1243,7 @@ export function buildAdventuredome(b: WorldBuilder): void {
   const look = new THREE.Vector3();
   const placeTrain = () => {
     trainCars.forEach((c, i) => {
-      const s = (((cs - i * 2.3) % TL) + TL) % TL;
+      const s = (((cs - i * 2.35) % TL) + TL) % TL;
       const u = s / TL;
       track.getPointAt(u, c.position);
       track.getTangentAt(u, tan);
@@ -1304,14 +1281,15 @@ export function buildAdventuredome(b: WorldBuilder): void {
     }
     placeTrain();
   });
-  const seatOff = new THREE.Vector3(0, 0.75, 0);
+  // the first row's near seat (adventureCanyon.ts), in the car's own frame
+  const seatOff = new THREE.Vector3(0.3, 0.66, 0.4);
   b.rideables.push({
     id: 'adventuredome-coaster',
     kind: 'coaster',
     label: 'Canyon Blaster (Adventuredome)',
     boardRadius: 4.5,
     boardPoint: (out) => out.set(cx + 1.5, 0, cz + 10.6),
-    seat: (out) => (rider === 'riding' ? out.copy(trainCars[0].position).add(seatOff) : out.set(cx + 1.5, 0.05, cz + 10.9)),
+    seat: (out) => (rider === 'riding' ? out.copy(seatOff).applyQuaternion(trainCars[0].quaternion).add(trainCars[0].position) : out.set(cx + 1.5, 0.05, cz + 10.9)),
     yaw: () => (rider === 'riding' ? leadYaw : -HALF_PI),
     exitPoint: (out) => out.set(cx + 1.5, 0.1, cz + 11.3),
     canBoard: () => ({ ok: true }),

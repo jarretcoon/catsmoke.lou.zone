@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { inset, lid, lit, local, mesh, picture, std, walls } from './heroBellagioKit.ts';
 import type { Ctx, Glow } from './heroBellagioKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 import { ORIGIN, ROTUNDA, TOWER, TOWER_ROOF, WING_ENDS } from './heroBellagioPlan.ts';
 
 const LAMP = new THREE.Color(0xffd48a);
@@ -14,6 +15,7 @@ export function facade(b: DistrictBuilder, wall: string, night: string, lamp: nu
   const paint = (g: Ctx, dark: boolean) => {
     g.fillStyle = dark ? night : wall;
     g.fillRect(0, 0, 512, 512);
+    if (!dark) weather(g, 512, 512, 0.31);
     // the pilasters, and a sill line under every floor
     g.fillStyle = dark ? 'rgba(255,225,170,0.22)' : 'rgba(255,248,225,0.6)';
     for (let i = 0; i < 8; i++) g.fillRect(i * 64, 0, 13, 512);
@@ -30,10 +32,11 @@ export function facade(b: DistrictBuilder, wall: string, night: string, lamp: nu
           g.arc(x + 14.5, y + 15, 14.5, Math.PI, 0);
           g.fill();
         }
+        finishWindow(g, dark, x, y + (arch ? 14.5 : 0), 29, arch ? 29.5 : 42, { frame: '#e9dcbc', up: arch ? 1 : 1, rail: arch ? undefined : 0.34, round: arch, sill: '#efe2c2' });
       }
     }
   };
-  const map = picture(b, 512, 512, (g) => paint(g, false));
+  const map = picture(b, 512, 512, (g) => paint(g, false), true, 2);
   const glow = picture(b, 512, 512, (g) => paint(g, true));
   map.repeat.set(1 / 8, 1 / 8);
   glow.repeat.set(1 / 8, 1 / 8);
@@ -59,7 +62,7 @@ function arches(b: DistrictBuilder): THREE.MeshStandardMaterial {
     for (const y of [118, 178]) g.fillRect(28, y, 72, 8);
     g.fillRect(60, 34, 8, 214);
   };
-  const map = picture(b, 128, 256, (g) => paint(g, false));
+  const map = picture(b, 128, 256, (g) => paint(g, false), true, 2);
   const glow = picture(b, 128, 256, (g) => paint(g, true));
   return lit(b, { map, emissiveMap: glow, roughness: 0.85 }, 0, 0.8);
 }

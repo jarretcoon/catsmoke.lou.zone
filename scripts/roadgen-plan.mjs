@@ -23,7 +23,7 @@ const COLOURS = {
   road: [58, 58, 62], shoulder: [96, 96, 98], sidewalk: [182, 176, 164], curb: [150, 150, 150], median: [96, 128, 78], deck: [128, 128, 132],
   barrier: [236, 236, 236], parapet: [214, 214, 214], pier: [110, 100, 96], abutment: [110, 100, 96], ballast: [138, 127, 114], tie: [74, 59, 46],
   rail: [210, 210, 214], pole: [255, 210, 74], signal: [255, 120, 60], gate: [255, 255, 255], steel: [120, 130, 140], sign: [20, 140, 80],
-  wall: [150, 140, 130], ceiling: [90, 90, 96], canopy: [190, 190, 200],
+  wall: [150, 140, 130], ceiling: [90, 90, 96],
 };
 const colourOf = (mat) => COLOURS[mat.split('/')[0]] ?? [255, 0, 255];
 

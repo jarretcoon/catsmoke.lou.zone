@@ -2,38 +2,65 @@
 import fs from 'node:fs';
 import { pathsOf } from '../../../src/world/roadgen/paths.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
-import { signalPhases } from '../../../src/world/roadgen/signals.ts';
+import { laneMap } from '../../../src/world/laneMap.ts';
 import { tileGraph } from '../../../src/streaming/laneGraph.ts';
 import { buildDistrict } from '../../../src/world/roadGen.ts';
 import * as R from '../../../src/world/realScale.ts';
 import { atResortFronts, offLanes, plantSolids, steerClear } from '../../../src/world/resortFronts.ts';
 import { crossingWalks, crosswalks, junctionPaint } from '../../../src/districts/stripCrossings.ts';
 import { PLANTING } from '../../../src/districts/plantingPlan.ts';
-import { LANDMARK_SOLIDS } from '../../../src/districts/landmarkSolids.ts';
+import { standing } from '../../../src/districts/landmarkSolids.ts';
+import { ROAD_TILES, flatRoads } from '../../../src/districts/airportPlan.ts';
+import { SOUTH_TILES, southRoads } from '../../../src/districts/southPlan.ts';
+import { cellName, freewaysOnly, roadTiles, streetsOf } from '../../../src/metro/cells.ts';
 
 const read = (area, pick) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 export const EDGE = 2300;
 const S1_Z = [2300, 3165, 4030, 4895, 5700];
 
+/** The streets along the border that the hand-built map's own downloads do not have (src/districts/seamRoads.ts). */
+const SEAM = JSON.parse(fs.readFileSync('data/street/seam.json', 'utf8'));
+const INDEX = JSON.parse(fs.readFileSync('data/metro/index.json', 'utf8'));
+const cells = new Map();
+const streetsIn = (i, j) => { const k = cellName(i, j); if (!cells.has(k)) cells.set(k, streetsOf(JSON.parse(fs.readFileSync(`data/metro/${k}.json`, 'utf8')))); return cells.get(k); };
+/** The valley's road tiles that touch one of these (src/metro/metroRoads.ts). */
+export function valleyTiles(beside) {
+  return INDEX.cells.flatMap(([i, j]) => roadTiles(INDEX, [i, j]).filter((t) => beside.some(({ box: b }) => t.x0 <= b[2] && t.x1 >= b[0] && t.z0 <= b[3] && t.z1 >= b[1]))
+    .map((t) => ({ id: t.id, chunks: localChunks(t, [t.freeways ? freewaysOnly(streetsIn(i, j)) : streetsIn(i, j)]), box: [t.x0, t.z0, t.x1, t.z1] })));
+}
+
+/** The Boulevard past the Beltway (southRoads.district.ts). */
+export function southTiles() {
+  const sets = southRoads([...read('south', /^e(-0[12]|\+0[01])_n-0[1234]\.json$/), SEAM]);
+  return SOUTH_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] }));
+}
 /** Every tile the traffic drives on: { id, chunks, box }. */
 export function trafficTiles() {
-  const sets = oneOwner(oneOwner(read('south', /^e(-01|\+00)_n\+0[012]\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
+  const sets = oneOwner(oneOwner(read('south', /^e(-0[12]|\+00)_n(-0[12]|\+0[012])\.json$/), read('strip', /^e.*\.json$/)), read('strat', /^e.*\.json$/));
   const s1 = read('south', /^e(-01|\+00)_n(-02|-01|\+00)\.json$/);
-  return [
-    ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, sets), box: [t.x0, t.z0, t.x1, t.z1] })),
+  const all = [...sets, SEAM];
+  const tiles = [
+    ...stripTiles(EDGE).map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1] })),
     ...S1_Z.slice(1).map((z1, i) => ({ id: `s1-boulevard-${i + 1}`, chunks: s1, box: [-460, S1_Z[i], 440, z1] })),
+    ...southTiles(),
   ];
+  return [...tiles, ...valleyTiles(tiles)];
+}
+/** The road tiles round the airport (airportRoads.district.ts), for what is tried out there. */
+export function airportTiles() {
+  const sets = flatRoads(oneOwner(read('south', /^e(-01|\+0[0-3])_n(-0[123]|\+0[012])\.json$/), read('strip', /^e\+0[01]_n.*\.json$/)), JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary);
+  const all = [...sets, SEAM];
+  const tiles = ROAD_TILES.map((t) => ({ id: t.id, chunks: localChunks(t, all), box: [t.x0, t.z0, t.x1, t.z1] })).filter((t) => t.chunks.some((c) => c.ways.some((w) => w.k === 'road')));
+  return [...tiles, ...valleyTiles(tiles)];
 }
 export function graphOf(t) {
   const paths = pathsOf({ sets: [{ id: 'south', chunks: t.chunks }], cut: t.box, ground: { y: () => 0 } });
-  const ways = t.chunks.flatMap((c) => c.ways);
-  const nodes = t.chunks.flatMap((c) => c.nodes);
-  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ways, nodes, box: t.box, signals: signalPhases(ways, nodes) });
+  return tileGraph({ id: t.id, lanes: [...paths.lanes, ...paths.gaps], ...laneMap(t.chunks, paths), box: t.box });
 }
 
 const solids = [
   ...PLANTING.flatMap(([, plan]) => plantSolids(plan)),
-  ...Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 })),
+  ...standing(),
 ];
 /** The walks of one of the Strip's tiles as stripRoads.district.ts hands them to the crowd (the footbridges aside). */
 export function walksOf(t) {

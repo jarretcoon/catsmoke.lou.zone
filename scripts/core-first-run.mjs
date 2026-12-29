@@ -60,7 +60,7 @@ async function oneLoad(chromium, url, query) {
     const errors = [];
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 200)));
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 200)));
-    await page.goto(`${url}?stats=0${query}`, { waitUntil: 'load' });
+    await page.goto(`${url}?map=old&stats=0${query}`, { waitUntil: 'load' });
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 250 });
     const out = await page.evaluate(() => {
       const g = window.__game;

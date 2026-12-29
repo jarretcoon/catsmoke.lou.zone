@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crosswalks, junctionPaint } from '../src/districts/stripCrossings.ts';
-import { LANDMARK_SOLIDS } from '../src/districts/landmarkSolids.ts';
+import { standing } from '../src/districts/landmarkSolids.ts';
 import { PLANTING } from '../src/districts/plantingPlan.ts';
 import { localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 import * as R from '../src/world/realScale.ts';
@@ -36,18 +36,23 @@ const FRONT_M = 75;
 
 /** Street acts where they really work (the Welcome sign's are by hand, streetLife.district.ts): kind, and a point near them (world metres). They stand on the nearest sidewalk. */
 const ACTS = [
-  ['drummer', -45, 1420, 'Tropicana bridge'], ['statue', 20, 1330, 'MGM Grand'], ['robot', -50, 1290, 'New York-New York'],
+  ['drummer', -45, 1412, 'Tropicana bridge'], ['statue', 20, 1330, 'MGM Grand'], ['robot', -50, 1290, 'New York-New York'],
   ['showgirl', 3, 775, 'Harmon corner'], ['slapper', 15, 690, 'Miracle Mile'], ['elvis', 15, 560, 'Planet Hollywood'], ['drummer', 15, 420, 'Paris'],
-  ['elvis', -60, 300, 'Bellagio fountains'], ['robot', -60, 180, 'Bellagio lake'], ['water', -60, 90, 'Bellagio lake'], ['slapper', 15, 170, 'Horseshoe'],
+  ['elvis', -60, 300, 'Bellagio fountains'], ['robot', -60, 215, 'Bellagio lake'], ['water', -60, 90, 'Bellagio lake'], ['slapper', 15, 170, 'Horseshoe'],
   ['drummer', -60, -60, 'Flamingo bridge'], ['showgirl', -60, -160, 'Caesars'], ['statue', 10, -270, 'LINQ Promenade'], ['slapper', 10, -330, 'The LINQ'],
   ['elvis', 10, -430, "Harrah's"], ['water', -40, -520, 'Forum Shops'], ['showgirl', 60, -760, 'Venetian'], ['slapper', 110, -900, 'Palazzo'],
   ['drummer', 139, -945, 'Treasure Island'], ['robot', 330, -1330, 'Fashion Show'], ['showgirl', 420, -1430, 'Wynn'],
+  ['showgirl', -60, 2480, 'Mandalay Bay'], ['statue', -70, 2110, 'Luxor'], ['robot', -60, 1690, 'Excalibur'], ['water', 20, 1500, 'Tropicana corner'],
+  ['elvis', -55, 1130, 'The Park'], ['water', 15, 1190, 'Showcase'], ['slapper', 10, 930, 'The BLVD'], ['drummer', -60, 860, 'Crystals'],
+  ['statue', -55, 590, 'The Cosmopolitan'], ['robot', 15, 30, 'The Cromwell'], ['water', 45, -680, 'Casino Royale'], ['drummer', 520, -1590, 'Encore'],
+  ['slapper', 690, -1990, 'Resorts World'], ['robot', 880, -2380, 'Circus Circus'], ['elvis', 1010, -2560, 'Fontainebleau'], ['showgirl', 1340, -3040, 'Sahara'],
+  ['drummer', 1500, -3520, 'The Strat'],
 ];
 
 const read = (area, pick) => fs.readdirSync(path.join(ROOT, 'data/osm/chunks', area)).filter((f) => pick.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/osm/chunks', area, f), 'utf8')));
 const solids = [
   ...PLANTING.flatMap(([, plan]) => plantSolids(plan)),
-  ...Array.from({ length: LANDMARK_SOLIDS.length / 2 }, (_, i) => ({ x: LANDMARK_SOLIDS[2 * i], z: LANDMARK_SOLIDS[2 * i + 1], r: 0.55 })),
+  ...standing(),
 ];
 
 /** The Boulevard's sidewalks as the districts' walkers have them, and every lane. */

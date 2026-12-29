@@ -2,15 +2,16 @@
 // signs, screens and the district's own start and finish. The shapes' geometry is rowGeo.ts; all pictures are painted here.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import type { DistrictRegistry } from '../streaming/registry.ts';
+import type { DistrictInput, DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { Glow, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
 import { HEADROOM, LANE, local, near } from './rowGeo.ts';
 import type { Place, Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
+import { joinPieces } from './joinPieces.ts';
 import { finishLeds } from './ledBoards.ts';
 
 export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, roofFloor, within } from './rowGeo.ts';
@@ -20,7 +21,7 @@ export type { Place, Ring } from './rowGeo.ts';
  * Upright faces from y0 to y1 on a mapped outline, the picture repeating every `bay` by `floor` metres. A stretch with a road under it starts
  * at HEADROOM, so cars pass under the wall. `pick` chooses the material for each edge from its middle and the way it faces.
  */
-export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, m: THREE.Material | ((mx: number, mz: number, out: THREE.Vector2) => THREE.Material), bay: number, floor: number, roads: readonly Ring[] = []): void {
+export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, y1: number, m: THREE.Material | ((mx: number, mz: number, out: THREE.Vector2) => THREE.Material | null), bay: number, floor: number, roads: readonly Ring[] = []): void {
   const pts = local(ring, o);
   const batches = new Map<THREE.Material, { pos: number[]; uv: number[] }>();
   let run = 0;
@@ -32,6 +33,10 @@ export function openWalls(b: DistrictBuilder, ring: Ring, o: Place, y0: number, 
     const bays = Math.max(1, Math.round(len / bay));
     const out = new THREE.Vector2(a.y - c.y, c.x - a.x).normalize();
     const mat = typeof m === 'function' ? m((a.x + c.x) / 2 + o.x, (a.y + c.y) / 2 + o.z, out) : m;
+    if (!mat) {
+      run += bays;
+      continue; // drawn elsewhere
+    }
     let batch = batches.get(mat);
     if (!batch) batches.set(mat, (batch = { pos: [], uv: [] }));
     const cuts = y0 < HEADROOM && roads.length ? Math.max(1, Math.ceil(len / 3)) : 1;
@@ -149,20 +154,49 @@ export function shopfront(b: DistrictBuilder, f: { pier: string; night: string; 
         // two figures dressed in the window, on a low stage
         g.fillStyle = shade;
         g.fillRect(x0 + 10, foot - 22, gw - 20, 22);
-        for (const [cx, tall] of [[x0 + gw * 0.3, 1], [x0 + gw * 0.68, 0.86]]) {
-          const head = foot - 22 - 190 * tall;
+        const lift = dark ? 1 : 0.82; // (behind the glass by day everything is a shade darker)
+        const tone = (c: readonly [number, number, number], k = 1): string => `rgb(${c.map((v) => Math.round(Math.min(255, v * lift * k))).join(',')})`;
+        for (const [cx, tall, dress, legs] of [
+          [x0 + gw * 0.2, 1, [196, 44, 74], null],
+          [x0 + gw * 0.5, 0.95, [232, 222, 200], [58, 74, 104]],
+          [x0 + gw * 0.8, 0.98, [38, 122, 128], null],
+        ] as const) {
+          const u = 1.16 * tall; // a head is 26 of these high
+          const f = foot - 22;
+          const at = (dx: number, y: number): [number, number] => [cx + dx * u, f - y * u];
+          const poly = (fill: string, pts: readonly (readonly [number, number])[]): void => {
+            g.fillStyle = fill;
+            g.beginPath();
+            pts.forEach(([dx, y], k) => (k ? g.lineTo(...at(dx, y)) : g.moveTo(...at(dx, y))));
+            g.fill();
+          };
+          // the lamp over it
+          const beam = g.createRadialGradient(cx, f - 120 * u, 10, cx, f - 110 * u, 120 * u);
+          beam.addColorStop(0, dark ? 'rgba(255,226,170,0.5)' : 'rgba(235,240,250,0.28)');
+          beam.addColorStop(1, 'rgba(255,226,170,0)');
+          g.fillStyle = beam;
+          g.fillRect(cx - gw * 0.16, top, gw * 0.32, f - top);
+          const body = tone([236, 226, 212]);
+          // legs, arms (one on the hip), neck and head of white
+          for (const s of [-1, 1]) poly(legs ? tone(legs, s > 0 ? 0.86 : 1) : body, legs ? [[s * 1, 84], [s * 15, 84], [s * 11, 4], [s * 4, 4]] : [[s * 3, 50], [s * 10, 50], [s * 8, 4], [s * 4, 4]]);
+          for (const s of [-1, 1]) poly('#1a1614', [[s * 3, 5], [s * 10, 5], [s * 13, 0], [s * 3, 0]]);
+          poly(body, [[15, 134], [20, 132], [24, 92], [22, 74], [18, 74], [19, 94]]);
+          poly(body, [[-15, 134], [-20, 132], [-30, 108], [-14, 92], [-12, 96], [-23, 109]]);
+          poly(body, [[-4, 150], [4, 150], [5, 134], [-5, 134]]);
           g.beginPath();
-          g.arc(cx, head, 16, 0, Math.PI * 2);
+          g.ellipse(...at(0, 160), 9 * u, 12.5 * u, 0, 0, Math.PI * 2);
           g.fill();
-          g.beginPath();
-          g.moveTo(cx - 20, head + 20);
-          g.lineTo(cx + 20, head + 20);
-          g.lineTo(cx + 12, head + 74);
-          g.lineTo(cx + 30, head + 132);
-          g.lineTo(cx - 30, head + 132);
-          g.lineTo(cx - 12, head + 74);
-          g.fill();
-          g.fillRect(cx - 4, head + 132, 8, foot - 22 - head - 132);
+          if (legs) {
+            // an open jacket over a shirt
+            poly(tone(dress), [[-19, 136], [-6, 141], [6, 141], [19, 136], [15, 108], [17, 78], [-17, 78], [-15, 108]]);
+            poly(tone([120, 34, 40]), [[-19, 136], [-6, 141], [-4, 100], [-7, 72], [-20, 72], [-16, 108]]);
+            poly(tone([120, 34, 40], 0.8), [[19, 136], [6, 141], [4, 100], [7, 72], [20, 72], [16, 108]]);
+          } else {
+            // a dress, darker on the side away from the lamp, with a belt
+            poly(tone(dress), [[-15, 137], [-8, 139], [0, 130], [8, 139], [15, 137], [11, 104], [27, 44], [-27, 44], [-11, 104]]);
+            poly(tone(dress, 0.72), [[6, 137], [15, 137], [11, 104], [27, 44], [10, 44], [5, 104]]);
+            poly(tone(dress, 0.5), [[-11, 106], [11, 106], [12, 100], [-12, 100]]);
+          }
         }
       } else if (i === 2) {
         // three shelves of goods and a table in front of them
@@ -326,13 +360,16 @@ export function rim(glow: Glow, pts: readonly THREE.Vector2[], y: number, color:
 
 export interface Site {
   id: string;
-  zone: string;
+  /** What the place is called on the screen; null: it goes by what is round it. */
+  zone: string | null;
   origin: Place;
   site: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number };
   /** How far beyond the property it must stay loaded, so a tower shows from far off. */
   seenFrom: number;
-  /** The ground's colour, or a material of its own (uv 0 to 1 over the property). */
-  paving: number | ((b: DistrictBuilder, under: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial);
+  /** Its own loading distance (seenFrom.ts), for a low place; without one it loads from 3 miles away, as a tower does. */
+  near?: DistrictInput<DistrictBuilder>['near'];
+  /** The ground's colour, or a material of its own (uv 0 to 1 over the property); null lays none (a road runs through the box, and the pieces pave it). */
+  paving: null | number | ((b: DistrictBuilder, under: THREE.MeshStandardMaterialParameters) => THREE.MeshStandardMaterial);
   estimate: { vertices: number; geometryMB: number; canvasMB: number };
   /** The landmark's pieces in order; each is baked on its own so that no bake is a long step. */
   pieces: ReadonlyArray<(b: DistrictBuilder, glow: Glow) => Generator<string>>;
@@ -340,29 +377,32 @@ export interface Site {
 
 function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   const { x0, x1, z0, z1 } = s.site;
-  b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
-  const under = { polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET };
-  const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...under }) : s.paving(b, under);
-  b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving);
+  if (s.zone !== null) b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
+  if (s.paving !== null) {
+    const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...SITE_PAVING }) : s.paving(b, SITE_PAVING);
+    b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving, SITE_PAVING_Y);
+  }
   yield 'ground';
   const glow = new Glow();
   const parts: THREE.Group[] = [];
   for (const [i, piece] of s.pieces.entries()) {
     yield* piece(b, glow);
     const g = new THREE.Group();
-    g.add(...b.root.children);
+    if (b.root.children.length) g.add(...b.root.children); // (a piece may only fill the lists a later one draws)
     bakeStatic(g, 256, new Set(b.nightMaterials.map((n) => n.mat as THREE.Material)));
     parts.push(g);
     yield `piece ${i} baked`;
   }
   b.root.add(...parts);
+  yield* joinPieces(b.root);
   // the merged meshes and the batcher's own materials go on the district's books, so unloading gives back what is its own
   const baked: THREE.Mesh[] = [];
   b.root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) baked.push(o as THREE.Mesh);
   });
   adopt(b, baked);
-  b.root.add(...glow.build(b));
+  const lights = glow.build(b);
+  if (lights.length) b.root.add(...lights);
   yield* finishLeds(b);
 }
 
@@ -376,6 +416,7 @@ export async function raiseDistrict(registry: DistrictRegistry<DistrictBuilder>,
     bounds: { minX: x0 - s.seenFrom, maxX: x1 + s.seenFrom, minZ: z0 - s.seenFrom, maxZ: z1 + s.seenFrom },
     origin: { x: s.origin.x, z: s.origin.z },
     version: 1,
+    near: s.near,
     estimate: s.estimate,
     build: (b) => raise(b, s),
   });

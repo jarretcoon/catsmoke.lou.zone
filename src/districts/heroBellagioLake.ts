@@ -2,7 +2,7 @@
 // two rings, which run a repeating show (rolling wave, swinging jets, tall bursts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { GROUND_FLOOR_OFFSET } from '../world/buildingKit.ts';
+import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS } from '../world/buildingKit.ts';
 import { Beams, lid, lit, local, mesh, picture, std } from './heroBellagioKit.ts';
 import type { Glow } from './heroBellagioKit.ts';
 import { LAKE, ORIGIN } from './heroBellagioPlan.ts';
@@ -89,8 +89,8 @@ function paving(b: DistrictBuilder, m: THREE.Material, hole: THREE.Vector2[]): v
 }
 
 export function* buildLake(b: DistrictBuilder, glow: Glow): Generator<string> {
-  const ground = std(b, { color: 0xb3a58c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET });
-  const water = lit(b, { color: 0x2b5a66, emissive: 0x14222e, roughness: 0.34, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_OFFSET }, 0, 1);
+  const ground = std(b, { color: 0xb3a58c, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS });
+  const water = lit(b, { color: 0x2b5a66, emissive: 0x14222e, roughness: 0.34, metalness: 0.08, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS }, 0, 1);
   const stone = std(b, { color: 0xe3d8bc, roughness: 0.85 });
   const iron = std(b, { color: 0x2c2c2e, roughness: 0.6, metalness: 0.5 });
   const globe = lit(b, { color: 0xfff2d0, emissive: 0xffd48a, roughness: 0.5 }, 0.05, 1.5);

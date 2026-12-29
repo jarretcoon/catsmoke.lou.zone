@@ -2,11 +2,11 @@
 // its sweeping grey bands; the open steel tower Fly LINQ leaves from; and the three-sided sign tower at the mouth of the walk.
 import * as THREE from 'three';
 import { hash32, rng } from '../world/buildingGen.ts';
-import { block, finish, pic, X, Z } from './heroLinqKit.ts';
+import { block, finish, paint, pic, washed, X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
 import { shape } from './heroLinqArt.ts';
 import { FLY, PYLON } from './heroLinqPlan.ts';
-import { lit } from './heroParisKit.ts';
+import { porte } from './heroLinqPorte.ts';
 
 const WHITE = 0xe9ebee;
 const FIN = 0xf2f3f5;
@@ -45,6 +45,9 @@ function letters(q: LinqKit, x: number, y: number, w: number, z = 0.45): void {
   pic(q, q.mat.letters, s, x + w / 2 + 0.05, y - h / 2 - 0.05, z - 0.14, w, h, 0, 0, 0xb8bec8);
 }
 
+/** The light strips stand here (m), clear of every wall behind them: the casino's comes out 0.12, the dark glass at RE:MATCH 0.06. */
+const STRIP_M = 0.18;
+
 /** Upright fins along the pavement; between them strips that glow in colours after dark. */
 function fins(q: LinqKit, x0: number, x1: number, y1: number, seed: string): void {
   const r = rng(hash32(seed));
@@ -55,7 +58,7 @@ function fins(q: LinqKit, x0: number, x1: number, y1: number, seed: string): voi
     const top = y1 - r() * 1.4;
     q.k.box(q.mat.plain, FIN, x + w / 2, top / 2 + 0.15, 0.32, Math.min(w, x1 - x), top - 0.3, 0.64);
     const gap = 0.45 + r() * 0.5;
-    if (x + w + gap < x1) q.k.add(new THREE.PlaneGeometry(gap - 0.14, top - 1.6), strips.get(q)!, glow[i % glow.length], x + w + gap / 2, top / 2 + 0.4, 0.06);
+    if (x + w + gap < x1) q.k.add(new THREE.PlaneGeometry(gap - 0.14, top - 1.6), strips.get(q)!, glow[i % glow.length], x + w + gap / 2, top / 2 + 0.4, STRIP_M);
     x += w + gap;
   }
 }
@@ -211,7 +214,7 @@ function pylon(q: LinqKit): void {
   const side = PYLON.r * Math.sqrt(3);
   const inner = PYLON.r / 2;
   const map = b.res.texture(art.shows.clone());
-  const screen = lit(b, { map, emissiveMap: map, roughness: 0.4 }, 0.55, 1.15);
+  const screen = paint(b, { map, roughness: 0.4 }, 0.55, 1.15, 1);
   const [u0, v0, u1, v1] = art.show[0];
   for (const a of [0, 1, 2]) {
     // the outward normals: north-west, south-west, east
@@ -246,16 +249,12 @@ function pylon(q: LinqKit): void {
 
 export function* buildFront(q: LinqKit): Generator<string, void, void> {
   const { b } = q;
-  const strip = b.res.material(new THREE.MeshStandardMaterial({ color: 0x9aa0aa, vertexColors: true, roughness: 0.6 }));
-  strip.emissive.setHex(0xffffff);
-  strip.emissiveIntensity = 0;
-  strip.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;');
-  };
-  strip.customProgramCacheKey = () => 'linq-strip';
-  b.nightGlow(strip, 0, 1.3);
+  // the same paint as the walls (one GPU program); its glow is the corners' colour alone, so the grey of the paint is taken out of it again
+  const strip = washed(b, { color: 0x9aa0aa, roughness: 0.6 }, 1.3);
+  strip.emissive.setRGB(1 / strip.color.r, 1 / strip.color.g, 1 / strip.color.b, THREE.LinearSRGBColorSpace);
   strips.set(q, strip);
   casinoFront(q);
+  porte(q);
   rematch(q);
   yield 'linq front';
   flyTower(q);

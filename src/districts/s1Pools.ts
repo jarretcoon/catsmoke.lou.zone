@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { POOL_ORDER } from '../world/drawOrder.ts';
 
 export interface PoolOptions {
   /** Disc radius in metres (a 9 to 12 m cobra-head lamp lights about 14 m round). */
@@ -44,7 +45,7 @@ export function plantLightPools(b: DistrictBuilder, pts: readonly (readonly [num
   // a plain standard material still adds a pale sky reflection when seen from above (the blue-grey discs the look check found on every lot by day).
   // And no fog: fog mixes the output towards the fog colour, which an additive disc then ADDS, so every disc showed as a milky white ellipse by day in the aerials (second look check).
   const pool = b.res.material(
-    new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: opt.color ?? 0xffc27a, emissiveMap: map, emissiveIntensity: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, roughness: 1, metalness: 0, specularIntensity: 0, envMapIntensity: 0, fog: false }),
+    new THREE.MeshPhysicalMaterial({ color: 0x000000, emissive: opt.color ?? 0xffc27a, emissiveMap: map, emissiveIntensity: 0, transparent: false, blending: THREE.AdditiveBlending, depthWrite: false, roughness: 1, metalness: 0, specularIntensity: 0, envMapIntensity: 0, fog: false }),
   );
   b.nightGlow(pool, 0, opt.glow);
   const discs: THREE.BufferGeometry[] = [];
@@ -58,7 +59,7 @@ export function plantLightPools(b: DistrictBuilder, pts: readonly (readonly [num
   for (const d of discs) d.dispose();
   if (!merged) return 0;
   const m = new THREE.Mesh(b.res.geometry(merged), pool);
-  m.renderOrder = 3;
+  m.renderOrder = POOL_ORDER; // in the opaque pass (drawOrder.ts), still added onto what is under it
   b.add(m);
   return pts.length;
 }

@@ -67,7 +67,7 @@ function* towers(b: DistrictBuilder, y0: number): Generator<string, void, void> 
     yield 'tower';
   }
   // the West Tower's long face looks east across the front: the name in two lines at the top
-  letters(b, 666.6, y0 + 81, -2530.1, 0.888, 0.459, 46, 22, false);
+  letters(b, 666.6, y0 + 84.5, -2530.1, 0.888, 0.459, 46, 19, false); // high up, so the big top's own name stands clear under it
   // and down its south end, letter by letter
   letters(b, 637.4, y0 + 56, -2495.8, -0.455, 0.89, 10, 68, true);
   // the Skyrise Tower's east end
@@ -187,7 +187,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     bounds: BOUNDS,
     origin: { x: 0, z: 0 },
     version: 1,
-    estimate: { vertices: 80000, geometryMB: 4, canvasMB: 28 },
+    estimate: { vertices: 102000, geometryMB: 4, canvasMB: 33 },
     build,
   });
   return [ID];

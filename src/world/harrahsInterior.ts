@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import type { WorldBuilder } from './builder';
@@ -42,7 +43,7 @@ const FOOD: [number, number, number, number] = [ix0, 50.6, -148.4, iz1];
 type Row = { x: number; z: number; count: number; along: 'x' | 'z'; facing: number };
 type Table = { game: 'blackjack' | 'roulette' | 'craps'; x: number; z: number; rot?: number; label: string; vipOnly?: boolean };
 const TABLES: Table[] = [
-  { game: 'blackjack', x: 56.6, z: -175.5, label: "Harrah's Blackjack" },
+  { game: 'blackjack', x: 56.6, z: -171.6, label: "Harrah's Blackjack" },
   { game: 'roulette', x: 56.6, z: -167, label: "Harrah's Roulette" },
   { game: 'craps', x: 56.6, z: -158.5, rot: Math.PI / 2, label: "Harrah's Craps" },
 ];
@@ -55,7 +56,7 @@ const SLOT_ROWS: Row[] = [
 // ---------------------------------------------------------------- textures
 let _carpet: THREE.CanvasTexture | null = null;
 /** The 2021 carpet: deep purple with pink/lavender starbursts and rings (tile = 4 m). */
-function harrahsCarpet(): THREE.CanvasTexture {
+export function harrahsCarpet(): THREE.CanvasTexture {
   return (_carpet ??= canvasTex(
     512,
     512,
@@ -197,7 +198,8 @@ function grandPiano(k: Kit, x: number, z: number, ry: number): void {
 }
 
 // ---------------------------------------------------------------- build
-export function buildHarrahsWalkIn(b: WorldBuilder): void {
+/** `way`: the true-size map's floor goes on through the east wall (src/districts/moreFloor.ts). */
+export function buildHarrahsWalkIn(b: WorldBuilder, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'harrahs',
     casinoName: "Harrah's",
@@ -208,7 +210,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
     height: CH,
     entrance: { side: 'west', at: NORTH_Z, width: 6 },
     bare: ['west'],
-    extraEntrances: [{ side: 'west', at: ARCH_Z, width: 9.8, inner: true }],
+    extraEntrances: [{ side: 'west', at: ARCH_Z, width: 9.8, inner: true }, ...(way ? [{ ...way, inner: true }] : [])],
     interior: {
       ceiling: 'tray',
       ceilingY: CY,
@@ -225,7 +227,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       upperWall: 0xece8f0,
       seat: 0x16141a,
       slotThemes: [4, 2, 0, 7, 1, 6],
-      paths: [AISLE, ARCH_PATH, NORTH_PATH],
+      paths: [AISLE, ARCH_PATH, NORTH_PATH, ...(way ? [[53.4, ix1, way.at - way.width / 2, way.at + way.width / 2] as [number, number, number, number]] : [])],
       keepOut: [LOBBY, PIANO, FOOD],
     },
     carpet: ['#3a1466', '#e86ad8', '#b89aff'],
@@ -271,6 +273,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
   const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [
     { side: 'west', at: NORTH_Z, width: 6 },
     { side: 'west', at: ARCH_Z, width: 9.8 },
+    ...(way ? [way] : []),
   ]);
   lazyInterior(b, 'interior:harrahs-look', gate, (group) => {
     const k = new Kit();
@@ -353,7 +356,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       for (const pz of [stage[2] + 1.5, stage[3] - 1.5]) ppl.seated.push({ x: (stage[0] + stage[1]) / 2 + 1.0, y: 0.55, z: pz, rot: -Math.PI / 2, shirt: 0x1a1a1a });
       // purple velvet back wall with the sign
       k.box(vcMat(0.9), 0x3a0a5a, c - 0.05, 3.0, (d + e) / 2, 0.06, 5.6, e - d);
-      sheet.quad(k, sPiano, c - 0.1, 4.6, (stage[2] + stage[3]) / 2, 3.4, 0.74, -Math.PI / 2);
+      sheet.quad(k, sPiano, c - 0.52, 4.6, (stage[2] + stage[3]) / 2, 3.4, 0.74, -Math.PI / 2);
       // spotlights onto the pianos
       for (const pz of [stage[2] + 1.5, stage[3] - 1.5]) lightPool(k, (stage[0] + stage[1]) / 2, pz, 1.6, 0x3a2a4a, 0.42);
       // the bar counter along the south wall + bottles
@@ -363,7 +366,7 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       k.box(vcMat(0.2, 0.3), 0x0a0a0e, (bx0 + bx1) / 2, 1.12, iz1 - 0.65, bx1 - bx0 + 0.1, 0.05, 0.85);
       k.box(glowMat(), 0xa050ff, (bx0 + bx1) / 2, 0.08, iz1 - 1.01, bx1 - bx0, 0.05, 0.02);
       const rnd = prng(85);
-      for (let x = bx0 + 0.2; x < bx1; x += 0.18) k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], x, 1.55, iz1 - 0.1, 0.025, 0.04, 0.3, 5);
+      for (let x = bx0 + 0.2; x < bx1; x += 0.18) bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], x, 1.55, iz1 - 0.1, 0.3);
       k.box(vcMat(0.4), 0x1a0a2a, (bx0 + bx1) / 2, 1.38, iz1 - 0.12, bx1 - bx0, 0.04, 0.2);
       // cocktail tables facing the stage
       for (const [tx, tz] of [
@@ -387,10 +390,10 @@ export function buildHarrahsWalkIn(b: WorldBuilder): void {
       // subway-tile back wall and menu boards
       for (let i = 0; i < 3; i++) {
         const x = a + 1 + i * ((c - a - 2) / 2);
-        k.box(vcMat(0.4), 0x0a0a0e, x, 2.6, iz1 - 0.1, 1.5, 0.9, 0.04);
-        k.box(glowMat(), [0xffd23a, 0xff8a3a, 0xf4f4ee][i], x, 2.6, iz1 - 0.13, 1.4, 0.8, 0.02);
+        k.box(vcMat(0.4), 0x0a0a0e, x, 2.6, iz1 - 0.5, 1.5, 0.9, 0.04);
+        k.box(glowMat(), [0xffd23a, 0xff8a3a, 0xf4f4ee][i], x, 2.6, iz1 - 0.53, 1.4, 0.8, 0.02);
       }
-      sheet.quad(k, sFulton, (a + c) / 2, 3.9, iz1 - 0.12, 4.4, 0.95, Math.PI);
+      sheet.quad(k, sFulton, (a + c) / 2, 3.9, iz1 - 0.55, 4.4, 0.95, Math.PI);
       for (let x = a + 0.8; x < c - 0.6; x += 1.6) ppl.standing.push({ x, z: iz1 - 0.6, rot: Math.PI, shirt: 0xf4f4f0, vest: 0x3a2a1a });
     }
 

@@ -9,6 +9,7 @@ import { easeFarCar, farKindShared, makeFarCar, registerFarCars, type FarCar, ty
 import { carPaintMaterial } from './carPaint';
 import { cobraPoleInto, getCarGeos, lightPoolMat } from './westKit';
 import { glowGround, type StreetGlowOptions } from './streetGlow';
+import { givesWay } from './nearBodies';
 
 /**
  * Kit for the real cross streets off the Boulevard (crossRoads.ts and the per-road files): a road ribbon
@@ -726,8 +727,8 @@ export function pathTraffic(b: WorldBuilder, paths: TrafficPath[], center: P, ra
   if (!all.length) return;
   registerFarCars(b, all.map((c) => c.far));
   const geos = getCarGeos();
-  const paint = carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 });
+  const paint = givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.5 }));
+  const trim = givesWay(new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72, metalness: 0.1 }));
   const head = new THREE.MeshBasicMaterial({ color: 0xfff2cc });
   const tail = new THREE.MeshBasicMaterial({ color: 0xff2c22 });
   const grp = new THREE.Group();

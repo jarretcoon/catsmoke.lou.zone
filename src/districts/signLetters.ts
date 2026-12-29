@@ -78,32 +78,69 @@ export function solidShape(key: string, w: number, h: number, depth: number, pai
   return { face: make(pos, uv), side: make(spos, null), w, h };
 }
 
-/** Words in a CSS font (`#` stands for the size), as large as `w` by `h` allows. `spread`: extra room between letters, in ems. */
-export function solidWords(text: string, font: string, w: number, h: number, depth: number, spread = 0): Letters {
-  return solidShape(`${text}|${font}|${spread}`, w, h, depth, (g, cw, ch) => {
-    const lines = text.split('\n');
-    const wide = g as Ctx & { letterSpacing?: string };
-    const set = (px: number): void => {
-      g.font = font.replace('#', String(px));
-      if (spread) wide.letterSpacing = `${(px * spread).toFixed(1)}px`;
-    };
+/** Draws words in a CSS font (`#` stands for the size), as large as the canvas allows. `spread`: extra room between letters, in ems. */
+export const wordsPen = (text: string, font: string, spread = 0) => (g: Ctx, cw: number, ch: number): void => {
+  const lines = text.split('\n');
+  const wide = g as Ctx & { letterSpacing?: string };
+  const set = (px: number): void => {
+    g.font = font.replace('#', String(px));
+    if (spread) wide.letterSpacing = `${(px * spread).toFixed(1)}px`;
+  };
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  // what the letters really cover, not the type's line height, is fitted to the box
+  set(200);
+  const box = lines.map((t) => g.measureText(t));
+  const tall = Math.max(...box.map((b) => b.actualBoundingBoxAscent + b.actualBoundingBoxDescent));
+  // (these two have no italic of their own: the browser slants them, and its measure leaves the slant out)
+  const slant = /italic[^'"]*['"]Segoe (Script|Print)/.test(font) ? 0.22 : 0;
+  const across = Math.max(...box.map((b) => b.actualBoundingBoxLeft + b.actualBoundingBoxRight + slant * b.actualBoundingBoxAscent));
+  const step = ch / lines.length;
+  const px = Math.floor(200 * Math.min((cw - 4) / across, (step * (lines.length > 1 ? 0.86 : 1) - 4) / tall));
+  set(px);
+  lines.forEach((t, i) => {
+    const b = g.measureText(t);
+    const x = cw / 2 + (b.actualBoundingBoxLeft - b.actualBoundingBoxRight - slant * b.actualBoundingBoxAscent) / 2;
+    const y = step * (i + 0.5) + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2;
+    g.fillText(t, x, y);
+  });
+};
+
+/** Words in a CSS font, solid, as large as `w` by `h` allows (wordsPen). */
+export const solidWords = (text: string, font: string, w: number, h: number, depth: number, spread = 0): Letters => solidShape(`${text}|${font}|${spread}`, w, h, depth, wordsPen(text, font, spread));
+
+/** The Flamingo's hand. */
+export const FLAMINGO_HAND = 'italic bold #px "Brush Script MT", "Segoe Script", cursive';
+/** Its name, solid, drawn heavy: on the plumes, over its doors. */
+export const flamingoName = (w: number, h: number, depth: number, heavy: number): Letters =>
+  solidShape(`flamingo-name|${heavy}`, w, h, depth, (g, cw, ch) => {
     g.textAlign = 'center';
     g.textBaseline = 'alphabetic';
-    // what the letters really cover, not the type's line height, is fitted to the box
-    set(200);
-    const box = lines.map((t) => g.measureText(t));
-    const tall = Math.max(...box.map((b) => b.actualBoundingBoxAscent + b.actualBoundingBoxDescent));
-    const across = Math.max(...box.map((b) => b.actualBoundingBoxLeft + b.actualBoundingBoxRight));
-    const step = ch / lines.length;
-    const px = Math.floor(200 * Math.min((cw - 4) / across, (step * (lines.length > 1 ? 0.86 : 1) - 4) / tall));
-    set(px);
-    lines.forEach((t, i) => {
-      const b = g.measureText(t);
-      const x = cw / 2 + (b.actualBoundingBoxLeft - b.actualBoundingBoxRight) / 2;
-      const y = step * (i + 0.5) + (b.actualBoundingBoxAscent - b.actualBoundingBoxDescent) / 2;
-      g.fillText(t, x, y);
-    });
+    g.lineJoin = g.lineCap = 'round';
+    g.font = FLAMINGO_HAND.replace('#', '200');
+    const m = g.measureText('Flamingo');
+    const wide = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    const tall = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    const k = Math.min((cw - 6) / (wide + 200 * heavy), (ch - 6) / (tall + 200 * heavy));
+    g.setTransform(k, 0, 0, k, cw / 2 + ((m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2) * k, ch / 2 + ((m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2) * k);
+    g.lineWidth = 200 * heavy;
+    g.strokeText('Flamingo', 0, 0);
+    g.fillText('Flamingo', 0, 0);
+    g.setTransform(1, 0, 0, 1, 0, 0);
   });
+
+/** Bends solid letters round an upright post `r` metres behind their backs, climbing `rise` metres to each metre along. The post ends up at the origin. */
+export function bent(l: Letters, r: number, rise = 0): Letters {
+  for (const g of [l.face, l.side]) {
+    const p = g.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i) / r;
+      const out = r + p.getZ(i);
+      p.setXYZ(i, Math.sin(a) * out, p.getY(i) + p.getX(i) * rise, Math.cos(a) * out);
+    }
+    g.computeVertexNormals();
+  }
+  return l;
 }
 
 /** Turns and places solid letters: their back at (x, y, z), looking `turn` about the upright. */

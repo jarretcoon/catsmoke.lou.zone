@@ -1,6 +1,7 @@
 // BLVD's painted pictures: one sheet of signs and printed hoardings, one of rooms behind glass, one of what plays on the screens. All drawn here.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { howYaName, howYaPaper } from '../world/howYaArt.ts';
 import { picture } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
 import { fill, HEAVY, mullions, person, shirt, round, SANS, Sheet, shell, stacked, type, upward } from './signSheet.ts';
@@ -63,7 +64,7 @@ export interface Art {
   signs: THREE.CanvasTexture;
   spot: Record<string, Spot>;
   rooms: THREE.CanvasTexture;
-  room: Record<'clothes' | 'shoes' | 'gifts' | 'upstairs' | 'diner' | 'diner2' | 'jewels', Spot>;
+  room: Record<'pizza' | 'clothes' | 'shoes' | 'gifts' | 'upstairs' | 'diner' | 'diner2' | 'jewels', Spot>;
   shows: THREE.CanvasTexture;
   show: Record<'pylon' | 'adidas' | 'lulu' | 'hm', readonly Spot[]>;
 }
@@ -261,21 +262,27 @@ export function paintBlvd(b: DistrictBuilder): Art {
     type(g, 'LEVEL 3 // THE OVERLOOK', `bold $ ${SANS}`, '#16171a', 12, 14, 296, 18);
     ['IN-N-OUT BURGER', "HOW YA DOUGH'N", 'SILVERLAKE RAMEN', 'PEPPER LUNCH', 'GO GREEK YOGURT'].forEach((t, i) => type(g, t, `bold $ ${SANS}`, '#efeae0', 24, 62 + i * 33, Math.min(272, t.length * 15), 17));
   });
-  s.add('howya', 448, 176, (g) => {
-    type(g, 'How Ya', "italic bold $ 'Brush Script MT', 'Segoe Script', cursive", '#e8622a', 70, 10, 230, 66);
-    type(g, "Dough'n", "italic bold $ 'Brush Script MT', 'Segoe Script', cursive", '#e8622a', 130, 88, 290, 74);
-  });
-  s.add('pizza', 176, 176, (g, w) => {
-    const ring = (r: number, c: string) => {
-      g.fillStyle = c;
+  s.add('howya', 640, 140, howYaName);
+  s.add('film', 512, 256, (g, w, h) => howYaPaper(g, w, h, '#efeae0'));
+  // the black boards before a room nobody has taken: the property's letters and its white stripes
+  s.add('boards', 384, 288, (g, w, h) => {
+    fill(g, '#15161a', 0, 0, w, h);
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 5; i++) {
       g.beginPath();
-      g.arc(w / 2, w / 2, r, 0, Math.PI * 2);
+      g.moveTo(w * 0.7 + i * 14, h * 0.05);
+      g.lineTo(w * 0.7 + i * 14 + 7, h * 0.05);
+      g.lineTo(w * 0.5 + i * 22 + 9, h);
+      g.lineTo(w * 0.5 + i * 22, h);
       g.fill();
-    };
-    ring(86, '#1c1a1a');
-    ring(78, '#e8622a');
-    ring(56, '#f4d9a0');
-    type(g, 'PIZZA', `bold $ ${SANS}`, '#8c1f14', 42, 72, 92, 32);
+    }
+    g.fillRect(0, h * 0.95, w, 3);
+    g.fillRect(0, h * 0.975, w, 2);
+    type(g, 'B', `$ ${HEAVY}`, '#ffffff', 60, 96, 56, 44);
+    type(g, 'LV', `$ ${HEAVY}`, '#ffffff', 60, 146, 56, 44);
+    type(g, 'D', `$ ${HEAVY}`, '#ffffff', 60, 196, 56, 44);
+    fill(g, '#2a2c31', w - 3, 0, 3, h);
+    fill(g, '#2a2c31', w / 2 - 1, 0, 2, h);
   });
   s.add('ramen', 256, 256, (g, w, h) => {
     fill(g, '#b3131f', 0, 0, w, h);
@@ -469,6 +476,45 @@ export function paintBlvd(b: DistrictBuilder): Art {
       mullions(g, w, h, 2, 2, '#eceae6');
     });
   }
+  // How Ya Dough'n through its two storeys of glass, 7.2 m by 4.3: the drawn-on wave under the slats, the menus, boxes on black shelves, the counter's glow
+  rooms.add('pizza', 512, 512, (g, w, h) => {
+    fill(g, '#4a3a28', 0, 0, w, h);
+    g.fillStyle = '#c9a870';
+    for (let x = 0; x < w; x += 12) g.fillRect(x, 0, 7, 70); // the slats
+    g.save();
+    g.translate(0, 58);
+    howYaPaper(g, w, 126, '#f3dfae');
+    g.restore();
+    fill(g, '#8a8172', 0, 184, w, 20);
+    for (const [x, m] of [[196, 80], [280, 110], [394, 112]]) {
+      fill(g, '#eef0fa', x, 194, m, 54);
+      for (let i = 0; i < 5; i++) fill(g, '#33343a', x + 8, 202 + i * 9, m * (0.3 + ((i * 7) % 4) * 0.1), 3);
+    }
+    fill(g, '#d9a552', 0, 250, w, 130);
+    for (const y of [286, 330]) {
+      fill(g, '#17181b', 190, y, 322, 5);
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 3 + ((i * 5) % 3); j++) fill(g, j % 2 ? '#b98f5c' : '#a87e4c', 198 + i * 35, y - 6 - j * 6, 28, 5);
+    }
+    fill(g, '#9ba0a4', 190, 340, 322, 40);
+    for (const x of [262, 430]) {
+      person(g, x, 520, 250, '#1a1a1c');
+    }
+    fill(g, '#17181b', 20, 236, 96, 220); // the drinks
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 8; i++) fill(g, ['#c22a22', '#2f6f3a', '#e8a02c', '#d9e6ee'][(i + j) % 4], 28 + i * 11, 256 + j * 48, 7, 34);
+    fill(g, '#f6f4ef', 130, 396, w - 130, 9);
+    fill(g, '#ffbf55', 130, 405, w - 130, 7);
+    fill(g, '#cfae78', 130, 412, w - 130, 84);
+    g.fillStyle = '#b8965f';
+    for (let x = 130; x < w; x += 9) g.fillRect(x, 412, 2, 84);
+    fill(g, '#c8a03a', 300, 430, 52, 34);
+    fill(g, '#3d3c3b', 0, 496, w, 16);
+    fill(g, '#e3cfa6', 262, 400, w - 262, 8); // the board along the window, its stools
+    for (const x of [300, 362, 424, 486]) {
+      round(g, x - 20, 420, 40, 9, 4, '#141416');
+      fill(g, '#141416', x - 15, 428, 4, 76);
+      fill(g, '#141416', x + 11, 428, 4, 76);
+    }
+  });
   rooms.add('jewels', 512, 512, (g, w, h) => {
     shell(g, w, h, '#f3d9d6', '#f7e9e4', '#d9c2ba');
     for (let j = 0; j < 3; j++) {

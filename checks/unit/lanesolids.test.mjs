@@ -5,9 +5,12 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { clearOf, createLaneIndex } from '../../src/world/laneBoxes.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
+import { CHAPELS } from '../../src/districts/heroChapelsPlan.ts';
+import { WAY as BELLS_WAY } from '../../src/districts/heroFunCityPlan.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
+import { before, doorsOf, inTheWay, streets } from './lib/ways-to-doors.mjs';
 
 const EDGE = 2300;
 /** The cars lane's own line: half a car and a post (stripRoads.district.ts LANE_CLEAR). Walls are cut further back, to the lane's edge. */
@@ -75,7 +78,7 @@ test('L3 the fix works from the same road tiles and S1 districts the traffic doe
 });
 
 /** Every district that builds something on the true-size map: the Strip's tiles, Town Square, the planting and every landmark file. */
-const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planting', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
+const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planting', 'bareLots', 'chains', 'motelRow', ...fs.readdirSync('src/districts').filter((f) => /^hero[A-Za-z]+\.district\.ts$/.test(f)).map((f) => f.replace('.district.ts', ''))];
 /** The road tiles stand their own lamps and signals by the post's middle, 1.4 m from a lane's (stripRoads.district.ts), so a post's side may come to 1 m. */
 const ROAD_POSTS = 1;
 const roads = (id) => id.startsWith('strip-roads-');
@@ -124,4 +127,74 @@ test('L5 nothing a true-size district draws stands in a driving lane either: wha
   // the road tiles draw the road itself (curbs, medians, footbridge piers), which this cannot tell from a thing standing on it: not covered here
   for (const id of found.keys()) if (roads(id)) found.delete(id);
   assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
+});
+
+test('L5b no stump of a wall is left across a lane: what was cut open is cut to the ground', { timeout: 300_000 }, async () => {
+  const found = drawnInLanes(await districtsBuilt(), allLanes(), 1, { low: 0.15, standing: true });
+  /** The edge of the lawns on Bellagio's drive, a foot high at the lane's side. */
+  const known = new Set(['planting-bellagio']);
+  for (const id of found.keys()) if (roads(id) || known.has(id)) found.delete(id);
+  assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
+});
+
+test('L5c no resort lays its paving over a main street: what looks like a plaza is not driven on', { timeout: 300_000 }, async () => {
+  const main = new Set([...read('south'), ...read('strip'), ...read('strat')].flatMap((c) => c.ways).filter((w) => w.k === 'road' && /^(primary|secondary)$/.test(w.cls)).map((w) => String(w.id)));
+  const lanes = allLanes().filter((l) => main.has(/way\/(\d+)/.exec(l.id)?.[1]));
+  assert.ok(lanes.length > 500, `${lanes.length} lanes`);
+  const found = drawnInLanes(await districtsBuilt(), lanes, 1, { low: 0.015 });
+  // (the generic lots lie under the road; the southern districts draw the road itself)
+  for (const id of found.keys()) if (!id.startsWith('hero')) found.delete(id);
+  assert.equal(found.size, 0, [...found].map(([id, places]) => `${id}: ${places.size} places, e.g. ${[...places].slice(0, 3).join('; ')}`).join('\n'));
+});
+
+test('L5d nobody on the sidewalks walks through what is built there (data/street/walk-solids.json: run scripts/osm-landmark-solids.mjs again)', { timeout: 300_000 }, async () => {
+  const got = await districtsBuilt();
+  const walks = [...got.builders].filter(([id]) => /^(strip-roads|s1-|s2-)/.test(id)).flatMap(([, b]) => b.mount.userData.walkways ?? []).filter((w) => w.kind !== 'bridge');
+  assert.ok(walks.length > 3000, `${walks.length} walks`);
+  const found = drawnInLanes(got, walks.map((w) => ({ id: w.id, y: w.y, points: w.points })), 0.2, { low: 0.5 });
+  for (const id of found.keys()) if (roads(id)) found.delete(id);
+  const places = [...found].map(([id, at]) => `${id}: ${at.size} places, e.g. ${[...at].slice(0, 3).join('; ')}`);
+  // (a corner cut by a hand's breadth here and there; 12-27: 1)
+  assert.ok([...found.values()].reduce((s, at) => s + at.size, 0) <= 3, places.join('\n'));
+});
+
+test('L6 the way from the sidewalk to every door is open: no plant, planter or post before it', { timeout: 300_000 }, async () => {
+  const got = await districtsBuilt();
+  const doors = doorsOf(got, JSON.parse(fs.readFileSync('checks/walk-insides.json', 'utf8')).walks);
+  const lanes = streets(EDGE);
+  /**
+   * The signal mast on Harmon's corner stands two strides off Sugar Factory's wide front; the walk is open on both sides of it. Vanderpump's door is behind
+   * the railing along the curb of Flamingo Road's corner: people come to it along the walk, inside the railing. The Flamingo Road footbridge lands before
+   * Spanish Steps: the way round the foot of its stairs is held below. Diamond is a building on its corner: the nearest street lies round that corner
+   * from its door, which opens on the lot (held below too). The Grand Bazaar's way in is from the Boulevard's walk, along its south row of stalls: straight from the street behind
+   * them it is through a stall. Topgolf's doors look at its lot, away from the nearest street, which lies past the building (held below). The Dotty's on
+   * West Sahara looks at its lot in the same way: from the avenue he comes up the lot, not along the wall under the roof on piers (held below). The Chapel of the
+   * Flowers' door is in its court, behind the wing along the street: people come up the drive beside the wing (held below). Turnberry Place has a wall along
+   * Paradise Road: people come to Tower Three through the gate and up the drives (held below). Atomic Golf's bays look at its field, on the far side of the
+   * building from the street: people come to them through the lobby (stripicons.test.mjs SI3 walks it). The Chapel of the Bells' door is in its long side: from
+   * the sidewalk people come up the drive, not along the wall (held below).
+   */
+  const known = new Set(['Sugar Factory', 'inside-vanderpump', 'Spanish Steps', 'Diamond', 'inside-grand-bazaar', 'Topgolf', 'inside-dottys-west', CHAPELS.flowers.name, 'Turnberry Place Tower Three Front Desk', 'Atomic Golf', 'Chapel of the Bells']);
+  const gate = [[1602, -2501.4], [1580, -2503], [1566, -2504], [1556, -2504], [1552, -2490], [1547, -2480], [1540, -2472], [1555, -2457], [1551, -2446], [1553.4, -2436], [1553.4, -2433.4]];
+  for (let i = 0; i + 1 < gate.length; i++) assert.deepEqual(inTheWay(got, gate[i], gate[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way through the gate of Turnberry Place to Tower Three');
+  assert.deepEqual(inTheWay(got, [26.5, 118.5], [41.8, 118.5]).map(([id]) => id), [], 'the way into the Grand Bazaar');
+  assert.deepEqual(inTheWay(got, [-371.2, -1318.8], [-377, -1313]).map(([id]) => id), [], 'the lot before Diamond');
+  assert.deepEqual(inTheWay(got, [790, 997.7], [770.2, 987.2]).map(([id]) => id), [], 'the lot before Topgolf');
+  const lot = [[-771, -3242], [-771, -3210], [-778.3, -3209.9]];
+  for (let i = 0; i + 1 < lot.length; i++) assert.deepEqual(inTheWay(got, lot[i], lot[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the lot before the Dotty’s on West Sahara');
+  const round = [[-40.6, -35], [-47, -35], [-69.4, -38.7]];
+  for (let i = 0; i + 1 < round.length; i++) assert.deepEqual(inTheWay(got, round[i], round[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way round the footbridge to Spanish Steps');
+  const court = CHAPELS.flowers.way;
+  for (let i = 0; i + 1 < court.length; i++) assert.deepEqual(inTheWay(got, court[i], court[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the way through the court of the Chapel of the Flowers');
+  for (let i = 0; i + 1 < BELLS_WAY.length; i++) assert.deepEqual(inTheWay(got, BELLS_WAY[i], BELLS_WAY[i + 1]).map(([id, c]) => `${id} ${c.minX.toFixed(1)} ${c.minZ.toFixed(1)}`), [], 'the drive to the Chapel of the Bells');
+  const shut = [];
+  const say = ([id, c]) => `${id} at ${((c.minX + c.maxX) / 2).toFixed(1)}, ${((c.minZ + c.maxZ) / 2).toFixed(1)}`;
+  for (const d of doors) {
+    const { planted, other } = before(got, lanes, d);
+    if (planted.length) shut.push(`${d.name}: ${planted.map(say).join(', ')} (src/districts/plantingPlan.ts)`);
+    // (a window for cars is come to along its lane)
+    if (other.length && !known.has(d.name) && !/Drive-Thru Window$/.test(d.name)) shut.push(`${d.name}: ${other.map(say).join(', ')}`);
+  }
+  assert.ok(doors.length > 20, `${doors.length} doors`);
+  assert.deepEqual(shut, []);
 });

@@ -20,13 +20,15 @@ export interface CoreFirstOptions {
   /** The start point, world metres: where Lou stands when he is let loose (the saved position, or the spawn of a new game). */
   at: { x: number; z: number };
   registry: CoreSource;
-  /** A second point whose ground is built too, wherever the start is (see `?map=real` in src/main.ts). */
+  /** A second point whose ground is built too, and first, wherever the start is (see `?map=real` in src/main.ts). */
   also?: { x: number; z: number };
   loader: { ensureIds(ids: ReadonlyArray<string>): Promise<void> };
   /** Resolves when the hero district files (`?district=`) have registered their districts; may reject (then there are none to wait for). */
   registered: Promise<unknown>;
   /** One loader update with the focus at `at` (the world's streaming.update). */
   pump: () => void;
+  /** Called between pumps once the ground at `also` stands: what is built by then can have its shaders linked while the rest is built. */
+  warm?: () => void;
   /** The far ring's side, when it is on: one update (it builds a few cells), and how many of the first selection's cells are still to build. */
   skyline?: { pump: () => void; pending: () => number };
   /** A turn for the browser between pumps (a timer: the title card keeps its progress text moving). */
@@ -62,7 +64,8 @@ export async function runCoreFirst(o: CoreFirstOptions): Promise<CoreReport> {
     // the hero chunk did not load: the registry holds what it holds (nothing), and the report says so by having no core
   }
   const core = coreDistricts(o.registry, o.at.x, o.at.z, CORE_RADIUS_M);
-  for (const d of o.also ? o.registry.within(o.also.x, o.also.z, 1) : []) {
+  const first = o.also ? o.registry.within(o.also.x, o.also.z, 1) : [];
+  for (const d of first) {
     if (!core.some((r) => r.id === d.id)) core.push({ id: d.id, distanceM: distanceToBounds(d.bounds, o.at.x, o.at.z) });
   }
   const report: CoreReport = { at: { x: o.at.x, z: o.at.z }, radiusM: CORE_RADIUS_M, core, coreMs: 0, skylineMs: null, timedOut: false, failed: null };
@@ -70,7 +73,10 @@ export async function runCoreFirst(o: CoreFirstOptions): Promise<CoreReport> {
   // 1. the core
   const t0 = o.now();
   let settled = core.length === 0;
+  let warming = false;
   if (!settled) {
+    // what is asked for first is built first; a failure is the whole core's to report
+    if (first.length) o.loader.ensureIds(first.map((d) => d.id)).then(() => (warming = true), () => {});
     o.loader.ensureIds(core.map((r) => r.id)).then(
       () => {
         settled = true;
@@ -83,6 +89,7 @@ export async function runCoreFirst(o: CoreFirstOptions): Promise<CoreReport> {
   }
   while (!settled && o.now() - t0 < timeoutMs) {
     o.pump();
+    if (warming) o.warm?.();
     await o.pause();
   }
   if (!settled) report.timedOut = true;

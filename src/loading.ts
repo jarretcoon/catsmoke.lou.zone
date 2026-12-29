@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { DRACO_GLTF_CONFIG, DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { type GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { markStage } from './fatal';
+import { sceneTextures, uploadTextures } from './startWarm';
+import { programsOf, shadowPrograms, useOnce } from './streaming/firstUse';
+import { counterRandom, withRandom } from './streaming/isolation';
 import { EMBER_LIGHT, type OpeningPose, type ProgramKeys } from './tier';
 import type { BuildStep } from './vegasWorld';
 
@@ -332,11 +336,10 @@ const lateKind = (m: THREE.MeshStandardMaterial): boolean => (m.alphaTest > 0 &&
  * under a stand-in parent that doesn't re-parent them. Everything else compiles when it first shows up, as
  * before; only the opening view (and those three) waits on its shaders.
  */
-function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = false): THREE.Object3D {
+function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = false, sigs = new Set<string>()): THREE.Object3D {
   scene.updateMatrixWorld();
   camera.updateMatrixWorld();
   const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  const sigs = new Set<string>();
   const picks: THREE.Object3D[] = [];
   const take = (o: THREE.Object3D, keep: (m: THREE.Material) => boolean): void => {
     const mat = (o as THREE.Mesh).material;
@@ -346,7 +349,9 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = fal
     for (const s of fresh) sigs.add(s);
     picks.push(o);
   };
-  scene.traverseVisible((o) => {
+  // the whole world is what is switched off too: people, lit signs and far things are hidden until he is near
+  const walk = (visit: (o: THREE.Object3D) => void) => (wholeWorld ? scene.traverse(visit) : scene.traverseVisible(visit));
+  walk((o) => {
     const r = o as THREE.Mesh;
     const sprite = (o as THREE.Sprite).isSprite;
     if (!(r.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine || sprite) || !r.material) return;
@@ -370,8 +375,11 @@ function inFirstFrame(scene: THREE.Scene, camera: THREE.Camera, wholeWorld = fal
  * will have; the target is the one the composer will draw into. Measured on a real GPU (notes: loader-step1-experiment.md): without the stand-in none of
  * the early programs were reused. Everything is put back as it was, and nothing here may draw from `Math.random` (the check pins that stream
  * and counts every UUID): the objects made here (the stand-in, the render target, the gather group) get a generator of their own.
+ *
+ * `asked`: everything built so far instead of the opening view, except the kinds of program already in this set, and the shadows' shaders with it.
+ * `?map=real` calls it again and again while the start area is built, so the GPU links while the page builds, not after it.
  */
-export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, keys: ProgramKeys, pose: OpeningPose): void {
+export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, keys: ProgramKeys, pose: OpeningPose, asked?: Set<string>): void {
   const random = Math.random;
   let seed = 0x2545f491;
   Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -391,8 +399,10 @@ export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
     if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap; // as warmShaders does: the type is part of every lit program
     target = keys.offscreen ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
     renderer.setRenderTarget(target);
-    renderer.compile(inFirstFrame(scene, camera), camera, scene);
-    performance.mark('early-compile');
+    const stand = inFirstFrame(scene, camera, !!asked, asked);
+    if (stand.children.length) renderer.compile(stand, camera, scene);
+    if (asked) shadowPrograms(renderer, scene, camera, [scene]);
+    else performance.mark('early-compile');
   } catch (e) {
     console.warn('Early shader compile skipped:', e);
   } finally {
@@ -405,8 +415,34 @@ export function warmEarly(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   }
 }
 
-/** Warm the shaders of the Strip's opening view once it's built (call before the first frame). */
-export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null): Promise<void> {
+/**
+ * Starts linking what is drawn off to the side of the world: a scene of its own (the sky, a second and more by itself) and the materials of full-screen
+ * passes. No walk through the world finds them, so the first frame asked for them one after another and waited for each.
+ */
+export function warmAside(renderer: THREE.WebGLRenderer, scene: THREE.Scene | null, camera: THREE.Camera, screens: Iterable<unknown> = []): void {
+  const prev = renderer.getRenderTarget();
+  const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }); // drawn off screen, all of them (a shader is written for a target or for the screen)
+  withRandom(counterRandom(0x51de), () => {
+    try {
+      if (renderer.shadowMap.type === THREE.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFShadowMap; // as in warmEarly
+      renderer.setRenderTarget(target);
+      if (scene) renderer.compile(scene, camera);
+      for (const m of screens) if ((m as THREE.ShaderMaterial | null)?.isShaderMaterial) renderer.compile((new FullScreenQuad(m as THREE.ShaderMaterial) as unknown as { _mesh: THREE.Mesh })._mesh, camera);
+    } catch (e) {
+      console.warn('Early shader compile skipped:', e);
+    } finally {
+      renderer.setRenderTarget(prev);
+      target.dispose();
+    }
+  });
+}
+
+/**
+ * Warm the shaders of the Strip's opening view once it's built (call before the first frame). `wholeStart`: everything built so far, not just that
+ * view, and its pictures too. The start area was built before the loader had a renderer, so whatever is left out here is linked and uploaded inside
+ * the first draw that shows it, seconds of standing still once he walks or turns.
+ */
+export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, wholeStart = false): Promise<void> {
   performance.mark('strip-built');
   // The build is over (main.ts took all its steps, and has its listeners by now): the text turns to "Loading the Strip…".
   if (progress.step !== progress.steps) console.error(`The Strip's build took ${progress.step} of ${progress.steps} steps`);
@@ -417,8 +453,20 @@ export function warmWorld(renderer: THREE.WebGLRenderer, scene: THREE.Scene, cam
   // Lou parses while the GPU compiles the Strip. If he's still downloading after 2.5 s (a slow link), don't
   // hold the Strip back for him; if he's here and parsing, give him up to 5 s more.
   const askAfter = Promise.race([louParsed, sleep(2500).then(() => (louArrived ? Promise.race([louParsed, sleep(5000)]) : undefined))]);
-  warmShaders(renderer, inFirstFrame(scene, camera), camera, target, scene, askAfter, 6).then(() => {
+  warmShaders(renderer, inFirstFrame(scene, camera, wholeStart), camera, target, scene, askAfter, 6).then(async () => {
     performance.mark('strip-shaders-ready');
+    if (wholeStart) {
+      await uploadTextures(renderer, sceneTextures(scene), stageGap);
+      performance.mark('strip-textures-ready');
+      // and the shadows' shaders, and each shader's first use, which a district loaded later gets from the district host (streaming/firstUse.ts)
+      const depth = withRandom(counterRandom(0x5d17), () => shadowPrograms(renderer, scene, camera, [scene]));
+      const list = programsOf(renderer, [scene], depth);
+      for (let until = performance.now() + 20000; list.length && performance.now() < until; ) {
+        for (let i = list.length - 1; i >= 0; i--) if (list[i].isReady()) useOnce(list.splice(i, 1)[0]);
+        await sleep(list.length ? 16 : 0);
+      }
+      performance.mark('strip-shaders-used');
+    }
     worldWarmDone();
   });
   return worldWarm;

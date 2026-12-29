@@ -9,6 +9,7 @@ import { gold, Kit } from '../world/grandInteriors';
 import { basic, mat, neonSign } from '../world/props';
 import { buildWynnWalkIn } from '../world/wynnInterior';
 import { lakeWay, parasolCarpet } from '../world/wynnLake';
+import { FIRST_STEPS, WAY_IN } from '../realMap/cabanaFacts.ts';
 import { hall, kickTo } from './insideNorthKit.ts';
 
 const WAY = 'Wynn Casino • The way to the lake';
@@ -34,13 +35,26 @@ function signs(b: WorldBuilder): void {
   b.light(0xffd8a0, 7, 10, x - 2, 2.6, z, 0);
 }
 
+/** Out of that hall to the east, the first steps of the way to the pools, and the word for it over the gap. */
+function poolSteps(b: WorldBuilder): void {
+  const [x0, z0] = WYNN.turn.back(FIRST_STEPS.x0, FIRST_STEPS.z0);
+  const [x1, z1] = WYNN.turn.back(FIRST_STEPS.x1, FIRST_STEPS.z1);
+  hall(b, { name: 'Wynn Casino • The way to the pools', x0, x1, z0, z1, h: FIRST_STEPS.h, open: ['east', 'west'], ...wayLook() });
+  const z = (z0 + z1) / 2;
+  const k = new Kit();
+  k.box(gold(), x0 - 0.43, 4.78, z, 0.06, 0.8, 4.3);
+  k.flush(b.root, true);
+  b.add(neonSign('POOLS', '#4a2414', '#ffe2a8', 4.1, 0.68, 'CABANA BAR & CASINO', 0.04), x0 - 0.48, 4.78, z, -Math.PI / 2);
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, WYNN, [
     buildWynnWalkIn,
     // the old map's door to Sands Avenue: deep inside the real building, and the way to the bar and the terrace on the lake (insideWynnLake.district.ts)
     (b) => hall(b, { name: WAY, x0: 84.2, x1: 92.8, z0: -422.4, z1: -390.4, h: 5.4, open: ['north', 'south'], ...wayLook() }),
-    (b) => hall(b, { name: WAY, x0: 84.2, x1: 92.8, z0: -390.4, z1: -382.2, h: 5.4, open: ['north', 'west'], ...wayLook() }),
+    (b) => hall(b, { name: WAY, x0: 84.2, x1: 92.8, z0: -390.4, z1: -382.2, h: 5.4, open: ['north', 'west'], gap: { side: 'east', at: WYNN.turn.back(FIRST_STEPS.x0, WAY_IN.z)[1], width: WAY_IN.width, h: WAY_IN.h }, ...wayLook() }), // (and on to the pools: insideWynnPools.district.ts)
     (b) => hall(b, { name: WAY, x0: 51.09, x1: 84.2, z0: -390.4, z1: -382.2, h: 5.4, open: ['west', 'east'], ...wayLook() }),
+    poolSteps,
     lakeWay,
     signs,
     kickTo(47, -491),

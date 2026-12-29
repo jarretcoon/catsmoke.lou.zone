@@ -6,10 +6,36 @@
 //
 // Pure data (node reads it in checks/unit/gameplay-insides.test.mjs).
 
+import { DECK, DOUGH, doughFront, SHOP_ROOMS } from '../districts/heroBlvdPlan.ts';
+import type { ShopRoom } from '../districts/heroBlvdPlan.ts';
+import { BAGGAGE_AT, BAGGAGE_DOOR, BAGGAGE_HALL, baggageWall } from '../realMap/airportHallFacts.ts';
+import { T3_AT, T3_DOOR, T3_DOORS, T3_HALL, t3Front } from '../realMap/terminal3Facts.ts';
+import { CRYSTALS_AT, CRYSTALS_ROOMS } from '../realMap/crystalsHallFacts.ts';
+import { CATEGORY10_DOOR } from '../districts/heroCategory10Facts.ts';
+import { CALIFORNIA_HALL, CIRCA_HALL, CORTEZ_HALL, COSMO_HALL, D_HALL, FREMONT_HALL, GATE_HALL, GRAND_HALL, HARRAHS_HALL, LINQ_HALL, NUGGET_HALL, NYNY_HALL, PARK_MGM_HALL, PLANET_HALL, PLAZA_HALL, QUEENS_HALL, STATION_HALL, TI_HALL, VENETIAN_HALL, hallRoom } from '../districts/moreFloorPlan.ts';
 import type { Space } from './carve.ts';
 import type { Inside } from './openings.ts';
+import { LUXOR_ATRIUM } from './luxorAtrium.ts';
 import { makeTurn } from './turn.ts';
 import type { Turn } from './turn.ts';
+import { STADIUM_AT, stadiumRooms } from '../realMap/stadiumFacts.ts';
+import { HALL as METRO_HALL, STATION_AT, STATION_DOOR } from '../realMap/metroStationFacts.ts';
+import { COLD as A15_COLD, DOOR as A15_DOOR, MART as A15_MART, PASSAGE as A15_PASSAGE, SPINE as A15_SPINE } from '../realMap/area15Facts.ts';
+import { CANTEEN as RIO_CANTEEN, CASINO as RIO_CASINO, DOOR as RIO_DOOR, LOUNGE as RIO_LOUNGE, PASSAGE as RIO_PASSAGE } from '../realMap/rioFacts.ts';
+import { BOOK as WESTGATE_BOOK, CASINO as WESTGATE_CASINO, DOOR as WESTGATE_DOOR, LOBBY as WESTGATE_LOBBY, PASSAGE as WESTGATE_PASSAGE } from '../realMap/westgateFacts.ts';
+import { ALLEY as MG_ALLEY, CASINO as MG_CASINO, COURT_DOOR as MG_COURT_DOOR, DOOR as MG_DOOR } from '../realMap/mardiGrasFacts.ts';
+import { POOL_DOOR, POOL_WAY, MIDDLE as CABANA_AT } from '../realMap/cabanaFacts.ts';
+import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../realMap/dottysFacts.ts';
+import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
+import { CAFE as AZ_CAFE, CAFE_DOOR as AZ_CAFE_DOOR, CASINO as AZ_CASINO, DOOR as AZ_DOOR } from '../realMap/aztecInnFacts.ts';
+import { DOOR as DD_DOOR, SALOON as DD_SALOON } from '../realMap/doubleDownFacts.ts';
+import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
+import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
+import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
+import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT_YARD as ELLIS_YARD, PUB as ELLIS_PUB, WINDOW_HALL as ELLIS_WINDOWS } from '../realMap/ellisFacts.ts';
+import * as TUSC from '../realMap/tuscanyFacts.ts';
+import * as SEVENS from '../realMap/silverSevensFacts.ts';
+import * as PALACE from '../realMap/palaceStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -20,13 +46,23 @@ export interface InsideRow extends Inside {
   readonly bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
+/** Big rooms that want less house light than a casino floor: white halls that would wash out, and those that are meant to be dim. */
+const HOUSE: Readonly<Record<string, number>> = {
+  'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
+  'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
+  'inside-area15': 0.12, 'inside-stadium': 0.9,
+};
+/** The ones under the open sky: he is not indoors there. */
+const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar', 'inside-cabana']);
+
 function row(id: string, turn: Turn, old: readonly OldRoom[]): InsideRow {
   const rooms: Space[] = old.map(([x0, x1, z0, z1, y0, y1, solids]) => {
     const r = turn.rect({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
     return { x0: r.minX, x1: r.maxX, z0: r.minZ, z1: r.maxZ, y0: y0 + turn.y, y1: y1 + turn.y, ...(solids ? { solids: true } : {}) };
   });
   const bounds = { minX: Math.min(...rooms.map((r) => r.x0)), maxX: Math.max(...rooms.map((r) => r.x1)), minZ: Math.min(...rooms.map((r) => r.z0)), maxZ: Math.max(...rooms.map((r) => r.z1)) };
-  return { id, turn, rooms, bounds };
+  const floor = Math.max(...rooms.map((r) => (r.solids ? 0 : (r.x1 - r.x0) * (r.z1 - r.z0))));
+  return { id, turn, rooms, bounds, house: HOUSE[id] ?? (floor > 600 ? 1 : 0), ...(OUTDOORS.has(id) ? { outdoors: true } : {}) };
 }
 
 /**
@@ -65,6 +101,15 @@ export const ABC_SHOWCASE = row('inside-abc-showcase', makeTurn({ from: [23.5, 3
   [17, 20.6, 359, 363, 0.02, 3.1, 'solids'],
 ]);
 
+/** The Peppermill, booths and Fireside Lounge. New. The door is in the north side, by the corner towards the Boulevard; he walks in along his own +x. */
+export const PEPPERMILL = row('inside-peppermill', makeTurn({ from: [844.6, -2081.1], to: [857.5, -2093.7], quarter: 3 }), [
+  [845.5, 868.7, -2105.1, -2069.1, -0.3, 3.2],
+  [843.7, 845.6, -2082.6, -2079.6, 0.02, 2.95], // the doorway
+  [841.6, 843.7, -2082.6, -2079.6, 0.02, 2.95, 'solids'],
+  [849.3, 866.7, -2086.4, -2073.3, 3.2, 4.3], // the high ceiling over the dining room, and over the fire
+  [850.5, 858.1, -2102.5, -2094.9, 3.2, 4.2],
+]);
+
 /**
  * In-N-Out on the LINQ Promenade, Ste L24: the south row's 12.8 m bay at x 237.3 to 250.1 (its point on the map is x 252, z -279). The old stone front stands
  * a hand's breadth proud of the bay's wall (z -282.6); awnings, blade sign and the Company Store window hang over the walk as they did. The room behind it is
@@ -76,6 +121,12 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
   [92.7, 107.3, -97.5, -96.5, 0.02, 11.9], // the front (the paving under it stays)
 ]);
 
+/** Whataburger at the Waldorf Astoria's corner. New: its own numbers are the true-size map's. While it is there its real glass takes the painted front's place. */
+export const WHATABURGER_WALDORF = row('inside-whataburger', makeTurn({ from: [-71.1, 967.1], to: [-71.1, 967.1] }), [
+  [-84.05, -70.9, 959.55, 979.45, -0.3, 4.42],
+  [-70.9, -68.6, 966, 968.2, 0.02, 2.9, 'solids'],
+]);
+
 /**
  * In-N-Out at 4888 Dean Martin Drive, west of the freeway: a building of its own (src/world/innoutStore.ts, on the map's outline way/257307259), its short
  * front to the west. The room is the front three quarters of it.
@@ -83,6 +134,12 @@ export const INNOUT_LINQ = row('inside-innout-linq', makeTurn({ from: [100, -97]
 export const INNOUT_DEAN_MARTIN = row('inside-innout-deanmartin', makeTurn({ from: [0, 0], to: [-874.75, 1505.95], quarter: 1 }), [
   [-6.54, 6.54, 0.31, 21.96, -0.3, 4.6],
   [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3], // the doorway (over its paving; a wall left standing there may be no higher than 5 cm, or it stops him)
+]);
+
+/** In-N-Out at 4705 University Road, by UNLV: a building of its own like the one on Dean Martin Drive (outline way/257307262), its front to the east. */
+export const INNOUT_UNLV = row('inside-innout-unlv', makeTurn({ from: [0, 0], to: [3166, 1190.4], quarter: 3 }), [
+  [-6.39, 6.39, 0.31, 19.6, -0.3, 4.6],
+  [-1.5, 1.5, -0.7, 0.31, 0.046, 3.3],
 ]);
 
 /**
@@ -95,14 +152,19 @@ export const INNOUT_BLVD = row('inside-innout-blvd', makeTurn({ from: [0, 0], to
 ]);
 
 /**
- * Luxor: the old atrium stands inside the true pyramid behind its east face, on the entrance's own line. The old pyramid is steeper than the true one, so it
- * stays inside it at every height; the rooms are its floors, each as wide as the old pyramid is at the floor's top. The way in runs from the middle doors
- * under the sphinx (x -171) through the link building to the old tunnel.
+ * Luxor: the whole pyramid (luxorAtrium.ts): the floors under the galleries, then two galleries at a time, each room as wide as the lower one is at the doors of
+ * its hotel rooms, so all of it is well inside the glass. The way in runs from the middle doors under the sphinx (x -171) through the link building.
  */
+const LX = LUXOR_ATRIUM;
 export const LUXOR = row('inside-luxor', makeTurn({ from: [-78, 1724 / 3], to: [-218.5, 2156] }), [
-  ...[[-0.3, 6, 23.06], [6, 9, 20.59], [9, 12, 18.12], [12, 15, 15.65], [15, 18, 13.18], [18, 21, 10.71], [21, 24, 8.24], [24, 28, 4.94]].map(([y0, y1, r]): OldRoom => [-78 - r, -78 + r, 1724 / 3 - r, 1724 / 3 + r, y0, y1]),
-  [-56.6, -45.7, 1724 / 3 - 3.4, 1724 / 3 + 3.4, -0.3, 4.95], // the old tunnel
-  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // the way in (insideLuxor.district.ts)
+  [LX.x - LX.half, LX.x + LX.half, LX.z - LX.half, LX.z + LX.half, -0.3, LX.first - 0.4],
+  ...Array.from({ length: LX.floors / 2 }, (_, i): OldRoom => {
+    const y = LX.first + i * 2 * LX.step;
+    const r = LX.railing(y) + 2.5;
+    return [LX.x - r, LX.x + r, LX.z - r, LX.z + r, y - 0.4, y + 2 * LX.step - 0.4];
+  }),
+  [LX.x + LX.half - 0.1, -45.7, LX.z - 3.4, LX.z + 3.4, -0.3, 4.95], // the way in, under the first rooms
+  [-45.8, -30.8, 1724 / 3 - 3.45, 1724 / 3 + 3.45, -0.3, 4.7], // and through the link building (insideLuxor.district.ts)
   [-31, -30.2, 1724 / 3 - 3.1, 1724 / 3 + 3.1, 0.02, 4.4], // its doorway
 ]);
 
@@ -116,6 +178,12 @@ export const NYNY = row('inside-nyny', makeTurn({ from: [-44, 400.5], to: [-89.2
   [-38.1, -37.3, 396.5, 404.5, 0.02, 4.1],
   [-43.4, -35.8, 409.65, 416.35, -0.3, 4.95], // the way in beside the Irishmen
   [-36, -35.1, 410, 416, 0.02, 3.3],
+  // the coaster's station (insideNynyStation.ts): its hall behind the back door, the stairs, and the platform beside the track
+  [-60.2, -45.8, 340.3, 376.8, -0.3, 5.3],
+  [-57.8, -48.2, 318.3, 340.6, -0.3, 14.7],
+  [-97.7, -46.5, 294.2, 318.8, 8.6, 14.7],
+  [-102.6, -97.6, 294.2, 318.8, 8.6, 14.7, 'solids'], // (the track lies here, and stays)
+  hallRoom(NYNY_HALL),
 ]);
 
 /**
@@ -139,6 +207,7 @@ export const LINQ_CASINO = row('inside-linq-casino', makeTurn({ from: [30.7, -11
   [27.4, 33.1, -117.3, -111.6, -0.3, 4.9], // the covered walk
   [28.4, 33, -111.7, -110.6, 0.02, 3.95], // the opening in the front
   [28.4, 33, -110.6, -108.5, -0.3, 3.95, 'solids'],
+  hallRoom(LINQ_HALL), // the big floor (moreFloor.ts)
 ]);
 
 /** Brooklyn Bowl: the old hall behind the middle door of its brick front on the Promenade's south side. */
@@ -153,6 +222,31 @@ export const ABC_BLVD = row('inside-abc-blvd', makeTurn({ from: [19.4, 158], to:
   [20.78, 39.8, 149.3, 166.7, -0.3, 5.6], // the store, behind the shop windows
   [18.7, 20.8, 156.97, 159.03, 0.02, 2.88], // the leaves of the shut door and the way in between the windows
   [17.4, 18.7, 156.97, 159.03, -0.3, 2.88, 'solids'],
+]);
+
+/** The other shops at BLVD (src/world/stripShopRoom.ts): made for their place, so their numbers are the world's own. Each is a room and its ways in. */
+const HERE = makeTurn({ from: [0, 0], to: [0, 0] });
+const shopRooms = (r: ShopRoom): OldRoom[] => [
+  [r.x0, r.x1 + 0.16, r.z0 - 0.16, r.z1 + 0.16, -0.3, r.h + 0.2],
+  ...r.doors.flatMap((z): OldRoom[] => [
+    [r.wall - 0.6, r.x0 + 0.02, z - 1.03, z + 1.03, 0.02, r.doorH],
+    [r.wall - 2, r.wall - 0.6, z - 1.03, z + 1.03, -0.3, r.doorH, 'solids'],
+  ]),
+];
+export const JD_BLVD = row('inside-jd-blvd', HERE, shopRooms(SHOP_ROOMS.jd));
+export const HM_BLVD = row('inside-hm-blvd', HERE, shopRooms(SHOP_ROOMS.hm));
+export const ADIDAS_BLVD = row('inside-adidas-blvd', HERE, shopRooms(SHOP_ROOMS.adidas));
+export const LULULEMON_BLVD = row('inside-lululemon-blvd', HERE, shopRooms(SHOP_ROOMS.lululemon));
+export const ABERCROMBIE_BLVD = row('inside-abercrombie-blvd', HERE, shopRooms(SHOP_ROOMS.abercrombie));
+export const PANDORA_BLVD = row('inside-pandora-blvd', HERE, shopRooms(SHOP_ROOMS.pandora));
+export const PUMA_BLVD = row('inside-puma-blvd', HERE, shopRooms(SHOP_ROOMS.puma));
+
+/** How Ya Dough'n on the roof deck, under the band with its name. Its front stands at a slant, so the space is taken out in slices a metre deep. */
+const slice = (z0: number, z1: number): OldRoom => [Math.min(doughFront(z0), doughFront((z0 + z1) / 2), doughFront(z1)) - 0.3, DOUGH.x1 + 0.15, z0, z1, 0.02, DOUGH.glass];
+export const HOWYA_BLVD = row('inside-howya-blvd', makeTurn({ from: [0, 0], to: [0, 0], y: DECK }), [
+  [DOUGH.a[0] - 0.3, DOUGH.x1 + 0.15, 983.8, 984.1, 0.02, DOUGH.glass],
+  ...Array.from({ length: 10 }, (_, i) => slice(984.1 + i, 985.1 + i)),
+  slice(994.1, 994.26),
 ]);
 
 /**
@@ -182,6 +276,7 @@ export const VENETIAN = row('inside-venetian', makeTurn({ from: [43.4, -276], to
   [42.9, 43.5, -279, -273, 0.02, 5], // the lobby's doors
   [42.9, 43.5, -308, -302, 0.02, 4.2], // the casino's
   [38.5, 43.5, -308, -302, 0.3, 5.1], // and their canopy, between the columns
+  hallRoom(VENETIAN_HALL),
 ]);
 
 /** Wynn: the atrium and the casino, behind the short front that faces the drive between the two wings. */
@@ -191,6 +286,7 @@ export const WYNN = row('inside-wynn', makeTurn({ from: [52.5, -491.1], to: [569
   [84.1, 92.9, -422.4, -382.1, -0.3, 5.8], // the old south door: the hall to the lake (WYNN_LAKE)
   [51.1, 84.2, -390.5, -382.1, -0.3, 5.8],
   [51.9, 52.6, -494, -488.2, 0.02, 5.6],
+  [92.7, 100.35, -389.65, -382.95, -0.3, 5.4], // the first steps of the way to the pools (WYNN_POOLS, realMap/cabanaFacts.ts)
 ]);
 
 /**
@@ -228,6 +324,7 @@ export const HARRAHS = row('inside-harrahs', makeTurn({ from: [43.95, -153], to:
   [41, 44, -157.9, -148.1, 0.02, 4.4],
   [41, 44, -179, -173, 0.02, 4.4],
   [52.9, 73.1, -109.1, -95.9, 0.02, 9.9], // Carnaval Court's tent, on the paving south of the casino
+  hallRoom(HARRAHS_HALL),
 ]);
 
 /** The Flamingo: the casino behind the low front between the neon plume and Flamingo Road. */
@@ -255,6 +352,9 @@ export const FONTAINEBLEAU = row('inside-fontainebleau', makeTurn({ from: [30, -
   [29.95, 46.1, -792.1, -737.9, -0.3, 12.9],
   [12.8, 30, -769, -761, -0.3, 6.3],
   [24, 30, -788.4, -782.6, -0.3, 5.3],
+  [21.4, 29.9, -761, -737.3, -0.3, 6.3], // to the tall room with the Bleau Bar and the south lobby
+  [8, 66, -737.3, -704, -0.3, 16.4],
+  [-9.4, 8, -726, -719, -0.3, 6.3], // its own door at the corner
 ]);
 
 /** Resorts World: the casino behind the base's front on the Boulevard side; the north doors reach the slanted front through a hall. */
@@ -270,17 +370,19 @@ export const SLOTS_A_FUN = row('inside-slots', makeTurn({ from: [-24.5, -704.5],
   [-24.6, -15.9, -708, -701, -0.3, 4.1],
 ]);
 
-/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in. */
+/** The Fashion Show: the mall behind the round front on the Boulevard, the restaurants on both sides of the way in, and the ABC Store beside it. */
 export const FASHION_SHOW = row('inside-fashion', makeTurn({ from: [-50, -455], to: [333, -1357] }), [
   [-104.1, -49.9, -475.4, -419.9, -0.3, 13.7],
   [-50, -25.7, -462.9, -447.1, -0.3, 9.3],
+  [-49.97, -36.2, -447.2, -434.2, -0.3, 5.6],
 ]);
 
 /** Treasure Island: the casino behind the straight piece of front north of the cove's planters, and the wooden bridge over the cove to its doors. */
 export const TREASURE_ISLAND = row('inside-ti', makeTurn({ from: [-73, -374], to: [167.4, -1067.5] }), [
   [-98.7, -72.9, -391.7, -369.3, -0.3, 10.9],
   [-73, -63.03, -377.2, -370.8, -0.3, 5.3],
-  [-90.1, -81.9, -399.2, -391.5, -0.3, 5.7],
+  [-112, -76, -417, -391.5, -0.3, 8.7], // the front lobby, behind the old north door
+  hallRoom(TI_HALL),
 ]);
 
 /**
@@ -326,11 +428,17 @@ export const CASINO_ROYALE = row('inside-casino-royale', makeTurn({ from: [0, 0]
   [1.3, 13, -3.4, 3.4, -0.3, 4.5],
 ]);
 
-/** The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. */
+/**
+ * The Strat: made for this map; counted from its doors in the round glass entrance at the tower's foot, past the middle shaft and into the base behind. The last
+ * three are its lift and Level 108 (stratDeck.ts; the tower's axis is at -19.8, -11.4): the pod's glass at the deck's height, and the Big Shot's car on the mast.
+ */
 export const STRAT = row('inside-strat', makeTurn({ from: [0, 0], to: [1564.5, -3596] }), [
   [-94.2, -48.8, -28.7, 8.7, -0.3, 10.9],
   [-49.5, -6.5, -3.4, 4.6, -0.3, 6.3],
   [-6.5, 0, -3, 3, -0.3, 5],
+  [-23.3, -16.3, -6.6, -3.3, -0.3, 6.3],
+  [-46.5, 6.9, -38.1, 15.3, 262.8, 268.1],
+  [-24.1, -15.5, -15.7, -7.1, 301.1, 302.9],
 ]);
 
 /** Excalibur's gate looks north-east along a diagonal, and rooms are boxes along the axes: the way through it is a stair of thin ones (old numbers). */
@@ -373,6 +481,7 @@ export const MANDALAY = row('inside-mandalay', makeTurn({ from: [-46, 662], to: 
   [-84.7, -45.3, 647.3, 698.7, -0.3, 12.9],
   [-45.4, -39.8, 658.65, 665.35, -0.3, 5.15], // the way in
   [-40.2, -39.2, 659, 665, 0.02, 4.7],
+  [-156.5, -84.5, 643.5, 680.5, -0.3, 6.5], // the restaurants behind it (insideMandalayRow.ts)
 ]);
 
 /**
@@ -396,6 +505,7 @@ export const PARK_MGM = row('inside-park-mgm', makeTurn({ from: [-20.2, 329.6], 
   [-47.5, -27.9, 343.1, 347.4, -0.3, 5.1],
   [-62.4, -46.6, 336.1, 347.4, -0.3, 5.1],
   [-20.6, -19.4, 328.3, 330.9, 0.02, 3.4], // the door
+  hallRoom(PARK_MGM_HALL),
 ]);
 
 /**
@@ -416,6 +526,7 @@ export const COSMO = row('inside-cosmo', makeTurn({ from: [-24, 182], to: [-70.9
   [-62.7, -23.3, 159.3, 204.7, -0.3, 9.93],
   [-23.4, -17.9, 177.9, 186.1, -0.3, 5.05], // the way in
   [-18.3, -17.3, 178.3, 185.7, 0.02, 4.6],
+  hallRoom(COSMO_HALL),
 ]);
 
 /** Planet Hollywood: a door in the recess of the mall's Strip front (x 18.4, z 575), the casino behind the shops. */
@@ -423,6 +534,7 @@ export const PLANET = row('inside-planet-hollywood', makeTurn({ from: [21.6, 141
   [20.6, 62.1, 115.9, 144.1, -0.3, 14.9],
   [14.6, 21.1, 139.8, 144.1, -0.3, 5.1], // the way in
   [13.6, 15.4, 140.2, 143.7, 0.02, 3.95],
+  hallRoom(PLANET_HALL),
 ]);
 
 /**
@@ -438,9 +550,10 @@ export const MIRACLE_SHOPS = row('inside-miracle-mile-shops', makeTurn({ from: [
 
 /**
  * Paris: the door in the front behind the tower's Strip leg (x 30, z 280 to 288), where the old map's shops stood in the way of the old one.
+ * The room runs 24 m further east than the old map's, so that the tower's east leg lands in the middle of it, as it does.
  */
 export const PARIS = row('inside-paris', makeTurn({ from: [36, 92], to: [35.4, 284] }), [
-  [35.3, 86.7, 57.3, 98.7, -0.3, 12.9],
+  [35.3, 110.7, 57.3, 98.7, -0.3, 12.9],
   [30.7, 35.5, 88.1, 95.9, -0.3, 5.05], // the way in
   [29.9, 30.9, 88.7, 95.3, 0.02, 4.6],
   [27.5, 30.5, 88.7, 95.3, 0.02, 4.6, 'solids'], // the building's solid stands two metres in front of its wall here
@@ -458,8 +571,7 @@ export const HORSESHOE = row('inside-horseshoe', makeTurn({ from: [54, 37], to: 
  * under the ground: they only say where the loader measures to.
  */
 export const GRAND_BAZAAR = row('inside-grand-bazaar', makeTurn({ from: [45, 100], to: [45, 100] }), [
-  [39, 46, 87, 119, -0.3, -0.2, 'solids'],
-  [100.8, 102.6, 51, 63, -0.3, -0.2, 'solids'],
+  [6, 102.6, 50, 124.4, -0.3, -0.2, 'solids'],
 ]);
 
 /** Every inside, one a line. */
@@ -473,11 +585,403 @@ export const VIA_BELLAGIO = row('inside-via-bellagio', makeTurn({ from: [-24.4, 
   [-24.9, -20.5, 112.9, 119.5, -0.3, 4.4, 'solids'],
 ]);
 
+/** Boxes along the slanted corner wall of Category 10: a stair of thin ones from `s0` to `s1` metres along it, from `n0` to `n1` metres into the building. */
+const slantBoxes = (s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids'): OldRoom[] => {
+  const { x, z, out } = CATEGORY10_DOOR;
+  const boxes: OldRoom[] = [];
+  for (let s = s0; s < s1 - 0.01; s += step) {
+    // along the wall is (-out z, out x); a step's box reaches from its outer to its inner side at its own middle
+    const m = s + step / 2;
+    const [ax, bx] = [x - out[1] * s, x - out[1] * (s + step)];
+    const mid = z + out[0] * m;
+    boxes.push([ax, bx, mid + n0 / -out[1], mid + n1 / -out[1], y0, y1, ...(solids ? [solids] as const : [])] as OldRoom);
+  }
+  return boxes;
+};
+
+/** ABC Stores at 23 Fremont Street, behind the front on the mall's south side. */
+export const ABC_FREMONT = row('inside-abc-fremont', makeTurn({ from: [0, 0], to: [2431, -6246.2] }), [
+  [-6.25, 6.25, -7.25, 7.25, -0.3, 5.6],
+  [-2.3, 2.3, -11.9, -7.1, -0.3, 4.2], // the lobby through the front
+  [-2.2, 2.2, -12.9, -11.9, 0.02, 3.35],
+  [-2.2, 2.2, -13.6, -10.6, 0.02, 3.35, 'solids'],
+]);
+
+/** Fremont Street: the Golden Nugget, its door in the front on the mall (insideFremont.district.ts builds both about their own middles). */
+export const GOLDEN_NUGGET = row('inside-golden-nugget', makeTurn({ from: [0, 0], to: [2517, -6184] }), [
+  [-17.25, 17.25, -16.25, 16.25, -0.3, 8.3],
+  [10, 16, -21.9, -15.9, -0.3, 5.05], // the way in
+  [10.1, 15.9, -22.6, -21.6, 0.02, 4.6],
+  [10.1, 15.9, -23.4, -20.4, 0.02, 4.6, 'solids'],
+  hallRoom(NUGGET_HALL),
+]);
+
+/** Binion's, across the mall. */
+export const BINIONS = row('inside-binions', makeTurn({ from: [0, 0], to: [2556, -6239] }), [
+  [-16.25, 16.25, -12.75, 12.75, -0.3, 5.9],
+  [-14, -8, 12.4, 19.2, -0.3, 5.05], // the way in
+  [-13.9, -8.1, 18.8, 19.8, 0.02, 4.6],
+  [-13.9, -8.1, 17.6, 20.6, 0.02, 4.6, 'solids'],
+]);
+
+/** Fremont Street: Circa (insideFremontMore.district.ts). */
+export const CIRCA = row('inside-circa', makeTurn({ from: [0, 0], to: [2433, -6305.5] }), [
+  [-17.25, 17.25, -14.25, 14.25, -0.3, 10.5],
+  [-15.5, -9.5, 13.9, 20, -0.3, 5.05], // the way in
+  [-15.4, -9.6, 19.5, 20.5, 0.02, 4.4],
+  [-15.4, -9.6, 18.8, 21.6, 0.02, 4.4, 'solids'],
+  hallRoom(CIRCA_HALL),
+]);
+
+/** Fremont Street: Four Queens (insideFremontMore.district.ts). */
+export const FOUR_QUEENS = row('inside-four-queens', makeTurn({ from: [0, 0], to: [2621, -6134] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.7],
+  [7.5, 13.5, -17.8, -11.9, -0.3, 5.05], // the way in
+  [7.6, 13.4, -18.3, -17.3, 0.02, 4.4],
+  [7.6, 13.4, -19.4, -16.6, 0.02, 4.4, 'solids'],
+  hallRoom(QUEENS_HALL),
+]);
+
+/** Fremont Street: The D (insideFremontMore.district.ts). */
+export const THE_D = row('inside-the-d', makeTurn({ from: [0, 0], to: [2720, -6082.5] }), [
+  [-15.25, 15.25, -11.25, 11.25, -0.3, 6.1],
+  [7.5, 13.5, -16.9, -10.9, -0.3, 5.05], // the way in
+  [7.6, 13.4, -17.4, -16.4, 0.02, 4.4],
+  [7.6, 13.4, -18.5, -15.7, 0.02, 4.4, 'solids'],
+  hallRoom(D_HALL),
+]);
+
+/** Fremont Street: Fremont (insideFremontMore.district.ts). */
+export const FREMONT_CASINO = row('inside-fremont-casino', makeTurn({ from: [0, 0], to: [2627.5, -6199.5] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.5],
+  [-13.5, -7.5, 11.9, 18, -0.3, 5.05], // the way in
+  [-13.4, -7.6, 17.5, 18.5, 0.02, 4.4],
+  [-13.4, -7.6, 16.8, 19.6, 0.02, 4.4, 'solids'],
+  hallRoom(FREMONT_HALL),
+]);
+
+/** Fremont Street: Golden Gate (insideFremontMore.district.ts). */
+export const GOLDEN_GATE = row('inside-golden-gate', makeTurn({ from: [0, 0], to: [2393, -6258.5] }), [
+  [-10.25, 10.25, -9.25, 9.25, -0.3, 5.9],
+  [2.5, 8.5, -15.1, -8.9, -0.3, 5.05], // the way in
+  [2.6, 8.4, -15.6, -14.6, 0.02, 4.4],
+  [2.6, 8.4, -16.7, -13.9, 0.02, 4.4, 'solids'],
+  hallRoom(GATE_HALL),
+]);
+
+/** Fremont Street: Plaza (insideFremontMore.district.ts). */
+export const PLAZA = row('inside-plaza', makeTurn({ from: [0, 0], to: [2335, -6314.5] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 7.5],
+  [14.9, 23.6, 4, 10, -0.3, 5.05], // the way in
+  [23.1, 24.1, 4.1, 9.9, 0.02, 4.4],
+  [22.4, 25.2, 4.1, 9.9, 0.02, 4.4, 'solids'],
+  hallRoom(PLAZA_HALL),
+]);
+
+/** Downtown: El Cortez (insideDowntown.district.ts). */
+export const EL_CORTEZ = row('inside-el-cortez', makeTurn({ from: [0, 0], to: [3035, -6014] }), [
+  [-14.25, 14.25, -11.25, 11.25, -0.3, 5.9],
+  [-19.6, -13.9, -9.5, -3.5, -0.3, 5.05], // the way in
+  [-20.1, -19.1, -9.4, -3.6, 0.02, 4.4],
+  [-21.2, -18.4, -9.4, -3.6, 0.02, 4.4, 'solids'],
+  hallRoom(CORTEZ_HALL),
+]);
+
+/** Downtown: Downtown Grand (insideDowntown.district.ts). */
+export const DOWNTOWN_GRAND = row('inside-downtown-grand', makeTurn({ from: [0, 0], to: [2795, -6295] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.7],
+  [-20.1, -14.9, -10.5, -4.5, -0.3, 5.05], // the way in
+  [-20.6, -19.6, -10.4, -4.6, 0.02, 4.4],
+  [-21.7, -18.9, -10.4, -4.6, 0.02, 4.4, 'solids'],
+  hallRoom(GRAND_HALL),
+]);
+
+/** Downtown: California (insideDowntown.district.ts). */
+export const CALIFORNIA = row('inside-california', makeTurn({ from: [0, 0], to: [2538, -6441] }), [
+  [-15.25, 15.25, -12.25, 12.25, -0.3, 6.1],
+  [14.9, 21.6, 4.5, 10.5, -0.3, 5.05], // the way in
+  [21.1, 22.1, 4.6, 10.4, 0.02, 4.4],
+  [20.4, 23.2, 4.6, 10.4, 0.02, 4.4, 'solids'],
+  hallRoom(CALIFORNIA_HALL),
+]);
+
+/** Downtown: Main Street Station (insideDowntown.district.ts). */
+export const MAIN_STREET = row('inside-main-street', makeTurn({ from: [0, 0], to: [2460, -6548] }), [
+  [-14.25, 14.25, -13.25, 13.25, -0.3, 7.7],
+  [13.9, 19.1, 5.5, 11.5, -0.3, 5.05], // the way in
+  [18.6, 19.6, 5.6, 11.4, 0.02, 4.4],
+  [17.9, 20.7, 5.6, 11.4, 0.02, 4.4, 'solids'],
+  hallRoom(STATION_HALL),
+]);
+
+/** Category 10 in the Flamingo's north corner: made for this map, in world metres. The street door is in the slanted corner wall (heroCategory10Facts.ts). */
+export const CATEGORY_TEN = row('inside-category10', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [1.1, 33.4, -261.9, -228, -0.3, 5.7],
+  [9.3, 33.4, -277.2, -261.9, -0.3, 5.7],
+  ...slantBoxes(-2.8, 5.6, 0.55, 5, -0.3, 5.7, 0.7), // the corner behind the slanted wall
+  ...slantBoxes(-1.65, 1.65, -0.2, 0.2, 0.02, 2.98, 0.33), // the two shut leaves
+  ...slantBoxes(-1.65, 1.65, -1.6, 1.6, 0.02, 2.98, 0.33, 'solids'), // well into the hall, or slivers of the front stand in the way
+]);
+
+/** Boxes behind the airport's slanted curb front, a stair of thin ones: from `n0` metres before the wall to `n1` behind it, or to the hall. */
+const curbBoxes = (z0: number, z1: number, n0: number, n1: number | 'hall', y1: number, step: number, solids?: 'solids'): OldRoom[] => {
+  const boxes: OldRoom[] = [];
+  for (let z = z0; z < z1 - 0.01; z += step) {
+    const x = baggageWall(z + step / 2);
+    boxes.push([x - n0, n1 === 'hall' ? BAGGAGE_HALL.x0 - 0.3 : x + n1, z, z + step, 0.02, y1, ...(solids ? [solids] as const : [])] as OldRoom);
+  }
+  return boxes;
+};
+
+/** Harry Reid, Terminal 1: the baggage claim behind the curb doors where he arrives. New, in metres from its own middle (airportHallFacts.ts). */
+export const TERMINAL_ONE = row('inside-t1-baggage', makeTurn({ from: [0, 0], to: BAGGAGE_AT }), [
+  [BAGGAGE_HALL.x0 - 0.5, BAGGAGE_HALL.x1 + 0.5, BAGGAGE_HALL.z0 - 0.5, BAGGAGE_HALL.z1 + 0.5, -0.3, BAGGAGE_HALL.h + 0.5],
+  ...curbBoxes(BAGGAGE_DOOR.z0, BAGGAGE_DOOR.z1, 0.4, 'hall', BAGGAGE_DOOR.h, 0.43), // the lobby between the front and the hall
+  ...curbBoxes(BAGGAGE_DOOR.z0, BAGGAGE_DOOR.z1, 1.6, 1.6, BAGGAGE_DOOR.h, 0.43, 'solids'),
+]);
+
+/** Harry Reid, Terminal 3: Level Zero behind the curb doors and the ticketing hall over it. New, in metres from its own middle (terminal3Facts.ts). */
+export const TERMINAL_THREE = row('inside-t3', makeTurn({ from: [0, 0], to: T3_AT }), [
+  [T3_HALL.x0 - 0.4, T3_HALL.x1 + 0.5, T3_HALL.z0 - 0.5, T3_HALL.z1 + 0.5, -0.3, T3_HALL.h + 0.8],
+  ...T3_DOORS.flatMap((x): OldRoom[] => [
+    [x - T3_DOOR.half, x + T3_DOOR.half, t3Front(x) - 0.4, T3_HALL.z0 - 0.4, 0.02, T3_DOOR.h],
+    [x - T3_DOOR.half, x + T3_DOOR.half, t3Front(x) - 1.6, T3_HALL.z0 - 0.4, 0.02, T3_DOOR.h, 'solids'],
+  ]),
+]);
+/** The Shops at Crystals: two levels round a bent hall, with a door on the Boulevard and one on CityCenter Place. New, in metres from its own middle (crystalsHallFacts.ts). */
+export const CRYSTALS = row('inside-crystals', makeTurn({ from: [0, 0], to: CRYSTALS_AT }), CRYSTALS_ROOMS);
+
+/** The Metro station south of Mandalay Bay: the lobby, booking and the cells. New, in metres from its own middle (metroStationFacts.ts). */
+export const METRO_STATION = row('inside-metro-station', makeTurn({ from: [0, 0], to: STATION_AT }), [
+  [METRO_HALL.x0 - 0.3, METRO_HALL.x1 + 0.2, METRO_HALL.z0 - 0.3, METRO_HALL.z1 + 0.3, -0.3, METRO_HALL.h + 0.1],
+  [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 0.4, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h],
+  [METRO_HALL.x1 + 0.1, STATION_DOOR.front + 1.6, STATION_DOOR.z - STATION_DOOR.half, STATION_DOOR.z + STATION_DOOR.half, 0.02, STATION_DOOR.h, 'solids'],
+]);
+
+/**
+ * Boxes along a door that stands askew, a stair of thin ones from `s0` to `s1` metres along it (to the right of whoever comes in): from `n0` metres out of
+ * it to `n1` (behind it below zero), or, with `to`, from that z to `n1`. For a door that looks more south or north than east or west.
+ */
+const askew = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
+  const n = Math.round((s1 - s0) / step);
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
+    const mid = d.z - (d.out[0] * (a + e)) / 2;
+    const [xs, zs] = [[d.x + d.out[1] * a, d.x + d.out[1] * e], [to ?? mid + n0 / d.out[1], mid + n1 / d.out[1]]].map((q) => q.sort((p, r) => p - r));
+    return [xs[0], xs[1], zs[0], zs[1], y0, y1, solids];
+  });
+};
+
+/** Virgin Hotels Las Vegas: the lobby, the casino and The Kitchen, new, in world metres; the doors stand askew in their recess (virginFacts.ts). */
+export const VIRGIN = row('inside-virgin', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [VIRGIN_LOBBY.x0 - 0.2, VIRGIN_LOBBY.x1 + 0.2, VIRGIN_LOBBY.z0 - 0.2, VIRGIN_LOBBY.z1 + 0.2, -0.3, VIRGIN_LOBBY.h + 0.4],
+  [VIRGIN_CASINO.x0 - 0.7, VIRGIN_CASINO.x1 + 0.7, VIRGIN_CASINO.z0 - 0.7, VIRGIN_CASINO.z1 + 0.7, -0.3, VIRGIN_CASINO.h + 0.9],
+  [VIRGIN_KITCHEN.x0 - 0.2, VIRGIN_KITCHEN.x1 + 0.2, VIRGIN_KITCHEN.z0 - 0.2, VIRGIN_KITCHEN.z1 + 0.2, -0.3, VIRGIN_KITCHEN.h + 0.4],
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, 0, -0.2, -0.3, VIRGIN_PASSAGE.h + 0.1, 0.46, undefined, VIRGIN_PASSAGE.z0), // the passage
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, -0.25, 0.06, 0.02, VIRGIN_DOOR.h - 0.02, 0.33), // the two shut leaves
+  ...askew(VIRGIN_DOOR, -VIRGIN_DOOR.half, VIRGIN_DOOR.half, -2.8, 1.6, 0.02, VIRGIN_DOOR.h - 0.02, 0.33, 'solids'), // and what is solid behind and before them
+]);
+
+/** AREA15: the Spine, the grocery and what is behind its fourth freezer, in world metres; the doors stand askew in the white portal (area15Facts.ts). */
+export const AREA_FIFTEEN = row('inside-area15', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [A15_SPINE.x0, A15_SPINE.x1, A15_SPINE.z0, A15_SPINE.z1, -0.3, A15_SPINE.h + 0.4],
+  [A15_MART.x0, A15_MART.x1, A15_MART.z0, A15_MART.z1, -0.3, A15_MART.h + 0.4],
+  [A15_COLD.x0, A15_COLD.x1, A15_COLD.z0, A15_COLD.z1, -0.3, A15_COLD.h + 0.4],
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, 0, -0.2, -0.3, A15_PASSAGE.h + 0.1, 0.4, undefined, A15_PASSAGE.z0), // the passage
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -0.25, 0.06, 0.02, A15_DOOR.h - 0.02, 0.34), // the two shut leaves
+  ...askew(A15_DOOR, -A15_DOOR.half, A15_DOOR.half, -5, 1.6, 0.02, A15_DOOR.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+]);
+
+/** Allegiant Stadium: the bowl, the club behind the glass and the five halls. New, in metres from its middle (stadiumFacts.ts). */
+export const STADIUM = row('inside-stadium', makeTurn({ from: [0, 0], to: STADIUM_AT }), stadiumRooms());
+
+/** The Rio: the casino, the Lapa Lounge and the Canteen Food Hall, new, in world metres; the doors are the middle ones of the red portal (rioFacts.ts). */
+export const RIO = row('inside-rio', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [RIO_CASINO.x0 - 0.7, RIO_CASINO.x1 + 0.7, RIO_CASINO.z0 - 0.7, RIO_CASINO.z1 + 0.7, -0.3, RIO_CASINO.h + 0.9],
+  [RIO_LOUNGE.x0 - 0.2, RIO_LOUNGE.x1 + 0.2, RIO_LOUNGE.z0 - 0.2, RIO_LOUNGE.z1 + 0.2, -0.3, RIO_LOUNGE.h + 0.4],
+  [RIO_CANTEEN.x0 - 0.2, RIO_CANTEEN.x1 + 0.2, RIO_CANTEEN.z0 - 0.2, RIO_CANTEEN.z1 + 0.2, -0.3, RIO_CANTEEN.h + 0.4],
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, 0, -0.2, -0.3, RIO_PASSAGE.h + 0.1, 0.5, undefined, RIO_PASSAGE.z0), // the passage
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -0.25, 0.2, 0.02, RIO_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askew(RIO_DOOR, -RIO_DOOR.half, RIO_DOOR.half, -2.8, 1.6, 0.02, RIO_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
+
+/** The same stair of boxes for a door that looks more west than anywhere else: with `to`, from `n1` metres out of it in to that x. */
+const askewWest = (d: { x: number; z: number; out: readonly [number, number] }, s0: number, s1: number, n0: number, n1: number, y0: number, y1: number, step: number, solids?: 'solids', to?: number): OldRoom[] => {
+  const n = Math.round((s1 - s0) / step);
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const [a, e] = [s0 + ((s1 - s0) * i) / n, s0 + ((s1 - s0) * (i + 1)) / n];
+    const mid = d.x + (d.out[1] * (a + e)) / 2;
+    return [mid + n1 / d.out[0], to ?? mid + n0 / d.out[0], d.z - d.out[0] * a, d.z - d.out[0] * e, y0, y1, solids];
+  });
+};
+
+/** The Westgate: the lobby, the casino and the SuperBook, new, in world metres; the doors stand askew in the bent front (westgateFacts.ts). */
+export const WESTGATE = row('inside-westgate', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [WESTGATE_LOBBY.x0 - 0.2, WESTGATE_LOBBY.x1 + 0.2, WESTGATE_LOBBY.z0 - 0.2, WESTGATE_LOBBY.z1 + 0.2, -0.3, WESTGATE_LOBBY.h + 0.4],
+  [WESTGATE_CASINO.x0 - 0.7, WESTGATE_CASINO.x1 + 0.7, WESTGATE_CASINO.z0 - 0.7, WESTGATE_CASINO.z1 + 0.7, -0.3, WESTGATE_CASINO.h + 0.9],
+  [WESTGATE_BOOK.x0 - 0.2, WESTGATE_BOOK.x1 + 0.2, WESTGATE_BOOK.z0 - 0.2, WESTGATE_BOOK.z1 + 0.2, -0.3, WESTGATE_BOOK.h + 0.4],
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, 0, -0.2, -0.3, WESTGATE_PASSAGE.h + 0.1, 0.5, undefined, WESTGATE_PASSAGE.x1), // the passage
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -0.25, 0.2, 0.02, WESTGATE_DOOR.h - 0.02, 0.5), // the two shut leaves
+  ...askewWest(WESTGATE_DOOR, -WESTGATE_DOOR.half, WESTGATE_DOOR.half, -2.8, 3.8, 0.02, WESTGATE_DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind them, and before them where the podium's great box stands out of its front
+]);
+
+// Ellis Island on Koval Lane (ellisInterior.ts): the hall behind the doors, the beer hall, the hall behind the big window, the pub, the casino; then the two
+// shut leaves, and what is solid behind and before them.
+export const ELLIS_ISLAND = row('inside-ellis-island', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[ELLIS_ENTRY, ELLIS_YARD, ELLIS_WINDOWS, ELLIS_PUB].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  [ELLIS_CASINO.x0 - 0.7, ELLIS_CASINO.x1 + 0.7, ELLIS_CASINO.z0 - 0.7, ELLIS_CASINO.z1 + 0.7, -0.3, ELLIS_CASINO.h + 0.9],
+  [ELLIS_DOOR.x - 0.02, ELLIS_DOOR.x + 0.3, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02],
+  [ELLIS_DOOR.x - 1.5, ELLIS_DOOR.x + 1.6, ELLIS_DOOR.z - ELLIS_DOOR.half, ELLIS_DOOR.z + ELLIS_DOOR.half, 0.02, ELLIS_DOOR.h - 0.02, 'solids'],
+]);
+
+// The Tuscany on Flamingo Road (tuscanyInterior.ts): the hall behind the casino's doors, the steakhouse, the pub, the café, the lounge, the hotel's lobby and
+// the walk between; the casino; then each door's shut leaves, and what is solid behind and before them.
+export const TUSCANY = row('inside-tuscany', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  ...[TUSC.ENTRY, TUSC.GARDENS, TUSC.PUB, TUSC.CAFE, TUSC.PIAZZA, TUSC.LOBBY].map((r): OldRoom => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4]),
+  // (the walk's three pieces, wide enough to meet: what is left between two of them would stand across it)
+  ...[TUSC.WALK_A, TUSC.WALK_B, TUSC.WALK_C].map((r): OldRoom => [r.x0 - 0.42, r.x1 + 0.42, r.z0 - 0.42, r.z1 + 0.42, -0.3, r.h + 0.4]),
+  [TUSC.CASINO.x0 - 0.7, TUSC.CASINO.x1 + 0.7, TUSC.CASINO.z0 - 0.7, TUSC.CASINO.z1 + 0.7, -0.3, TUSC.CASINO.h + 0.9],
+  ...[TUSC.DOOR, TUSC.HOTEL_DOOR].flatMap((d): OldRoom[] => [
+    [d.x - d.half, d.x + d.half, d.z - 0.02, d.z + 0.3, 0.02, d.h - 0.02],
+    [d.x - d.half, d.x + d.half, d.z - 1.5, d.z + 1.6, 0.02, d.h - 0.02, 'solids'],
+  ]),
+]);
+
+/** The same boxes for a door that looks north: its right hand runs the other way, so their ends come out crossed. */
+const askewNorth = (...a: Parameters<typeof askew>): OldRoom[] => askew(...a).map(([a0, a1, c0, c1, ...rest]) => [Math.min(a0, a1), Math.max(a0, a1), Math.min(c0, c1), Math.max(c0, c1), ...rest] as OldRoom);
+/** And for one that looks more west or east: thin boxes along z, from `n0` metres out of the door to `n1` behind it, or to that x. */
+const slantWest = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, n0: number, n1: number | { to: number }, y0: number, y1: number, n: number, solids?: 'solids'): OldRoom[] => {
+  const [z0, step] = [d.z - d.half * Math.abs(d.out[0]), (2 * d.half * Math.abs(d.out[0])) / n];
+  return Array.from({ length: n }, (_, i): OldRoom => {
+    const x = d.x - ((z0 + step * (i + 0.5) - d.z) * d.out[1]) / d.out[0];
+    return [x - n0, typeof n1 === 'number' ? x + n1 : n1.to, z0 + step * i, z0 + step * (i + 1), y0, y1, ...(solids ? [solids] as const : [])] as OldRoom;
+  });
+};
+
+// Silver Sevens on Paradise Road (silverSevensInterior.ts): the casino, the café; then, for each of its two slanted doors, the way in behind it, its shut
+// leaves, and what is solid behind and before them.
+export const SILVER_SEVENS = row('inside-silver-sevens', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [SEVENS.CASINO.x0 - 0.7, SEVENS.CASINO.x1 + 0.7, SEVENS.CASINO.z0 - 0.7, SEVENS.CASINO.z1 + 0.7, -0.3, SEVENS.CASINO.h + 0.9],
+  [SEVENS.CAFE.x0 - 0.2, SEVENS.CAFE.x1 + 0.2, SEVENS.CAFE.z0 - 0.2, SEVENS.CAFE.z1 + 0.2, -0.3, SEVENS.CAFE.h + 0.4],
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, 0, -0.2, -0.3, SEVENS.PASSAGE.h + 0.1, 0.44, undefined, SEVENS.CASINO.z0),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -0.25, 0.06, 0.02, SEVENS.DOOR.h - 0.02, 0.34),
+  ...askewNorth(SEVENS.DOOR, -SEVENS.DOOR.half, SEVENS.DOOR.half, -4.4, 1.6, 0.02, SEVENS.DOOR.h - 0.02, 0.34, 'solids'),
+  ...slantWest(SEVENS.WEST_DOOR, -0.2, { to: SEVENS.CASINO.x0 }, -0.3, SEVENS.WEST_PASSAGE.h + 0.1, 10),
+  ...slantWest(SEVENS.WEST_DOOR, 0.06, 0.25, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13),
+  ...slantWest(SEVENS.WEST_DOOR, 1.6, { to: SEVENS.CASINO.x0 }, 0.02, SEVENS.WEST_DOOR.h - 0.02, 13, 'solids'),
+]);
+
+/**
+ * Palace Station on Sahara: the casino behind the main doors, the bingo hall north of it, the sports book and the food hall east, the lounge south, the hotel's
+ * lobby in the west and the long walk between them. Both doors stand askew: the main ones look north, the hotel's west. The rooms' boxes meet in the ways through.
+ */
+export const PALACE_STATION = row('inside-palace-station', makeTurn({ from: [0, 0], to: [0, 0] }), [
+  [PALACE.CASINO.x0 - 0.7, PALACE.CASINO.x1 + 0.7, PALACE.CASINO.z0 - 0.7, PALACE.CASINO.z1 + 0.7, -0.3, PALACE.CASINO.h + 0.9],
+  [PALACE.BINGO.x0 - 0.2, PALACE.BINGO.x1 + 0.2, PALACE.BINGO.z0 - 0.2, PALACE.BINGO.z1 + 0.6, -0.3, PALACE.BINGO.h + 0.4],
+  ...[PALACE.SPORTS, PALACE.FOOD, PALACE.LOUNGE].map((r) => [r.x0 - 0.2, r.x1 + 0.2, r.z0 - 0.2, r.z1 + 0.2, -0.3, r.h + 0.4] as OldRoom),
+  [PALACE.LOBBY.x0 - 0.2, PALACE.LOBBY.x1 + 0.6, PALACE.LOBBY.z0 - 0.2, PALACE.LOBBY.z1 + 0.2, -0.3, PALACE.LOBBY.h + 0.4],
+  [PALACE.WALK.x0 - 0.6, PALACE.WALK.x1 + 0.6, PALACE.WALK.z0 - 0.2, PALACE.WALK.z1 + 0.2, -0.3, PALACE.WALK.h + 0.4],
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, 0, -0.2, -0.3, PALACE.PASSAGE.h + 0.1, 0.44, undefined, PALACE.CASINO.z0),
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, -0.25, 0.06, 0.02, PALACE.DOOR.h - 0.02, 0.34),
+  ...askewNorth(PALACE.DOOR, -PALACE.DOOR.half, PALACE.DOOR.half, -4.4, 1.6, 0.02, PALACE.DOOR.h - 0.02, 0.34, 'solids'),
+  ...slantWest(PALACE.HOTEL_DOOR, -0.2, { to: PALACE.LOBBY.x0 }, -0.3, PALACE.HOTEL_PASSAGE.h + 0.1, 10),
+  ...slantWest(PALACE.HOTEL_DOOR, 0.06, 0.25, 0.02, PALACE.HOTEL_DOOR.h - 0.02, 13),
+  ...slantWest(PALACE.HOTEL_DOOR, 1.6, { to: PALACE.LOBBY.x0 }, 0.02, PALACE.HOTEL_DOOR.h - 0.02, 13, 'solids'),
+]);
+
+/** A door in a straight wall as a room needs it: the hole from a hand before the wall to `deep` metres behind it, and the solids taken from 1.8 m before it. */
+function straight(d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, deep: number): OldRoom[] {
+  const [ox, oz] = d.out;
+  const box = (near: number, far: number, h: number, solids?: 'solids'): OldRoom => {
+    const [a, c] = [oz ? d.z + oz * near : d.x + ox * near, oz ? d.z - oz * far : d.x - ox * far].sort((p, q) => p - q);
+    return oz ? [d.x - d.half, d.x + d.half, a, c, 0.02, h, solids] : [a, c, d.z - d.half, d.z + d.half, 0.02, h, solids];
+  };
+  return [box(0.16, deep, d.h), box(1.8, deep + 1.2, d.h, 'solids')];
+}
+const inFull = (h: { x0: number; x1: number; z0: number; z1: number; h: number }, grow: number, over: number): OldRoom => [h.x0 - grow, h.x1 + grow, h.z0 - grow, h.z1 + grow, -0.3, h.h + over];
+
+/** The OYO Las Vegas: the lobby, the casino floor and Steak 'n Shake in the casino's house, and the Indian kitchen in the glass pavilion before it. */
+export const OYO = row('inside-oyo', HERE, [
+  inFull(OYO_CASINO, 0.7, 0.9),
+  inFull(OYO_LOBBY, 0.1, 0.4),
+  inFull(OYO_STEAK, 0.1, 0.4),
+  inFull(OYO_TAJ, 0.05, 0.4),
+  ...straight(OYO_STEAK_DOOR, OYO_STEAK.z0 - OYO_STEAK_DOOR.z + 0.1),
+  ...straight(OYO_TAJ_DOOR, OYO_TAJ_DOOR.x - OYO_TAJ.x1 + 0.1),
+  ...straight(OYO_DOOR, OYO_LOBBY.z0 - OYO_DOOR.z + 0.1),
+]);
+
+/** The Mardi Gras on Paradise Road: the casino floor with the front desk behind the copper front, Hurricane Alley south of it, a door to the court. */
+export const MARDI_GRAS = row('inside-mardi-gras', HERE, [
+  inFull(MG_CASINO, 0.62, 0.9),
+  inFull(MG_ALLEY, 0.1, 0.4),
+  ...straight(MG_COURT_DOOR, MG_COURT_DOOR.x - MG_CASINO.x1),
+  ...straight(MG_DOOR, MG_CASINO.x0 - MG_DOOR.x),
+]);
+
+/** The Stage Door on Linq Lane: the bar with the machines, and the liquor store behind it. */
+export const STAGE_DOOR = row('inside-stage-door', HERE, [
+  inFull(SD_CASINO, 0.62, 0.9),
+  inFull(SD_LIQUOR, 0.05, 0.4),
+  ...straight(SD_LIQUOR_DOOR, SD_LIQUOR.x0 - SD_LIQUOR_DOOR.x + 0.1),
+  ...straight(SD_DOOR, SD_DOOR.z - SD_CASINO.z1),
+]);
+
+/** The Aztec Inn across from the Strat: the gaming room behind the round front, the cafe beside it. */
+export const AZTEC_INN = row('inside-aztec-inn', HERE, [
+  inFull(AZ_CASINO, 0.62, 0.9),
+  inFull(AZ_CAFE, 0.05, 0.4),
+  ...straight(AZ_CAFE_DOOR, AZ_CAFE_DOOR.x - AZ_CAFE.x1 + 0.1),
+  ...straight(AZ_DOOR, AZ_DOOR.x - AZ_CASINO.x1),
+]);
+
+/** The Double Down Saloon on Paradise Road: one room behind one door. */
+export const DOUBLE_DOWN = row('inside-double-down', HERE, [inFull(DD_SALOON, 0.62, 0.8), ...straight(DD_DOOR, DD_DOOR.x - DD_SALOON.x1)]);
+
+/** The Gold Spike downtown: the Lounge between the doors on Ogden Avenue and the ones to the yard; the house stands askew round it (goldSpikeFacts.ts). */
+export const GOLD_SPIKE = row('inside-gold-spike', HERE, [
+  inFull(GS_LOUNGE, 0.05, 0.4),
+  ...([[GS_DOOR, GS_PASSAGE.h, GS_LOUNGE.z1, 3.6], [GS_YARD_DOOR, GS_YARD_PASSAGE.h, GS_LOUNGE.z0, 5.4]] as const).flatMap(([d, h, z, deep]) => [
+    ...askew(d, -d.half, d.half, 0, -0.2, -0.3, h + 0.1, 0.42, undefined, z), // the passage
+    ...askew(d, -d.half, d.half, -0.25, 0.06, 0.02, d.h - 0.02, 0.34), // the shut leaves
+    ...askew(d, -d.half, d.half, -deep, 1.6, 0.02, d.h - 0.02, 0.34, 'solids'), // and what is solid behind and before them
+  ]),
+]);
+
+/** The two Dotty's, on West Sahara and on South Eastern Avenue: one room each behind a door that looks east (dottysFacts.ts). */
+const dottys = ({ door, room }: Tavern) => [inFull(room, 0.05, 0.85), ...straight(door, door.x - room.x1 + 0.1)];
+export const DOTTYS_WEST = row('inside-dottys-west', HERE, dottys(DT_SAHARA));
+export const DOTTYS_EAST = row('inside-dottys-east', HERE, dottys(DT_EASTERN));
+
+/** The Wynn's way to the pools: from the hall to the lake (WYNN) through the hotel's foot to the porch in the garden (cabanaFacts.ts). */
+export const WYNN_POOLS = row('inside-wynn-pools', HERE, [inFull(POOL_WAY, 0.05, 0.4), ...straight(POOL_DOOR, POOL_DOOR.x - POOL_WAY.x1 + 0.1)]);
+
+/** The Cabana Bar & Casino in that garden: a tent without walls (heroCabana.district.ts), so its room takes nothing out; the bar and the tables come when he is near. */
+export const CABANA = row('inside-cabana', HERE, [[CABANA_AT[0] - 3.4, CABANA_AT[0] + 3.4, CABANA_AT[1] - 3.4, CABANA_AT[1] + 3.4, 0.1, 2.9]]);
+
 export const INSIDES: readonly InsideRow[] = [
+  MAIN_STREET,
+  CALIFORNIA,
+  DOWNTOWN_GRAND,
+  EL_CORTEZ,
+  PLAZA,
+  GOLDEN_GATE,
+  FREMONT_CASINO,
+  THE_D,
+  FOUR_QUEENS,
+  CIRCA,
+  TERMINAL_ONE,
+  TERMINAL_THREE,
+  CRYSTALS,
+  ABC_FREMONT,
+  GOLDEN_NUGGET,
+  BINIONS,
+  CATEGORY_TEN,
   BELLAGIO,
   ABC_MIRACLE_MILE,
   INNOUT_LINQ,
   INNOUT_DEAN_MARTIN,
+  INNOUT_UNLV,
   INNOUT_BLVD,
   LUXOR,
   NYNY,
@@ -485,6 +989,14 @@ export const INSIDES: readonly InsideRow[] = [
   LINQ_CASINO,
   BROOKLYN_BOWL,
   ABC_BLVD,
+  JD_BLVD,
+  HM_BLVD,
+  ADIDAS_BLVD,
+  LULULEMON_BLVD,
+  ABERCROMBIE_BLVD,
+  PANDORA_BLVD,
+  PUMA_BLVD,
+  HOWYA_BLVD,
   CAESARS,
   FORUM_SHOPS,
   VENETIAN,
@@ -508,6 +1020,8 @@ export const INSIDES: readonly InsideRow[] = [
   SAHARA,
   MMS_WORLD,
   ABC_SHOWCASE,
+  PEPPERMILL,
+  WHATABURGER_WALDORF,
   EXCALIBUR,
   MANDALAY,
   SHARK_REEF,
@@ -520,4 +1034,24 @@ export const INSIDES: readonly InsideRow[] = [
   HORSESHOE,
   GRAND_BAZAAR,
   VIA_BELLAGIO,
+  METRO_STATION,
+  VIRGIN,
+  AREA_FIFTEEN,
+  STADIUM,
+  RIO,
+  WESTGATE,
+  ELLIS_ISLAND,
+  TUSCANY,
+  SILVER_SEVENS,
+  PALACE_STATION,
+  OYO,
+  MARDI_GRAS,
+  STAGE_DOOR,
+  AZTEC_INN,
+  DOUBLE_DOWN,
+  GOLD_SPIKE,
+  DOTTYS_WEST,
+  DOTTYS_EAST,
+  WYNN_POOLS,
+  CABANA,
 ];

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
-import { cutGeometry, splitSolid } from '../../src/gameplay/carve.ts';
+import { cutGeometry, cutWalls, splitSolid } from '../../src/gameplay/carve.ts';
 import { BELLAGIO, INSIDES } from '../../src/gameplay/insides.ts';
 import { BASE } from '../../src/districts/heroBellagioPlan.ts';
 import { makeTurn } from '../../src/gameplay/turn.ts';
@@ -114,4 +114,20 @@ test('the count of the true-size map may only go up, and things that look usable
 test('an inside is not started for a car going past: its district has a top speed of about 15 mph', () => {
   const text = readFileSync(new URL('../../src/gameplay/insideDistrict.ts', import.meta.url), 'utf8');
   assert.match(text, /const NEAR = \{ loadM: 110, keepM: 160, maxSpeed: 15 \* 0\.44704 \};/);
+});
+
+test('a tunnel wall that crosses a hall is cut where the hall is, and only there', () => {
+  const hall = { x0: 10, x1: 14, y0: -0.3, y1: 7, z0: -5, z1: 5 };
+  // straight through, rising from 0 to 4 at its foot
+  const wall = [0, 0, 20, 0, 0.05, 0, 5, 4, 9];
+  const left = cutWalls(wall, [hall]);
+  assert.equal(left.length, 18);
+  const near = (list, want) => want.forEach((v, i) => assert.ok(Math.abs(list[i] - v) < 1e-9, `${i}: ${list[i]} is not ${v}`));
+  near(left.slice(0, 9), [0, 0, 9.95, 0, 0.05, 0, 5, 1.99, 6.99]);
+  near(left.slice(9), [14.05, 0, 20, 0, 0.05, 2.81, 7.81, 4, 9]);
+  // beside it, over it, and with no hall at all it is the same list
+  for (const w of [[0, 6, 20, 6, 0.05, 0, 5, 0, 5], [0, 0, 20, 0, 0.05, 7, 9, 7, 9]]) assert.equal(cutWalls(w, [hall]), w);
+  assert.equal(cutWalls(wall, []), wall);
+  // on a slant, and one that ends inside
+  near(cutWalls([4, -8, 12, 0, 0, 0, 5, 0, 5], [hall]), [4, -8, 10, -2, 0, 0, 5, 0, 5]);
 });

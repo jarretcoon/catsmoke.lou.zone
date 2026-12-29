@@ -2,15 +2,26 @@
 // lines and points of added light that still show from half a mile.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { sharpPicture } from './facadePaint.ts';
+import { paintNow } from '../streaming/plainCanvas.ts';
 import { ORIGIN } from './heroParisPlan.ts';
 import type { Ring } from './heroParisPlan.ts';
+import { noteRoof } from './roofTops.ts';
+import { skin } from './rowGeo.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
 /** A picture the district owns (freed on unload). */
-export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true): THREE.CanvasTexture {
+export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true, sharp = 1): THREE.CanvasTexture {
+  if (sharp > 1) {
+    const fine = sharpPicture(b, w, h, paint, sharp);
+    if (repeat) fine.wrapS = fine.wrapT = THREE.RepeatWrapping;
+    return fine;
+  }
   const c = b.res.canvas(w, h);
-  paint(c.getContext('2d') as Ctx);
+  const g = c.getContext('2d') as Ctx;
+  paint(g);
+  paintNow(g);
   const t = b.res.texture(new THREE.CanvasTexture(c));
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
@@ -115,7 +126,7 @@ export function lid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  mesh(b, g, m);
+  noteRoof(b, list.map((p) => [p.x, p.y] as const), y, mesh(b, g, m));
 }
 
 /** Solid boxes filling an outline on a grid of `cell` metres, neighbouring cells merged: the cat cannot walk into it. */
@@ -155,6 +166,7 @@ export function solid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y0: num
     }
     open = next;
   }
+  skin(b, pts.map((p) => [p.x, p.y] as const), { x: 0, z: 0 }, y0, y1); // the squares stop short of the walls
 }
 
 /** Steel: square bars between two points, all gathered into one mesh. */
@@ -174,7 +186,7 @@ export class Beams {
     const far = [q(c, -1, -1), q(c, 1, -1), q(c, 1, 1), q(c, -1, 1)];
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
-      for (const v of [near[i], near[j], far[j], near[i], far[j], far[i]]) this.pos.push(v.x, v.y, v.z);
+      for (const v of [near[i], near[j], far[j], far[i]]) this.pos.push(v.x, v.y, v.z);
     }
   }
 
@@ -182,44 +194,11 @@ export class Beams {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((this.pos.length / 3) * 2), 2));
+    // four corners to a side, shared by its two triangles
+    g.setIndex(Array.from({ length: this.pos.length / 12 }, (_, i) => [0, 1, 2, 0, 2, 3].map((k) => i * 4 + k)).flat());
     g.computeVertexNormals();
     return mesh(b, g, m);
   }
 }
 
-/** Lines and points of added light, out of the haze's reach, night only: add the returned objects after the bake. */
-export class Glow {
-  private lines: number[] = [];
-  private lineColors: number[] = [];
-  private points: number[] = [];
-  private pointColors: number[] = [];
-
-  line(a: THREE.Vector3, c: THREE.Vector3, color: THREE.Color): void {
-    this.lines.push(a.x, a.y, a.z, c.x, c.y, c.z);
-    this.lineColors.push(color.r, color.g, color.b, color.r, color.g, color.b);
-  }
-
-  point(x: number, y: number, z: number, color: THREE.Color): void {
-    this.points.push(x, y, z);
-    this.pointColors.push(color.r, color.g, color.b);
-  }
-
-  build(b: DistrictBuilder): THREE.Object3D[] {
-    const geo = (pos: number[], col: number[]) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      return b.res.geometry(g);
-    };
-    const shared = { vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false } as const;
-    const lm = b.res.material(new THREE.LineBasicMaterial(shared));
-    const pm = b.res.material(new THREE.PointsMaterial({ ...shared, size: 2.2, sizeAttenuation: false }));
-    const out = [new THREE.LineSegments(geo(this.lines, this.lineColors), lm), new THREE.Points(geo(this.points, this.pointColors), pm)];
-    b.every((_dt, _t, night) => {
-      lm.opacity = 0.9 * night;
-      pm.opacity = 0.85 * night;
-      for (const o of out) o.visible = night > 0.02;
-    });
-    return out;
-  }
-}
+export { Glow } from './nightGlow.ts';

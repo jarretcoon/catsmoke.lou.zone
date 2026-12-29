@@ -4,8 +4,11 @@
 // One owner per building: a building belongs to the district its centroid is in, so a long building is drawn once. Ground cover (parking, grass, golf,
 // sand, water) is drawn by every district it touches, because a golf course is bigger than a district; the polygons are identical, so the overlap shows nothing.
 // Ground is emitted in painter's order: layer, then biggest first, then id. A `building:part` stands in for the outline it lies in (OSM's own rule).
-import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
+import { courseAt, courseOf } from '../world/golfCourses.ts';
+import { HERO_IDS } from './heroIds.ts';
+import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Box, Look, Parts } from '../world/buildingGen.ts';
+import { minHeightOf } from '../world/realBuildings.ts';
 import { addHallmark } from '../world/namedGeometry.ts';
 import type { Sign } from '../world/namedPlaces.ts';
 
@@ -70,6 +73,11 @@ export const isTownSquare = (a: Area, cx: number, cz: number): boolean => cx < 5
 
 export const S1_EXCLUDE: Exclusion[] = [
   {
+    name: 'bali-hai-clubhouse',
+    why: 'The golf clubhouse is built by hand (golfClub.ts).',
+    test: (a) => a.id === 'way/133903810',
+  },
+  {
     name: 'strip-resorts',
     why: 'Mandalay Bay, Four Seasons, W, the convention centre and the beach club are Strip resorts: the Phase 2 re-lay of the Strip builds them (plan section 2). The landscaped strip along the Boulevard stays.',
     test: (a, cx, cz) => cx < -45 && cz < 3150 && SOLID.has(a.k),
@@ -81,8 +89,18 @@ export const S1_EXCLUDE: Exclusion[] = [
   },
   {
     name: 'airport-east-fence-s12',
-    why: 'Signature Aviation, Maverick Helicopters and the hangars on the airport fence are S12.',
-    test: (a) => a.cls === 'hangar' || /signature aviation|maverick helicopters/.test(NAME(a)),
+    why: 'Signature Aviation and its porch, Maverick Helicopters and the hangars on the airport fence are airport.district.ts (S12).',
+    test: (a) => a.cls === 'hangar' || a.id === 'way/276437575' || /signature aviation|maverick helicopters/.test(NAME(a)),
+  },
+  {
+    name: 'gas-stations',
+    why: 'The roofs of the Chevron at Russell Road and the Arco further south are built with their pumps (gasStations.district.ts).',
+    test: (a) => a.id === 'way/626439201' || a.id === 'way/1417944975',
+  },
+  {
+    name: 'metro-station',
+    why: 'The police station south of Mandalay Bay is built by hand (heroMetroStation.district.ts).',
+    test: (a) => a.id === 'way/364846560',
   },
 ];
 
@@ -96,9 +114,11 @@ export interface FrontageTile {
 export interface Frontage {
   parts: Parts;
   /** Local metres, ready for `b.collider`. */
-  colliders: { box: Box; top: number }[];
+  colliders: { box: Box; top: number; from?: number }[];
   /** Wall and pole signs of the named places, local metres (the kit paints them: buildingKit.signMeshes). */
   signs: Sign[];
+  /** The buildings with a name and no hallmark of their own: streetNames.ts hangs it. */
+  named: { a: Area; look: Look }[];
   stats: { buildings: number; ground: number; cartPaths: number; excluded: number; superseded: number; byLook: Record<string, number> };
 }
 
@@ -166,6 +186,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   const parts: Parts = new Map();
   const colliders: Frontage['colliders'] = [];
   const signs: Sign[] = [];
+  const named: Frontage['named'] = [];
   const stats: Frontage['stats'] = { buildings: 0, ground: 0, cartPaths: 0, excluded: 0, superseded: 0, byLook: {} };
   const o: [number, number] = [origin.x, origin.z];
 
@@ -173,9 +194,9 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   const partCentres = areas.filter((a) => a.k === 'part').map((a) => centroid(a.polys[0].o));
   const superseded = (a: Area): boolean => a.k === 'building' && partCentres.some((c) => a.polys.some((p: AreaPoly) => inRing(c, p.o)));
 
-  // the small buildings on the lot of a closed place (the Diamond Inn Motel's office) are closed too: boarded, no lit glass, no always-on storefront
-  const closedLots = areas.filter((a) => a.k === 'building' && /diamond inn/i.test(a.tags.name ?? '')).map((a) => centroid(a.polys[0].o));
-  const onClosedLot = (a: Area, cx: number, cz: number, area: number): boolean => area < 400 && !a.tags.name && closedLots.some(([x, z]) => Math.hypot(cx - x, cz - z) < 60);
+  // the small house by the Diamond Inn Motel's pool is as pink as the motel, and no shop of its own
+  const motels = areas.filter((a) => a.k === 'building' && /diamond inn/i.test(a.tags.name ?? '')).map((a) => centroid(a.polys[0].o));
+  const atMotel = (a: Area, cx: number, cz: number, area: number): boolean => area < 400 && !a.tags.name && motels.some(([x, z]) => Math.hypot(cx - x, cz - z) < 60);
 
   const ground: { a: Area; area: number }[] = [];
   for (const a of areas) {
@@ -186,6 +207,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
     }
     if (style?.include && !style.include(a, cx, cz)) continue;
     if (a.k === 'building' || a.k === 'part') {
+      if (HERO_IDS.has(a.id)) continue; // (a landmark of its own stands there)
       if (cx < tile.x0 || cx >= tile.x1 || cz < tile.z0 || cz >= tile.z1) continue;
       if (superseded(a)) {
         stats.superseded++;
@@ -193,8 +215,8 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       }
       const rnd = rng(hash32(a.id));
       const area = a.polys.reduce((s, p) => s + polyArea(p), 0);
-      const base = lookOf(a, area, elongation(a.polys[0].o), rnd);
-      const plain = onClosedLot(a, cx, cz, area) ? { ...base, name: 'closed-office', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0, gear: 0, boarded: true } : base;
+      const base = { ...lookOf(a, area, elongation(a.polys[0].o), rnd), base: minHeightOf(a.tags) };
+      const plain = atMotel(a, cx, cz, area) ? { ...base, name: 'motel-house', facade: 'stucco' as const, wall: 0xd98f8a, lit: 0.2, gear: 0 } : base;
       const look = style?.look && !plain.hallmark ? style.look(a, plain, rnd, area) : plain;
       const posts = addBuilding(parts, a, o, look, rnd);
       if (look.hallmark) {
@@ -205,20 +227,22 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
       } else if (style?.dress && look !== plain) {
         style.dress(parts, a.polys[0].o.map(([x, z]): [number, number] => [x - o[0], z - o[1]]), look, area, rnd);
       }
+      if (a.tags.name && !look.hallmark && look === plain) named.push({ a, look });
       stats.buildings++;
       stats.byLook[look.name] = (stats.byLook[look.name] ?? 0) + 1;
       if (look.canopy) {
         for (const [px, pz] of posts) colliders.push({ box: [px - 0.3, px + 0.3, pz - 0.3, pz + 0.3], top: look.height - 0.7 });
       } else {
+        for (const [px, pz] of posts) colliders.push({ box: [px - 0.3, px + 0.3, pz - 0.3, pz + 0.3], top: 3 });
         for (const p of a.polys) {
           const local: AreaPoly = { o: p.o.map(([x, z]) => [x - o[0], z - o[1]]), h: p.h.map((h) => h.map(([x, z]) => [x - o[0], z - o[1]])) };
-          for (const box of footprintBoxes(local)) colliders.push({ box, top: look.height + 0.8 });
+          for (const box of footprintBoxes(local)) colliders.push({ box, top: look.height + 0.8, from: hangs(look) });
         }
       }
       continue;
     }
     const g = groundLook(a);
-    if (!g) continue;
+    if (!g || courseOf(a) || HERO_IDS.has(a.id)) continue; // (golf.district.ts lays the course by the Welcome sign; a landmark lays its own site)
     const [bx0, bz0, bx1, bz1] = bboxOf(a);
     if (bx1 < tile.x0 || bx0 > tile.x1 || bz1 < tile.z0 || bz0 > tile.z1) continue;
     if (onRoad && mostlyOnRoad(a, o, onRoad, tile)) continue;
@@ -231,6 +255,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
   }
   // cart paths lie on the fairways (layer 2) and under the greens and bunkers (layer 3)
   for (const p of paths) {
+    if (courseAt(...p.pts[Math.floor(p.pts.length / 2)])) continue;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (const [x, z] of p.pts) {
       x0 = Math.min(x0, x);
@@ -242,5 +267,5 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
     addRibbon(parts, 'ground/2', p.pts, o, CART_PATH_M / 2, GROUND_Y, 0xb9b4a8);
     stats.cartPaths++;
   }
-  return { parts, colliders, signs, stats };
+  return { parts, colliders, signs, named, stats };
 }

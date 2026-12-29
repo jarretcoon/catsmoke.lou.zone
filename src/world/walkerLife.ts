@@ -1,10 +1,12 @@
 // The sidewalk walkers of the true-size map (districtLife.ts) as people Lou can beg from and pose for: what the street crowd of the old map gives
 // `viewer.life` (builder.ts), for walkers whose place is worked out from the time. A walker who stops for him falls behind by as long as they stood, and walks
-// on from there; nothing else about them changes. The other of a pair waits with them. Each district's walkers are one group; `viewer.life` asks them all.
+// on from there; nothing else about them changes. What a car, a pounce or a loud noise does to them is walkerReact.ts; whoever is knocked down falls behind the same way. The other of a pair waits with them. Each district's walkers are one group; `viewer.life` asks them all.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { makeSpeechTexture } from '../npcs';
 import { viewer } from './builder';
+import { DOWN_S, WalkerReact } from './walkerReact.ts';
+import type { Reaction } from './walkerReact.ts';
 
 /** Walkers this near Lou (metres) are noted each frame: more than any reach asked of them. */
 const NOTED_M = 12;
@@ -23,6 +25,10 @@ export interface Walkers {
   held(i: number): boolean;
   /** Notes where a drawn walker is; returns 0 (walking) to 1 (stopped, turned to Lou). */
   note(i: number, x: number, y: number, z: number, fade: number): number;
+  /** What happens to walker `i`, who would be at (x, y, z) facing `yaw`: null when nothing does (walkerReact.ts). Scores a knock-down. */
+  react(i: number, x: number, y: number, z: number, yaw: number, dt: number): Reaction | null;
+  /** Time began again (the check's reset): everybody is back on their feet. */
+  reset(): void;
   /** End of a frame: the speech bubbles follow. */
   end(dt: number): void;
 }
@@ -69,6 +75,7 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
   /** Whoever stands, cools down or turns: the only ones a frame has to look at. */
   const busy = new Set<number>();
   let noted: number[] = [];
+  const reacts = new WalkerReact();
   const bubble = { i: -1, t: 0, sprite: null as THREE.Sprite | null };
 
   const quiet = (): void => {
@@ -85,7 +92,7 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
       let best = -1;
       let bd = r * r;
       for (const i of noted) {
-        if (Math.abs(at[i * 3 + 1] - viewer.cat.y) > 2.2) continue;
+        if (Math.abs(at[i * 3 + 1] - viewer.cat.y) > 2.2 || reacts.isDown(i)) continue;
         const d2 = (at[i * 3] - x) ** 2 + (at[i * 3 + 2] - z) ** 2;
         if (d2 < bd) [best, bd] = [i, d2];
       }
@@ -145,6 +152,28 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
       at[i * 3 + 1] = y;
       at[i * 3 + 2] = z;
       return turn[i];
+    },
+    react(i, x, y, z, yaw, dt) {
+      const r = reacts.step(i, x, y, z, yaw, dt, viewer);
+      if (!r) return null;
+      if (r.hit) {
+        viewer.knocks.push({ by: r.hit, x: r.x, y, z: r.z });
+        viewer.noises.push({ x: r.x, z: r.z, kind: 'thump' });
+        cool[i] = COOL_S;
+        // the other of a pair waits until they are up again
+        for (const one of [i, mate(i)]) {
+          hold[one] = DOWN_S;
+          busy.add(one);
+        }
+        if (bubble.i === i) quiet();
+      }
+      at[i * 3] = r.x;
+      at[i * 3 + 2] = r.z;
+      return r;
+    },
+    reset() {
+      reacts.clear();
+      hold.fill(0);
     },
     end(dt) {
       if (bubble.t <= 0 || !bubble.sprite) return;

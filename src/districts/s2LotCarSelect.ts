@@ -5,7 +5,7 @@
 // shops and thin out in the far corners of a lot, the way the aerials show them (notes references S2/town-square-las-vegas 07 and 08).
 // A car is kept inside its lot with all four corners, off the buildings, the lot lamps, whatever the district asks to keep clear (the landscape islands) and the roads.
 // Deterministic: the order is the lots' ids, then the double rows, then the stalls along the row, and every choice is a hash of its place.
-import { inRing } from '../world/buildingGen.ts';
+import { inRing, rowStart } from '../world/buildingGen.ts';
 import type { Area, Ring } from '../world/buildingGen.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { AreaChunk } from './s1Frontage.ts';
@@ -26,9 +26,11 @@ export const STALL_MID_M = 2.75;
 export const CAR_EDGE_M = 0.5;
 export const CAR_BUILDING_M = 2.5;
 export const CAR_ROAD_M = 5;
-/** The car body kinds the game's car kit has (westKit.ts getCarGeos: 0 sedan, 1 SUV, 2 cargo van) with their length and width in metres. */
-export const KIND_LEN_M = [4.4, 4.6, 5.3] as const;
-export const KIND_WID_M = [1.85, 1.95, 2.0] as const;
+/** A lot drawn to fit its rows (forecourts.ts) has cars from this size up. */
+const FITTED_MIN_M2 = 190;
+/** The car body kinds the game's car kit has (westKit.ts getCarGeos: 0 sedan, 1 SUV, 2 cargo van, 3 pickup) with their length and width in metres. */
+export const KIND_LEN_M = [4.4, 4.6, 5.3, 5.6] as const;
+export const KIND_WID_M = [1.85, 1.95, 2.0, 2.0] as const;
 /** How many of each kind turn up in a car park (the Strip's traffic mix, districtLife westCarKit, is 47 / 39 / 14: a lot has fewer cargo vans than the road has delivery ones), and the body colours of the kit with how many of each (most cars are white, black or grey). */
 export const KIND_SHARE = [0.5, 0.45, 0.05] as const;
 export const COLORS = [0xe8eaed, 0x48505c, 0x7b828c, 0xa8242c, 0x244e86, 0xc9b48a, 0xd8a828, 0x3b6e52] as const;
@@ -45,10 +47,12 @@ export interface LotCar {
   z: number;
   /** `rotation.y` of the car: 0 faces +z (the car kit's front). */
   yaw: number;
-  /** 0 sedan, 1 SUV, 2 cargo van. */
+  /** 0 sedan, 1 SUV, 2 cargo van, 3 pickup (none turns up by chance: only where a place asks for one). */
   kind: number;
   /** 0xrrggbb. */
   color: number;
+  /** Up on the open deck of a car park, this high: only to be looked at, from above (garageTops.ts). */
+  y?: number;
 }
 
 /** A thing the cars keep clear of (district-local): a disc, or a box turned by `yaw` when `len` is given (the landscape islands). */
@@ -63,6 +67,9 @@ export interface Keepout {
 
 /** The landscape islands as things the cars keep clear of. */
 export const islandKeepouts = (trees: readonly LotTree[]): Keepout[] => trees.map((t) => ({ x: t.x, z: t.z, len: ISLAND_LEN_M, wid: ISLAND_WID_M, yaw: t.yaw }));
+
+/** Longer than any car (m): nothing farther than this outside a lot is in the way of a car in it. */
+const BESIDE_M = 8;
 
 const edgeDistance = (ring: Ring, x: number, z: number): number => {
   let best = Infinity;
@@ -96,6 +103,9 @@ export function carCorners(x: number, z: number, yaw: number, len: number, wid: 
 }
 
 const hit = (k: Keepout, x: number, z: number, yaw: number, len: number, wid: number): boolean => {
+  // further apart than the two could reach however they were turned: nearly always
+  const reach = (Math.hypot(len, wid) + (k.len === undefined || k.wid === undefined ? 2 * (k.radius ?? 0.5) : Math.hypot(k.len, k.wid))) / 2 + 1e-6;
+  if (Math.abs(k.x - x) > reach || Math.abs(k.z - z) > reach) return false;
   if (k.len === undefined || k.wid === undefined) {
     // a disc: does it touch the car's box? (the nearest point of the box to the disc's middle)
     const dx = k.x - x;
@@ -208,10 +218,12 @@ export function lotCarsIn(
     const lotSeed = hashString(a.id);
     // how full this lot is: a lot of its own, between a third and nearly all of the busy fill
     const lotFill = 0.45 + 0.55 * makeRng(lotSeed)();
+    /** `tags.full`: this share of its stalls, near a building or not (where people leave their cars and fly away). */
+    const full = Number(a.tags?.full ?? 0);
     for (const p of a.polys) {
       const [fx, fz] = p.o[0];
       if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
-      if (ringArea(p.o) < LOT_MIN_M2) continue;
+      if (ringArea(p.o) < (a.tags?.row ? FITTED_MIN_M2 : LOT_MIN_M2)) continue;
       let sx = 0;
       let sz = 0;
       for (const [x, z] of p.o) {
@@ -233,6 +245,7 @@ export function lotCarsIn(
       }
       const c = Math.cos(ang);
       const s = Math.sin(ang);
+      const [rowU, rowV] = rowStart(a, [origin.x, origin.z], c, s);
       let u0 = Infinity;
       let u1 = -Infinity;
       let v0 = Infinity;
@@ -240,8 +253,8 @@ export function lotCarsIn(
       for (const [wx, wz] of p.o) {
         const x = wx - origin.x;
         const z = wz - origin.z;
-        const u = x * c + z * s;
-        const v = -x * s + z * c;
+        const u = x * c + z * s - rowU;
+        const v = -x * s + z * c - rowV;
         u0 = Math.min(u0, u);
         u1 = Math.max(u1, u);
         v0 = Math.min(v0, v);
@@ -263,6 +276,10 @@ export function lotCarsIn(
         if (x1 >= wx0 - FILL_FAR_M && x0 <= wx1 + FILL_FAR_M && z1 >= wz0 - FILL_FAR_M && z0 <= wz1 + FILL_FAR_M) lotSolids.push(k);
       }
       lotSegs = segs.filter(([ax, az, bx, bz]) => Math.max(ax, bx) >= wx0 - CAR_ROAD_M && Math.min(ax, bx) <= wx1 + CAR_ROAD_M && Math.max(az, bz) >= wz0 - CAR_ROAD_M && Math.min(az, bz) <= wz1 + CAR_ROAD_M);
+      // what stands in or beside this lot, for a stall to ask: a street's planting has thousands
+      const beside = (x: number, z: number, r: number): boolean => x > wx0 - origin.x - r && x < wx1 - origin.x + r && z > wz0 - origin.z - r && z < wz1 - origin.z + r;
+      const lotLamps = lamps.filter((l) => beside(l.x, l.z, BESIDE_M));
+      const lotKeepClear = keepClear.filter((k) => beside(k.x, k.z, BESIDE_M + (k.len === undefined || k.wid === undefined ? (k.radius ?? 0.5) : k.len + k.wid)));
       const inside = (wx: number, wz: number): boolean => inRing([wx, wz], p.o) && !p.h.some((h) => inRing([wx, wz], h));
       for (let j = Math.floor((v0 - ROW_PITCH_M / 2) / ROW_PITCH_M); j * ROW_PITCH_M <= v1 + ROW_PITCH_M / 2; j++) {
         // a double row: the back-to-back line at v = j * 18, a stall either side, a stall every 2.7 m along u (the separators of the picture are at u = 0 mod 2.7, so a stall's middle is at 1.35 mod 2.7)
@@ -281,16 +298,13 @@ export function lotCarsIn(
             let kd = kindDraw;
             while (kind < 2 && kd >= KIND_SHARE[kind]) kd -= KIND_SHARE[kind++];
             const v = j * ROW_PITCH_M + side * (STALL_MID_M + (kind === 2 ? 0.05 : 0)) + jitterV;
-            const lx = (u + jitterU) * c - v * s;
-            const lz = (u + jitterU) * s + v * c;
+            const lx = (u + rowU + jitterU) * c - (v + rowV) * s;
+            const lz = (u + rowU + jitterU) * s + (v + rowV) * c;
             const wx = lx + origin.x;
             const wz = lz + origin.z;
-            if (!inside(wx, wz)) continue;
             // thickest by a shop, thinning to the far corner of the lot
-            if (draw >= FILL_NEAR * lotFill) continue;
-            const d = buildingDistance(wx, wz);
-            const fill = FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - d / FILL_FAR_M));
-            if (draw >= fill) continue;
+            if (draw >= (full || FILL_NEAR * lotFill) || !inside(wx, wz)) continue;
+            if (!full && draw >= FILL_NEAR * lotFill * (FILL_FAR_FACTOR + (1 - FILL_FAR_FACTOR) * Math.max(0, 1 - buildingDistance(wx, wz) / FILL_FAR_M))) continue;
             // the nose points at the back-to-back line (pulled in nose first) or away from it (backed in)
             // (the line is at -side along the row frame's v axis, (-s, c) in x, z: its heading is atan2(x, z) = atan2(side * s, -side * c))
             const heading = Math.atan2(side * s, -side * c) + (noseIn ? 0 : Math.PI) + jitterYaw;
@@ -301,8 +315,8 @@ export function lotCarsIn(
             if (!corners.every(([qx, qz]) => inside(qx, qz) && edgeDistance(p.o, qx, qz) >= CAR_EDGE_M)) continue;
             if (nearBuilding(corners, wx, wz)) continue;
             if (roadNear(wx, wz)) continue;
-            if (lamps.some((l) => hit({ x: l.x, z: l.z, radius: 0.6 }, lx, lz, yaw, len, wid))) continue;
-            if (keepClear.some((k) => hit(k, lx, lz, yaw, len, wid))) continue;
+            if (lotLamps.some((l) => hit({ x: l.x, z: l.z, radius: 0.6 }, lx, lz, yaw, len, wid))) continue;
+            if (lotKeepClear.some((k) => hit(k, lx, lz, yaw, len, wid))) continue;
             let color = VAN_COLOR;
             if (kind !== 2) {
               let cd = colorDraw;

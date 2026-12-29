@@ -1,5 +1,6 @@
 import type { AbcItem } from '../abcShop';
 import { CATALOGS } from '../shopCatalogs';
+import './midStripCatalogs';
 
 /*
  * The shops behind the Via Bellagio's glass doors (viaBellagio.ts). Every bay draws a door between two gold pulls, the
@@ -315,6 +316,48 @@ const DEFS: Def[] = [
       gear('vb-rolex-cloth', 'Care', 'Polishing Cloth', 'It polishes a watch. Lou polishes a paw. Collectible.', 20),
     ],
   },
+  {
+    brand: 'HARRY WINSTON',
+    id: 'via-harry-winston',
+    title: 'Harry Winston',
+    hint: 'diamonds, by appointment',
+    sub: 'Via Bellagio • the King of Diamonds, Fifth Avenue 1932',
+    greeting: 'Welcome to Harry Winston. The stones are behind the glass. The cat is also, somehow, behind the glass.',
+    bye: 'Do come again',
+    items: [
+      wear('vb-winston-collar', 'Jewellery', 'Cluster Diamond Collar', 'Wearable • +4 Swag. It has its own guard.', 1100, 'diamond-collar', 'SIGNATURE'),
+      gear('vb-winston-loupe', 'Tools', 'Jeweller’s Loupe', 'Lou checks a stone. All he finds is his own whiskers. Collectible.', 240),
+      gear('vb-winston-tray', 'Gifts', 'Midnight Blue Ring Tray', 'It is a tray. He sleeps on it. It is velvet. Collectible.', 150),
+    ],
+  },
+  {
+    brand: 'DOLCE & GABBANA',
+    id: 'via-dolce-gabbana',
+    title: 'Dolce & Gabbana',
+    hint: 'gold, black and leopard',
+    sub: 'Via Bellagio • Sicily by way of Milan',
+    greeting: 'Benvenuto! Leopard is in this season. Lou is a tabby. We can work with a tabby.',
+    bye: 'Ciao, bello',
+    items: [
+      gear('vb-dg-scarf', 'Accessories', 'Leopard Silk Scarf', 'He has been outdone by a scarf and he knows it. Collectible.', 390, [10, 'Wrong Spots']),
+      gear('vb-dg-tin', 'Gifts', 'Painted Sicilian Biscuit Tin', 'The biscuits are gone. Nobody saw anything. Collectible.', 85),
+      gear('vb-dg-bag', 'Boxes', 'Black Ribbon Shopping Bag', 'The best thing in the shop, if you ask the cat. Collectible.', 30),
+    ],
+  },
+  {
+    brand: 'GUERLAIN',
+    id: 'via-guerlain',
+    title: 'Guerlain',
+    hint: 'perfume in gold bee bottles',
+    sub: 'Via Bellagio • perfume from Paris since 1828',
+    greeting: 'Bonjour! Would the cat like to smell something other than smoke today?',
+    bye: 'Au revoir, and thank you for the sneeze',
+    items: [
+      gear('vb-guerlain-bee', 'Perfume', 'Gold Bee Bottle', 'Sixty-nine bees on one bottle. Lou has swatted eleven. Collectible.', 420, [10, 'Bee Hunter']),
+      gear('vb-guerlain-soap', 'Bath', 'Honey Soap', 'He will not be needing this. Collectible.', 45),
+      gear('vb-guerlain-strips', 'Perfume', 'Box of Scent Strips', 'They all smell of cat now. Collectible.', 20),
+    ],
+  },
 ];
 
 /** brand (as on the fascia) → its shop. */
@@ -323,3 +366,5 @@ for (const d of DEFS) {
   CATALOGS[d.id] = { title: d.title, sub: d.sub, greeting: d.greeting, bye: d.bye, items: d.items };
   VIA_SHOPS[d.brand] = { id: d.id, label: d.title, hint: d.hint };
 }
+// Van Cleef & Arpels keeps the menu it has had since it stood on the plaza wall (midStripCatalogs.ts)
+VIA_SHOPS['VAN CLEEF & ARPELS'] = { id: 'van-cleef', label: 'Van Cleef & Arpels', hint: 'four-leaf clovers in gold' };

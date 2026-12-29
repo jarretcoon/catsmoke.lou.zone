@@ -95,7 +95,7 @@ export function footing(cx: number, cz: number, y0: number, collider: () => Plat
       ay = y;
       az = z;
       cellBoxes(x - cx, y - y0, z - cz, near, REACH, solid);
-      if (near.length > spare) console.warn(`Sphere: ${near.length} solids round Lou, room for ${spare}`);
+      if (near.length > spare) console.warn(`${near.length} solids round Lou, room for ${spare}`);
       for (let i = 0; i < spare; i++) {
         const o = boxes[i];
         const n = near[i];
@@ -124,7 +124,7 @@ const hit: Span[] = [];
  * What stops the camera. Its own test skips anything as small as a cell, so one block of the right size is put where the line from Lou to the camera
  * meets something solid (a thin rail does not count), and one more where the line a little to each side does.
  */
-export function stoppers(cx: number, cz: number, y0: number, collider: () => PlatformBox): { aim(cat: { x: number; y: number; z: number }, cam: { x: number; y: number; z: number }, on: boolean): void } {
+export function stoppers(cx: number, cz: number, y0: number, collider: () => PlatformBox, solid: Solid = inside): { aim(cat: { x: number; y: number; z: number }, cam: { x: number; y: number; z: number }, on: boolean): void } {
   const boxes = [collider(), collider(), collider()];
   const HALF = 0.48;
   return {
@@ -147,8 +147,7 @@ export function stoppers(cx: number, cz: number, y0: number, collider: () => Pla
           const px = cat.x + dx * k - (dz / flat) * side * open;
           const py = y + dy * k;
           const pz = cat.z + dz * k + (dx / flat) * side * open;
-          const [t, s] = toTS(px - cx, pz - cz);
-          spansAt(t, s, hit);
+          solid(px - cx, pz - cz, hit);
           const h = py - y0;
           if (!hit.some(([a, b, wall]) => h > a && h < b && !(wall && b - a < 1.3))) continue;
           const mx = px + dx * (HALF + 0.12);

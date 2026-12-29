@@ -7,6 +7,8 @@
 //       inside), and it is there to walk into afterwards. Ground floor places only.
 //   ... --street: the other half, a step of its own: on foot from the Boulevard's sidewalk to the door (`way`), then what a player sees standing in front of
 //       it (a picture, and nothing drawn may hide him or the door). A door only the test can reach is no door. --street=x,z finds a way from there and prints it.
+//   ... --sprint=50: a step of its own too: from 50 m south of the door (-50: north) with the place not loaded he runs there with Shift held, and it has to
+//       be there when he arrives.
 //
 // Fails on: a door he cannot get through, a jump (more than he can run in the time) or a step of more than 0.6 m, a game or shop that does not open or does
 // not take the click, a seat that does not take him, anything left behind when he is gone, and a different count when he comes back.
@@ -15,6 +17,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INSIDES } from '../src/gameplay/insides.ts';
+import { REAL_PLACES } from '../src/realMap/places.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'dist-check');
@@ -37,6 +40,10 @@ const server = http.createServer((req, res) => {
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const { chromium } = await import('playwright');
 const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+// (a page that dies says only "Page crashed": the browser knows why)
+const cdp = await browser.newBrowserCDPSession();
+cdp.on('Target.targetCrashed', (e) => console.log(`  the page died: ${e.status}, code ${e.errorCode}`));
+await cdp.send('Target.setDiscoverTargets', { discover: true });
 const problems = [];
 
 /** On foot from the street to the door, and what is to be seen there. */
@@ -231,8 +238,24 @@ async function walk(w) {
       await page.waitForTimeout(250);
     }
   };
+  /** Looks at every frame: between two looks from here he may run up a whole flight, but in one frame more than 0.52 m up or down (his own limit is 0.5) is a step he cannot take. */
+  const watchSteps = () =>
+    page.evaluate(() => {
+      window.__steps = [];
+      let last = window.__game.catHolder.position.clone();
+      const f = () => {
+        const p = window.__game.catHolder.position;
+        const flat = Math.hypot(p.x - last.x, p.z - last.z);
+        if (Math.abs(p.y - last.y) > 0.52 && flat < 3) window.__steps.push(`a step of ${(p.y - last.y).toFixed(2)} m at (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+        last = p.clone();
+        requestAnimationFrame(f);
+      };
+      f();
+    });
   /** Holds W and steers with the camera, like a player. False when he does not get there. */
+  const run = []; // where he was and when, for the sprint
   const go = async (x, z, reach = 0.7) => {
+    await page.evaluate(() => window.__steps?.splice(0)); // (being put somewhere is no step)
     let last = null;
     let still = 0;
     await page.keyboard.down('KeyW');
@@ -243,16 +266,16 @@ async function walk(w) {
             const g = window.__game;
             const p = g.catHolder.position;
             g.cam(Math.atan2(p.x - tx, p.z - tz), 0.2, 5);
-            return { x: p.x, y: p.y, z: p.z, t: performance.now() };
+            return { x: p.x, y: p.y, z: p.z, t: performance.now(), steps: window.__steps?.splice(0) ?? [] };
           },
           [x, z]
         );
+        for (const m of at.steps) bad(m);
+        run.push(at);
         if (Math.hypot(at.x - x, at.z - z) < reach) return true;
         if (last) {
           const moved = Math.hypot(at.x - last.x, at.z - last.z);
           if (moved > 1 + (13 * (at.t - last.t)) / 1000) bad(`he jumped ${moved.toFixed(1)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
-          // (running up a moving stair he may gain more than a step between two looks)
-          if (Math.abs(at.y - last.y) > Math.max(0.6, 0.25 + 0.7 * moved)) bad(`a step of ${(at.y - last.y).toFixed(2)} m at (${at.x.toFixed(1)}, ${at.z.toFixed(1)})`);
           still = moved < 0.02 ? still + at.t - last.t : 0;
           if (still > 4000) {
             bad(`stuck at (${at.x.toFixed(1)}, ${at.z.toFixed(1)}) on the way to (${x}, ${z})`);
@@ -275,8 +298,54 @@ async function walk(w) {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
   }
+  await watchSteps();
   if (street) {
     await fromStreet(page, w, { bad, go, put, shoot });
+    await page.close();
+    return;
+  }
+  if (w.start) {
+    // from where `&at=<place>` sets a player down: he has the door in the picture, and straight on it lets him in
+    const { lou, face } = REAL_PLACES.find((p) => p.id === w.start.place);
+    await put(...lou);
+    await page.evaluate((a) => window.__game.cam(a + Math.PI, 0.26, 4.2), face);
+    await page.waitForTimeout(3000);
+    await page.waitForFunction(() => window.__game.world.streaming.loader.buildingId() === null, null, { timeout: 90000, polling: 200 }).catch(() => {});
+    await shoot('0-start');
+    const [x, z] = w.start.path[0];
+    for (const h of await page.evaluate(sight, [x, 1.2, z])) bad(`from the start: ${h}`);
+    let on = true;
+    for (const p of w.start.path) if (on) on = await go(...p);
+    if (on && (await state()) !== 'loaded') bad('he is through the door and there is no inside');
+    if (on) console.log(`  ${w.id}: from the start "${w.start.place}" straight to the door, ${Math.round(Math.hypot(lou[0] - x, lou[1] - z) / 0.9144)} yards, and in`);
+    await shoot('0-in-from-the-start');
+  }
+  if (arg('sprint')) {
+    const start = [w.from[0], w.from[1] + Number(arg('sprint'))];
+    await put(...start);
+    await settle();
+    if ((await state()) !== 'unloaded') bad(`${await state()} before he starts to run`);
+    // round what stands in the way (columns, planters), as a player would
+    const way = (await page.evaluate(findWay, [start, w.from])) ?? [w.from];
+    run.length = 0;
+    await page.keyboard.down('ShiftLeft');
+    let there = true;
+    for (const [x, z] of [...way.slice(1, -1), w.from]) if (there) there = await go(x, z, 1);
+    // his best second: a busy machine draws few frames, and then he covers less ground by the clock than he does in the game
+    let speed = 0;
+    for (let i = 0, j = 0; j < run.length; j++) {
+      while (run[j].t - run[i].t > 1000) i++;
+      if (run[j].t - run[i].t > 500) speed = Math.max(speed, (Math.hypot(run[j].x - run[i].x, run[j].z - run[i].z) / (run[j].t - run[i].t)) * 1000);
+    }
+    if (there) there = await go(...w.path[0]);
+    const found = await state();
+    await shoot('sprint-at-the-door');
+    if (found !== 'loaded') bad(`he ran to the door and the place was ${found}`);
+    for (const [x, z] of w.path.slice(1)) if (there) there = await go(x, z);
+    await page.keyboard.up('ShiftLeft');
+    await shoot('sprint-inside');
+    if (speed < 7) bad(`that was no sprint: ${speed.toFixed(1)} m/s at best`);
+    console.log(`${w.id}: ran ${Math.abs(Number(arg('sprint')))} m at ${(speed * 2.237).toFixed(0)} mph, ${found} at the door, ${there ? 'went in' : 'did NOT get in'}`);
     await page.close();
     return;
   }
@@ -440,7 +509,7 @@ async function walk(w) {
       await page.waitForTimeout(1200);
     }
     let out = true;
-    for (const [x, z] of [...(w.eat ? [] : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
+    for (const [x, z] of [...(w.eat ? (w.eat.out ?? []) : w.path.slice(0, -1).reverse()), w.from]) if (out) out = await go(x, z);
     await page.waitForTimeout(500);
     await shoot('5-out-again');
   }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { setSightLine } from './sightLine.ts';
 import type { AtmosphereState } from './look';
 import type { MapFeature, MapMarker } from './minimap';
 import type { CrowdConfig } from './npcs';
@@ -43,6 +44,7 @@ import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { buildRealStreets } from './realMap/streets';
+import type { Room } from './streaming/partCull.ts';
 
 export type { CigPickup, GamblingSpot, PlatformBox, ShopSpot } from './world/builder';
 export type TimePreset = 'day' | 'sunset' | 'night' | 'auto';
@@ -62,7 +64,7 @@ export interface VegasWorldContext {
   gamblingSpots: GamblingSpot[];
   shopSpots: ShopSpot[];
   /** Check-only: builds the interiors that wait for the cat (see WorldBuilder.prebuild). */
-  prebuild: Array<() => void>;
+  prebuild: WorldBuilder['prebuild'];
   rideables: Rideable[];
   /** Everywhere Lou can sit (also in `rideables`). */
   seats: SeatSpot[];
@@ -103,6 +105,10 @@ export interface VegasWorldContext {
   /** Where the sun and the moon are in the sky right now (unit vectors, y < 0 = under the horizon). */
   skyBodies: () => { sun: THREE.Vector3; moon: THREE.Vector3 };
   getZoneName: (x: number, z: number) => string;
+  /** Is that spot in a room: a casino, a shop, a station? */
+  isIndoors: (p: { x: number; y: number; z: number }) => boolean;
+  /** `?map=real`: the inside of a building this point is in, when it is open. */
+  roomAt: (p: { x: number; y: number; z: number }) => Room | null;
   unlockVip: () => void;
   /** Scales every distance-cull limit (Low graphics draws less of the far Strip). */
   setDrawDistance: (scale: number) => void;
@@ -183,7 +189,18 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
 ];
 
 /** `?map=real`: districts load 3 miles out (the old 0.3 mile is the street band of a map that streams its far half as tiles; here there are none yet). */
-const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M };
+// the road he is on comes first, then the buildings around him: six road tiles, two of them side streets a quarter mile off, used to be built
+// before the first building, and he stood in bare sand for 8 to 11 seconds after every jump
+const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 };
+/**
+ * How much of a frame goes into building, and the least milliseconds. A slow machine draws few frames, and 4 ms of building in each would leave
+ * a resort missing for minutes, so it is a share of the time the last frame took. Once all within half a mile stands the rest is only the
+ * skyline: it gets less, which took New York-New York from 38 to 46 frames a second while it came up, and the last of it about 15 seconds more.
+ */
+const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
+const BUILD_FAR = { share: 0.1, leastMs: 2 };
+/** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
+const REAL_DESKTOP_CAP = { vertices: 11e6, geometryMB: 480, canvasMB: 1600 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
 const REAL_FOG_DAY = 0.00011;
 const REAL_FOG_NIGHT = 0.00009;
@@ -210,15 +227,24 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
   const desktop = !window.matchMedia('(pointer: coarse)').matches;
   let openings: DistrictOpenings | null = null; // `?map=real`: the insides of buildings, and how the buildings open for them
-  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
+  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
+  let metro: { update(x: number, z: number): void } | null = null; // `?map=real`: the valley round the hand-built map, square by square
   if (real) {
-    // every district file there is, one after another (one may register another's ids first)
-    heroesLoaded = Promise.all([import('./streaming/heroChunks'), import('./gameplay/openings'), import('./gameplay/insides')]).then(async ([m, o, i]) => {
-      openings = o.createOpenings(i.INSIDES);
+    // every district file there is: downloaded all together, registered one after another (one may register another's ids first)
+    heroesLoaded = Promise.all([
+      import('./streaming/heroChunks'),
+      import('./gameplay/openings'),
+      import('./gameplay/insides'),
+      import('./districts/bridgeOpenings'),
+      import('./realMap/railLines'),
+    ]).then(async ([m, o, i, w, r]) => {
+      openings = o.createOpenings([...i.INSIDES, ...w.BRIDGE_OPENINGS, ...r.RAIL_OPENINGS]);
       const heroes = m.createHeroes(streaming.registry);
+      heroes.fetchAll();
       for (const name of heroes.names()) await heroes.load(name);
+      metro = await (await import('./metro/metro')).openMetro(streaming.registry);
     });
     heroesLoaded.catch((e: unknown) => console.error('Streaming: ?map=real:', e));
   } else if (districtFlag === 'test') heroesLoaded = streaming.registerTestField();
@@ -335,6 +361,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const atmosphere: AtmosphereState = { day: 1, sunset: 0, night: 0, sunDir, top: cTop, horizon: cHorizon };
   /** 0 outdoors → 1 inside a casino/shop, eased so walking through a door adapts like eyes do. */
   let indoor = 0;
+  let roomIn: Room | null = null; // roomAt's last answer
+  let house = 0; // the house light of the big room he is in (gameplay/openings.ts)
 
   const applyAtmosphere = (focus: THREE.Vector3, t: number) => {
     let day = 0;
@@ -382,7 +410,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
 
     // At night the Strip lights itself: warm neon bounce from below, violet sky above
     hemi.color.setHex(trueSize ? 0x74748f : 0x8a8fe0).lerp(tmpC.setHex(0xdff0ff), day).lerp(tmpC.setHex(0xffb58a), sunset);
-    hemi.groundColor.setHex(0x7a4a3a).lerp(tmpC.setHex(0x7a6a58), day);
+    // (what comes back off the ground at true size is asphalt and concrete more than sand: a bridge's underside is grey, not brown)
+    hemi.groundColor.setHex(trueSize ? 0x705145 : 0x7a4a3a).lerp(tmpC.setHex(trueSize ? 0x746d64 : 0x7a6a58), day);
     // The env map (look.ts) now adds sky and neon fill, so the flat hemisphere light steps back:
     // more contrast between lit and shaded sides, deeper night shadows.
     hemi.intensity = THREE.MathUtils.lerp(0.8, 0.78, day);
@@ -396,6 +425,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     moonKey.copy(GLOW_KEY).lerp(moonTrue, moonUp).normalize();
     keyDir.copy(sunDir).lerp(moonKey, night * night).normalize();
     sun.intensity *= 1 - night * 0.22 * (1 - moonUp * (0.35 + 0.65 * moonLitFraction(moonAge)));
+    // Street lamps and signs from every side fill what the moon leaves dark: by night a shadow takes a little under half of its light.
+    sun.shadow.intensity = THREE.MathUtils.lerp(1, 0.45, night);
     applyWeatherLight(weather.state, t, sun, hemi, fog, tmpC);
     // Moon shadows only show near Lou under the neon, and the higher moon's box takes in more of the Strip than
     // the old low light did. At night the box is tighter and stops a little past Lou (anything beyond him can only
@@ -419,6 +450,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       scene.environmentIntensity *= 1 - 0.4 * indoor;
       hemi.color.lerp(tmpC.setHex(0xffd6a6), 0.55 * indoor);
       hemi.groundColor.lerp(tmpC.setHex(0x5a3424), 0.5 * indoor);
+      if (house > 0.001) {
+        // down on the carpet and the people, and back up from the floor to the ceiling; the same at noon as at midnight
+        hemi.color.lerp(tmpC.setHex(0xffe2bd), 0.6 * house);
+        hemi.groundColor.lerp(tmpC.setHex(0xa8805c), 0.75 * house);
+        hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, 1.75, house);
+        scene.environmentIntensity = THREE.MathUtils.lerp(scene.environmentIntensity, 0.55, house);
+      }
     }
     const glow = Math.max(night, 0.85 * indoor);
     for (const nm of b.nightMaterials) nm.mat.emissiveIntensity = THREE.MathUtils.lerp(nm.day, nm.night, glow);
@@ -443,10 +481,14 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heat = 0;
   let soundTimer = 0;
 
+  const isIndoors = (p: { x: number; y: number; z: number }): boolean => INDOOR_ZONE.test(b.zoneAt(p.x, p.z)) || !!openings?.room(p.x, p.y, p.z);
+
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day
     viewer.zone = b.zoneAt(focus.x, focus.z);
-    indoor = THREE.MathUtils.lerp(indoor, INDOOR_ZONE.test(viewer.zone) ? 1 : 0, Math.min(1, dt * 2.5));
+    viewer.indoors = isIndoors(focus);
+    indoor = THREE.MathUtils.lerp(indoor, viewer.indoors ? 1 : 0, Math.min(1, dt * 2.5));
+    house = THREE.MathUtils.lerp(house, openings?.room(focus.x, focus.y, focus.z)?.house ?? 0, Math.min(1, dt * 2.5));
     weather.update(dt, night);
     applyAtmosphere(focus, elapsed);
     const w = weather.state;
@@ -476,6 +518,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     updateViewFrustum(camera);
     viewer.sun.copy(sunDir);
     viewer.cat.copy(focus);
+    setSightLine(viewer.cam, viewer.cat, !viewer.car.on && !viewer.riding);
     for (const fn of b.updaters) fn(dt, elapsed, night);
     for (const p of b.cigPickups) {
       if (p.stolenCooldown > 0) {
@@ -487,12 +530,12 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       }
     }
     if (real) {
-      // A slow machine draws few frames, and 4 ms of building a frame would leave a resort missing for minutes: a quarter of the time the last
-      // frame really took (`dt` is capped), from the usual 4 ms up to 100.
-      const now = performance.now();
-      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(4, (now - streamedAt) / 4)) });
+      const now = performance.now(); // (the time the last frame really took: `dt` is capped)
+      const pace = streaming.loader.waitingWithin(BUILD_NEAR.withinM) ? BUILD_NEAR : BUILD_FAR;
+      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(pace.leastMs, (now - streamedAt) * pace.share)) });
       streamedAt = now;
     }
+    metro?.update(focus.x, focus.z);
     streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
@@ -540,6 +583,14 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       moonAge = days;
     },
     skyBodies: () => ({ sun: sunTrue, moon: moonTrue }),
+    isIndoors,
+    roomAt: (p) => {
+      const i = openings?.room(p.x, p.y - 0.5, p.z); // (room() looks a little over the feet it is given)
+      if (!i?.id.startsWith('inside-')) return (roomIn = null);
+      if (roomIn?.mount.name === `district:${i.id}` && roomIn.mount.parent === scene) return roomIn;
+      const mount = scene.children.find((c) => c.name === `district:${i.id}`);
+      return (roomIn = mount ? { mount, spaces: [...i.rooms, ...openings!.terraces(i.id)].map((r) => new THREE.Box3(new THREE.Vector3(r.x0, r.y0, r.z0), new THREE.Vector3(r.x1, r.y1, r.z1))) } : null);
+    },
     getZoneName: (x, z) => {
       const name = b.zoneAt(x, z);
       // where the Strip's own zones say nothing, a streamed district's meta may (always on for hero districts, range-loaded for tiles)

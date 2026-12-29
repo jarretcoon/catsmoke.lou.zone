@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { clippedBall, palmCrown } from './clippedGreen.ts';
+import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import { GUEST_SHIRTS, Kit, additiveMat, glassMat, glowMat, kitDoor, kitSeat, usableDoor, vcMat, type GateBox, type PeopleLists } from './interiorKit';
 import { canvasTex, fitText, mapGlow, mapLit, prng, uvScale, uvTo, type Px } from './themedKit';
@@ -177,7 +179,7 @@ export class SignSheet {
   }
   /** A plain text sign: background, border and fitted text (optionally a second, smaller line). */
   text(w: number, h: number, s: string, fg: string, bg: string, family = 'Georgia, "Times New Roman", serif', sub?: string, border?: string): Px {
-    return this.add(w, h, (ctx, pw, ph) => {
+    const r = this.add(w, h, (ctx, pw, ph) => {
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, pw, ph);
       if (border) {
@@ -186,26 +188,39 @@ export class SignSheet {
         ctx.strokeRect(ctx.lineWidth, ctx.lineWidth, pw - ctx.lineWidth * 2, ph - ctx.lineWidth * 2);
       }
       ctx.fillStyle = fg;
-      if (sub) {
-        fitText(ctx, s, pw / 2, ph * 0.4, ph * 0.5, pw * 0.88, family, 'bold');
+      fitText(ctx, s, pw / 2, ph * (sub ? 0.4 : 0.5), ph * (sub ? 0.5 : 0.62), pw * 0.88, family, 'bold');
+    });
+    // (the second line is a job of its own: another weight of the letters, another wait for the browser)
+    if (sub)
+      this.jobs.push([r, (ctx, pw, ph) => {
+        ctx.fillStyle = fg;
         fitText(ctx, sub, pw / 2, ph * 0.78, ph * 0.2, pw * 0.88, family, 'normal');
-      } else fitText(ctx, s, pw / 2, ph / 2, ph * 0.62, pw * 0.88, family, 'bold');
-    });
+      }]);
+    return r;
   }
-  texture(): THREE.CanvasTexture {
-    if (this.tex) return this.tex;
-    this.tex = canvasTex(this.size[0], this.size[1], (ctx) => {
-      for (const [r, draw] of this.jobs) {
-        ctx.save();
-        ctx.translate(r[0], r[1]);
-        ctx.beginPath();
-        ctx.rect(0, 0, r[2], r[3]);
-        ctx.clip();
-        draw(ctx, r[2], r[3]);
-        ctx.restore();
-      }
-    });
-    return this.tex;
+  private sign(ctx: CanvasRenderingContext2D, [r, draw]: SignSheet['jobs'][number]): void {
+    ctx.save();
+    ctx.translate(r[0], r[1]);
+    ctx.beginPath();
+    ctx.rect(0, 0, r[2], r[3]);
+    ctx.clip();
+    draw(ctx, r[2], r[3]);
+    ctx.restore();
+  }
+  texture(painted?: HTMLCanvasElement): THREE.CanvasTexture {
+    return (this.tex ??= canvasTex(this.size[0], this.size[1], (ctx) => this.jobs.forEach((j) => this.sign(ctx, j)), false, painted));
+  }
+  /** Paints the sheet one sign a step (the first text in a font takes the browser a while). Nothing may be added after it. */
+  *painting(): Generator<string> {
+    if (this.tex || !this.jobs.length) return;
+    const c = document.createElement('canvas');
+    [c.width, c.height] = this.size;
+    const ctx = c.getContext('2d')!;
+    for (const j of this.jobs) {
+      this.sign(ctx, j);
+      yield 'sign';
+    }
+    this.texture(c);
   }
   glow(): THREE.MeshBasicMaterial {
     return mapGlow(this.texture());
@@ -454,9 +469,9 @@ export function pottedTree(k: Kit, x: number, z: number, h: number, urn = 0xd8c8
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2;
     const rr = 0.5 + rnd() * 0.25;
-    k.add(new THREE.IcosahedronGeometry(rr, 1), vcMat(0.85), i % 2 ? leaf : 0x3a7a3a, x + Math.cos(a) * 0.5, 0.9 + h * 0.6 + rnd() * 0.6, z + Math.sin(a) * 0.5);
+    k.painted(clippedBall(rr, 80, 0.2, i + 1, i % 2 ? leaf : 0x3a7a3a, 1), vcMat(0.85), x + Math.cos(a) * 0.5, 0.9 + h * 0.6 + rnd() * 0.6, z + Math.sin(a) * 0.5);
   }
-  k.add(new THREE.IcosahedronGeometry(0.7, 1), vcMat(0.85), leaf, x, 0.9 + h * 0.85, z);
+  k.painted(clippedBall(0.7, 120, 0.2, 9, leaf, 1), vcMat(0.85), x, 0.9 + h * 0.85, z);
 }
 
 /** A palm in a pot (for tropical rooms): trunk + drooping fronds. */
@@ -464,15 +479,8 @@ export function pottedPalm(k: Kit, x: number, z: number, h: number, pot = 0x8a6a
   k.cyl(vcMat(0.7), pot, x, 0.4, z, 0.5, 0.38, 0.8, 12);
   const trunk = 0x8a6a48;
   for (let i = 0; i < 6; i++) k.cyl(vcMat(0.9), i % 2 ? trunk : 0x7a5a3a, x, 0.8 + (i + 0.5) * (h / 6), z, 0.11, 0.13, h / 6, 7);
-  const top = 0.8 + h;
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    const g = new THREE.PlaneGeometry(0.45, 2.2);
-    g.translate(0, 1.1, 0);
-    g.rotateX(-1.15 - (i % 3) * 0.12);
-    g.rotateY(a);
-    k.add(g, vcMat(0.8), i % 2 ? 0x2f7a34 : 0x3a8a3a, x, top, z);
-  }
+  k.cyl(vcMat(0.95), 0x3a2a1c, x, 0.805, z, 0.44, 0.44, 0.02, 12);
+  k.painted(palmCrown(Math.min(2, 0.95 + h * 0.28), 15, 1 + (Math.abs(Math.round(x * 7 + z * 3)) % 17)), vcMat(0.8), x, 0.8 + h, z);
 }
 
 // ---------------------------------------------------------------- bars and shops
@@ -505,7 +513,7 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * Math.PI * 2;
         const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a, 0x8a5a2a][Math.floor(rnd() * 7)];
-        k.cyl(glowMat(), c, x + Math.cos(a) * 0.86, y + 0.16, z + Math.sin(a) * 0.86, 0.025, 0.04, 0.3, 5);
+        bottle(k, c, x + Math.cos(a) * 0.86, y + 0.17, z + Math.sin(a) * 0.86, 0.32);
       }
     }
     const n = Math.floor((Math.PI * 2 * (r + 0.6)) / 0.85);
@@ -535,14 +543,15 @@ export function islandBar(k: Kit, x: number, z: number, w: number, d: number, lo
     k.box(vcMat(0.5), look.front, cx, 0.53, cz, cw, 1.05, cd);
     k.box(vcMat(0.2, 0.3), look.top, cx, 1.1, cz, cw + 0.2, 0.06, cd + 0.2);
   }
-  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, Math.max(0.5, d - 2.6));
+  const deep = Math.max(0.5, d - 2.6); // (of a narrow bar too, so its bottles stand on the shelf and not in it)
+  k.box(vcMat(0.4, 0.4), look.trim, x, 1.2, z, Math.max(0.6, w - 2.6), 2.4, deep);
   for (const y of [1.3, 1.8]) {
     for (let i = 0; i < Math.floor((w - 2.6) / 0.18); i++) {
       const bx = x - (w - 2.6) / 2 + 0.1 + i * 0.18;
       const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][Math.floor(rnd() * 6)];
-      for (const s of [-1, 1]) k.cyl(glowMat(), c, bx, y + 0.15, z + s * ((d - 2.6) / 2 + 0.05), 0.025, 0.04, 0.3, 5);
+      for (const s of [-1, 1]) bottle(k, c, bx, y + 0.16, z + s * (deep / 2 + 0.05), 0.31);
     }
-    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, d - 2.5);
+    k.box(glowMat(), look.glow, x, y, z, w - 2.5, 0.02, deep + 0.1);
   }
   for (let sx = x - w / 2 + 0.6; sx < x + w / 2 - 0.3; sx += 0.85) {
     for (const s of [-1, 1]) {
@@ -571,7 +580,7 @@ export interface StoreShop {
  * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
  * With `closed` (the reason) the store is shut for good: the glass and the doorway go dark and the door is scenery on purpose (usable.ts decor).
  */
-export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string): void {
+export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string, show?: (k: Kit, x: number, z: number, i: number) => void): void {
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6, 0.2), frame, 0, h / 2, 0.05, w, h, 0.1);
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
@@ -580,7 +589,17 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     for (const s of [-1, 1]) {
       const cx = s * (1.2 + winW / 2);
       k.box(glowMat(), closed ? 0x2a2622 : glass, cx, 1.55, 0.12, winW, 2.3, 0.02);
-      k.box(glassMat(), 0xffffff, cx, 1.55, 0.3, winW, 2.4, 0.02);
+      k.box(glassMat(), 0xffffff, cx, 1.55, show ? 0.78 : 0.3, winW, 2.4, 0.02);
+      if (show) {
+        // a bay deep enough for dressed figures: a floor, two cheeks and a lid with a light
+        k.box(vcMat(0.6), frame, cx, 0.17, 0.45, winW + 0.1, 0.34, 0.68);
+        k.box(vcMat(0.6), frame, cx, 2.82, 0.45, winW + 0.1, 0.14, 0.68);
+        k.box(glowMat(), 0xfff0d8, cx, 2.74, 0.5, winW - 0.4, 0.02, 0.1);
+        for (const e of [-1, 1]) k.box(vcMat(0.6), frame, cx + e * (winW / 2 + 0.03), 1.5, 0.45, 0.06, 2.6, 0.68);
+        const n = Math.max(2, Math.round(winW / 0.95));
+        for (let i = 0; i < n; i++) show(k, cx - winW / 2 + (winW * (i + 0.5)) / n, 0.44, s > 0 ? i + n : i);
+        continue;
+      }
       // mannequin / display plinths
       for (let i = 0; i < 2; i++) {
         const px = cx - winW / 4 + (i * winW) / 2;
@@ -594,7 +613,9 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     if (shop) fixtureSpotLocal(shop.b, k, { catalog: shop.catalog, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
     k.box(glowMat(), closed ? 0x1c1a16 : 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
-    sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
+    // the name over the door; in a low front it hangs before the lintel, which would hide it
+    if (h < 4.1) sheet.quad(k, sign, 0, h - 0.5, 0.42, Math.min(w - 0.8, 4), 0.62);
+    else sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
     k.box(glowMat(), closed ? 0x3a352c : 0xffe8c0, 0, 0.04, 0.42, w - 0.4, 0.04, 0.04);
   });
 }

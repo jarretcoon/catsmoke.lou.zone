@@ -5,6 +5,8 @@ export interface SkipTarget {
   name: string;
   x: number;
   z: number;
+  /** He is put on this very spot, in the room of this district, once that is there; without it, on the pavement nearest to it. */
+  room?: string;
 }
 
 /**

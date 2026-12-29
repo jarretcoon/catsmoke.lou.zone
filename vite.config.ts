@@ -132,10 +132,11 @@ export default defineConfig({
             { name: 'three-addons', test: /node_modules[\\/]three[\\/]examples[\\/]/, priority: 1 },
             // The world's walk-in places (Sphere, casinos, grand interiors) and the districts, split so
             // a change to one area only re-downloads that chunk.
-            { name: 'interiors', test: /src[\\/]world[\\/](sphere|grand|interior|casino|circus|mgm|nyny|via|cosmo|themed)/, priority: 1 },
+            { name: 'interiors', test: /src[\\/]world[\\/](sphere|grand|interior|casino(?!Royale)|circus|mgm|nyny|via|cosmo|themed)/, priority: 1 },
             { name: 'signs', test: /src[\\/]world[\\/](signKit|stripSigns|westSigns|luckySign)/, priority: 1 },
-            // not realBuildings*: that is the true-size map, a lazy chunk the default page never loads (scripts/true-size.mjs)
-            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings)/, priority: 0 },
+            // not realBuildings* nor the rooms only the true-size map has: lazy chunks the default page never loads (scripts/true-size.mjs,
+            // checks/unit/firstload.test.mjs)
+            { name: 'districts', test: /src[\\/]world[\\/](?!realBuildings|howYaDoughn|stripShopRoom|category10Interior|palaceStation|(?:area15|aztecInn|dottys|doubleDown|ellis|goldSpike|mardiGras|oyo|rio|roadside|silverSevens|stageDoor|tuscany|virgin|westgate|sahara|strat|vanderpump|casinoRoyale)Interior|bleauBar|northOutletsCatalogs|southOutletsCatalogs)/, priority: 0 },
           ],
         },
       },

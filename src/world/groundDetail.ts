@@ -12,6 +12,7 @@ import * as THREE from 'three';
  *    filtering) so it never shimmers;
  *  - asphalt wear: fine cracks that cluster in worn areas, repair patches with a sealed edge, oil spots (glossier);
  *  - pavers: every slab its own shade, the odd stained, chipped or gum-spotted one, the joints dirtier;
+ *  - bare desert (a program of its own): pale crust and darker soil in drifts, dry weeds, stones that lie loose on it;
  *  - weather: with rain the surface darkens and its roughness drops, puddles collect in the low spots and take rain
  *    ripples, and the existing neon sheen (streetGlow.ts reads the roughness) turns the street into a mirror.
  * All of it is switched on a few uniforms shared by every surface (`ground`), driven by the weather system.
@@ -104,7 +105,7 @@ function makeNoise(): THREE.DataTexture {
   return t;
 }
 
-export type GroundKind = 'asphalt' | 'paver' | 'concrete';
+export type GroundKind = 'asphalt' | 'paver' | 'concrete' | 'dirt';
 
 export interface GroundOptions {
   kind: GroundKind;
@@ -120,6 +121,11 @@ export interface GroundOptions {
   wear?: number;
   /** World x of each lane's centre (asphalt, up to 6): the wheel tracks and the oil line between them are worn into the lane. */
   lanes?: number[];
+  /**
+   * Roads that bend (roadKit.ts): their pictures are layers of one texture (roadStack.ts), every corner has its layer and number of lanes, and its uv
+   * is metres along and across the road, so the same wear is found from that, not from world x. Lane width, and a layer's length and width, in metres.
+   */
+  roads?: { pictures: THREE.DataArrayTexture; lane: number; length: number; width: number };
 }
 
 const PARS = /* glsl */ `
@@ -130,6 +136,12 @@ uniform float uGdKind, uGdSlab, uGdWear;
 uniform vec3 uGdOrigin;
 uniform float uGdLanes[6];
 uniform float uGdLaneN;
+#ifdef GD_ROADS
+uniform highp sampler2DArray uGdRoads;
+uniform vec3 uGdRoadsSize;
+varying vec2 vGdUv;
+varying vec2 vGdLook;
+#endif
 float gdHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 vec2 gdHash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
 vec3 gdPerturb(vec3 surfPos, vec3 surfNorm, vec2 dHdxy, float faceDirection) {
@@ -162,6 +174,23 @@ const COLOR = /* glsl */ `
   vec3 tone = diffuseColor.rgb;
   float stain = 0.0;
   float crack = 0.0;
+#ifdef GD_DIRT
+  // ---- bare desert: crust, soil and weeds in drifts, and loose stones (gone before they are smaller than a pixel)
+  float crust = smoothstep(0.5, 0.72, nB.g * 0.6 + nC.r * 0.4);
+  float soil = smoothstep(0.5, 0.75, nA.g * 0.45 + nB.r * 0.55);
+  float weeds = smoothstep(0.52, 0.7, nB.r * 0.5 + nC.g * 0.5) * smoothstep(0.42, 0.62, nA.r);
+  crack = smoothstep(0.86, 0.99, nC.b) * crust;
+  vec2 rc = floor(gp * 2.6);
+  vec2 rf = fract(gp * 2.6) - 0.5 - (gdHash2(rc + 5.0) - 0.5) * 0.6;
+  float rs = 0.05 + 0.15 * gdHash(rc + 2.0);
+  float near = 1.0 - smoothstep(0.04, 0.2, length(fwidth(gp)) * 2.6);
+  float rock = step(0.74, gdHash(rc + 9.0)) * smoothstep(rs, rs * 0.55, length(rf * vec2(1.0, 1.35))) * near * uGdLod;
+  float grit = (nD.a - 0.5) * 0.26 + (nE.a - 0.5) * 0.32 + (nE.r - 0.5) * 0.12;
+  tone *= 1.0 + macro * 1.2 + grit + crust * 0.12 - soil * 0.2 - crack * 0.3;
+  tone = mix(tone, tone * vec3(0.8, 0.86, 0.7), weeds * 0.75);
+  tone = mix(tone, tone * (0.55 + 0.75 * gdHash(rc + 1.0)) * vec3(1.0, 0.97, 0.93), rock);
+  gdHeight = nE.a * 0.5 + nD.a * 0.4 + rock * 0.9 - crack * 0.5;
+#else
   if (uGdKind < 0.5) {
     // ---- asphalt
     float wear = uGdWear;
@@ -196,6 +225,13 @@ const COLOR = /* glsl */ `
       tracks = max(tracks, smoothstep(0.42, 0.06, abs(a - 0.85)));
       drip = max(drip, smoothstep(0.14, 0.0, a));
     }
+#ifdef GD_ROADS
+    if (abs(vGdUv.y) < gdEdge) {
+      float a = abs(mod(vGdUv.y + gdEdge, uGdRoadsSize.x) - uGdRoadsSize.x * 0.5);
+      tracks = smoothstep(0.42, 0.06, abs(a - 0.85));
+      drip = smoothstep(0.2, 0.0, a);
+    }
+#endif
     tracks *= 0.5 + 0.5 * nB.g;
     drip *= smoothstep(0.5, 0.75, nC.g) * wear;
     gdGloss = max(gdGloss, tracks * 0.35 + drip * 0.6);
@@ -233,6 +269,7 @@ const COLOR = /* glsl */ `
     gdHeight = nE.a * 0.3 + nD.a * 0.25 - joint * 0.7;
     gdGloss = gum * 0.5;
   }
+#endif
   diffuseColor.rgb = clamp(tone, 0.0, 1.0);
   // ---- weather: wet surfaces darken; puddles collect in the low places
   if (uGdWet > 0.001) {
@@ -242,6 +279,13 @@ const COLOR = /* glsl */ `
     diffuseColor.rgb *= mix(1.0, 0.72, uGdWet) * mix(1.0, 0.7, gdPuddle);
   }
 }
+`;
+
+// in place of the map, before COLOR: the road's own layer. A road wider than a layer is drawn smaller in it, as paintLook does.
+const ROADS = /* glsl */ `
+float gdEdge = floor(vGdLook.y + 0.5) * uGdRoadsSize.x * 0.5;
+float gdFit = min(1.0, uGdRoadsSize.z * 0.5 / max(5.5, gdEdge + 0.8));
+diffuseColor *= texture(uGdRoads, vec3(vGdUv.x / uGdRoadsSize.y, 0.5 + vGdUv.y * gdFit / uGdRoadsSize.z, floor(vGdLook.x + 0.5)));
 `;
 
 // after #include <roughnessmap_fragment>: glossier where wet, oily or stained
@@ -294,21 +338,27 @@ export function addGroundDetail(mat: THREE.MeshStandardMaterial, opts: GroundOpt
     uGdLanes: { value: Array.from({ length: 6 }, (_, i) => (opts.lanes ?? [])[i] ?? 0) },
     uGdLaneN: { value: Math.min(6, opts.lanes?.length ?? 0) },
   };
+  const roads = opts.roads;
+  const dirt = opts.kind === 'dirt';
+  if (roads) {
+    Object.assign(own, { uGdRoads: { value: roads.pictures }, uGdRoadsSize: { value: new THREE.Vector3(roads.lane, roads.length, roads.width) } });
+    Object.assign(mat, { roadPictures: roads.pictures }); // (where the streaming finds a material's textures, to upload them before the district appears)
+  }
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey;
   mat.onBeforeCompile = (shader, renderer) => {
     prev.call(mat, shader, renderer);
     Object.assign(shader.uniforms, ground, own);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vGdWorld;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvGdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGdWorld;${roads ? '\nattribute vec4 roadLook;\nvarying vec2 vGdUv;\nvarying vec2 vGdLook;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n\tvGdWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;${roads ? '\n\tvGdUv = uv;\n\tvGdLook = roadLook.xy;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${COLOR}`)
+      .replace('#include <common>', `#include <common>\n${roads ? '#define GD_ROADS\n' : ''}${dirt ? '#define GD_DIRT\n' : ''}${PARS}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${roads ? ROADS : ''}${COLOR}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${ROUGH}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${NORMAL}`);
   };
-  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-2`;
+  mat.customProgramCacheKey = () => `${prevKey.call(mat)}|ground-detail-5${roads ? '|roads' : ''}${dirt ? '|dirt' : ''}`;
   mat.needsUpdate = true;
   return mat;
 }

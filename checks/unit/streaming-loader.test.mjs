@@ -603,6 +603,24 @@ test('a district with a top speed is not started while every focus near it is in
   assert.ok(w.log.includes('open inside-x'), 'started on the first update at walking speed');
 });
 
+test('waitingWithin: true while something that near is still to be built, not for what is farther, failed or only gone past', () => {
+  const w = world({ throwAt: { 5: 0 } });
+  run(w.loader, [at(450)]);
+  assert.deepEqual(w.loader.loadedIds(), ids(4));
+  assert.ok(w.loader.waitingWithin(60), '3 and 5 are 50 m away');
+  assert.ok(!w.loader.waitingWithin(40), 'the one here stands');
+  run(w.loader, [at(450)], 2);
+  assert.equal(w.loader.state(tid(5)), 'failed');
+  assert.ok(!w.loader.waitingWithin(60), '3 stands and 5 will not come');
+  assert.ok(w.loader.waitingWithin(160), '2 and 6 are 150 m away');
+  const door = withDoor({ n: 0 });
+  run(door.loader, [car(950, 15)]);
+  assert.ok(!door.loader.waitingWithin(100), 'nobody is about to walk in');
+  const slow = withDoor({ n: 0, cfg: { stepsPerUpdate: 1 } });
+  run(slow.loader, [car(950, 2)]);
+  assert.ok(slow.loader.waitingWithin(100), 'being built');
+});
+
 test('a district with a top speed that was started goes on being built when the focus speeds up', () => {
   const w = withDoor({ n: 0, cfg: { stepsPerUpdate: 1 } });
   run(w.loader, [at(950)], 1);
@@ -630,4 +648,39 @@ test('ensureLoaded and a second, slow focus both start a district with a top spe
   const far = withDoor({ n: 0 });
   run(far.loader, [car(950, 15), at(0, 0, 'other')], 3);
   assert.ok(!far.log.includes('open inside-x'), 'a slow focus far away does not count');
+});
+
+// A row of shops, each with its own room (`near.among`): never more than the nearest few of them at once.
+test('of a group only the nearest two are loaded; walking along the row swaps them, standing between two doors does not', () => {
+  const w = world({ n: 0 });
+  for (let i = 0; i < 5; i++) {
+    w.registry.add({
+      id: `shop-${i}`,
+      bounds: { minX: i * 12, maxX: i * 12 + 10, minZ: 10, maxZ: 20 },
+      near: { loadM: 26, keepM: 42, among: { group: 'shops', most: 2 } },
+      estimate: { vertices: 100 },
+      build: function* (ctx) {
+        for (let s = 0; s < STEPS; s++) {
+          ctx.steps++;
+          yield s;
+        }
+      },
+    });
+  }
+  const shops = () => w.loader.loadedIds().filter((id) => id.startsWith('shop-')).sort();
+  const on = (x) => ({ ...at(x), z: 5 });
+  run(w.loader, [on(5)], 10);
+  assert.deepEqual(shops(), ['shop-0', 'shop-1']);
+  let most = 0;
+  for (let x = 5; x <= 55; x += 0.5) {
+    run(w.loader, [on(x)], 3);
+    most = Math.max(most, shops().length);
+    assert.ok(shops().includes(`shop-${Math.min(4, Math.floor(x / 12))}`) || x % 12 > 9.9 || x % 12 < 3, `the one he stands in front of is there (x ${x}: ${shops()})`);
+  }
+  assert.equal(most, 2);
+  assert.deepEqual(shops(), ['shop-3', 'shop-4']);
+  const calls = w.log.length;
+  for (let i = 0; i < 40; i++) run(w.loader, [on(35 + (i % 2) * 0.5)], 1);
+  const opened = w.log.slice(calls).filter((l) => l.startsWith('open')).length;
+  assert.ok(opened <= 2, `shuffling about on one spot built ${opened}`);
 });

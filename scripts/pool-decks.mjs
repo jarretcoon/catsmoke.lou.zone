@@ -1,30 +1,34 @@
-// Works out where the loungers and parasols round the Strip's pools stand, and writes them to data/street/pools.json (src/districts/streetPools.district.ts builds
+// Works out where the loungers and parasols round the city's pools stand, and writes them to data/street/pools.json (src/districts/streetPools.district.ts builds
 // them). Run it again when the map's water or buildings change; checks/unit/pool-decks.test.mjs says when the file is out of date.
 //
 //   node scripts/pool-decks.mjs [--check]
 //
 // Every mapped swimming pool (public/realwater.json) gets a row along its edges: the feet to the water, never in a building, in other water, on a lane or a parking
-// lot. Only decks Lou can walk to from the Boulevard between the mapped buildings count: a pool in a closed court gets nothing, because nobody would ever lie there.
+// lot. Only decks Lou can walk away from between the mapped buildings count: a pool in a closed court gets nothing, because nobody would ever lie there.
+// Round the deck stands a ring of palms (src/districts/poolPalms.district.ts plants them), clear of buildings, lanes, lots and of what is planted there already.
 // What the landmarks build by hand is not on the map: `node scripts/walk-street.mjs --blocked` asks the game about every place, and data/street/pools-blocked.json
 // holds the ones that stand in something solid. Pure: the same map gives the same file.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWater } from '../src/realMap/water.ts';
-import { boulevardX } from '../src/world/resortFronts.ts';
+import { GARDEN } from '../src/districts/ariaBasePlan.ts';
+import { PLANTING } from '../src/districts/plantingPlan.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const POOLS = path.join(ROOT, 'data', 'street', 'pools.json');
 export const POOLS_BLOCKED = path.join(ROOT, 'data', 'street', 'pools-blocked.json');
 /** Water nobody swims in. */
-const NOT_A_POOL = /pond|lagoon|fountain|harbour|lake|river|hot tub|moon/i;
-/** The stretch of the map whose ground is drawn, and how far from the Boulevard a pool can be. */
-const Z = [-3700, 3600];
-const FAR_M = 700;
+const NOT_A_POOL = /pond|canal|lagoon|fountain|harbour|lake|river|hot tub|moon|empty/i;
+/** He can walk to a deck when there is a way from it to this far off on any side, metres. */
+const AWAY = 90;
 /** A lounger: from the shore to its middle, half its length, half its width; metres between two along the edge. */
 const OFF = 1.75;
 const HALF = [0.95, 0.35];
 const STEP = 2.3;
+/** The palms: metres from the shore, and from one to the next along it. */
+const PALM_OFF = 9.6;
+const PALM_STEP = 7.5;
 
 const json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const inRing = (x, z, r) => {
@@ -59,7 +63,7 @@ export function poolDecks(withBlocked = true) {
   const walls = grid();
   const lots = grid();
   const lanes = grid();
-  for (const area of ['south', 'strip', 'strat']) {
+  for (const area of ['south', 'strip', 'strat', 'downtown']) {
     for (const f of fs.readdirSync(path.join(ROOT, 'data/osm/areas', area)).sort())
       for (const a of json(`data/osm/areas/${area}/${f}`).areas ?? []) {
         if (a.k !== 'building' && a.k !== 'part' && a.k !== 'parking') continue;
@@ -73,7 +77,8 @@ export function poolDecks(withBlocked = true) {
   const guard = createWater(map);
   const bodies = map.bodies.map((b) => ({ n: b.n, r: pairs(b.r) }));
   for (const b of bodies) water.add(b.r, b.r);
-  const inWall = (x, z) => walls.at(x, z).some((r) => inRing(x, z, r));
+  // (the map draws ARIA's pool garden as one with the building round it: it is open)
+  const inWall = (x, z) => walls.at(x, z).some((r) => inRing(x, z, r)) && !inRing(x, z, GARDEN);
   const wet = (x, z) => water.at(x, z).some((r) => inRing(x, z, r));
   const onLane = (x, z) =>
     lanes.at(x, z).some(([a, b]) => {
@@ -82,38 +87,39 @@ export function poolDecks(withBlocked = true) {
       const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
       return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < 5;
     });
-  // everywhere he can walk to from the Boulevard, in squares of 1.5 m
+  // everywhere round a pool he can walk to from outside, in squares of 1.5 m
   const G = 1.5;
-  const W = Math.round((2 * FAR_M) / G);
-  const H = Math.round((Z[1] - Z[0]) / G);
-  const xOf = (i, j) => boulevardX(Z[0] + (j + 0.5) * G) - FAR_M + (i + 0.5) * G;
-  const seen = new Uint8Array(W * H);
-  const open = (i, j) => {
-    const x = xOf(i, j);
-    const z = Z[0] + (j + 0.5) * G;
-    return !inWall(x, z) && !wet(x, z);
+  const reach = (r) => {
+    const [x0, z0] = [Math.min(...r.map((p) => p[0])) - AWAY, Math.min(...r.map((p) => p[1])) - AWAY];
+    const W = Math.ceil((Math.max(...r.map((p) => p[0])) + AWAY - x0) / G);
+    const H = Math.ceil((Math.max(...r.map((p) => p[1])) + AWAY - z0) / G);
+    const seen = new Uint8Array(W * H);
+    const queue = [];
+    const push = (i, j) => {
+      if (i < 0 || j < 0 || i >= W || j >= H || seen[j * W + i]) return;
+      const [x, z] = [x0 + (i + 0.5) * G, z0 + (j + 0.5) * G];
+      seen[j * W + i] = inWall(x, z) || wet(x, z) ? 2 : 1;
+      if (seen[j * W + i] === 1) queue.push(j * W + i);
+    };
+    for (let i = 0; i < W; i++) for (const j of [0, H - 1]) push(i, j);
+    for (let j = 0; j < H; j++) for (const i of [0, W - 1]) push(i, j);
+    for (let n = 0; n < queue.length; n++) {
+      const i = queue[n] % W;
+      const j = (queue[n] - i) / W;
+      push(i + 1, j);
+      push(i - 1, j);
+      push(i, j + 1);
+      push(i, j - 1);
+    }
+    return (x, z) => {
+      const [i, j] = [Math.floor((x - x0) / G), Math.floor((z - z0) / G)];
+      return i >= 0 && j >= 0 && i < W && j < H && seen[j * W + i] === 1;
+    };
   };
-  const queue = [];
-  const push = (i, j) => {
-    if (i < 0 || j < 0 || i >= W || j >= H || seen[j * W + i]) return;
-    seen[j * W + i] = 1;
-    if (open(i, j)) queue.push(j * W + i);
-    else seen[j * W + i] = 2;
-  };
-  for (let j = 0; j < H; j += 20) push(W >> 1, j);
-  for (let n = 0; n < queue.length; n++) {
-    const i = queue[n] % W;
-    const j = (queue[n] - i) / W;
-    push(i + 1, j);
-    push(i - 1, j);
-    push(i, j + 1);
-    push(i, j - 1);
-  }
-  const walkable = (x, z) => {
-    const j = Math.floor((z - Z[0]) / G);
-    const i = Math.floor((x - boulevardX(Z[0] + (j + 0.5) * G) + FAR_M) / G);
-    return i >= 0 && j >= 0 && i < W && j < H && seen[j * W + i] === 1;
-  };
+
+  const grown = grid();
+  for (const [, plan] of PLANTING) for (let i = 0; i < plan.length; i += 4) if (plan[i] <= 4) grown.add([[plan[i + 1] - 5, plan[i + 2] - 5], [plan[i + 1] + 5, plan[i + 2] + 5]], [plan[i + 1], plan[i + 2]]);
+  const planted = [];
 
   const out = [];
   bodies.forEach((body, index) => {
@@ -121,12 +127,13 @@ export function poolDecks(withBlocked = true) {
     const { r } = body;
     const cx = r.reduce((s, p) => s + p[0], 0) / r.length;
     const cz = r.reduce((s, p) => s + p[1], 0) / r.length;
-    if (cz < Z[0] + 20 || cz > Z[1] - 20 || Math.abs(cx - boulevardX(cz)) > FAR_M - 40 || inWall(cx, cz)) return;
+    if (inWall(cx, cz)) return;
     let area = 0;
     for (let i = 0, j = r.length - 1; i < r.length; j = i++) area += (r[j][0] * r[i][1] - r[i][0] * r[j][1]) / 2;
     const side = Math.sign(area) || 1; // which way is out of the ring
     area = Math.abs(area);
     if (area < 25) return;
+    const walkable = reach(r);
     const most = area > 400 ? 18 : area > 150 ? 12 : 6;
     const beds = [];
     const free = (x, z, d) => !beds.some((q) => Math.hypot(q[0] - x, q[1] - z) < d);
@@ -170,7 +177,29 @@ export function poolDecks(withBlocked = true) {
         if (!shut.has(at.slice(0, 2).join())) bar = at;
       }
     }
-    out.push({ id: `street-pool-${index}`, name: /^pool$/i.test(body.n) ? '' : body.n, beds: keep, ...(bar ? { bar } : {}) });
+    // palms round the deck, a little out of line
+    const palms = [];
+    let step = PALM_STEP / 2;
+    for (let i = 0; i < r.length && area > 40; i++) {
+      const a = r[i];
+      const b = r[(i + 1) % r.length];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1e-6) continue;
+      const [tx, tz] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+      const [nx, nz] = [tz * side, -tx * side];
+      for (; step < len; step += PALM_STEP) {
+        const out = PALM_OFF + (((palms.length * 7) % 5) - 2) * 0.35;
+        const [x, z] = [r2(a[0] + tx * step + nx * out), r2(a[1] + tz * step + nz * out)];
+        const round = [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2]].map(([u, v]) => [x + u, z + v]);
+        if (round.some(([px, pz]) => inWall(px, pz) || wet(px, pz) || onLane(px, pz)) || lots.at(x, z).some((q) => inRing(x, z, q)) || !walkable(x, z)) continue;
+        if (planted.some((q) => Math.hypot(q[0] - x, q[1] - z) < 5) || grown.at(x, z).some((q) => Math.hypot(q[0] - x, q[1] - z) < 5)) continue;
+        if (keep.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.2) || (bar && Math.hypot(bar[0] - x, bar[1] - z) < 5) || shut.has([x, z].join())) continue;
+        palms.push([x, z]);
+        planted.push([x, z]);
+      }
+      step -= len;
+    }
+    out.push({ id: `street-pool-${index}`, name: /^pool$/i.test(body.n) ? '' : body.n, beds: keep, ...(bar ? { bar } : {}), ...(palms.length ? { palms } : {}) });
   });
   return out;
 }
@@ -186,6 +215,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   } else {
     fs.writeFileSync(POOLS, now);
     const all = JSON.parse(now);
-    console.log(`${all.length} pools, ${all.reduce((s, p) => s + p.beds.length, 0)} loungers, ${all.filter((p) => p.bar).length} bars`);
+    console.log(`${all.length} pools, ${all.reduce((s, p) => s + p.beds.length, 0)} loungers, ${all.filter((p) => p.bar).length} bars, ${all.reduce((s, p) => s + (p.palms?.length ?? 0), 0)} palms`);
   }
 }

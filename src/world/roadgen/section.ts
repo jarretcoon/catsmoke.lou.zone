@@ -1,7 +1,8 @@
 // Cross-sections: from a way's tags (and its dual-carriageway or couplet partner) to the Band lists the ribbon sweeps.
 // The per-segment values (lanes, median, width) are arrays aligned to the way's original segments, so a straight span is the
 // two-node case and a bend with three nodes just has two values (the test list C1 and C3).
-import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, CURB_TOP_M, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import { SUNK_SHOULDER_M, SUNK_TAG } from './sunk.ts';
 import type { Band } from './mesh.ts';
 import type { Net } from './network.ts';
 import { isDeck, isUnderground } from './network.ts';
@@ -70,14 +71,26 @@ function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
   }
 }
 
+/** How wide a street's asphalt is before its network is known: a one-way one is taken for half of a divided road. */
+export const asphaltOf = (w: ChunkWay): number => widthOf(w, w.tags.oneway === 'yes' ? 'P9' : w.cls === 'primary' || w.cls === 'secondary' ? 'P10' : 'P11', lanesOf(w));
+
+/**
+ * Which sides have a sidewalk. `separate` on the map: there is one, drawn as a way of its own, which the chunks do not carry, so it is built beside the road
+ * like the others (Flamingo Road, Tropicana and Sahara Avenue had none until 12-27). Only the Boulevard's own are made elsewhere, wider: resortFronts.ts.
+ */
 function sidewalks(w: ChunkWay, prim: Prim): [boolean, boolean] {
   if (prim !== 'P3' && prim !== 'P9' && prim !== 'P10' && prim !== 'P11' && prim !== 'P12' && prim !== 'P14') return [false, false];
   const s = w.tags.sidewalk;
-  if (s === 'no' || s === 'none' || s === 'separate') return [false, false];
+  const apart = w.tags.name !== 'South Las Vegas Boulevard';
+  if (s === 'no' || s === 'none') return [false, false];
+  if (s === 'separate') return [apart, apart];
   if (s === 'left') return [true, false];
   if (s === 'right') return [false, true];
   if (s === 'both' || s === 'yes') return [true, true];
-  if (w.tags['sidewalk:left'] || w.tags['sidewalk:right']) return [w.tags['sidewalk:left'] === 'yes', w.tags['sidewalk:right'] === 'yes'];
+  if (w.tags['sidewalk:left'] || w.tags['sidewalk:right']) {
+    const has = (v: string | undefined): boolean => v === 'yes' || (v === 'separate' && apart);
+    return [has(w.tags['sidewalk:left']), has(w.tags['sidewalk:right'])];
+  }
   if (w.cls === 'service') return [false, false];
   return [true, true];
 }
@@ -89,12 +102,14 @@ export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
   const [sl, sr] = sidewalks(w, prim);
   const oneway = w.tags.oneway === 'yes' || prim === 'P1' || prim === 'P2' || w.cls.endsWith('_link');
   const pair = prim === 'P9' ? net.pair.get(w.id) : undefined;
-  const partner = pair ? net.byId.get(pair.id) : undefined;
-  const pw = partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
+  const across = (i: number): number => {
+    const partner = pair && net.byId.get(pair.by[i]);
+    return partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
+  };
   const out: SegSpec[] = [];
   for (let i = 0; i < w.pts.length - 1; i++) {
     let median = 0;
-    if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + pw) / 2);
+    if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + across(i)) / 2);
     else if (prim === 'P9') median = MEDIAN_DEFAULT_M;
     out.push({ lanes, width, median, oneway, centreTurn: w.tags['lanes:both_ways'] === '1', sidewalkL: sl, sidewalkR: sr });
   }
@@ -104,7 +119,8 @@ export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
 // ---------------------------------------------------------------- bands
 
 const top = (o0: number, o1: number, y: number, mat: string): Band => ({ o0, y0: y, o1, y1: y, mat });
-const roadMat = (s: SegSpec, prim: Prim): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}`;
+/** (the map says which freeways are concrete: US 95, and the bridges of Interstate 15) */
+const roadMat = (s: SegSpec, prim: Prim, w: ChunkWay): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}${/^(motorway|trunk)/.test(w.cls) && w.tags.surface?.startsWith('concrete') ? '/concrete' : ''}`;
 
 /** The cross-section of one segment, left to right is increasing o, in the order the windings need (see mesh.ts sweep). */
 export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
@@ -115,6 +131,8 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   const freeway = !inTown && (prim === 'P1' || prim === 'P2' || prim === 'P4' || prim === 'P5' || prim === 'P6' || prim === 'P7' || prim === 'P8');
   if (prim === 'P20') return railBands(w);
   if (prim === 'P13') return tubeBands(s, a, isUnderground(w) && w.tags.cutting === 'yes' && w.tags.tunnel !== 'yes');
+  // between a tunnel's own walls there is room for no more than a strip of shoulder
+  if (w.tags[SUNK_TAG]) return [top(-a - SUNK_SHOULDER_M, -a, 0, 'shoulder'), top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim, w)), top(a, a + SUNK_SHOULDER_M, 0, 'shoulder')];
   // right side (negative offsets)
   if (freeway) {
     const so = prim === 'P5' || prim === 'P6' || prim === 'P8' ? SHOULDER_IN_M + 0.6 : SHOULDER_OUT_M;
@@ -126,15 +144,15 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   } else {
     bands.push({ o0: -a, y0: CURB_H, o1: -a, y1: 0, mat: 'curb', wall: true });
   }
-  bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim)));
+  bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim, w)));
   // left side (positive offsets)
   if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
   else {
     bands.push({ o0: a, y0: 0, o1: a, y1: CURB_H, mat: 'curb', wall: true });
-    if (prim === 'P9' && s.median > 0) bands.push(top(a, a + s.median / 2 + MEDIAN_LAP_M, CURB_H, 'median'));
+    // a planted median has its concrete curb along the lanes: its top shows from above, where the face alone does not
+    if (prim === 'P9' && s.median > 0) bands.push(top(a, a + CURB_TOP_M, CURB_H, 'curb'), top(a + CURB_TOP_M, a + s.median / 2 + MEDIAN_LAP_M, CURB_H, 'median'));
     else if (s.sidewalkL) bands.push(top(a, a + SIDEWALK_M, CURB_H, 'sidewalk'));
   }
-  if (prim === 'P14') bands.push(top(-a + 0.5, -a - 4.5, 4.5, 'canopy'), top(-a - 4.5, -a + 0.5, 4.9, 'canopy'));
   return bands;
 }
 
@@ -142,20 +160,35 @@ export function extent(bands: Band[]): [number, number] {
   let lo = Infinity;
   let hi = -Infinity;
   for (const b of bands) {
-    if (b.mat === 'canopy') continue;
     lo = Math.min(lo, b.o0, b.o1);
     hi = Math.max(hi, b.o0, b.o1);
   }
   return [lo, hi];
 }
 
-/** The faces and underside that turn a surface into a deck (outward faces, then the bottom facing down). */
+/** How far a deck's slab reaches out past the girder under it, at the slab and at the girder's foot, for a deck `wide` metres across. */
+export const overhang = (wide: number): readonly [number, number] => {
+  const out = Math.min(1.1, wide * 0.1);
+  return [out, out + Math.min(0.5, wide * 0.03)];
+};
+const SLAB_T = 0.32;
+/**
+ * What turns a surface into a deck: the edge of a thin slab, its underside out to the girder, the girder's leaning side, and the girder's bottom facing
+ * down; then the same up the other side. (The bridges of Interstate 15 at the Strip are concrete box girders like that.)
+ */
 export function deckBands(bands: Band[]): Band[] {
   const [lo, hi] = extent(bands);
+  const [slab, foot] = overhang(hi - lo);
+  const [top, low] = [-SLAB_T, -DECK_THICK_M];
+  const mat = 'deck';
   return [
-    { o0: hi, y0: 0, o1: hi, y1: -DECK_THICK_M, mat: 'deck', wall: true },
-    { o0: lo, y0: -DECK_THICK_M, o1: lo, y1: 0, mat: 'deck', wall: true },
-    { o0: hi, y0: -DECK_THICK_M, o1: lo, y1: -DECK_THICK_M, mat: 'deck' },
+    { o0: hi, y0: 0, o1: hi, y1: top, mat, wall: true },
+    { o0: hi, y0: top, o1: hi - slab, y1: top, mat },
+    { o0: hi - slab, y0: top, o1: hi - foot, y1: low, mat, wall: true },
+    { o0: hi - foot, y0: low, o1: lo + foot, y1: low, mat },
+    { o0: lo + foot, y0: low, o1: lo + slab, y1: top, mat, wall: true },
+    { o0: lo + slab, y0: top, o1: lo, y1: top, mat },
+    { o0: lo, y0: top, o1: lo, y1: 0, mat, wall: true },
   ];
 }
 

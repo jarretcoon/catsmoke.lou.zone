@@ -1,9 +1,10 @@
 // What stands round the foot of the Sphere (heroSphere.district.ts): panel joints and vents on the pale base wall, doors that read
-// as closed (solid leaves, push bars, nothing lit behind them), and the fenced equipment yard on the south side.
+// as ways out only (flat steel in the wall's own colour, no handle, no light, no canopy, the words on them), and the fenced equipment yard on the south side.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SHELL, m } from '../world/sphere/spec.ts';
-import { Pile, glowing, solid } from './heroNynyKit.ts';
+import { PLAZA, WEST, arrowTo } from '../world/sphere/wayfinding.ts';
+import { Pile, board, solid } from './heroNynyKit.ts';
 import { ENTRIES } from './heroSphereEntries.ts';
 
 const WALL_R = m(SHELL.baseWallR);
@@ -20,7 +21,7 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
   const frame = new Pile();
   const leaf = new Pile();
   const metal = new Pile();
-  const lamp = new Pile();
+  const steel = new Pile();
 
   /** A point `r` out from the middle on bearing `a`, and the turn that faces a flat thing outward there. */
   const at = (a: number, r: number) => ({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r, yaw: Math.atan2(Math.cos(a), Math.sin(a)) });
@@ -37,14 +38,35 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
     const a = t * Math.PI;
     for (let pair = -1; pair <= 1; pair++) {
       const side = pair * 2.9;
-      slab(frame, a, WALL_R + 0.1, side, 1.4, 2.6, 2.8, 0.12);
-      for (const half of [-0.56, 0.56]) {
-        slab(leaf, a, WALL_R + 0.2, side + half, 1.3, 1.08, 2.55, 0.08);
-        slab(metal, a, WALL_R + 0.28, side + half, 1.15, 0.8, 0.09, 0.07);
-      }
+      slab(joint, a, WALL_R + 0.1, side, 1.28, 2.36, 2.56, 0.1);
+      for (const half of [-0.56, 0.56]) slab(steel, a, WALL_R + 0.14, side + half, 1.26, 1.08, 2.48, 0.08);
+      const p = at(a, WALL_R + 0.2);
+      const [x, z] = [p.x + Math.cos(p.yaw) * side, p.z - Math.sin(p.yaw) * side];
+      board(b, 2.1, 0.42, x, y0 + 1.72, z, p.yaw, 90, (c, W, H) => {
+        c.fillStyle = '#b3261e';
+        c.fillRect(0, 0, W, H);
+        c.fillStyle = '#ffffff';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = `700 ${H * 0.6}px Arial, sans-serif`;
+        c.fillText('EXIT ONLY', W / 2, H * 0.54, W * 0.9);
+      }, 0.12).name = `sphere-exit-${t}-${pair}`;
     }
-    slab(frame, a, WALL_R + 0.9, 0, 3.35, 10, 0.22, 1.9);
-    for (const side of [-4.4, 0, 4.4]) slab(lamp, a, WALL_R + 0.2, side, 3.9, 0.45, 0.22, 0.2);
+    // beside them, the way to a door that does open
+    const p = at(a, WALL_R + 0.12);
+    const [x, z] = [p.x + Math.cos(p.yaw) * 7.2, p.z - Math.sin(p.yaw) * 7.2];
+    const to = t > 0.6 ? WEST : PLAZA;
+    board(b, 3.6, 1.1, x, y0 + 2.2, z, p.yaw, 90, (c, W, H) => {
+      c.fillStyle = '#0a0b0e';
+      c.fillRect(0, 0, W, H);
+      c.fillStyle = '#ffffff';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = `700 ${H * 0.62}px Arial, sans-serif`;
+      c.fillText(arrowTo({ a, r: 87 }, to), W * 0.16, H * 0.5);
+      c.font = `700 ${H * 0.34}px Arial, sans-serif`;
+      c.fillText(to.name, W * 0.6, H * 0.52, W * 0.66);
+    }, 0.9).name = `sphere-way-${t}`;
   }
   for (const t of VENTS) {
     const a = t * Math.PI;
@@ -113,5 +135,5 @@ export function* sphereYard(b: DistrictBuilder, cx: number, cz: number, y0: numb
   frame.mesh(b, solid(b, 0x83868b, 0.7, 0.2));
   leaf.mesh(b, solid(b, 0x3a3c41, 0.6, 0.3));
   metal.mesh(b, solid(b, 0x9ea2a8, 0.45, 0.6));
-  lamp.mesh(b, glowing(b, 0xd8d4c8, 0xffe2b0, 1.6));
+  steel.mesh(b, solid(b, 0x8d8f92, 0.85, 0.05));
 }

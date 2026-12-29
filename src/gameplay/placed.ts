@@ -17,6 +17,7 @@ import { withMovedFrame } from '../world/movedFrame.ts';
 import type { MovedFrame } from '../world/movedFrame.ts';
 import { collectSeats, dropStools, edgeSeats, pruneSeats } from '../world/seats';
 import { bakeStatic } from '../world/staticBatch.ts';
+import { pictureOf } from '../world/textureKeep.ts';
 import { dropUsable } from '../world/usable';
 import type { Turn } from './turn.ts';
 
@@ -116,8 +117,9 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
   }
   // The rooms that wait for the cat to come near: he is near, or this district would not be loading.
   for (let i = 0; i < old.prebuild.length; i++) {
-    withMovedFrame(frame, () => old.prebuild[i]());
+    const parts = withMovedFrame(frame, () => old.prebuild[i]());
     yield `${name}: room ${i + 1}`;
+    for (let p = parts && withMovedFrame(frame, () => parts.next()); parts && !p!.done; p = withMovedFrame(frame, () => parts.next())) yield `${name}: room ${i + 1}, ${p!.value}`;
   }
 
   const addSeat = (s: Parameters<WorldBuilder['seat']>[0]): void => old.seat(s);
@@ -254,7 +256,7 @@ export function* placeOld(b: DistrictBuilder, piece: OldPiece): Generator<string
   });
   for (const p of pictures) {
     b.res.texture(p);
-    const img = p.image as { width?: number; height?: number } | null;
+    const img = pictureOf(p); // (asking for `image` would paint every picture that was let go again, all in this one step)
     b.borrowedCanvasMB += ((img?.width ?? 0) * (img?.height ?? 0) * 4) / 1048576;
   }
 }

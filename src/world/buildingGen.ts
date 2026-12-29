@@ -11,6 +11,8 @@ import { ShapeUtils, Vector2 } from 'three';
 import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
+import { addHouse, addTrim, hipRoof, inset } from './buildingTrim.ts';
+import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
 export interface AreaPoly {
@@ -63,12 +65,22 @@ export const lin = (hex: number): [number, number, number] => [lin1(((hex >> 16)
 
 export type FacadeKind = 'shop' | 'glass' | 'stucco' | 'med' | 'panel' | 'garage' | 'board';
 /** The facade pictures repeat every [width, height] metres (u = metres along the wall, v = metres up; never world position). */
-export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [12, 8], glass: [12, 6.8], stucco: [12, 6.8], med: [12, 6.8], panel: [12, 8], garage: [12, 6.8], board: [2.4, 3.4] };
+export const FACADE_TILE: Record<FacadeKind, [number, number]> = { shop: [48, 8], glass: [24, 6.8], stucco: [24, 6.8], med: [12, 6.8], panel: [24, 8], garage: [24, 6.8], board: [2.4, 3.4] };
+/** Kinds whose picture is made of bays this wide (wallPictures.ts): a wall gets whole ones. `plain`: a stretch of the picture without a window, for a wall too short for one. */
+interface Bays {
+  bay: number;
+  plain: [number, number];
+}
+const FACADE_BAYS: Partial<Record<FacadeKind, Bays>> = { shop: { bay: 4, plain: [0.02, 0.34] }, glass: { bay: 1.5, plain: [0.1, 0.9] }, stucco: { bay: 4, plain: [0.06, 0.4] }, panel: { bay: 6, plain: [0.1, 0.85] }, garage: { bay: 6, plain: [0.02, 0.2] } };
+/** Storeys in a picture that shows more than one: the wall's height is cut into whole ones. */
+const STOREY_M = 3.4;
 
 export interface Look {
   name: string;
   facade: FacadeKind;
   height: number;
+  /** Where its floor hangs above the street (a bridge between two garages, a storey on columns): the walls start there and people go under. */
+  base?: number;
   heightFrom: 'height' | 'levels' | 'estimate';
   wall: number;
   roof: number;
@@ -77,7 +89,7 @@ export interface Look {
   /** Rooftop units per 1,000 square metres of roof. */
   gear: number;
   canopy: boolean;
-  /** Plywood over the windows (a closed place: Diamond Inn Motel). */
+  /** Plywood over the windows (a closed place). */
   boarded: boolean;
   /** Walls are plain painted colour, no window picture (a board-and-batten chapel). */
   plain: boolean;
@@ -88,9 +100,18 @@ export interface Look {
 }
 
 // Wall colours measured on the Henderson and Las Vegas photos (RANK-C-ARCHETYPES.md): sand, tan, cream and brown stucco.
-const STUCCO = [0xdcc9ac, 0xcfb89d, 0xd4c8b4, 0xc5bcac];
+// Then the painted ones that stand between them on every side street: peach, terracotta, brown, sage, grey, off-white, mustard, dusty rose.
+const STUCCO = [0xdcc9ac, 0xcfb89d, 0xd4c8b4, 0xc5bcac, 0xe6dcc8, 0xd2a27c, 0xb98a68, 0x9c8066, 0xa9a88f, 0xb4b2ab, 0xece6da, 0xd6ba82, 0xc79a88];
 const ROOFS = [0xc9c3b6, 0xbdb7aa, 0xd2cdc2]; // flat membrane, white-tan to weathered grey-tan
-const PANEL = [0xd6cdb9, 0xcdbfa4, 0xd9d6cf];
+/** Clay and concrete roof tile, on the houses. */
+const TILES = [0x8e5238, 0x744a35, 0x7e6450, 0x96694c, 0x64554a, 0x978370];
+const HOME = new Set(['yes', 'house', 'detached', 'residential', 'semidetached_house', 'bungalow']);
+const PUBLIC_TAGS = ['name', 'shop', 'amenity', 'tourism', 'office', 'leisure', 'man_made', 'building:part'];
+/** The map says 'yes' of most houses: a small plain outline with nothing else known of it, away from the Boulevard, is a home. */
+export function isHome(a: Area, area: number, elong: number): boolean {
+  return HOME.has(a.cls) && area >= 70 && area < 420 && elong < 3.4 && !PUBLIC_TAGS.some((k) => a.tags[k] !== undefined) && nearestBoulevard(...centroid(a.polys[0].o)).d > 170;
+}
+const PANEL = [0xd6cdb9, 0xcdbfa4, 0xd9d6cf, 0xb7b9b8, 0xc4a98a, 0xe4e1d8];
 
 export const num = (s: string | undefined): number | null => {
   if (s === undefined) return null;
@@ -219,6 +240,8 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
     ...o,
   });
   const b = a.cls;
+  if (isHome(a, area, elong))
+    return mk('house', 'stucco', 3.05, { lit: 0.3, gear: 0, gable: true, roof: pick(TILES), ...(lv !== null && lv > 1 ? {} : { height: tagH ?? 3.05 }) });
   if (b === 'roof' || b === 'carport' || b === 'canopy') {
     const fuel = /chevron|shell|arco|fuel|gas|76|valero/.test(name) || t.amenity === 'fuel';
     return mk(fuel ? 'fuel-canopy' : 'canopy', 'panel', fuel ? 5.2 : 3.2, { canopy: true, lit: 1, gear: 0, wall: 0xcfcfcf, roof: fuel ? 0xe8e8e8 : 0xbdb7aa });
@@ -228,10 +251,11 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
     if (area > 1200 || /garage|parking/.test(name)) return mk('parking-garage', 'garage', 12.5, { lit: 0.6, gear: 0, roof: 0xb4b0a6 });
     return mk('carport-shed', 'panel', 3.2, { lit: 0, gear: 0 });
   }
+  if (b === 'flats') return mk('flats', 'stucco', 6.6, { lit: 0.3, gear: 0, gable: true, roof: pick(TILES) });
+  if (b === 'casino') return mk('casino', 'stucco', 11, { lit: 0.25, gear: 3 });
   if (b === 'hotel' || b === 'motel' || b === 'dormitory' || b === 'apartments' || b === 'residential' || t.tourism === 'hotel' || t.tourism === 'motel' || /motel|\binn\b|hotel|suites/.test(name)) {
     const motel = /motel|\binn\b/.test(name) || area < 700;
-    const closed = /diamond inn/.test(name);
-    return mk(closed ? 'motel-closed' : motel ? 'motel' : 'hotel-midrise', 'stucco', motel ? 6.8 : 3 * 3.4 + 0.6, { lit: closed ? 0 : 0.25, boarded: closed, gear: 2 });
+    return mk(motel ? 'motel' : 'hotel-midrise', 'stucco', motel ? 6.8 : 3 * 3.4 + 0.6, { lit: 0.25, gear: 2 });
   }
   if (t.amenity === 'fuel' || /chevron|shell|arco/.test(name)) return mk('gas-station', 'shop', 4.6, { lit: 0.9 });
   if (FOOD.has(t.amenity ?? '') || /bar|grill|cafe|café|brio|bahama|yolk|jack in the box|restaurant/.test(name)) return mk('pad-restaurant-bar', 'shop', 5.6, { lit: 0.7, gear: 4 });
@@ -242,6 +266,7 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
   }
   if (b === 'church' || b === 'chapel' || b === 'cathedral' || t.amenity === 'place_of_worship') return mk('church', 'stucco', 8, { lit: 0.1 });
   if (b === 'school' || b === 'university' || b === 'college') return mk('school', 'stucco', 5.5, { lit: 0.2 });
+  if (b === 'offices') return mk('office-park', 'stucco', 7.4, { lit: 0.25, gear: 3 });
   if (b === 'office' || b === 'civic' || b === 'public' || b === 'government' || b === 'fire_station' || b === 'theatre' || b === 'hospital') return mk('civic-office-lowrise', 'glass', 7.5, { lit: 0.3 });
   if (area < 40) return mk('shed', 'panel', 3, { lit: 0, gear: 0 });
   if (area < 400) return mk('retail-pad', 'shop', 5.2, { lit: 0.5, gear: 3 });
@@ -252,9 +277,12 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
 // ---------------------------------------------------------------- geometry
 
 const PARAPET_M = 0.8;
+/** The top of the cornice over a row of shops, in their picture. */
+const SHOP_TOP_M = 5.8;
 const MIN_EDGE_M = 0.05;
 
-function clean(r: Ring): Ring {
+/** The outline without its doubled corners, as the walls are built from it. */
+export function cleanRing(r: Ring): Ring {
   const out: Ring = [];
   for (const p of r) {
     const q = out[out.length - 1];
@@ -301,7 +329,7 @@ export function addFlat(p: Part, o: Ring, holes: Ring[], y: number, col: [number
 }
 
 /** Walls round one ring from y0 to y1, facing out of the solid (outer rings run positive, holes negative: the same normal formula holds). */
-export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [number, number, number], tile: [number, number], uOff: number): void {
+export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [number, number, number], tile: [number, number], uOff: number, bays?: Bays, foot = 0, only?: (mx: number, mz: number) => boolean): void {
   let run = 0;
   for (let i = 0; i < ring.length; i++) {
     const a = ring[i];
@@ -310,12 +338,21 @@ export function addWalls(p: Part, ring: Ring, y0: number, y1: number, col: [numb
     const dz = b[1] - a[1];
     const len = Math.hypot(dx, dz);
     if (len < MIN_EDGE_M) continue;
+    if (only && !only((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) {
+      run += len;
+      continue;
+    }
     const nx = dz / len;
     const nz = -dx / len;
-    const u0 = (uOff + run) / tile[0];
-    const u1 = (uOff + run + len) / tile[0];
-    const v0 = y0 / tile[1];
-    const v1 = y1 / tile[1];
+    let u0 = (uOff + run) / tile[0];
+    let u1 = (uOff + run + len) / tile[0];
+    if (bays) {
+      const n = Math.round(len / bays.bay);
+      const from = Math.round((uOff + run) / bays.bay) * bays.bay;
+      [u0, u1] = n && len > bays.bay * 0.7 ? [from / tile[0], (from + n * bays.bay) / tile[0]] : [bays.plain[0] / tile[0], bays.plain[1] / tile[0]];
+    }
+    const v0 = (y0 - foot) / tile[1];
+    const v1 = (y1 - foot) / tile[1];
     const base = p.pos.length / 3;
     p.pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]);
     for (let k = 0; k < 4; k++) {
@@ -353,26 +390,58 @@ export interface BuildingStats {
   skippedParts: number;
 }
 
+/** How high a building's floor hangs, 0 for one that stands on the ground. Less than Lou can walk under is a plinth, not a gap. */
+export const hangs = (look: Look): number => (!look.canopy && !look.gable && !look.hallmark && look.base && look.base >= 2.2 && look.base < look.height - 1 ? look.base : 0);
+
+/** The underside of a building that hangs, and columns under one that is more than a bridge. */
+function hang(parts: Parts, o: Ring, holes: Ring[], y: number, area: number, noPost: (x: number, z: number) => boolean): [number, number][] {
+  const soffit = part(parts, 'roof');
+  const first = soffit.pos.length / 3;
+  const start = soffit.idx.length;
+  addFlat(soffit, o, holes, y, lin(0x8f8c86), () => [0, 0]);
+  for (let i = first * 3; i < soffit.nrm.length; i++) soffit.nrm[i] = -soffit.nrm[i];
+  for (let i = start; i < soffit.idx.length; i += 3) [soffit.idx[i + 1], soffit.idx[i + 2]] = [soffit.idx[i + 2], soffit.idx[i + 1]];
+  if (area < 260 || y > 4.5) return []; // a bridge: what it joins carries it
+  const at: [number, number][] = [];
+  const steel = part(parts, 'steel');
+  const line = inset(o, 0.6);
+  for (const [i, p] of line.entries()) {
+    const q = line[(i + 1) % line.length];
+    const n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 8));
+    for (let k = 0; k < n; k++) {
+      const [x, z] = [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n];
+      if (noPost(x, z) || at.some((c) => Math.hypot(c[0] - x, c[1] - z) < 3)) continue;
+      addBox(steel, x, 0, z, 0.5, y, 0.5, 0, lin(0xa7a39b));
+      at.push([x, z]);
+    }
+  }
+  return at;
+}
+
 /**
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
  * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
  */
-export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false): [number, number][] {
+export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false, busy: (x: number, z: number) => boolean = () => false): [number, number][] {
   const postPoints: [number, number][] = [];
+  const trims = rng(hash32(`${a.id}/trim`)); // a stream of its own: the rest of the building stays as it was
   const col = lin(look.wall);
   const roofCol = lin(look.roof);
   const gearCol = lin(0x8d8d8d);
   const steelCol = lin(0x4a4d52);
+  const base = hangs(look);
   for (const [pi, poly] of a.polys.entries()) {
     // a gabled hallmark (the chapel) is its first ring only: the other rings of the same relation are the plain stucco buildings round it
-    const gableHere = look.gable && pi === 0;
-    const annex = look.gable && pi > 0;
-    const o = clean(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
-    if (o.length < 3) continue;
-    const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
+    const gableHere = look.gable && (pi === 0 || look.name === 'house' || look.name === 'flats');
+    const annex = look.gable && !gableHere;
+    const full = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
+    if (full.length < 3) continue;
+    // what hangs between two buildings shares their walls: a hand's breadth smaller, so that no two faces lie in one plane
+    const o = base ? inset(full, 0.12) : full;
+    const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     const H = look.height;
-    const tile = FACADE_TILE[look.facade];
-    const uOff = Math.floor(rnd() * 8) * 1.5; // a different window pattern per building
+    const bays = FACADE_BAYS[look.facade];
+    const uOff = Math.floor(rnd() * 12) * (bays?.bay ?? 1.5); // a different window pattern per building
     if (look.canopy) {
       const slab = 0.7;
       const w = part(parts, 'roof');
@@ -411,9 +480,25 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const w = part(parts, look.plain && !annex ? 'paint' : `wall/${look.boarded ? 'boarded' : look.facade}`);
     const top = gableHere ? H : H + PARAPET_M; // a gable has no parapet
     const wallCol = annex ? lin(0xd6c8ae) : col;
-    addWalls(w, o, 0, top, wallCol, tile, uOff);
-    for (const h of holes) addWalls(w, h, 0, top, wallCol, tile, uOff);
+    const storeys = Math.max(1, Math.round((H - base) / STOREY_M));
+    const fit = (kind: FacadeKind, tall: number): [number, number] => {
+      const [tw, th] = FACADE_TILE[kind];
+      return !FACADE_BAYS[kind] || kind === 'shop' || kind === 'panel' || H - base < 2.6 ? [tw, th] : [tw, (th * tall) / (Math.max(1, Math.round(tall / STOREY_M)) * STOREY_M)];
+    };
+    // shops are on the ground: over them a tall building has rooms, not the same shop windows again
+    const over = look.facade === 'shop' && storeys >= 3 ? SHOP_TOP_M : 0;
+    for (const r of [o, ...holes]) {
+      // a motel's rooms have their doors on the walk outside, which it has on every side but the street's (buildingTrim.ts)
+      const doors = look.name === 'motel' && !look.boarded && !base;
+      addWalls(w, r, base, over || top, wallCol, fit(look.facade, H - base), uOff, bays, base, doors ? busy : undefined);
+      if (doors) addWalls(part(parts, 'wall/motel'), r, base, top, wallCol, fit(look.facade, H - base), uOff, bays, base, (x, z) => !busy(x, z));
+      if (over) addWalls(part(parts, 'wall/stucco'), r, over, top, wallCol, fit('stucco', H - over), uOff, FACADE_BAYS.stucco, over);
+    }
+    if (base) postPoints.push(...hang(parts, o, holes, base, polyArea({ o, h: holes }), noPost));
     if (!gableHere) addFlat(part(parts, 'roof'), o, holes, H, annex ? lin(0xc9c3b6) : roofCol, () => [0, 0]);
+    if (look.name === 'house') addHouse(parts, o, H, look, trims);
+    if (look.name === 'flats') hipRoof(parts, o, H, look.roof);
+    if (!base && !look.hallmark && !look.plain && !look.gable && !look.boarded) addTrim(parts, o, H, top, look, trims, busy);
     const area = polyArea({ o, h: holes });
     const n = Math.min(24, Math.floor((area / 1000) * look.gear + rnd()));
     if (n > 0) {
@@ -450,8 +535,9 @@ export type Box = [number, number, number, number];
  * A footprint as axis-aligned boxes: the polygon is cut into strips of about `strip` metres along z, each strip's inside intervals (even-odd, so
  * courtyards stay open) become boxes, and neighbouring strips with the same x-extent (all of a box's strips within `tol` of each other, so a slanted wall's
  * box cannot grow away from it) are merged. A rectangle on the compass is one box; a turned one is a staircase of boxes that hugs the wall within half a strip.
+ * At these steps nothing gets further into a slanted wall than half a metre; at 3 m, one stretch of wall in eight let Lou in until only his tail showed.
  */
-export function footprintBoxes(poly: AreaPoly, strip = 2, tol = 0.6): Box[] {
+export function footprintBoxes(poly: AreaPoly, strip = 1, tol = 0.35): Box[] {
   const rings = [poly.o, ...poly.h];
   let zmin = Infinity;
   let zmax = -Infinity;
@@ -505,7 +591,7 @@ export interface GroundLook {
   layer: Layer;
   color: number;
   /** 'asphalt' paints the stalls (UV along the lot's long side, metres). */
-  textured?: 'asphalt';
+  textured?: 'asphalt' | 'gravel' | 'grass' | 'pool' | 'lake';
 }
 
 /** What a ground area looks like; null = not drawn (`part` and `building` are the buildings'). */
@@ -514,27 +600,34 @@ export function groundLook(a: Area): GroundLook | null {
   switch (a.k) {
     case 'parking':
       return { layer: 2, color: 0xffffff, textured: 'asphalt' };
+    case 'yard': // the asphalt round shops, works and schools (metro-map.mjs)
+      return { layer: 1, color: 0x6a6864 };
     case 'golf':
       if (c === 'fairway') return { layer: 2, color: 0x78b648 };
       if (c === 'green') return { layer: 3, color: 0x8fd052 };
       if (c === 'tee') return { layer: 3, color: 0x7fc04a };
       if (c === 'bunker') return { layer: 3, color: 0xf2f0e8 };
-      if (c === 'water_hazard' || c === 'lateral_water_hazard') return { layer: 3, color: 0x4f94b8 };
+      if (c === 'water_hazard' || c === 'lateral_water_hazard') return { layer: 3, color: 0x3f7488, textured: 'lake' };
       // the Las Vegas Golf Center is mapped as one 43-acre golf_course polygon; the real lot is tan dirt and sand with a small green par-3 patch (look check 12-09, aerial in referencesS1las-vegas-golf-center)
       if (c === 'golf_course') return /golf center/i.test(a.tags.name ?? '') ? { layer: 1, color: 0xb9a37b } : { layer: 1, color: 0x5f8f3e };
       return { layer: 2, color: 0x6fa844 };
     case 'grass':
-      return { layer: 1, color: 0x7a9a55 };
+      // (mapped as a recreation ground: 37 acres of worn asphalt that has never grown a blade; heroFestival.district.ts lays the wear and what stands on it)
+      if (a.tags.amenity === 'festival_grounds') return { layer: 1, color: 0x4b4a48 };
+      return { layer: 1, color: 0x7a9a55, textured: 'grass' };
     case 'sand':
-      return { layer: 1, color: 0xd9c59d };
+      return { layer: 1, color: 0xd2bc92, textured: 'gravel' };
     case 'scrub':
-      return { layer: 1, color: 0xa39368 };
+      return { layer: 1, color: 0x968560, textured: 'gravel' };
     case 'dirt':
-      return { layer: 1, color: 0xb59a74 };
+      return { layer: 1, color: 0xad916c, textured: 'gravel' };
     case 'pitch':
-      return { layer: 2, color: 0x6fa24f };
+      // (a court's own paint goes on top: districts/courts.ts; what is left is sand, a riding ring, or a schoolyard's squares)
+      if (['volleyball', 'boules', 'equestrian'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0xcdb58a };
+      if (['tennis', 'pickleball', 'basketball', 'four_square', 'chess'].includes(a.tags.sport ?? '')) return { layer: 2, color: 0x5f7a6a };
+      return { layer: 2, color: 0x6fa24f, textured: 'grass' };
     case 'water':
-      return { layer: 3, color: c === 'swimming_pool' || c === 'hot_tub' ? 0x56b7d9 : 0x4f94b8 };
+      return c === 'swimming_pool' || c === 'hot_tub' ? { layer: 3, color: 0x4fc0dc, textured: 'pool' } : { layer: 3, color: 0x3f7488, textured: 'lake' };
     default:
       return null;
   }
@@ -543,13 +636,20 @@ export function groundLook(a: Area): GroundLook | null {
 /** Ground cover of one area into `parts` as `ground/<layer>[/asphalt]`, flat at y. The painter's order inside a material is the emit order (see the district). */
 export function addGround(parts: Parts, a: Area, origin: [number, number], g: GroundLook, y: number): void {
   const key = g.textured ? `ground/${g.layer}/${g.textured}` : `ground/${g.layer}`;
-  const col = lin(g.color);
+  const col = lin(g.textured === 'grass' ? 0xffffff : g.color); // (the picture of grass is green itself)
   for (const poly of a.polys) {
-    const o = clean(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
+    const o = cleanRing(poly.o.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]));
     if (o.length < 3) continue;
-    const holes = poly.h.map((h) => clean(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
+    const holes = poly.h.map((h) => cleanRing(h.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]))).filter((h) => h.length >= 3);
     let uvOf: (x: number, z: number) => [number, number] = () => [0, 0];
-    if (g.textured) {
+    if (g.textured === 'pool' || g.textured === 'lake') {
+      const [ox, oz] = origin.map((v) => ((v % WATER_REPEAT_M) + WATER_REPEAT_M) % WATER_REPEAT_M);
+      uvOf = (x, z) => [(x + ox) / WATER_REPEAT_M, (z + oz) / WATER_REPEAT_M];
+    } else if (g.textured === 'gravel' || g.textured === 'grass') {
+      // in step with the squares round it, and in small numbers wherever the district stands
+      const [ox, oz] = origin.map((v) => ((v % GRAVEL_REPEAT_M) + GRAVEL_REPEAT_M) % GRAVEL_REPEAT_M);
+      uvOf = (x, z) => [(x + ox) / GRAVEL_REPEAT_M, (z + oz) / GRAVEL_REPEAT_M];
+    } else if (g.textured) {
       // along the lot's longest edge: stall rows follow the aisles a real lot has along its long side
       let best = 0;
       let ang = 0;
@@ -564,11 +664,27 @@ export function addGround(parts: Parts, a: Area, origin: [number, number], g: Gr
       }
       const c = Math.cos(ang);
       const s = Math.sin(ang);
-      uvOf = (x, z) => [(x * c + z * s) / PARKING_TILE[0], (-x * s + z * c) / PARKING_TILE[1]];
+      const [u0, v0] = rowStart(a, origin, c, s);
+      uvOf = (x, z) => [(x * c + z * s - u0) / PARKING_TILE[0], (-x * s + z * c - v0) / PARKING_TILE[1]];
     }
     addFlat(part(parts, key), o, holes, y, col, uvOf);
   }
 }
+
+/**
+ * Where a lot's rows are counted from, along them and across (district-local, for rows that run at the angle of cosine `c` and sine `s`). The map's own lots
+ * take them as they fall; one drawn to fit has a corner to start from (`tags.row`, forecourts.ts), so that no row is cut along its length.
+ */
+export function rowStart(a: Area, origin: readonly [number, number], c: number, s: number): [number, number] {
+  if (!a.tags?.row) return [0, 0];
+  const [x, z] = a.tags.row.split(',').map(Number);
+  return [(x - origin[0]) * c + (z - origin[1]) * s, -(x - origin[0]) * s + (z - origin[1]) * c];
+}
+
+/** One repeat of the pictures of stones on bare ground and of mown grass (stripGround.ts). */
+export const GRAVEL_REPEAT_M = 8;
+/** Metres one picture of water covers (poolWater.ts). */
+export const WATER_REPEAT_M = 6;
 
 /** One repeat of the asphalt picture: two stalls (2.7 m each) wide, one double row with its aisle (5.5 + 7 + 5.5 m) deep. */
 export const PARKING_TILE: [number, number] = [5.4, 18];

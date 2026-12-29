@@ -1,6 +1,6 @@
 // Park MGM and T-Mobile Arena, built by hand at true size on the map's footprints (`?district=heroParkMgm`): the white
-// 32-storey tower with its green crown and end pylons, the dark arched front on the Boulevard with the Eataly gable, The Park's
-// steel flower canopies and the dancing figure, and the bronze arena with its curved screen facing the plaza.
+// 32-storey tower with its green crown and end pylons, the dark arched front on the Boulevard with the Eataly gable,
+// and the bronze arena with its curved screen facing the plaza.
 // None of its doors open yet, so no door is painted as open.
 import * as THREE from 'three';
 import { ensureTerrain } from '../streaming/groundFlag';
@@ -192,45 +192,6 @@ function* garage(b: DistrictBuilder, y0: number): Generator<string, void, void> 
   yield 'garage';
 }
 
-/** The Park: steel canopies shaped like flowers, and the tall dancing figure near the arena. */
-function* thePark(b: DistrictBuilder, y0: number): Generator<string, void, void> {
-  const stem = new Pile();
-  const petal = new Pile();
-  for (const [x, z, h] of [[-108, 1272, 9], [-136, 1278, 11], [-166, 1281, 8.5], [-228, 1283, 10], [-262, 1280, 9], [-292, 1274, 11]] as const) {
-    stem.add(new THREE.CylinderGeometry(0.22, 0.45, h, 8), x, y0 + h / 2, z);
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 7) * Math.PI * 2;
-      const leaf = new THREE.ConeGeometry(1.15, 4.6, 4);
-      leaf.scale(1, 1, 0.1);
-      leaf.rotateZ(-Math.PI / 2 + 0.3); // lie it out from the stem, the tip a little up
-      petal.add(leaf, x + Math.cos(a) * 2.2, y0 + h + 0.55, z - Math.sin(a) * 2.2, 0, a);
-    }
-    footprintColliders(b, rect(x, z, 0.9, 0.9), y0, y0 + 3, 1);
-  }
-  stem.mesh(b, solid(b, 0x9aa1a6, 0.4, 0.6), true);
-  petal.mesh(b, glowing(b, 0xd9dde2, 0x8a55d6, 0.55), true);
-
-  // the dancer: one leg down, one drawn up, arms out (about 12 m)
-  const x = -352;
-  const z = 1236;
-  const V = (dx: number, dy: number, dz = 0) => new THREE.Vector3(x + dx, y0 + 0.8 + dy, z + dz);
-  const figure = new Pile();
-  figure.add(new THREE.CylinderGeometry(2.4, 2.8, 0.8, 16), x, y0 + 0.4, z);
-  figure.bar(V(0, 0), V(0.2, 3.1), 0.32, 7);
-  figure.bar(V(0.2, 3.1), V(-0.1, 6), 0.5, 7);
-  figure.bar(V(-0.1, 6), V(2.1, 5.2), 0.42, 7);
-  figure.bar(V(2.1, 5.2), V(0.7, 2.9), 0.28, 7);
-  figure.bar(V(-0.1, 6), V(0.1, 9.2), 0.7, 9);
-  figure.bar(V(0.1, 8.8), V(-2.6, 9.9, 0.4), 0.24, 6);
-  figure.bar(V(-2.6, 9.9, 0.4), V(-3.6, 11.6, 0.6), 0.18, 6);
-  figure.bar(V(0.1, 8.8), V(2.5, 8.6, -0.3), 0.24, 6);
-  figure.bar(V(2.5, 8.6, -0.3), V(3.9, 10.2, -0.5), 0.18, 6);
-  figure.add(new THREE.SphereGeometry(0.75, 12, 10), x + 0.15, y0 + 10.9, z);
-  figure.mesh(b, glowing(b, 0xaeb4ba, 0x7d4bc4, 0.7), true);
-  footprintColliders(b, rect(x, z, 4, 4), y0, y0 + 0.8, 2);
-  yield 'park';
-}
-
 /** The arena's screen: a curved ribbon standing off the north-east side of the drum, over the plaza. */
 function ribbon(at: ReadonlyArray<Pt>, cx: number, cz: number, y0: number, top: (u: number) => number, proud: number): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -384,7 +345,6 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   yield* tower(b, y0);
   yield* podium(b, y0);
   yield* garage(b, y0);
-  yield* thePark(b, y0);
   yield* arena(b, y0);
   yield* merge(b);
   yield* finishLeds(b);

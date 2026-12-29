@@ -32,18 +32,23 @@ function fakePage(search) {
   globalThis.location = { search };
   globalThis.document = { documentElement: element(), body: element(), head: element(), createElement: (tag) => (tag === 'canvas' ? fakeCanvas() : element()), createElementNS: () => fakeCanvas(), getElementById: () => null, querySelector: () => null, addEventListener() {} };
   globalThis.window = globalThis;
+  globalThis.Path2D ??= class {
+    constructor() {
+      return new Proxy(this, { get: () => () => {} });
+    }
+  };
   globalThis.addEventListener ??= () => {};
   globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 }
 
 /** Every collider (world metres) each district of `names` (files in src/districts) builds with `?map=real`, by district id. The same map
  * carries `builders` (each district's builder, with what it drew) and `THREE` (the bundle's own copy, to read them with). */
-export async function solidsOf(names, search = '?district=strip&map=real') {
+export async function solidsOf(names, search = '?district=strip&map=real', extra = []) {
   fakePage(search);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'district-solids-'));
   const src = (f) => JSON.stringify(path.join(ROOT, 'src', f).replaceAll('\\', '/'));
   const entry = path.join(dir, 'entry.js');
-  fs.writeFileSync(entry, [`export { DistrictBuilder } from ${src('streaming/districtBuilder.ts')};`, `export * as THREE from 'three';`, ...names.map((n, i) => `export { register as r${i} } from ${src(`districts/${n}.district.ts`)};`)].join('\n'));
+  fs.writeFileSync(entry, [`export { DistrictBuilder } from ${src('streaming/districtBuilder.ts')};`, `export * as THREE from 'three';`, ...names.map((n, i) => `export { register as r${i} } from ${src(`districts/${n}.district.ts`)};`), ...extra.map((f) => `export * from ${src(f)};`)].join('\n'));
   try {
     await build({ root: ROOT, configFile: false, logLevel: 'error', resolve: { alias: { three: path.join(ROOT, 'node_modules', 'three') } }, ssr: { noExternal: true }, build: { ssr: entry, outDir: path.join(dir, 'out'), minify: false } });
     fs.writeFileSync(path.join(dir, 'out', 'package.json'), '{"type":"module"}');
@@ -54,11 +59,15 @@ export async function solidsOf(names, search = '?district=strip&map=real') {
     for (let i = 0; i < names.length; i++) await game[`r${i}`](registry);
     const out = new Map();
     out.builders = new Map();
+    out.paints = new Map(); // how many pictures each left for later
     out.THREE = game.THREE;
+    out.game = game; // and whatever `extra` asked for
     for (const d of defs.values()) {
       const def = { ...d, frame: { x: d.origin.x, y: 0, z: d.origin.z }, seed: d.seed ?? 0 };
       const b = new game.DistrictBuilder(new game.THREE.Scene(), def, true);
       for (const _ of d.build(b) ?? []);
+      out.paints.set(d.id, b.paints.length);
+      for (const paint of b.paints.splice(0)) paint(); // as the host does when the build is over
       out.set(d.id, b.colliders.concat(b.vipColliders));
       out.builders.set(d.id, b);
     }

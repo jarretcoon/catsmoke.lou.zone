@@ -1,3 +1,4 @@
+import { allAtOnce } from './steps.ts';
 // Where people walk on the true-size Strip, and how many: thick at the resort fronts, thin between them. It takes the paths a road tile
 // works out (roadgen/paths.ts), adds the Boulevard's outer walks where the map gives none, cuts them all at the edges of each front and
 // gives each piece its density. Pure function of the paths, no clock and no random stream. Erasable TypeScript only.
@@ -125,18 +126,18 @@ const CELL_M = 16;
 
 /** Stretches `[x0, z0, x1, z1]` filed by the cells they pass, so "is one within `reach` of here" looks at a handful and not at thousands. */
 function stretches(list: number[][], reach: number): (x: number, z: number) => boolean {
-  const cells = new Map<string, number[][]>();
+  const cells = new Map<number, number[][]>();
   for (const s of list) {
     for (let i = Math.floor((Math.min(s[0], s[2]) - reach) / CELL_M); i <= Math.floor((Math.max(s[0], s[2]) + reach) / CELL_M); i++)
       for (let j = Math.floor((Math.min(s[1], s[3]) - reach) / CELL_M); j <= Math.floor((Math.max(s[1], s[3]) + reach) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = i * 65536 + j;
         const cell = cells.get(key);
         if (cell) cell.push(s);
         else cells.set(key, [s]);
       }
   }
   return (x, z) =>
-    (cells.get(`${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`) ?? []).some((s) => {
+    (cells.get(Math.floor(x / CELL_M) * 65536 + Math.floor(z / CELL_M)) ?? []).some((s) => {
       const dx = s[2] - s[0];
       const dz = s[3] - s[1];
       const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1)));
@@ -266,21 +267,34 @@ const SAMPLE_M = 1;
  * The walks moved aside where something stands in them, and ended where there is no way past (a hedge across the way), so that
  * nobody walks through the planting or the street furniture. A walk with nothing in it is handed back as it came. Bridges are left.
  */
-export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): CrowdWalk[] {
-  const cells = new Map<string, Solid[]>();
-  const reach = STEER_M + 4;
-  for (const s of solids)
+export const steerClear = (walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): CrowdWalk[] => allAtOnce(steerSteps(walks, solids, lanes));
+
+/** The same, a few walks a step. */
+export function* steerSteps(walks: readonly CrowdWalk[], solids: readonly Solid[], lanes: readonly CrowdLane[] = []): Generator<string, CrowdWalk[], void> {
+  const cells = new Map<number, Solid[]>();
+  // filed by every cell somebody in it could touch them from, and no further
+  const widest = walks.reduce((m, w) => Math.max(m, w.width - 2 * EDGE_M), NARROW_M) / 2 + BODY_M;
+  for (const s of solids) {
+    const reach = s.r + widest;
     for (let i = Math.floor((s.x - reach) / CELL_M); i <= Math.floor((s.x + reach) / CELL_M); i++)
       for (let j = Math.floor((s.z - reach) / CELL_M); j <= Math.floor((s.z + reach) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = i * 65536 + j;
         const cell = cells.get(key);
         if (cell) cell.push(s);
         else cells.set(key, [s]);
       }
-  const near = (x: number, z: number): readonly Solid[] => cells.get(`${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`) ?? [];
+  }
+  const none: readonly Solid[] = [];
+  const near = (x: number, z: number): readonly Solid[] => cells.get(Math.floor(x / CELL_M) * 65536 + Math.floor(z / CELL_M)) ?? none;
   const onLane = stretches(lanes.flatMap((l) => stretchesOf(l.points)), LANE_M);
   const out: CrowdWalk[] = [];
+  yield 'walks steered';
+  let work = 0;
   for (const w of walks) {
+    if (work > 150) {
+      work = 0;
+      yield 'walks steered';
+    }
     // the walk sampled finely, with the direction it runs at each sample
     const samples: { x: number; z: number; nx: number; nz: number; corner: boolean }[] = [];
     for (let i = 0; i + 3 < w.points.length; i += 2) {
@@ -291,12 +305,13 @@ export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[]
       for (let k = samples.length === 0 ? 0 : 1; k <= steps; k++)
         samples.push({ x: x0 + ((x1 - x0) * k) / steps, z: z0 + ((z1 - z0) * k) / steps, nx: -(z1 - z0) / len, nz: (x1 - x0) / len, corner: k === steps });
     }
-    const hit = (x: number, z: number, half: number): boolean => near(x, z).some((s) => Math.hypot(x - s.x, z - s.z) < s.r + half + BODY_M);
+    const hit = (x: number, z: number, half: number): boolean => near(x, z).some((s) => Math.abs(x - s.x) < s.r + half + BODY_M && Math.hypot(x - s.x, z - s.z) < s.r + half + BODY_M);
     const half = Math.max(0, w.width - 2 * EDGE_M) / 2;
     if (w.kind === 'bridge' || !samples.some((p) => hit(p.x, p.z, half))) {
       out.push(w);
       continue;
     }
+    work += samples.length;
     const width = Math.min(w.width, NARROW_M);
     const slim = Math.max(0, width - 2 * EDGE_M) / 2;
     const runs: number[][] = [];
@@ -342,6 +357,60 @@ export function steerClear(walks: readonly CrowdWalk[], solids: readonly Solid[]
   return out;
 }
 
+/** How far a walk is moved sideways to find its sidewalk again (m), and the shortest stretch on asphalt worth it: less is a driveway crossed. */
+const WIDEN_M = 6;
+const STRAY_M = 1.5;
+
+/**
+ * Back onto the sidewalk where the road widens. A way's walk is a line beside that way; where the next carriageway or a turn pocket is wider,
+ * its asphalt covers that line and the drawn sidewalk runs farther out, so people walked along in the road for twenty metres. Each such
+ * point moves straight sideways to the nearest spot with sidewalk under it; where there is none within reach (a driveway, a mouth) it
+ * stays. `asphalt` and `sidewalk` say what is drawn at a point, in world metres. Before `offLanes`.
+ */
+export function ontoSidewalks(walks: readonly CrowdWalk[], asphalt: (x: number, z: number) => boolean, sidewalk: (x: number, z: number) => boolean): CrowdWalk[] {
+  return walks.map((w) => {
+    if (w.kind !== 'sidewalk') return w;
+    const at: { x: number; z: number; nx: number; nz: number; corner: boolean; to: number }[] = [];
+    for (let i = 0; i + 3 < w.points.length; i += 2) {
+      const [x0, z0, x1, z1] = w.points.slice(i, i + 4);
+      const len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 0.01) continue;
+      const steps = Math.max(1, Math.ceil(len));
+      for (let k = at.length ? 1 : 0; k <= steps; k++) at.push({ x: x0 + ((x1 - x0) * k) / steps, z: z0 + ((z1 - z0) * k) / steps, nx: -(z1 - z0) / len, nz: (x1 - x0) / len, corner: k === 0 || k === steps, to: 0 });
+    }
+    let moved = false;
+    for (const p of at) {
+      if (!asphalt(p.x, p.z) || sidewalk(p.x, p.z)) continue;
+      for (let d = 0.5; d <= WIDEN_M && !p.to; d += 0.5)
+        for (const s of [d, -d]) {
+          // and half a metre more: on the walk, not on its edge
+          const more = s + Math.sign(s) * 0.5;
+          if (sidewalk(p.x + p.nx * s, p.z + p.nz * s) && sidewalk(p.x + p.nx * more, p.z + p.nz * more)) {
+            p.to = more;
+            break;
+          }
+        }
+    }
+    // a single point aside is the edge of a mouth, not a walk that lost its sidewalk
+    for (let i = 0; i < at.length; ) {
+      let j = i;
+      while (j < at.length && at[j].to) j++;
+      if (j > i) {
+        const [a, b] = [at[i], at[j - 1]];
+        if (Math.hypot(b.x - a.x, b.z - a.z) < STRAY_M) for (let k = i; k < j; k++) at[k].to = 0;
+        else moved = true;
+      }
+      i = Math.max(j, i + 1);
+    }
+    if (!moved) return w;
+    const points: number[] = [];
+    at.forEach((p, i) => {
+      if (p.corner || p.to || at[i - 1]?.to || at[i + 1]?.to) points.push(round3(p.x + p.nx * p.to), round3(p.z + p.nz * p.to));
+    });
+    return { ...w, points };
+  });
+}
+
 /** The steps a walk is looked at for traffic (m), and the shortest piece worth keeping. */
 const LOOK_M = 0.5;
 const KEEP_M = 3;
@@ -353,30 +422,31 @@ const KEEP_M = 3;
  * Run it last: whatever else moves a walk must happen before.
  */
 export function offLanes(walks: readonly CrowdWalk[], lanes: readonly CrowdLane[], zebras: ReadonlyArray<{ x: number; z: number; w: number }> = []): CrowdWalk[] {
-  const cells = new Map<string, { s: number[]; half: number; y: number }[]>();
+  const cellOf = (i: number, j: number): number => i * 65536 + j;
+  const cells = new Map<number, { s: number[]; half: number; y: number }[]>();
   for (const l of lanes)
     for (const s of stretchesOf(l.points)) {
       const reach = l.width / 2 + CELL_M / 2;
       for (let i = Math.floor((Math.min(s[0], s[2]) - reach) / CELL_M); i <= Math.floor((Math.max(s[0], s[2]) + reach) / CELL_M); i++)
         for (let j = Math.floor((Math.min(s[1], s[3]) - reach) / CELL_M); j <= Math.floor((Math.max(s[1], s[3]) + reach) / CELL_M); j++) {
-          const key = `${i},${j}`;
+          const key = cellOf(i, j);
           const cell = cells.get(key);
           if (cell) cell.push({ s, half: l.width / 2, y: l.y });
           else cells.set(key, [{ s, half: l.width / 2, y: l.y }]);
         }
     }
-  const bars = new Map<string, { x: number; z: number; w: number }[]>();
+  const bars = new Map<number, { x: number; z: number; w: number }[]>();
   for (const bar of zebras)
     for (let i = Math.floor((bar.x - 4) / CELL_M); i <= Math.floor((bar.x + 4) / CELL_M); i++)
       for (let j = Math.floor((bar.z - 4) / CELL_M); j <= Math.floor((bar.z + 4) / CELL_M); j++) {
-        const key = `${i},${j}`;
+        const key = cellOf(i, j);
         const cell = bars.get(key);
         if (cell) cell.push(bar);
         else bars.set(key, [bar]);
       }
   /** How far a walker here may stand from the walk's line before being in a lane; below 0, the line itself is in one. */
   const room = (x: number, z: number, y: number): number => {
-    const key = `${Math.floor(x / CELL_M)},${Math.floor(z / CELL_M)}`;
+    const key = cellOf(Math.floor(x / CELL_M), Math.floor(z / CELL_M));
     let paint = -Infinity; // how far a walker here may stand from the line and still be on a crossing's bars
     for (const b of bars.get(key) ?? []) paint = Math.max(paint, b.w / 2 + 0.4 - Math.hypot(x - b.x, z - b.z));
     let least = Infinity;

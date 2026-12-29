@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { roundedBox } from './roundedBox.ts';
 import { releaseAfterUpload } from './textureKeep';
 
 /*
@@ -129,7 +129,7 @@ export class Kit {
   }
   /** Box with rounded edges (radius r), `seg` segments per corner. */
   rbox(role: string, w: number, h: number, d: number, x: number, y: number, z: number, r = 0.06, seg = 2): void {
-    this.add(role, new RoundedBoxGeometry(w, h, d, seg, r), x, y, z);
+    this.add(role, roundedBox(w, h, d, seg, r), x, y, z);
   }
   /** Cylinder along y (rx/rz tip it). */
   cyl(role: string, rt: number, rb: number, h: number, x: number, y: number, z: number, seg = 10, rx = 0, ry = 0, rz = 0): void {

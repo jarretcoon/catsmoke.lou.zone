@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import { boothCatalog, boothTitle, cartCatalog, fixtureSpot, fixtureSpotLocal } from './walkinFixtures';
 import { PROMENADE_SHOPS } from './circusPromenadeCatalogs';
@@ -21,6 +22,7 @@ import {
   glassMat,
   glowMat,
   roulette,
+  rouletteWheels,
   usableGate,
   vcMat,
   type GateBox,
@@ -1154,12 +1156,13 @@ function layoutBigTop(
     k.cyl(MET, GOLD, x, 2.55, z, 0.03, 0.03, 0.8, 5);
   }
   const look: TableLook = { felt: 0x0f6a4a, rail: 0x2a0a1a, wood: 0x5a1a2a, trim: GOLD, seat: 0x2a5ad8, dealerShirt: 0xffffff, dealerVest: 0xd0122e };
+  const wheels: Array<{ x: number; y: number; z: number }> = [];
   tables.forEach((tb, i) => {
     const [x, z] = P(9, tb.th);
     const rot = Math.atan2(Math.cos(tb.th), Math.sin(tb.th));
     const lim = i % 2 ? AR.limit25 : AR.limit15;
     if (tb.game === 'blackjack') blackjack(k, x, z, rot, look, ppl, 900 + i * 13, lim);
-    else if (tb.game === 'roulette') roulette(k, x, z, rot, { ...look, felt: 0x1a3a8a }, ppl, 900 + i * 13, lim);
+    else if (tb.game === 'roulette') wheels.push(roulette(k, x, z, rot, { ...look, felt: 0x1a3a8a }, ppl, 900 + i * 13, lim));
     else craps(k, x, z, rot, { ...look, felt: 0x8a1030 }, ppl, 900 + i * 13, lim);
     // a little striped canopy lamp over each table
     k.cyl(MET, GOLD, x, wallH - 1.6, z, 0.02, 0.02, 3.2, 4);
@@ -1167,6 +1170,7 @@ function layoutBigTop(
     k.add(shade, M, i % 2 ? 0xd0122e : 0x1c4fc8, x, wallH - 3.4, z);
     k.add(new THREE.SphereGeometry(0.22, 10, 8), glowMat(), 0xfff0c8, x, wallH - 3.6, z);
   });
+  if (wheels.length) anim.push(rouletteWheels(group, wheels));
 
   // ---------- the Cat-A-Round carousel bar
   {
@@ -1185,7 +1189,7 @@ function layoutBigTop(
       k.add(sh, glowMat(), 0xff8ad0, barX, y, barZ);
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * TAU;
-        k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][i % 6], barX + Math.cos(a) * 0.92, y + 0.17, barZ + Math.sin(a) * 0.92, 0.03, 0.045, 0.3, 5);
+        bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a][i % 6], barX + Math.cos(a) * 0.92, y + 0.17, barZ + Math.sin(a) * 0.92, 0.32);
       }
     }
     // bartenders

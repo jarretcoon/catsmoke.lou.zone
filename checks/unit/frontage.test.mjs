@@ -1,6 +1,7 @@
 // S1 frontage: the building and ground generator (src/world/buildingGen.ts), the S1 assembler (src/districts/s1Frontage.ts) and the areas tool
 // (scripts/osm-areas.mjs). Pure data in, vertex arrays out: nothing here touches a canvas or a GPU.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -40,6 +41,14 @@ test('F2 walls face out of the solid: stored normal, winding and the outside of 
   const p = { pos: [], nrm: [], uv: [], col: [], idx: [] };
   const ring = sq(0, 0, 10); // positive signed area
   addWalls(p, ring, 0, 5, [1, 1, 1], [12, 8], 0);
+  // a wall of a kind with bays shows whole ones, however long it is; one too short for a window shows none
+  for (const [long, windows] of [[13, 3], [14.5, 4], [4.4, 1], [2, 0]]) {
+    const q = { pos: [], nrm: [], uv: [], col: [], idx: [] };
+    addWalls(q, [[0, 0], [long, 0], [long, 30], [0, 30]], 0, 5, [1, 1, 1], [24, 8], 8, { bay: 4, plain: [0.1, 0.3] });
+    const bays = ((q.uv[2] - q.uv[0]) * 24) / 4;
+    if (windows) assert.ok(Math.abs(bays - windows) < 1e-9 && Math.abs(((q.uv[0] * 24) / 4) % 1) < 1e-9, `${long} m: ${bays}`);
+    else assert.ok(bays < 0.1);
+  }
   assert.equal(p.idx.length, 24);
   for (let i = 0; i < p.idx.length; i += 3) {
     const v = [0, 1, 2].map((k) => p.pos.slice(p.idx[i + k] * 3, p.idx[i + k] * 3 + 3));
@@ -74,14 +83,46 @@ test('F3 footprint boxes: a compass rectangle is one box, a courtyard stays open
     for (let t = 0.05; t < 1; t += 0.1) {
       const x = p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) * 0.02;
       const z = p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) * 0.02;
-      // the staircase samples each strip on its middle line, so a turned wall is followed to within half a strip (1 m at the default 2 m)
+      // the staircase samples each strip on its middle line, so a turned wall is followed to within half a strip (half a metre at the default 1 m)
       const gap = Math.min(...rb.map((b) => Math.hypot(Math.max(b[0] - x, 0, x - b[1]), Math.max(b[2] - z, 0, z - b[3]))));
-      assert.ok(gap <= 1.1, `wall point ${x.toFixed(1)}, ${z.toFixed(1)} is ${gap.toFixed(2)} m from the nearest box`);
+      assert.ok(gap <= 0.6, `wall point ${x.toFixed(1)}, ${z.toFixed(1)} is ${gap.toFixed(2)} m from the nearest box`);
     }
   }
   // a wall that leans a little from strip to strip (a building along the slanted Boulevard) never gets one long box that stands out over the sidewalk
   const slant = [[20, 0], [40, 0], [40, 60], [0, 60]];
-  for (const [x0, , z0, z1] of footprintBoxes({ o: slant, h: [] }, 3, 1)) assert.ok(20 - z0 / 3 - x0 < 2.1, `a box from z ${z0} to ${z1} begins at ${x0.toFixed(1)}, the wall is at ${(20 - z0 / 3).toFixed(1)} there`);
+  for (const [x0, , z0, z1] of footprintBoxes({ o: slant, h: [] })) assert.ok(20 - z0 / 3 - x0 < 0.8, `a box from z ${z0} to ${z1} begins at ${x0.toFixed(1)}, the wall is at ${(20 - z0 / 3).toFixed(1)} there`);
+});
+
+test('F3b no wall on the Strip or downtown lets Lou in further than half a metre', () => {
+  const inside = (o, x, z) => {
+    let c = false;
+    for (let i = 0, k = o.length - 1; i < o.length; k = i++) if ((o[i][1] > z) !== (o[k][1] > z) && x < ((o[k][0] - o[i][0]) * (z - o[i][1])) / (o[k][1] - o[i][1]) + o[i][0]) c = !c;
+    return c;
+  };
+  for (const file of ['strip/e+00_n+02.json', 'downtown/e+01_n+04.json']) {
+    const url = new URL(`../../data/osm/areas/${file}`, import.meta.url);
+    let [walls, deep] = [0, 0];
+    for (const a of JSON.parse(readFileSync(url, 'utf8')).areas) {
+      if (a.k !== 'building') continue;
+      for (const p of a.polys) {
+        const boxes = footprintBoxes({ o: p.o, h: p.h ?? [] });
+        p.o.forEach((q, i) => {
+          const r = p.o[(i + 1) % p.o.length];
+          const len = Math.hypot(r[0] - q[0], r[1] - q[1]);
+          if (len < 4) return;
+          const m = [(q[0] + r[0]) / 2, (q[1] + r[1]) / 2];
+          let n = [-(r[1] - q[1]) / len, (r[0] - q[0]) / len];
+          if (!inside(p.o, m[0] + n[0] * 0.05, m[1] + n[1] * 0.05)) n = [-n[0], -n[1]];
+          const [x, z] = [m[0] + n[0] * 0.52, m[1] + n[1] * 0.52];
+          if (!inside(p.o, x, z)) return; // a wall thinner than that
+          walls++;
+          if (!boxes.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)) deep++;
+        });
+      }
+    }
+    assert.ok(walls > 300, `${file}: ${walls} walls`);
+    assert.ok(deep <= walls * 0.002, `${file}: ${deep} of ${walls} walls let him in`);
+  }
 });
 
 test('F4 archetypes: tags first, size second; height from the tag, then the floors, then the archetype (and it says which)', () => {
@@ -92,8 +133,8 @@ test('F4 archetypes: tags first, size second; height from the tag, then the floo
   assert.equal(look({}, 'industrial', 3000).name, 'warehouse-flex');
   assert.equal(look({ name: 'North Garage' }, 'yes', 7000).name, 'parking-garage');
   const diamond = look({ name: 'Diamond Inn Motel' }, 'hotel;yes', 1905);
-  assert.equal(diamond.boarded, true);
-  assert.equal(diamond.lit, 0);
+  assert.equal(diamond.boarded ?? false, false); // (as it was while it was open)
+  assert.ok(diamond.lit > 0);
   assert.equal(look({ amenity: 'fast_food' }, 'commercial', 378).name, 'pad-restaurant-bar');
   assert.equal(look({ shop: 'motorcycle' }, 'retail', 3420).name, 'strip-mall');
   assert.equal(look({}, 'retail', 14186).name, 'big-box');
@@ -180,7 +221,7 @@ test('F9 ground is emitted in painter order (layer, then biggest first) so a bun
   const small = area('way/11', 'golf', 'fairway', {}, sq(40, 40, 10));
   const rough = area('way/12', 'grass', 'golf_course', {}, sq(-20, -20, 200));
   const f = frontageOf({ x0: -100, x1: 300, z0: -100, z1: 300 }, { x: 0, z: 0 }, [{ areas: [small, big, rough] }], [], []);
-  const l1 = f.parts.get('ground/1');
+  const l1 = f.parts.get('ground/1/grass');
   const l2 = f.parts.get('ground/2');
   assert.ok(l1 && l2);
   const firstX = (p) => p.pos[0];
@@ -252,7 +293,6 @@ test('F13 named places: by name, buildings only, and the look they lay over the 
   const { hallmarkOf } = await import('../../src/world/namedPlaces.ts');
   const named = (name, k = 'building') => area('way/900', k, 'yes', { name }, sq(0, 0, 20));
   assert.equal(hallmarkOf(named('Pinball Hall of Fame')).id, 'pinball');
-  assert.equal(hallmarkOf(named('Las Vegas Harley-Davidson')).id, 'harley');
   assert.equal(hallmarkOf(named('Little Church of the West Wedding Chapel')).id, 'chapel');
   assert.equal(hallmarkOf(named('Pinball Hall of Fame', 'parking')), null, 'only a building or a part is a hallmark');
   assert.equal(hallmarkOf(named("Joe's Pinball")), null);
@@ -286,13 +326,10 @@ test('F14 hallmark geometry: wall signs face out of the front wall, pole signs f
   assert.ok(Math.abs(wall.x - 170) < 0.5, 'and hangs on the front wall');
   assert.ok(Math.abs(pole.x - 26) < 2 && pole.nx === -1 && pole.sides === 2, 'the pole sign stands about 24 m from the centre line, facing it, lettered on both faces');
   assert.ok(wall.y + wall.h <= p.look.height, 'the lettering stays under the roof line');
-  const h = make('Las Vegas Harley-Davidson', 90, 3500, 60);
-  assert.equal(h.hm.signs.length, 4);
-  assert.ok(h.hm.colliders.length >= 3, 'two poles of the shield sign and the lettered wall are solid');
   const c = make('Little Church of the West', 30, 3195, 7);
   const roof = c.parts.get('paint');
   assert.ok(roof && roof.idx.length > 60, 'a gable roof, a steeple and a spire');
-  for (const m of [p, h, c]) {
+  for (const m of [p, c]) {
     for (const s of m.hm.signs) assert.ok([s.x, s.y, s.z, s.nx, s.nz, s.w, s.h].every(Number.isFinite) && s.w > 0 && s.h > 0);
     for (const part of m.parts.values()) {
       assert.ok(part.pos.every(Number.isFinite) && part.nrm.every(Number.isFinite));
@@ -305,17 +342,17 @@ test('F14 hallmark geometry: wall signs face out of the front wall, pole signs f
   void part;
 });
 
-test('F15 S1 on the committed chunks: the Pinball Hall, the Harley-Davidson dealer, the chapel and the Diamond Inn are drawn once each, with their signs, inside the frame', () => {
+test('F15 S1 on the committed chunks: the Pinball Hall, the chapel and the Diamond Inn are drawn once each, with their signs, inside the frame', () => {
   const all = chunks();
   const seen = {};
   const signs = [];
   for (let i = 0; i < 4; i++) {
     const f = frontageOf(tileOf(i), originOf(i), all);
-    for (const k of ['pinball-hall-of-fame', 'harley-davidson-dealer', 'little-church-of-the-west', 'diamond-inn-motel']) seen[k] = (seen[k] ?? 0) + (f.stats.byLook[k] ?? 0);
+    for (const k of ['pinball-hall-of-fame', 'little-church-of-the-west', 'diamond-inn-motel']) seen[k] = (seen[k] ?? 0) + (f.stats.byLook[k] ?? 0);
     signs.push(...f.signs.map((s) => ({ ...s, tile: i })));
   }
-  assert.deepEqual(seen, { 'pinball-hall-of-fame': 1, 'harley-davidson-dealer': 1, 'little-church-of-the-west': 1, 'diamond-inn-motel': 1 });
-  assert.equal(signs.length, 9);
+  assert.deepEqual(seen, { 'pinball-hall-of-fame': 1, 'little-church-of-the-west': 1, 'diamond-inn-motel': 1 });
+  assert.equal(signs.length, 5);
   assert.ok(signs.some((s) => s.art === 'diamond-pole'), 'the Diamond Inn pole sign is drawn');
   assert.ok(signs.some((s) => s.art === 'diamond-board'), 'the Diamond Inn ROOMS AVAILABLE board is drawn');
   for (const s of signs) assert.ok(Math.abs(s.x) < 600 && Math.abs(s.z) < 500, 'local metres inside the district');

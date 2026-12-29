@@ -54,8 +54,9 @@ export function transitGain(level: number, range: number, d: number): number {
 }
 
 export class Transit {
-  private buses = new Map<object, BusTrack>();
-  private trams = new Map<object, boolean>();
+  // weak: a train that left with its district must not be remembered here, or the whole district stays in memory
+  private buses = new WeakMap<object, BusTrack>();
+  private trams = new WeakMap<object, boolean>();
   private point: TransitPoint = {
     x: 0,
     y: 0,
@@ -73,7 +74,7 @@ export class Transit {
   frame(dt: number, lx: number, lz: number, fx: number, fz: number, indoors: boolean): void {
     if (dt <= 0 || !bus.background) return;
     for (const b of cues.transitBuses) this.watchBus(b, dt, lx, lz, fx, fz, indoors);
-    for (const r of cues.transitRides) if (r.kind === 'tram') this.watchTram(r, lx, lz, fx, fz, indoors);
+    for (const r of cues.transitRides) if (r.kind === 'tram' || r.kind === 'monorail') this.watchTram(r, lx, lz, fx, fz, indoors);
   }
 
   private watchBus(b: object & { mesh: { position: { x: number; z: number } } }, dt: number, lx: number, lz: number, fx: number, fz: number, indoors: boolean): void {

@@ -131,7 +131,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const browser = await chromium.launch({ channel: process.env.CI ? 'chromium' : 'chrome', args: ['--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
   try {
     const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
-    await page.goto(`http://127.0.0.1:${server.address().port}/?stats=0${real ? '&map=real' : ''}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?stats=0&map=${real ? 'real' : 'old'}`);
     await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 250 });
     await page.click('#btn-new-game');
     await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 60000 });

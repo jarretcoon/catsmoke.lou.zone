@@ -7,6 +7,7 @@
 // any other way, drops out of its batch and is drawn by itself again.
 
 import * as THREE from 'three';
+import { paintedOnce, pictureOf } from '../world/textureKeep.ts';
 import { lods } from './weld.ts';
 
 /** Meshes with more triangles than this are left alone: one draw call for that much is cheap, and a second copy of it is not. */
@@ -71,7 +72,7 @@ const sameTexture = (t: THREE.Texture, was: number[]): boolean =>
 
 /** A texture that can be drawn into an array layer: an ordinary picture, sampled the ordinary way. */
 function plainTexture(t: THREE.Texture): boolean {
-  const image = t.image as { width?: number; height?: number; data?: unknown } | null;
+  const image = pictureOf(t);
   if (!image || !image.width || !image.height || image.data) return false;
   if ((t as { isCompressedTexture?: boolean }).isCompressedTexture || (t as { isVideoTexture?: boolean }).isVideoTexture || (t as { isCubeTexture?: boolean }).isCubeTexture) return false;
   const wraps = (w: THREE.Wrapping): boolean => w === THREE.RepeatWrapping || w === THREE.ClampToEdgeWrapping;
@@ -122,7 +123,7 @@ function tierFor(mesh: THREE.Mesh, t: THREE.Texture): number | null {
     down += dv.length() * area;
     weight += area;
   }
-  const image = t.image as { width: number; height: number };
+  const image = pictureOf(t) as { width: number; height: number };
   const need = weight ? Math.max(Math.min(image.width, (across / weight) * TEXELS_PER_M), Math.min(image.height, (down / weight) * TEXELS_PER_M)) : 0;
   return TIERS.find((s) => s >= need) ?? null;
 }
@@ -285,12 +286,29 @@ function merge(members: Candidate[], toMount: THREE.Matrix4, vertexColors: boole
   return out;
 }
 
+/**
+ * The small copies of pictures that more than one district uses (the street fronts, the walls every plain building shares), by size. The picture itself is let
+ * go once the graphics card has it, and painting it again for each district's copy took a tenth of a second. Kept from the second time one is asked for.
+ */
+const copies = new WeakMap<object, Map<string, Uint8ClampedArray>>();
+function copyOf(t: THREE.Texture, size: number, make: () => Uint8ClampedArray): Uint8ClampedArray {
+  if (!paintedOnce(t)) return make();
+  const kept = copies.get(t.source);
+  const key = `${size} ${t.flipY}`;
+  const had = kept?.get(key);
+  if (had) return had;
+  const made = make();
+  if (kept) kept.set(key, made);
+  else copies.set(t.source, new Map());
+  return made;
+}
+
 export class FarBatch {
   private readonly batches: Batch[] = [];
   private readonly hidden: THREE.Object3D[] = [];
   private readonly row = new Float32Array(8);
   private turn = 0;
-  private readonly mount: THREE.Object3D;
+  readonly mount: THREE.Object3D;
 
   private constructor(mount: THREE.Object3D) {
     this.mount = mount;
@@ -314,15 +332,18 @@ export class FarBatch {
       pixels.fill(255, 0, size * size * 4);
       let anisotropy = 1;
       for (const [t, layer] of layers) {
-        canvas ??= document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        draw ??= canvas.getContext('2d', { willReadFrequently: true })!;
-        draw.imageSmoothingQuality = 'high';
-        // row 0 of a data layer is v = 0: the bottom of a picture that three would have flipped
-        if (t.flipY) draw.setTransform(1, 0, 0, -1, 0, size);
-        draw.drawImage(t.image as CanvasImageSource, 0, 0, size, size);
-        pixels.set(draw.getImageData(0, 0, size, size).data, layer * size * size * 4);
+        const copy = copyOf(t, size, () => {
+          canvas ??= document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          draw ??= canvas.getContext('2d', { willReadFrequently: true })!;
+          draw.imageSmoothingQuality = 'high';
+          // row 0 of a data layer is v = 0: the bottom of a picture that three would have flipped
+          if (t.flipY) draw.setTransform(1, 0, 0, -1, 0, size);
+          draw.drawImage(t.image as CanvasImageSource, 0, 0, size, size);
+          return draw.getImageData(0, 0, size, size).data;
+        });
+        pixels.set(copy, layer * size * size * 4);
         anisotropy = Math.max(anisotropy, t.anisotropy);
         yield;
       }

@@ -7,9 +7,11 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { carnavalTent } from '../world/harrahsFront';
-import { buildHarrahsWalkIn } from '../world/harrahsInterior';
+import { buildHarrahsWalkIn, harrahsCarpet } from '../world/harrahsInterior';
 import { barCounter, basic, blackjackTable, mat, mesh } from '../world/props';
 import { doorway, kickTo } from './insideNorthKit.ts';
+import { moreFloor } from './moreFloor.ts';
+import { HARRAHS_HALL } from './moreFloorPlan.ts';
 
 /**
  * Carnaval Court, the open-air bar south of the casino: the old map's white tent with its bar, party-pit blackjack, stage and entertainer, set lengthways
@@ -35,11 +37,24 @@ function carnavalCourt(b: WorldBuilder): void {
   b.crowd.performers.push({ kind: 'slapper', x: 50.4, z: -106, facing: -Math.PI / 2 });
 }
 
+/** The big floor behind the first room: the same purple starbursts under gold and white. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...HARRAHS_HALL, id: 'harrahs-floor', casinoName: "Harrah's", slotLabel: "Harrah's Slots",
+    carpet: ['#3a1466', '#e86ad8', '#b89aff'], carpetMap: { map: harrahsCarpet(), metres: 4 }, wall: 0xdcc8a6, ceiling: 0xf4f2f6, ceilingGlow: 0x3a2a5a, light: 0xd8b8ff, felt: 0x3a1a6a,
+    slots: { accent: '#c88aff', topper: 0xa050ff, rows: [] },
+    pit: { x: 82, z: -165, along: 'x', games: ['blackjack', 'craps', 'roulette', 'blackjack', 'roulette', 'blackjack', 'craps', 'blackjack'] },
+    interior: { ceiling: 'tray', ceilingY: 6.8, trim: 0xc8b8e0, cove: 0xa050ff, wainscot: 0x2a1048, upperWall: 0xece8f0, seat: 0x16141a, columnWrap: 0xf4f2f6, slotThemes: [4, 2, 0, 7, 1, 6] },
+    sign: { text: 'CASINO', sub: 'tables  •  slots  •  race and sports', bg: '#2a1048', fg: '#f4e8ff' },
+  });
+}
+
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return insideDistrict(registry, HARRAHS, [
-    buildHarrahsWalkIn,
+    (b) => buildHarrahsWalkIn(b, HARRAHS_HALL.way),
+    gamingFloor,
     carnavalCourt,
-    (b) => doorway(b, { side: 'west', at: 41.8, mid: -153, width: 9.8, h: 4.2, sign: { text: "HARRAH'S", sub: 'CASINO', w: 6.6, bg: '#5a0f1c', fg: '#ffd98a' } }),
+    (b) => doorway(b, { side: 'west', at: 41.8, mid: -153, width: 9.8, h: 4.2 }), // (its name stands on the awning: heroHarrahsFront.ts)
     kickTo(36, -153),
-  ], { vertices: 80000, geometryMB: 6, canvasMB: 30 });
+  ], { vertices: 198000, geometryMB: 12, canvasMB: 40 });
 }

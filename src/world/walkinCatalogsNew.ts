@@ -120,6 +120,31 @@ Object.assign(CATALOGS, {
       drink('std-shake', 'Blue Milkshake', 'Nobody knows the flavour. A little faster for 90 s.', 9, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
     ],
   },
+  'st-108-drinks': {
+    title: '108 Drinks',
+    sub: 'Level 108 • 863 feet over the Boulevard',
+    greeting: 'What will it be? The view is free.',
+    bye: 'Mind the glass',
+    items: [
+      drink('s8d-cloud', 'Over the Clouds', 'Gin, violet and a white foam on top. 🍹 for 2 min.', 21, 120, {}, 'NEW'),
+      drink('s8d-slush', 'Frozen Mojito', 'Out of the machine that never stops turning. 🍹 for 2 min.', 18, 120),
+      drink('s8d-wine', 'Glass of White', '🍹 for 90 s.', 15, 90),
+      drink('s8d-draft', 'Draft Beer', '🍹 for 60 s.', 11, 60),
+      drink('s8d-water', 'Bottled Water', '🍹 for 30 s.', 6, 30),
+    ],
+  },
+  'st-108-eats': {
+    title: '108 Eats',
+    sub: 'Something warm before the jump. Or after.',
+    greeting: 'Eat after the ride, that is my advice.',
+    bye: 'Hold on to it',
+    items: [
+      food('s8e-pretzel', 'Big Pretzel', 'With mustard. Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🥨'),
+      food('s8e-pizza', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('s8e-dog', 'Tower Dog', 'Longer than the bun. Tips ×1.25 for 2 min.', 13, 1.25, 1, 120, '🌭', 'NEW'),
+      drink('s8e-cola', 'Fountain Cola', 'A little faster for 90 s.', 6, 30, { speed: 1.08, secs: 90, icon: '🥤' }),
+    ],
+  },
   // ---------------------------------------------------------------- Sahara
   'sa-casbar': {
     title: 'Casbar Lounge',
@@ -166,6 +191,32 @@ Object.assign(CATALOGS, {
       drink('wbp-champagne', 'Champagne by the Lake', '🍹 for 90 s and Swag points for the view.', 30, 90, { degen: [8, 'Lakeside'] }),
       drink('wbp-dream', 'Lake Water (no booze)', 'Blueberry, tonic, a violet. 🍹 for 45 s.', 14, 45),
       food('wbp-olives', 'Warm Olives', 'Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🫒'),
+    ],
+  },
+  // ---------------------------------------------------------------- the Fontainebleau's tall room
+  'fb-bleau-bar': {
+    title: 'Bleau Bar',
+    sub: 'Under the gold rods',
+    greeting: 'Sit anywhere. Do not bat at the crystals.',
+    bye: 'Mind the chandelier',
+    items: [
+      drink('fbb-martini', 'Midnight Martini', 'Very cold, very blue. 🍹 for 2 min.', 24, 120, {}, 'NEW'),
+      drink('fbb-gold', 'Gold Leaf Old Fashioned', 'There is real gold in it. 🍹 for 2 min.', 28, 120),
+      drink('fbb-soda', 'Yuzu Soda (no booze)', 'Sour and bright. 🍹 for 40 s.', 12, 40),
+      food('fbb-nuts', 'Warm Nuts', 'Tips ×1.15 for 2 min.', 12, 1.15, 1, 120, '🥜'),
+    ],
+  },
+  // ---------------------------------------------------------------- Treasure Island's lobby
+  'ti-pizza': {
+    title: 'The Slice Window',
+    sub: 'Pizza by the slice, from the wall',
+    greeting: 'Plain, pepperoni, or one of each?',
+    bye: 'Napkins are free',
+    items: [
+      food('tip-plain', 'Cheese Slice', 'Tips ×1.15 for 2 min.', 9, 1.15, 1, 120, '🍕'),
+      food('tip-pepperoni', 'Pepperoni Slice', 'Tips ×1.2 for 2 min.', 11, 1.2, 1, 120, '🍕'),
+      food('tip-knots', 'Garlic Knots', 'A little faster for 90 s.', 8, 1.1, 1.1, 90, '🧄'),
+      drink('tip-lemon', 'Lemonade (no booze)', 'Cold. 🍹 for 30 s.', 6, 30),
     ],
   },
   // ---------------------------------------------------------------- the hall to the Flamingo's garden

@@ -6,8 +6,10 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { NYNY_OSM } from './heroNynyMap.ts';
 import { Pile, board, canvasTexture, glowing, rect, roof, solid, spans, words } from './heroNynyKit.ts';
 import type { Pt } from './heroNynyKit.ts';
-import { led } from './ledBoards.ts';
-import { SERIF, show } from './ledArt.ts';
+import { Kit } from '../world/interiorKit.ts';
+import { bush } from '../world/gardenKit.ts';
+import { Foliage, foliageMaterial } from './foliage.ts';
+import { nynySign } from './heroNynySign.ts';
 
 interface Front {
   z0: number;
@@ -151,7 +153,7 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     const w = f.z1 - f.z0;
     const x = eastFace(f.z0, f.z1) + 0.5;
     const cz = (f.z0 + f.z1) / 2;
-    const px = 14;
+    const px = 30;
     const cv = b.res.canvas(Math.round(w * px), Math.round(f.h * px));
     const ev = b.res.canvas(Math.round(w * px), Math.round(f.h * px));
     paintFront(f, w, f.h, b.rand, cv.getContext('2d')!, ev.getContext('2d')!);
@@ -393,105 +395,38 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
     bulbs.mesh(b, bulb);
     for (const z of [1360, 1378]) b.light(0xffd59a, 18, 22, at(z), y0 + 5, z, 0);
 
-    // the harbour between the walk and the road: water and black rock
-    const water = solid(b, 0x1d4a5e, 0.15, 0.4);
-    const rock = solid(b, 0x3b3f44, 0.95);
-    for (let z = 1334; z < 1408; z += 6) {
-      b.add(new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.08, 6.02), water), at(z + 3) + 8.2, y0 + 0.06, z + 3);
-      for (let i = 0; i < 3; i++) {
-        const s = 0.35 + b.rand() * 0.7;
-        const r = new THREE.Mesh(new THREE.DodecahedronGeometry(s), rock);
-        r.rotation.set(b.rand() * 3, b.rand() * 3, 0);
-        b.add(r, at(z + 3) + 8.2 + (b.rand() - 0.5) * 3.4, y0 + s * 0.4, z + b.rand() * 6);
-      }
+    // the bed between the walk and the road, where the harbour's water was until 2013: gravel, low hedges, olives
+    const k = new Kit();
+    const earth = solid(b, 0xa08c74, 0.95);
+    const curb = solid(b, 0xb9b3a8, 0.85);
+    const trees = new Foliage();
+    const lean = Math.atan2(at(1408) - at(1334), 74);
+    for (const [off, w, h, m] of [[0, 4.6, 0.2, earth], [-2.35, 0.2, 0.34, curb], [2.35, 0.2, 0.34, curb]] as const) {
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(w, h, 78 / Math.cos(lean)), m);
+      strip.rotation.y = lean;
+      b.add(strip, at(1373) + 8.2 + off, y0 + h / 2, 1373);
     }
+    for (let z = 1334; z < 1408; z += 6) {
+      const x = at(z + 3) + 8.2;
+      for (let i = 0; i < 4; i++) bush(k, x - 1.5, z + 0.8 + i * 1.5, 0.42, z + i, undefined, y0 + 0.16);
+      if ((z - 1334) % 12 === 0) {
+        trees.broadleaf(x + 0.5, y0 + 0.15, z + 3, 4.6 + b.rand() * 1.4, z);
+        b.collider(x + 0.3, x + 0.7, z + 2.8, z + 3.2, y0, y0 + 2.4, true);
+      }
+      b.collider(x - 1.95, x - 1.05, z, z + 6, y0, y0 + 0.75, true);
+      b.collider(x - 2.4, x + 2.4, z, z + 6, y0, y0 + 0.2, false);
+    }
+    const leaves = trees.mesh(foliageMaterial(b));
+    if (leaves) b.add(leaves);
+    k.flush(b.root);
   }
   yield 'bridge';
 
-  // ---- the roadside marquee (222 ft / 68 m), north-east corner, read by traffic both ways --------------------------------------
+  // ---- the roadside marquee (222 ft / 68 m), north-east corner, read by traffic both ways: heroNynySign.ts
+  yield* nynySign(b, y0);
   {
-    const x = -62;
-    const z = 1300;
     const bronze = solid(b, 0x3b332a, 0.45, 0.6);
-    const neonGreen = glowing(b, 0x1f6b3a, 0x52ff8a, 1.6);
-    const ray = glowing(b, 0xc9a24a, 0xffcf4a, 0.95, 0.1);
-    for (const dx of [-7.5, 7.5]) {
-      cube(bronze, x + dx, 0, z, 3.2, 40, 2.4);
-      b.collider(x + dx - 1.6, x + dx + 1.6, z - 1.2, z + 1.2, y0, y0 + 40, true);
-    }
-    cube(bronze, x, 8, z, 18.6, 3, 1.4);
-    cube(bronze, x, 14, z, 17, 26, 1.1);
-    cube(bronze, x, 40, z, 19, 17, 1.6);
-    cube(bronze, x - 5, 57, z, 3.4, 4, 1.4);
-    cube(bronze, x - 5, 61, z, 2.2, 3.4, 1.2);
-    b.add(new THREE.Mesh(new THREE.ConeGeometry(0.7, 4, 6), bronze), x - 5, y0 + 66.4, z);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 0.9, 24, 1, false, -Math.PI / 2, Math.PI), ray);
-    disc.rotation.x = -Math.PI / 2;
-    b.add(disc, x + 2.5, y0 + 57, z);
-    for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.42, 3.2, 4), ray);
-      spike.rotation.z = a - Math.PI / 2;
-      b.add(spike, x + 2.5 + Math.cos(a) * 5, y0 + 57 + Math.sin(a) * 5, z);
-    }
-    // two screens, one over the other (the hotel's Cirque show closed in September 2026, so it is not on them)
-    const upper = led(b, {
-      w: 15.4, h: 11.4, px: 26, hold: 7,
-      pages: [
-        show({ bg: ['#0f3f8a', '#06122c'], art: 'coaster', ink: '#ff5a3c', head: ['THE BIG APPLE', 'COASTER'], move: 'flow', change: 'push' }),
-        show({ bg: ['#5a2c14', '#1c0c05'], art: 'bloom', ink: '#ffcf8a', head: ["HERSHEY'S", 'CHOCOLATE WORLD'], color: '#fff0dc', move: 'sparkle', change: 'iris' }),
-        show({ bg: ['#0f5a34', '#04180e'], art: 'guitar', ink: '#ffd23c', head: ['NINE FINE', 'IRISHMEN'], sub: 'LIVE MUSIC NIGHTLY', font: SERIF, move: 'rays', change: 'doors' }),
-      ],
-    });
-    const lower = led(b, {
-      w: 15.4, h: 10, px: 26, hold: 6,
-      pages: [
-        show({ bg: ['#7c1030', '#240410'], art: 'cocktail', head: ['THE BAR AT', 'TIMES SQUARE'], sub: 'DUELING PIANOS', move: 'bars', change: 'blinds' }),
-        show({ bg: ['#123a7a', '#050f24'], art: 'crown', ink: '#7fe0c0', head: ['NEW YORK-', 'NEW YORK'], sub: 'LAS VEGAS', font: SERIF, move: 'drift', change: 'wipe' }),
-      ],
-    });
-    for (const [dz, ry] of [
-      [0.85, 0],
-      [-0.85, Math.PI],
-    ] as const) {
-      board(
-        b,
-        18,
-        14,
-        x,
-        y0 + 49,
-        z + dz,
-        ry,
-        26,
-        (c, w, h) => {
-          c.fillStyle = '#17130f';
-          c.fillRect(0, 0, w, h);
-          for (const [line, y] of [
-            ['NEW YORK', 0.29],
-            ['NEW YORK', 0.71],
-          ] as const)
-            words(c, line, w / 2, h * y, w * 0.9, h * 0.36, 'bold #px "Times New Roman", serif', '#fbf6e6');
-          c.fillStyle = '#ffd36a';
-          for (let i = 0; i < w; i += 16) {
-            c.fillRect(i + 5, 6, 6, 6);
-            c.fillRect(i + 5, h - 12, 6, 6);
-            c.fillRect(i + 5, h / 2 - 3, 6, 6);
-          }
-        },
-        0.9,
-      );
-      yield 'marquee name';
-      // the panels hang in front of the two legs (1.2 m each side of the middle), or the legs cover their ends
-      const front = z + Math.sign(dz) * 1.27;
-      upper.face(x, y0 + 32.6, front, ry);
-      lower.face(x, y0 + 20.4, front, ry);
-      board(b, 18.2, 2.7, x, y0 + 9.5, z + Math.sign(dz) * 1.29, ry, 20, (c, w, h) => {
-        c.fillStyle = '#0c0a08';
-        c.fillRect(0, 0, w, h);
-        words(c, "HERSHEY'S CHOCOLATE WORLD  *  NINE FINE IRISHMEN", w / 2, h / 2, w * 0.96, h * 0.62, 'bold #px "Courier New", monospace', '#ffa21f');
-      }, 0.88);
-      yield 'marquee ticker';
-    }
+    const neonGreen = glowing(b, 0x1f6b3a, 0x52ff8a, 0.9);
     // the tall green sign on the corner block beside it
     cube(bronze, -77.9, 13, 1310, 1.6, 22.4, 3.8);
     board(b, 3.4, 22, -77.05, y0 + 24.2, 1310, Math.PI / 2, 18, (c, w, h) => {
@@ -507,115 +442,8 @@ export function* buildStreet(b: DistrictBuilder, y0: number): Generator<string, 
       c.restore();
     }, 0.88);
     cube(neonGreen, -77.9, 35.4, 1310, 1.8, 0.5, 4);
-    b.building(x, z, 18, 3, '#e0b85a', 'New York-New York');
   }
   yield 'marquee';
-
-  // ---- beside the statue: the columned war monument, and the brick immigration hall behind it -----------------------------------
-  {
-    const white = glowing(b, 0xd8d4c8, 0xfff2d8, 0.45);
-    const dome = solid(b, 0xc9c6bb, 0.6, 0.2);
-    {
-      const x = -118;
-      const z = 1529; // clear of Tropicana
-      for (const [r, y, h] of [
-        [7.2, 0, 2.2],
-        [6.2, 2.2, 6],
-        [6.6, 8.2, 0.8],
-      ] as const)
-        b.add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), white), x, y0 + y + h / 2, z);
-      b.add(new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.6, 8, 20), white), x, y0 + 13, z);
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
-        b.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 8, 8), white), x + Math.sin(a) * 5.4, y0 + 13, z + Math.cos(a) * 5.4);
-      }
-      for (const [r0, r1, y, h] of [
-        [6.2, 6.2, 17, 1.2],
-        [4.4, 4.4, 18.2, 2.4],
-        [3.2, 4.2, 20.6, 1.6],
-        [2.2, 3, 22.2, 1.6],
-        [0.4, 2, 23.8, 2.4],
-      ] as const)
-        b.add(new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 24), dome), x, y0 + y + h / 2, z);
-      b.add(new THREE.Mesh(new THREE.ConeGeometry(0.6, 2.6, 8), gold), x, y0 + 27.5, z);
-      b.collider(x - 6.4, x + 6.4, z - 6.4, z + 6.4, y0, y0 + 9, true);
-    }
-    // the hall runs along the block's slanted corner, facing south-east
-    const a: Pt = [-74, 1490.5];
-    const c: Pt = [-98, 1514];
-    const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    const nx = (c[1] - a[1]) / len;
-    const nz = -(c[0] - a[0]) / len;
-    const yaw = Math.atan2(nx, nz);
-    const mx = (a[0] + c[0]) / 2 + nx * 1.2;
-    const mz = (a[1] + c[1]) / 2 + nz * 1.2;
-    const hall = (m: THREE.Material, along: number, y: number, out: number, w: number, h: number, d: number) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-      mesh.rotation.y = yaw;
-      b.add(mesh, mx + Math.cos(yaw) * along + nx * out, y0 + y + h / 2, mz - Math.sin(yaw) * along + nz * out);
-      return mesh;
-    };
-    const face = board(b, len, 17, mx + nx * 1.05, y0 + 8.5, mz + nz * 1.05, yaw, 14, (g, w, h) => {
-      const k = w / len;
-      g.fillStyle = '#8d4a34';
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = 'rgba(0,0,0,0.14)';
-      for (let y = 0; y < h; y += 0.32 * k) g.fillRect(0, y, w, 1);
-      g.fillStyle = '#e8e0cc';
-      for (let y = h - 5 * k; y < h; y += 1 * k) g.fillRect(0, y, w, 0.5 * k);
-      g.fillRect(0, 0.6 * k, w, 0.7 * k);
-      g.fillRect(0, 7 * k, w, 0.5 * k);
-      const n = 7;
-      for (let i = 0; i < n; i++) {
-        const cx = ((i + 0.5) * w) / n;
-        const r = (w / n) * 0.3;
-        for (const [top, bottom] of [
-          [2.6, 6.2],
-          [9, 17],
-        ] as const) {
-          g.fillStyle = '#e8e0cc';
-          g.beginPath();
-          g.arc(cx, top * k + r, r + 0.35 * k, Math.PI, 0);
-          g.rect(cx - r - 0.35 * k, top * k + r, (r + 0.35 * k) * 2, (bottom - top) * k - r);
-          g.fill();
-          g.fillStyle = top > 8 ? '#3d2a1c' : '#272d38';
-          g.beginPath();
-          g.arc(cx, top * k + r, r, Math.PI, 0);
-          g.rect(cx - r, top * k + r, r * 2, (bottom - top) * k - r);
-          g.fill();
-          g.fillStyle = '#b9a57a';
-          g.fillRect(cx - 1, top * k, 2, (bottom - top) * k);
-        }
-      }
-    }, 0.35);
-    face.position.y = y0 + 8.5;
-    const brick = solid(b, 0x8d4a34, 0.85);
-    const cream = solid(b, 0xe8e0cc, 0.8);
-    const copper = solid(b, 0x3f7d6e, 0.6, 0.3);
-    hall(cream, 0, 17, -0.5, len + 0.6, 0.8, 4);
-    hall(slate, 0, 17.8, -0.8, len - 8, 2.6, 2.4);
-    for (const s of [-1, 1]) {
-      const at = s * (len / 2 - 2.6);
-      hall(brick, at, 0, 0.5, 4.6, 23, 3);
-      hall(cream, at, 23, 0.5, 5.2, 0.8, 3.6);
-      const px = mx + Math.cos(yaw) * at + nx * 0.5;
-      const pz = mz - Math.sin(yaw) * at + nz * 0.5;
-      b.add(new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), copper), px, y0 + 23.8, pz);
-      b.add(new THREE.Mesh(new THREE.ConeGeometry(0.35, 2.2, 6), copper), px, y0 + 26.6, pz);
-    }
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      const x = a[0] + (c[0] - a[0]) * t + nx * 1.5;
-      const z = a[1] + (c[1] - a[1]) * t + nz * 1.5;
-      b.collider(x - 2, x + 2, z - 2, z + 2, y0, y0 + 16, true);
-    }
-  }
-
-  // ---- the corner's paving, under the statue and along the walk ------------------------------------------------------------------
-  {
-    const paving = solid(b, 0x8b8178, 0.92);
-    for (const r of [rect(-68, 1417, 20, 172), rect(-95, 1524, 70, 42)]) roof(b, r, y0 + 0.035, paving);
-  }
 
   // ---- the Tropicana face of the casino block ---------------------------------------------------------------------------------
   {

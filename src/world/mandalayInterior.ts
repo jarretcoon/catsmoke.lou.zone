@@ -379,6 +379,7 @@ export function buildMandalayWalkIn(b: WorldBuilder, o: Partial<CasinoSpec> = {}
     { side: 'south', at: SOUTH_X, width: 6 },
     { side: 'east', at: EAST_Z, width: 6 },
     { side: 'north', at: NORTH_X, width: 5 },
+    ...(inside ? [{ side: 'west' as const, at: EAST_Z, width: 6 }] : []), // to the restaurants
   ]);
   lazyInterior(b, 'interior:mandalay-look', gate, (group) => {
     const k = new Kit();

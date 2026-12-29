@@ -123,3 +123,16 @@ test('the loader stays pure: no clock, no random, no browser, and its only impor
   assert.doesNotMatch(src, /Math\.random|Date\.now|performance\.|setTimeout|window|document|navigator|localStorage/);
   for (const m of src.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\/[A-Za-z]+\.ts$/);
 });
+
+test('fetchAll asks for every file at once and registers nothing; a file that fails is reported by load', async () => {
+  const asked = [];
+  const registered = [];
+  const file = (name) => () => { asked.push(name); return Promise.resolve({ register: () => { registered.push(name); return [name]; } }); };
+  const heroes = H.createHeroLoader({ '../districts/a.district.ts': file('a'), '../districts/b.district.ts': file('b'), '../districts/c.district.ts': () => Promise.reject(new Error('offline')) }, {});
+  heroes.fetchAll();
+  assert.deepEqual(asked, ['a', 'b']);
+  await Promise.resolve();
+  assert.deepEqual(registered, []);
+  assert.deepEqual([...(await heroes.load('a')), ...(await heroes.load('b'))], ['a', 'b']);
+  await assert.rejects(heroes.load('c'), /offline/);
+});

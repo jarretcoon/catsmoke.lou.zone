@@ -56,7 +56,7 @@ const SLOT_ROWS: Row[] = [
 // ---------------------------------------------------------------- textures
 let _carpet: THREE.CanvasTexture | null = null;
 /** TI's carpet: tan with brown and cream rings, the odd gold compass rose (tile = 4 m). */
-function tiCarpet(): THREE.CanvasTexture {
+export function tiCarpet(): THREE.CanvasTexture {
   return (_carpet ??= canvasTex(
     512,
     512,
@@ -267,7 +267,8 @@ function shipLantern(k: Kit, x: number, y: number, z: number, cy: number): void 
 }
 
 // ---------------------------------------------------------------- build
-export function buildTIWalkIn(b: WorldBuilder): void {
+/** `way`: the true-size map's floor goes on through the south wall (src/districts/moreFloor.ts). */
+export function buildTIWalkIn(b: WorldBuilder, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'ti',
     casinoName: 'Treasure Island',
@@ -277,7 +278,7 @@ export function buildTIWalkIn(b: WorldBuilder): void {
     maxZ: CZ1,
     height: CH,
     entrance: { side: 'north', at: NORTH_X, width: 6 },
-    extraEntrances: [{ side: 'east', at: COVE_Z, width: 5, inner: true }],
+    extraEntrances: [{ side: 'east', at: COVE_Z, width: 5, inner: true }, ...(way ? [{ ...way, inner: true }] : [])],
     bare: ['east'],
     interior: {
       ceilingY: CY,
@@ -331,6 +332,7 @@ export function buildTIWalkIn(b: WorldBuilder): void {
   const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [
     { side: 'north', at: NORTH_X, width: 6 },
     { side: 'east', at: COVE_Z, width: 5 },
+    ...(way ? [way] : []),
   ]);
   lazyInterior(b, 'interior:ti-look', gate, (group) => {
     const k = new Kit();

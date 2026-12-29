@@ -15,7 +15,7 @@ const FULL = 5;
 const LIGHT = 34;
 const PLAIN = 150;
 
-interface Guest {
+export interface Guest {
   t: number;
   s: number;
   y: number;
@@ -114,8 +114,9 @@ export interface Guests {
   count: number;
 }
 
-export function buildGuests(b: DistrictBuilder, group: THREE.Object3D): Guests {
-  const all = guestList().map((g, i) => {
+/** `outside`: they stand outdoors, where all of them near enough can be seen. */
+export function buildGuests(b: DistrictBuilder, group: THREE.Object3D, list: readonly Guest[] = guestList(), outside = false): Guests {
+  const all = list.map((g, i) => {
     const R0 = makeRng(hashString(`sphere guest ${i}`));
     const look = crowdLook(R0, g.wear);
     const size = adultScale(look[8], R0());
@@ -167,7 +168,8 @@ export function buildGuests(b: DistrictBuilder, group: THREE.Object3D): Guests {
       const open = cam.y > Y.l2 - 0.4 && cam.y < Y.l6 - 0.6; // (in the atrium one floor looks at another)
       const seen = all.filter((p) => {
         p.far = Math.hypot(p.g.t + cam.x, p.g.s - cam.z, p.g.y + 1 - cam.y);
-        if (p.far > 75) return false;
+        if (p.far > (outside ? 130 : 75)) return false;
+        if (outside) return true;
         const same = cam.y > p.g.y - 0.3 && cam.y < p.g.y + 6;
         if (same) return true;
         return open && !p.side && Math.abs(phi) < ATRIUM_HALF && p.g.y > Y.l1 && p.g.y < Y.l6;

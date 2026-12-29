@@ -60,6 +60,12 @@ const REAL: Record<string, Real> = {
       { text: 'Order a burger, wait for your number, find a seat and finish it', event: 'burger-eaten' },
     ],
   },
+  'whataburger-pity': {
+    giver: 'Whataburger cashier (Waldorf Astoria corner)',
+    at: [-66, 970.5],
+    intro: '“Hi. Hello. Welcome. You’re… our first customer since Tuesday. Everybody goes to the In-N-Out across the street. Could you just… eat something here? Anything? Please?”',
+    steps: [{ text: 'Eat at Whataburger, by the Waldorf Astoria (it has tables. all of them.)' }],
+  },
   'table-wars': {
     at: [252.5, -289],
     intro: '“Look, I can’t officially endorse seat combat. Unofficially? Win three seats during the rush and lunch is on me.”',
@@ -90,7 +96,7 @@ const REAL: Record<string, Real> = {
     intro: '*slap slap* “Animal Control’s been asking about a fat brown tabby. Show ’em you can vanish. Get some heat, then hide in a big vape cloud (hold [E]) till they give up.”',
   },
   'grand-theft-uber': {
-    at: [5, 545.5],
+    at: [0.2, 562.8],
     intro: '“My ride bailed and my show at the High Roller starts in three minutes. Borrow us a car, kitty. Don’t ask whose.”',
     outro: '“You drove HOW? …I’ve never been prouder.”',
     steps: [null, { text: 'Drive up to the High Roller before time runs out (LINQ Lane, off Flamingo Road)', target: at(PLACES.highRoller), within: 22, timeLimit: 180 }],
@@ -103,9 +109,7 @@ const REAL: Record<string, Real> = {
 };
 
 /** What each of the others waits for. */
-export const MISSIONS_NOT_YET: Record<string, string> = {
-  'whataburger-pity': 'the Whataburger',
-};
+export const MISSIONS_NOT_YET: Record<string, string> = {};
 
 export const REAL_MISSIONS: MissionDef[] = MISSIONS.filter((m) => m.id in REAL).map((m) => {
   const { steps, at: where, after, ...words } = REAL[m.id];

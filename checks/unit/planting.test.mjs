@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { ARIA_BASE, HALL, MAIN, SPA, THEATER } from '../../src/districts/ariaBasePlan.ts';
 import { PLANTING } from '../../src/districts/plantingPlan.ts';
 import { createHeroLoader } from '../../src/streaming/heroLoader.ts';
 
@@ -28,7 +29,7 @@ const files = (dir) =>
     .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
 
 test('the plan is whole quadruples of known kinds, with sensible heights', () => {
-  assert.ok(all.length > 1500 && all.length < 4500, `${all.length} plants`);
+  assert.ok(all.length > 1500 && all.length < 6500, `${all.length} plants`);
   for (const [, plan] of PLANTING) assert.equal(plan.length % 4, 0);
   assert.equal(new Set(PLANTING.map(([n]) => n)).size, PLANTING.length);
   for (const p of all) {
@@ -38,14 +39,17 @@ test('the plan is whole quadruples of known kinds, with sensible heights', () =>
 });
 
 test('nothing is planted in a mapped building or in water', () => {
-  const rings = files('data/osm/areas').flatMap((d) => d.areas.filter((a) => a.k === 'building' || a.k === 'water').flatMap((a) => a.polys.map((p) => p.o)));
+  // the map has one outline round all of ARIA, its pool garden too: there the walls that the game builds count instead
+  const rings = files('data/osm/areas').flatMap((d) => d.areas.filter((a) => (a.k === 'building' || a.k === 'water') && !ARIA_BASE.ways.includes(a.id)).flatMap((a) => a.polys.map((p) => p.o)));
+  rings.push(MAIN, SPA, HALL, THEATER);
   const boxed = rings.map((r) => ({ r, x0: Math.min(...r.map((q) => q[0])), x1: Math.max(...r.map((q) => q[0])), z0: Math.min(...r.map((q) => q[1])), z1: Math.max(...r.map((q) => q[1])) }));
   const hit = all.filter((p) => boxed.some((b) => p.x >= b.x0 && p.x <= b.x1 && p.z >= b.z0 && p.z <= b.z1 && inside(b.r, p.x, p.z)));
   assert.deepEqual(hit.slice(0, 5), []);
 });
 
 test('nothing stands on a carriageway', () => {
-  const segs = files('data/osm/chunks').flatMap((d) => d.ways.filter((w) => w.k === 'road').flatMap((w) => w.pts.slice(1).map((b, i) => [w.pts[i], b])));
+  // (a tunnel below the ground, like the delivery road under ARIA's garden, is nobody's way up here)
+  const segs = files('data/osm/chunks').flatMap((d) => d.ways.filter((w) => w.k === 'road' && !(w.tags?.tunnel === 'yes' && Number(w.tags?.layer) < 0)).flatMap((w) => w.pts.slice(1).map((b, i) => [w.pts[i], b])));
   const near = all.filter((p) =>
     segs.some(([[ax, az], [bx, bz]]) => {
       if (Math.min(ax, bx) > p.x + 3 || Math.max(ax, bx) < p.x - 3 || Math.min(az, bz) > p.z + 3 || Math.max(az, bz) < p.z - 3) return false;

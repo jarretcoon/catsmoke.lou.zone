@@ -127,6 +127,7 @@ export function groundAt(colliders: readonly PlatformBox[], x: number, z: number
   let best = -Infinity;
   for (const c of colliders) {
     if (c.isWall || x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+    if (c.topY < -500) continue; // (a box put away far below the map, as a building's own is where a room was cut into it: no floor)
     if (c.topY <= probeY + 0.5 && c.topY > best) best = c.topY;
   }
   return best === -Infinity ? fallback : best;
@@ -371,6 +372,20 @@ export function stoolAt(x: number, z: number, r = 0.3): boolean {
     }
   }
   return false;
+}
+
+/** Puts every stool and chair away and starts with none; what it returns puts them back and forgets the ones made meanwhile (the check counts a place by itself). */
+export function setStoolsAside(): () => void {
+  const lists = [...grid];
+  const owners = [...owned];
+  grid.clear();
+  owned.clear();
+  return () => {
+    grid.clear();
+    owned.clear();
+    for (const [k, v] of lists) grid.set(k, v);
+    for (const [k, v] of owners) owned.set(k, v);
+  };
 }
 
 /** Every stool and chair registered so far (tests, the check). */

@@ -33,6 +33,8 @@ export interface HeroLoader {
   find(query: string): string | null;
   /** Imports the file and has it register its districts, once; answers with their ids (one frozen list, shared by every caller). Rejects on an unknown name or a file that cannot register; asking again after a failure tries again. */
   load(query: string): Promise<readonly string[]>;
+  /** Starts downloading every file at once, registering nothing: `load` then finds them there. One that fails is left for `load` to report. */
+  fetchAll(): void;
   /** The names whose districts are registered, in the order they finished. */
   loaded(): string[];
 }
@@ -88,6 +90,9 @@ export function createHeroLoader<Ctx>(importers: HeroImporters<Ctx>, registry: D
         if (started.get(name) === p) started.delete(name); // a failure is not remembered: asking again tries again
       });
       return p;
+    },
+    fetchAll() {
+      for (const importer of byName.values()) importer().catch(() => {});
     },
     loaded: () => [...done],
   };

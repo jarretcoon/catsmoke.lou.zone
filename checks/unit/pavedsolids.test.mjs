@@ -11,8 +11,9 @@ const DISTRICTS = ['strip', 'stripRoads', 's1Boulevard', 's2TownSquare', 'planti
 /** North of the Encore to Oakey Boulevard, where Jarret drove into them. */
 const PAST_ENCORE = (p) => p.z < -1600 && p.z > -4100;
 const FURNITURE = ['palm', 'lamp post', 'car park lamp', 'signal', 'bollard', 'rail', 'crossing gate'];
-/** What is still on the pavement elsewhere (12-22: Town Square's and a few landmarks' palms, 6 in from a curb or closer). It may only go down. */
-const STILL = { palm: 14, rail: 3 };
+/** What is still on the pavement elsewhere (12-22: Town Square's and a few landmarks' palms, 6 in from a curb or closer; two of them by a road corner
+ *  showed up when S1's walks stopped lying over its asphalt). It may only go down. */
+const STILL = { palm: 16, rail: 3 };
 
 const tally = (list) => list.reduce((n, p) => ((n[p.kind] = (n[p.kind] ?? 0) + 1), n), {});
 const count = (list) => Object.entries(tally(list)).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ') || 'none';

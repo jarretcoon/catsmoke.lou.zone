@@ -1,6 +1,7 @@
 // Fashion Show at true size (`?district=heroFashionShow`; the strip district brings it along with the north): the Cloud over the Strip plaza on its two
 // screen-wrapped masts, the curved glass front with its restaurants, and the stone mall behind, on the map's outlines.
 import * as THREE from 'three';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
@@ -10,7 +11,10 @@ import type { AreaChunk } from './s1Frontage.ts';
 import { adopt } from './s1Welcome.ts';
 import { CLOUD_ID, CLOUD_M, FRONT_ID, FRONT_M, MALL_ID, MALL_M, MAST_M } from './heroFashionShowFacts.ts';
 import { collector, edges, mat, onOutline, picture, roof, sign, tube, wall, type Ctx, type Pt, deck, flatRoof } from './mandalayHeroKit.ts';
+import { weather } from './facadePaint.ts';
+import { ROW_H, ROW_M, paintDisplays } from './windowDisplays.ts';
 import { lanes } from './laneClear.ts';
+import { plazaFloor } from './plazaFloor.ts';
 import { finishLeds, led as ledSign } from './ledBoards.ts';
 import { show } from './ledArt.ts';
 import type { LedPage } from './ledBoards.ts';
@@ -25,26 +29,34 @@ const AREAS = import.meta.glob('../../data/osm/areas/strip/e+00_n+03.json', { im
 /** The masts stand on the Cloud's long axis, either side of its middle. */
 const MASTS: Pt[] = [[321, -1310], [361, -1372]];
 
+/** The Strip plaza under the Cloud, from the sidewalk to the glass; it runs on under both, so its own edges never show. */
+const PLAZA: Pt[] = [[291, -1196], [421, -1428], [384, -1424], [330, -1345], [274, -1236]];
+
 function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Generator<string, void, void> {
   b.zone('Fashion Show', SITE.x0 - ORIGIN.x, SITE.x1 - ORIGIN.x, SITE.z0 - ORIGIN.z, SITE.z1 - ORIGIN.z);
   const local = (id: string): Pt[] => rings.get(id)!.map(([x, z]) => [x - ORIGIN.x, z - ORIGIN.z]);
   const c = collector();
-  const painted = (w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, glow: number, rough = 0.8) =>
-    mat(b, { map: picture(b, w, h, paint(false)), emissiveMap: picture(b, w, h, paint(true)), emissive: 0xffffff, roughness: rough }, glow);
+  const painted = (w: number, h: number, paint: (night: boolean) => (g: Ctx) => void, glow: number, rough = 0.8, sharp = 2) =>
+    mat(b, { map: picture(b, w, h, paint(false), sharp), emissiveMap: picture(b, w, h, paint(true), sharp / 2), emissive: 0xffffff, roughness: rough }, glow);
 
-  // ---- the mall: pale stone with shop glass at the foot, and the curved front in a grid of dark glass lit from inside
+  // ---- the mall: pale stone over a row of show windows, and the curved front in a grid of dark glass lit from inside
   const stone = painted(128, 256, (night) => (g) => {
     g.fillStyle = night ? '#2c2218' : '#cfc4ae';
     g.fillRect(0, 0, 128, 256);
+    if (!night) weather(g, 128, 256, 0.27, 0.35);
     g.fillStyle = night ? '#000000' : '#bdb09a';
-    for (let y = 0; y < 180; y += 30) g.fillRect(0, y, 128, 2);
-    for (let x = 6; x < 128; x += 42) {
-      g.fillStyle = night ? '#ffcf8a' : '#3c4650';
-      g.fillRect(x, 190, 34, 66);
-      g.fillStyle = night ? '#9a6a3a' : '#6a4a3a';
-      g.fillRect(x, 180, 34, 9);
+    for (let y = 0; y < 180; y += 30) g.fillRect(0, y, 128, 1);
+    if (!night) {
+      // big pale slabs: their upright joints, a light edge under each course
+      for (let y = 0; y < 180; y += 30) {
+        g.fillStyle = 'rgba(255,255,255,0.3)';
+        g.fillRect(0, y + 1, 128, 0.4);
+        g.fillStyle = 'rgba(120,106,84,0.5)';
+        for (let x = (y % 60 ? 21 : 0); x < 128; x += 42) g.fillRect(x, y, 0.5, 30);
+      }
     }
-  }, 0.7);
+  }, 0.7, 0.8, 4);
+  const windows = painted(4096, 512, (night) => (g) => paintDisplays(g, 4096, 512, night, '#cfc4ae', '#6a4a3a'), 0.8, 0.5, 1);
   const glass = painted(256, 256, (night) => (g) => {
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
@@ -67,7 +79,11 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
       if (standing.some((s) => onOutline((e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2, s))) continue;
       // the Strip is north-east of the front
       const showing = id === FRONT_ID && e.n[0] > 0.3;
-      c.put(wall(e.p, e.q, 0, height, e.n, e.at / (showing ? 26 : 14), (e.at + e.len) / (showing ? 26 : 14), 0, 1), showing ? glass : stone);
+      if (showing) c.put(wall(e.p, e.q, 0, height, e.n, e.at / 26, (e.at + e.len) / 26, 0, 1), glass);
+      else {
+        c.put(wall(e.p, e.q, 0, ROW_H, e.n, e.at / ROW_M, (e.at + e.len) / ROW_M, 0, 1), windows);
+        c.put(wall(e.p, e.q, ROW_H, height, e.n, e.at / 14, (e.at + e.len) / 14, ROW_H / height, 1), stone);
+      }
       if (showing) {
         const out = (p: Pt): Pt => [p[0] + e.n[0] * 1.2, p[1] + e.n[1] * 1.2];
         c.put(wall(out(e.p), out(e.q), height - 0.4, height + 0.1, e.n, 0, 1, 0, 1), led, false);
@@ -76,7 +92,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     }
     flatRoof(b, c, ring, height, flat);
     standing.push(ring);
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) b.collider(x0, x1, z0, z1, 0, height, true);
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) b.collider(x0, x1, z0, z1, 0, height, true);
     yield `fashion show ${id}`;
   }
 
@@ -84,7 +100,22 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   const rim = local(CLOUD_ID);
   const mid: Pt = [(MASTS[0][0] + MASTS[1][0]) / 2 - ORIGIN.x, (MASTS[0][1] + MASTS[1][1]) / 2 - ORIGIN.z];
   const skin = mat(b, { color: 0xb9bcc0, roughness: 0.45, metalness: 0.45, side: THREE.DoubleSide }, 0, true);
-  const belly = mat(b, { color: 0x9aa0a8, roughness: 0.6, metalness: 0.25, emissive: 0x9a7440, side: THREE.DoubleSide }, 0.55, true);
+  // underneath: silver panels a few steps wide, each a shade of its own; after dark the lamps on the masts wash them a pale rose.
+  // (painted bluish: all the light it gets by day comes up off the tan plaza, and plain gray turned brown)
+  const belly = painted(256, 256, (night) => (g) => {
+    g.fillStyle = night ? '#8a6468' : '#a6bbe8';
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = `rgba(${i % 3 ? '255,255,255' : '40,44,50'},${0.02 + ((i * 7) % 5) * 0.012})`;
+      g.fillRect((i % 4) * 64, (i >> 2) * 64, 64, 64);
+    }
+    g.fillStyle = night ? 'rgba(20,10,12,0.5)' : 'rgba(60,64,70,0.4)';
+    for (let i = 0; i < 4; i++) {
+      g.fillRect(i * 64, 0, 1.5, 256);
+      g.fillRect(0, i * 64, 256, 1.5);
+    }
+  }, 0.75, 0.55);
+  belly.side = THREE.DoubleSide;
   const dome = (rings3: readonly (readonly [number, number])[]): THREE.BufferGeometry => {
     const pos: number[] = [];
     const at = (p: Pt, [scale, y]: readonly [number, number]): [number, number, number] => [mid[0] + (p[0] - mid[0]) * scale, y, mid[1] + (p[1] - mid[1]) * scale];
@@ -97,13 +128,16 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-    g.computeVertexNormals();
-    return g;
+    const uv: number[] = [];
+    for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] / 14, pos[i + 2] / 14);
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    const smooth = mergeVertices(g, 0.01);
+    smooth.computeVertexNormals();
+    return smooth.toNonIndexed();
   };
-  c.put(dome([[1, CLOUD_M + 1.2], [0.75, CLOUD_M + 2.8], [0.4, CLOUD_M + 3.8], [0, CLOUD_M + 4.2]]), skin);
-  c.put(dome([[1, CLOUD_M], [0.75, CLOUD_M - 1.6], [0.4, CLOUD_M - 2.8], [0, CLOUD_M - 3.2]]), belly);
-  c.put(dome([[1, CLOUD_M], [1, CLOUD_M + 1.2]]), skin);
+  c.put(dome([[1, CLOUD_M + 0.95], [0.985, CLOUD_M + 1.3], [0.75, CLOUD_M + 2.8], [0.4, CLOUD_M + 3.8], [0, CLOUD_M + 4.2]]), skin);
+  c.put(dome([[1, CLOUD_M + 0.2], [0.985, CLOUD_M - 0.15], [0.75, CLOUD_M - 1.6], [0.4, CLOUD_M - 2.8], [0, CLOUD_M - 3.2]]), belly);
+  c.put(dome([[1, CLOUD_M + 0.2], [1, CLOUD_M + 0.95]]), skin);
   c.put(dome([[1.004, CLOUD_M + 0.45], [1.004, CLOUD_M + 0.75]]), led, false);
   yield 'fashion show cloud';
 
@@ -180,6 +214,7 @@ function* buildShow(b: DistrictBuilder, rings: ReadonlyMap<string, Pt[]>): Gener
   name("MAGGIANO'S", 398, -1399, 371, -1389, 7.4, 18, 3.4, '#ff6a40');
   name('Neiman Marcus', 285.2, -1237, 285.2, -1266, 14, 20, 3.2, '#ffffff');
 
+  plazaFloor(b, PLAZA, { base: '#bdb6a8', joint: '#8f887c', along: [122, -223], pattern: 'band' }); // (the courses run along the Boulevard)
   // ---- palms between the sidewalk and the plaza
   const palms = new Merger();
   for (let t = 0.02; t < 1; t += 0.052) {

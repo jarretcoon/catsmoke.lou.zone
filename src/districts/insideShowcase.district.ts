@@ -4,8 +4,8 @@ import { ABC_SHOWCASE, MMS_WORLD } from '../gameplay/insides.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { buildAbcStore } from '../world/abcStore';
 import type { WorldBuilder } from '../world/builder';
+import { abcStoreReal } from './abcStoreReal.ts';
 import { glowMat } from '../world/interiorKit';
 import { buildMMsWorldShell, buildMMsWorldWalkIn } from '../world/mmsWorldInterior';
 import { mat } from '../world/props';
@@ -28,6 +28,6 @@ function lobby(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
   return [
     ...insideDistrict(registry, MMS_WORLD, [(b) => lobby(b, 26.45, 30.05, 391, 397, 3.15, 0x3a1a0a, 0xefe8dc), buildMMsWorldShell, buildMMsWorldWalkIn], { vertices: 120000, geometryMB: 7, canvasMB: 24 }),
-    ...insideDistrict(registry, ABC_SHOWCASE, [(b) => lobby(b, 21.35, 23.4, 359, 363, 3.1, 0x0b4ea2, 0xe9e3d6), (b) => void buildAbcStore(b, 32, 361, -Math.PI / 2, { label: 'ABC Stores #104 (Showcase)', w: 14, d: 17 })], { vertices: 40000, geometryMB: 3, canvasMB: 6 }),
+    ...insideDistrict(registry, ABC_SHOWCASE, [(b) => lobby(b, 21.35, 23.4, 359, 363, 3.1, 0x3c342d, 0xb8b2a6), (b) => abcStoreReal(b, 32, 361, -Math.PI / 2, { label: 'ABC Stores #104 (Showcase)', w: 14, d: 17 })], { vertices: 60000, geometryMB: 4, canvasMB: 14 }),
   ];
 }

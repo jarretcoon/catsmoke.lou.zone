@@ -8,7 +8,8 @@ import { buildCasinoFloor } from './casinos';
 import { mat, mesh } from './props';
 import { canopyStripeTexture, frescoCeilingTexture, paintedSkyMaterial, signAtlas, venetianFacadeAtlas, venetianFloorTexture } from './grandTextures';
 import { chandelier, column, gated, glowWarm, gold, Kit, lampPost, marbleWhite, poolWater, quad, rand, statue, texFloor, texMat } from './grandInteriors';
-import { usableDoor } from './interiorKit';
+import { gondolaBoat } from './gondola';
+import { gateOpen, usableDoor } from './interiorKit';
 
 /**
  * The Venetian, indoors: the lobby (frescoed ceiling, gold armillary-sphere fountain, tumbling-block
@@ -24,7 +25,8 @@ import { usableDoor } from './interiorKit';
  *   Restaurant Row: CHICA, Juliet Cocktail Room and Noodle Asia (3355 S Las Vegas Blvd, the casino level) have their doors
  *   on the lobby's Strip wall between the main doors and the casino, because they are not in the Shoppes.
  */
-export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void {
+/** `way`: an arch in the square's east wall, one unit of its fronts wide, with more casino behind it (the true-size map: src/districts/moreFloor.ts). */
+export function buildVenetianInteriors(b: WorldBuilder, openDoors = false, way?: { at: number; width: number }): void {
   const X0 = 44;
   const XM = 62;
   const X1 = 88;
@@ -43,7 +45,12 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   b.box(X0, 5, -276, 1.2, H - 5, 6, pink, true);
   usableDoor(X0, -276, -1, 0, 0, 1.8, 2.5); // the main doors from the Strip
   b.box((X0 + X1) / 2, 0, Z1, X1 - X0 + 1.2, H, 1.2, pink, true); // south
-  b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
+  if (way) {
+    const [a, c] = [way.at - way.width / 2, way.at + way.width / 2];
+    b.box(X1, 0, (Z0 + a) / 2, 1.2, H, a - Z0, pink, true);
+    b.box(X1, 0, (c + Z1) / 2, 1.2, H, Z1 - c, pink, true);
+    b.box(X1, 4.2, way.at, 1.2, H - 4.2, way.width, pink, true);
+  } else b.box(X1, 0, (Z0 + Z1) / 2, 1.2, H, Z1 - Z0, pink, true); // east (against the hotel tower)
   b.box((XM + X1) / 2, 0, Z0, X1 - XM, H, 1.2, pink, true); // north (square)
   // Lobby ↔ canal partition with a grand doorway at z −276 and a second one at z −252
   b.box(XM, 0, (ZL + -280) / 2, 1.2, H, -280 - ZL, stone, true);
@@ -85,6 +92,9 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
       topper: 0xffc34d,
       rows: [
         { x: 47.4, z: -305, count: 6, along: 'z', facing: Math.PI / 2 },
+        { x: 50, z: -316.8, count: 3, along: 'x', facing: 0 },
+        { x: 58.5, z: -316.8, count: 4, along: 'x', facing: 0 },
+        { x: 60.7, z: -299, count: 7, along: 'z', facing: -Math.PI / 2 },
       ],
     },
     slotLabel: 'Venetian Carnevale Slots',
@@ -327,14 +337,15 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   const r = rand(331);
   let shop = 2;
   /** One facade unit: centre on the wall line (wx, wz), outward normal (nx, nz). */
-  const unit = (wx: number, wz: number, nx: number, nz: number, variant: number, portal = -1, ph = 3) => {
+  /** `open`: how high the wall behind a portal is open. The painted front starts there: before, it hung in the archway like a curtain. */
+  const unit = (wx: number, wz: number, nx: number, nz: number, variant: number, portal = -1, ph = 3, open = 0) => {
     const ry = Math.atan2(nx, nz);
     const tx = -nz; // along-wall direction (right-hand when facing out)
     const tz = nx;
     const P = (along: number, out: number): [number, number] => [wx + tx * along + nx * out, wz + tz * along + nz * out];
     const [fx, fz] = P(0, 0.02);
     if (portal < 0) usableDoor(wx, wz, nx, nz, 0, 1.5, 2); // the painted shop door (a solid wall behind it, so it needs an F spot)
-    k.at(facadeM, quad(6, 12, variant * 0.25, 0, variant * 0.25 + 0.25, 1), fx, 6, fz, ry);
+    k.at(facadeM, quad(6, 12 - open, variant * 0.25, open / 12, variant * 0.25 + 0.25, 1), fx, 6 + open / 2, fz, ry);
     // string courses + cornice
     for (const [y, h, d] of [
       [4.0, 0.22, 0.3],
@@ -406,7 +417,7 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   // West bank (wall at x 62, facing +x): 8 units centred on the lobby doors (z −276 and −252)
   for (let i = 0; i < 8; i++) {
     const z = -294 + W * i;
-    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? LOBBY_SIGN : -1, z === -276 ? 4 : 3);
+    unit(XM + 0.6, z, 1, 0, v++ % 4, z === -276 || z === -252 ? LOBBY_SIGN : -1, z === -276 ? 4 : 3, z === -276 ? 6.5 : z === -252 ? 5 : 0);
   }
   // East bank (x 88, facing −x)
   for (let i = 0; i < 9; i++) unit(X1 - 0.6, SQ + W * (i + 0.5), -1, 0, v++ % 4);
@@ -415,8 +426,10 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   // St. Mark's: west (casino doors at z −310), east, north
   for (let i = 0; i < 3; i++) {
     const z = Z0 + W * (i + 0.5);
-    unit(XM + 0.6, z, 1, 0, v++ % 4, Math.abs(z + 309) < 3.1 ? CASINO_SIGN : -1);
-    unit(X1 - 0.6, z, -1, 0, v++ % 4);
+    const casino = Math.abs(z + 309) < 3.1;
+    unit(XM + 0.6, z, 1, 0, v++ % 4, casino ? CASINO_SIGN : -1, 3, casino ? 4.2 : 0);
+    const on = way && Math.abs(z - way.at) < 0.1;
+    unit(X1 - 0.6, z, -1, 0, v++ % 4, on ? CASINO_SIGN : -1, 3, on ? 4.2 : 0);
   }
   for (let i = 0; i < 4; i++) unit(XM + 1 + W * (i + 0.5), Z0 + 0.6, 0, 1, v++ % 4);
 
@@ -533,14 +546,17 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
 
   // ---------- Gondolas on the indoor canal (rideable) ----------
   const gx = (cx0 + cx1) / 2;
-  const zN = cz0 + 3.2;
-  const zS = cz1 - 3.2;
-  const boats: Array<{ g: THREE.Group; z: number; dir: number; riding: boolean; done: boolean; dwell: number; oar: THREE.Object3D }> = [];
+  // each boat keeps to its own side of the canal, and stops with its bow clear of the kerb and the dock
+  const lane = (i: number): number => gx + (i === 0 ? -1 : 1) * ((cx1 - cx0) / 4);
+  const zN = cz0 + 5.7;
+  const zS = cz1 - 5.7;
+  const bridges = [-263, -286];
+  const boats: Array<{ g: THREE.Group; z: number; dir: number; riding: boolean; done: boolean; dwell: number; row(t: number, going: number, duck?: number): void }> = [];
   for (let i = 0; i < 2; i++) {
-    const boat = gondola(i === 0 ? 0x8a1c1c : 0x1f3f7a);
-    boat.position.set(gx, 0, i === 0 ? zS : zN);
+    const { group: boat, row } = gondolaBoat(`gcs ${i}`, i === 0 ? 0x9c1626 : 0x1d3f86);
+    boat.position.set(lane(i), 0.06, i === 0 ? zS : zN);
     g.add(boat);
-    boats.push({ g: boat, z: boat.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: i * 4, oar: boat.children[boat.children.length - 1] });
+    boats.push({ g: boat, z: boat.position.z, dir: i === 0 ? -1 : 1, riding: false, done: false, dwell: i * 4, row });
   }
   b.onReset(() => {
     const home = boats.map((gd) => ({ z: gd.z, dir: gd.dir, riding: gd.riding, done: gd.done, dwell: gd.dwell }));
@@ -548,7 +564,7 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   });
   b.every((dt, t) => {
     if (!g.visible && !boats.some((bt) => bt.riding)) return;
-    for (const gd of boats) {
+    for (const [i, gd] of boats.entries()) {
       if (gd.dwell > 0) gd.dwell -= dt;
       else {
         gd.z += gd.dir * (gd.riding ? 2.2 : 1.5) * dt;
@@ -565,9 +581,11 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
         }
       }
       gd.g.position.z = gd.z;
-      gd.g.rotation.y = gd.dir > 0 ? Math.PI : 0;
-      gd.g.position.y = Math.sin(t * 1.4 + gd.z) * 0.03;
-      gd.oar.rotation.z = Math.sin(t * 1.8) * 0.15;
+      gd.g.rotation.y = gd.dir > 0 ? 0 : Math.PI;
+      // he stands on the stern, three metres behind the middle, and bows his head under a footbridge
+      const him = gd.z - gd.dir * 2.95;
+      const near = Math.min(...bridges.map((z) => Math.abs(z - him)));
+      gd.row(t + i * 2, gd.dwell > 0 ? 0 : 1, Math.max(0, Math.min(1, (4.2 - near) / 1.8)));
     }
     sphere.rotation.y = t * 0.12;
     singer.position.y = 0.5 + Math.abs(Math.sin(t * 2.2)) * 0.03;
@@ -579,10 +597,10 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
       kind: 'gondola',
       label: 'Grand Canal Gondola',
       boardRadius: 6,
-      boardPoint: (out) => out.set(gx, 0.3, gd.z),
-      seat: (out) => out.set(gx, 0.62 + gd.g.position.y, gd.z + (gd.dir > 0 ? -0.6 : 0.6)),
+      boardPoint: (out) => out.set(lane(i), 0.3, gd.z),
+      seat: (out) => out.set(lane(i) + gd.dir * 0.2, gd.g.position.y + 0.37, gd.z - gd.dir * 0.55),
       yaw: () => (gd.dir > 0 ? 0 : Math.PI),
-      exitPoint: (out) => (gd.z > zS - 3 ? out.set(gx, 0.6, -248) : gd.z < zN + 3 ? out.set(gx, 0.2, cz0 - 2) : out.set(cx0 - 1.8, 0.2, gd.z)),
+      exitPoint: (out) => (gd.z > zS - 3 ? out.set(lane(i), 0.6, -248) : gd.z < zN + 3 ? out.set(lane(i), 0.2, cz0 - 2) : out.set(cx0 - 1.8, 0.2, gd.z)),
       canBoard: () => ({ ok: true }),
       onBoard: () => {
         gd.riding = true;
@@ -599,7 +617,14 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
     });
   });
 
-  gated(b, g, X0, X1, Z0, Z1, 4);
+  const shown = gated(b, g, X0, X1, Z0, Z1, 4);
+  if (way) {
+    // from the hall behind the arch too, when he looks back at it
+    const arch = { minX: X1, maxX: X1, minZ: way.at, maxZ: way.at, height: 5, doors: [{ x: X1, z: way.at, nx: 1, nz: 0, half: way.width / 2 }] };
+    b.every(() => {
+      if (!shown.obj.visible && gateOpen(arch)) shown.obj.visible = true;
+    });
+  }
 
   // ---------- Zones, life, pickups ----------
   b.zone('The Venetian Lobby', X0, XM, ZL, Z1);
@@ -619,30 +644,3 @@ export function buildVenetianInteriors(b: WorldBuilder, openDoors = false): void
   b.building(75, -282, 26, 72, '#e8c4b4', 'Grand Canal Shoppes');
   b.building(53, -268, 18, 45, '#e8c4b4');
 }
-
-/** Black gondola with a red/blue seat and a singing gondolier (last child = the gondolier, for oar sway). */
-function gondola(seat: number): THREE.Group {
-  const g = new THREE.Group();
-  const black = mat(0x0c0c10, 0.3, 0.3);
-  g.add(mesh(new THREE.BoxGeometry(1.3, 0.5, 7), black, 0, 0.3, 0));
-  for (const s of [-1, 1]) {
-    const tip = mesh(new THREE.ConeGeometry(0.4, 1.6, 6), black, 0, 0.7, s * 3.8);
-    tip.rotation.x = s * 1.2;
-    g.add(tip);
-  }
-  g.add(mesh(new THREE.BoxGeometry(0.5, 0.5, 0.08), mat(0xd9ae4a, 0.3, 0.9), 0, 1.15, 4.3));
-  g.add(mesh(new THREE.BoxGeometry(1.0, 0.25, 1.6), mat(seat, 0.6), 0, 0.6, 0.6));
-  const gondolier = new THREE.Group();
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.8, 8), mat(0x1c1c1c, 0.6), 0, 0.95, 0));
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.6, 10), mat(0xf4f4f4, 0.6), 0, 1.65, 0));
-  for (let k = 0; k < 3; k++) gondolier.add(mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.06, 10), mat(0xc4141c, 0.6), 0, 1.45 + k * 0.18, 0));
-  gondolier.add(mesh(new THREE.SphereGeometry(0.15, 8, 6), mat(0xe2ae88, 0.6), 0, 2.1, 0));
-  gondolier.add(mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 12), mat(0xe8d48a, 0.7), 0, 2.25, 0));
-  const oar = mesh(new THREE.BoxGeometry(0.06, 0.06, 3.4), mat(0x6b4a2a, 0.7), 0.4, 1.4, -0.6);
-  oar.rotation.x = 0.7;
-  gondolier.add(oar);
-  gondolier.position.z = -2.6;
-  g.add(gondolier);
-  return g;
-}
-

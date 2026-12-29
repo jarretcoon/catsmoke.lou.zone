@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { marbleFigure } from './marble.ts';
 import { looksUsable } from './usable';
 import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -37,14 +38,14 @@ import {
 // Kit: merge pieces per material, gate groups by camera position
 // ------------------------------------------------------------------------------------------------
 
-function prep(g: THREE.BufferGeometry): THREE.BufferGeometry {
+function prep(g: THREE.BufferGeometry, painted: boolean): THREE.BufferGeometry {
   if (g.index === null) {
     const n = g.attributes.position.count;
     const idx = new Array<number>(n);
     for (let i = 0; i < n; i++) idx[i] = i;
     g.setIndex(idx);
   }
-  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(painted && name === 'color')) g.deleteAttribute(name);
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   g.clearGroups();
@@ -60,7 +61,7 @@ export class Kit {
       l = [];
       this.lists.set(m, l);
     }
-    l.push(prep(g));
+    l.push(prep(g, m.vertexColors));
   }
   at(m: THREE.Material, g: THREE.BufferGeometry, x: number, y: number, z: number, ry = 0, rx = 0, rz = 0): void {
     if (rx) g.rotateX(rx);
@@ -273,36 +274,34 @@ export function chandelier(k: Kit, x: number, y: number, z: number, r: number, c
 }
 
 /**
- * A draped classical statue (plinth, robed body, head, raised arm) merged into a kit, ~h tall on the plinth.
- * `pose` turns the raised arm (0 = right arm up, 1 = left arm forward).
+ * A marble figure merged into a kit, ~h tall on the plinth: 0 is a goddess holding up a wreath, 1 a senator with a scroll.
  */
 export function statue(k: Kit, m: THREE.Material, x: number, y: number, z: number, h: number, facing: number, pose = 0, plinth?: THREE.Material): void {
   const s = h / 2.4;
-  const P = (lx: number, ly: number, lz: number): [number, number, number] => {
-    const c = Math.cos(facing);
-    const sn = Math.sin(facing);
-    return [x + lx * c + lz * sn, y + ly, z - lx * sn + lz * c];
-  };
   if (plinth) {
-    k.box(plinth, x, y - 0.8 * s, z, 1.3 * s, 1.6 * s, 1.3 * s, facing);
-    k.box(plinth, x, y - 0.05 * s, z, 1.5 * s, 0.1 * s, 1.5 * s, facing);
+    // a Roman pedestal: two steps and a roll at the foot, a panel in a raised frame on each side, a cornice of three courses, a bronze plate in front
+    const tall = Math.min(s, y / 1.6); // as high as the figure stands, and never into the floor
+    const block = (w: number, up: number, h: number) => k.box(plinth, x, y + (up - 1.6) * tall, z, w * s, h * tall, w * s, facing);
+    block(1.62, 0.07, 0.14);
+    block(1.5, 0.19, 0.1);
+    block(1.38, 0.28, 0.08);
+    block(1.16, 0.8, 1.12);
+    block(1.3, 1.36, 0.06);
+    block(1.42, 1.44, 0.1);
+    block(1.54, 1.545, 0.11);
+    const [w, up] = [1.16 * s, y - 0.8 * tall];
+    for (let i = 0; i < 4; i++) {
+      const a = facing + (i * Math.PI) / 2;
+      const [sin, cos] = [Math.sin(a), Math.cos(a)];
+      const on = (u: number, v: number, wide: number, high: number, deep: number, what: THREE.Material) => k.box(what, x + sin * (w / 2 + deep / 2) + cos * u * s, up + v * tall, z + cos * (w / 2 + deep / 2) - sin * u * s, wide * s, high * tall, deep, a);
+      for (const e of [-1, 1]) {
+        on(e * 0.5, 0, 0.1, 1.04, 0.045 * s, plinth);
+        on(0, e * 0.47, 0.92, 0.1, 0.045 * s, plinth);
+      }
+      if (i === 0) on(0, 0.06, 0.62, 0.3, 0.03 * s, gold());
+    }
   }
-  const at = (g: THREE.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, rz = 0) => {
-    const [wx, wy, wz] = P(lx, ly, lz);
-    k.at(m, g, wx, wy, wz, facing, rx, rz);
-  };
-  at(new THREE.CylinderGeometry(0.28 * s, 0.42 * s, 1.3 * s, 10), 0, 0.65 * s, 0); // robe
-  at(new THREE.CylinderGeometry(0.24 * s, 0.28 * s, 0.6 * s, 10), 0, 1.6 * s, 0); // torso
-  at(new THREE.SphereGeometry(0.17 * s, 10, 8), 0, 2.1 * s, 0.02 * s); // head
-  at(new THREE.CylinderGeometry(0.2 * s, 0.24 * s, 0.25 * s, 10), 0, 1.3 * s, 0); // belt drape
-  at(new THREE.BoxGeometry(0.5 * s, 0.9 * s, 0.12 * s), -0.1 * s, 1.35 * s, -0.22 * s, 0.15, 0.25); // cloak fold
-  if (pose === 0) {
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.85 * s, 6), 0.32 * s, 2.15 * s, 0, 0, -0.25); // raised right arm
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), -0.3 * s, 1.45 * s, 0.08 * s, 0, 0.15);
-  } else {
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), -0.3 * s, 1.7 * s, 0.3 * s, 1.2, 0); // arm forward
-    at(new THREE.CylinderGeometry(0.07 * s, 0.08 * s, 0.7 * s, 6), 0.3 * s, 1.45 * s, 0.05 * s, 0, -0.15);
-  }
+  k.at(m, marbleFigure(pose ? 'senator' : 'goddess', h * 0.96), x, y, z, facing);
 }
 
 /** Piazza lamp post: dark iron column, scrolled arms, three glowing globes. */

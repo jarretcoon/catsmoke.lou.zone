@@ -254,6 +254,7 @@ export function buildResortsWorldWalkIn(b: WorldBuilder): void {
     bare: ['east', 'west', 'north', 'south'],
     interior: {
       ceiling: 'tray',
+      ceil: 0x8a5442,
       ceilingY: CY,
       chandeliers: false,
       bar: false,

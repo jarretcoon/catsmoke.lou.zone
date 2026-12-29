@@ -9,6 +9,7 @@ import type { Area, Ring } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { LOT_MIN_M2 } from './s1LotSelect.ts';
 import type { Lamp } from './s1LotSelect.ts';
+import { mayReach } from './ringBox.ts';
 
 /** One stall pair along the row (the asphalt picture's repeat, buildingGen PARKING_TILE[0]) and one double row with its aisle across it (PARKING_TILE[1]). */
 export const STALL_PAIR_M = 5.4;
@@ -64,11 +65,12 @@ const ringArea = (r: Ring): number => {
   return Math.abs(s) / 2;
 };
 
-/** The distance from a point to the nearest road centreline (Infinity with none). */
-export function roadDistance(roads: readonly RoadChunk[], x: number, z: number): number {
+/** The distance from a point to the nearest road centreline (Infinity with none, or with none within `reach`). */
+export function roadDistance(roads: readonly RoadChunk[], x: number, z: number, reach = Infinity): number {
   let best = Infinity;
   for (const c of roads) {
     for (const w of c.ways) {
+      if (!mayReach(w.pts, x, z, Math.min(best, reach))) continue;
       for (let i = 0; i + 1 < w.pts.length; i++) {
         const [ax, az] = w.pts[i];
         const [bx, bz] = w.pts[i + 1];
@@ -155,9 +157,9 @@ export function lotTreesIn(
           const wz = lz + origin.z;
           if (!inRing([wx, wz], p.o) || p.h.some((h) => inRing([wx, wz], h))) continue;
           if (edgeDistance(p.o, wx, wz) < TREE_EDGE_M) continue;
-          if (solids.some((r) => inRing([wx, wz], r) || edgeDistance(r, wx, wz) < TREE_BUILDING_M)) continue;
+          if (solids.some((r) => mayReach(r, wx, wz, TREE_BUILDING_M) && (inRing([wx, wz], r) || edgeDistance(r, wx, wz) < TREE_BUILDING_M))) continue;
           if (lamps.some((l) => Math.hypot(l.x - lx, l.z - lz) < TREE_LAMP_M)) continue;
-          if (roadDistance(roads, wx, wz) < TREE_ROAD_M) continue;
+          if (roadDistance(roads, wx, wz, TREE_ROAD_M) < TREE_ROAD_M) continue;
           out.push({ x: lx, z: lz, yaw: ang, seed: hash(`lt${Math.round(wx)},${Math.round(wz)}`) % 1000 });
         }
       }

@@ -128,7 +128,7 @@ test('U3 plan names the objects and sends nothing: no credentials, no network, a
   // The real manifest plans too (its raw files are not in the repo: without the archive it must say which one is missing, not crash).
   const real = await run(['plan', '--cache', path.join(os.tmpdir(), 'no-such-archive'), '--manifest', path.join(ROOT, 'data', 'osm', 'manifest.json')]);
   assert.notEqual(real.status, 0);
-  assert.match(real.stderr, /raw file missing from the cache: osm\/2026-12-0\d\/(south|landmarks)\//);
+  assert.match(real.stderr, /raw file missing from the cache: osm\/2026-12-0\d\/(south|landmarks|downtown)\//);
   // A flipped byte in the local file stops it, naming the file.
   const dir = tmp();
   fs.cpSync(path.join(FIXTURE, 'osm'), path.join(dir, 'osm'), { recursive: true });

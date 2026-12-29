@@ -3,22 +3,29 @@ import './keymap'; // first: its key listener must run before every other one (r
 import * as THREE from 'three';
 import { installCrashContext } from './crashContext';
 import { markAlive, markStage, reportCrash, showFatal, watchContext } from './fatal';
-import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmEarly, warmLou, warmWorld } from './loading';
+import { buildInStages, deviceClass, loadingDone, loadingFailed, loadLou, loadSeconds, stageGap, tailStep, warmAside, warmEarly, warmLou, warmWorld } from './loading';
+import { warmFonts } from './realMap/warmFonts';
 import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
-import { doorHint, doorMarkers } from './realMap/doors.ts';
+import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
+import type { Door } from './realMap/doors.ts';
+import type { DoorLight } from './realMap/doorLight.ts';
+import type { NewYear } from './realMap/newYear.ts';
+import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { standingCarBoxes } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
+import { DEFAULT_LOADER } from './streaming/loader';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { EnvLighting, applyGrade, applyShimmer, capSpecularHighlights, makeBloomPass, makeGradePass, stripLook } from './look';
 import { rollPointLightLoop, rollPointLights } from './pointLightLoop';
+import { lightsOnce } from './lightsOnce';
 import { getBrightness, mountBrightnessSlider } from './brightness';
 import { mountEffectsSlider, mountMusicSlider, mountVolumeSlider, saveSoundOn } from './audioPrefs';
 import { bus } from './sound/bus';
@@ -32,6 +39,7 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import { AbcItem, AbcShopController } from './abcShop';
 import { applyShopFx } from './shopFx';
 import { catalogById } from './shopCatalogs';
+import { useOfShop, type UseKind } from './useKind.ts';
 import { flatBarCatalog } from './flatBars';
 import { BowlingGame } from './bowling';
 import { SoundFX } from './audio';
@@ -39,18 +47,26 @@ import { CasinoController } from './casino';
 import { CatLook, setFurQuality } from './catLook';
 import { furQualityFor } from './furGate';
 import { CatMotion } from './catMotion';
-import { moveCat } from './catPhysics';
+import { CAT_HEAD, CAT_RADIUS, CAT_STEP, headRoom, moveCat, NearSolids } from './catPhysics';
+import { drawnWalls } from './streaming/drawnWalls';
+import { raisedRoads } from './world/raisedRoads';
 import { playerGround } from './world/standOn';
+import { cameraY } from './world/airportTunnel';
 import { DegenScore, PropPhysics, WantedSystem } from './chaos';
 import { IntroComic } from './intro';
+import { warmScreen } from './warmScreen';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { sky } from './realMap/airSpace.ts';
+import { RoadsterFx } from './world/roadsterFx';
+import { CabFares } from './cabFares';
 import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
 import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
+import { closePeople } from './world/closePeople';
 import { freeRig, stepRigs } from './world/rig';
 import { deuceCar } from './world/deuceDrive';
 import { trafficCalls } from './world/trafficCalls';
@@ -73,15 +89,23 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
+import { NEON_TIP, readSign } from './neonTrail.ts';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
+import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
+import type { SkipTarget } from './realMap/rideSkip.ts';
+import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
+import { LANDING, PAVEMENT, SQUEEZED, STATION_AT, STATION_ID, inWorld } from './realMap/metroStationFacts.ts';
+import { means } from './reach.ts';
+import type { InReach } from './reach.ts';
 import { installRideshare } from './rideshare';
 import { nearestSafeSpot, SAFE_SPOTS, spotIsClear } from './unstick';
 import { SmokeSystem, VapeTrick } from './smoke';
-import { CosmeticId, defaultState, GameState, localSaveBackend } from './state';
+import { CosmeticId, defaultState, GameState, justMoved, localSaveBackend } from './state';
 import { buildVegasStripSteps, PlatformBox, TimePreset } from './vegasWorld';
-import { INDOOR_ZONE, viewer } from './world/builder';
+import { viewer } from './world/builder';
+import { NEAR_ONLY_LAYER } from './world/lifeMath';
 import { WEATHER_LABELS, type WeatherMode } from './world/weather';
 import { usableReport } from './world/usable';
 import { allStools, exitFor, nearestStool, stoolAt, stoolRideable } from './world/seats';
@@ -97,6 +121,7 @@ import { contextRestored, holdAll, pumpRestore, restoreBusy, resetReviveStats, r
 import { Hud, menuOpen } from './hud';
 import { installMouseCamera } from './mouseCam';
 import { Phone } from './phone';
+import { ABOVE_POOLS } from './world/drawOrder.ts';
 
 // public/boot.js decides within a few milliseconds whether this device has just died twice while loading (then it shows the "keeps closing" card and
 // never opens this gate: the game does not start); every other load goes straight on.
@@ -132,6 +157,7 @@ if (otherMap) {
     row.hidden = false;
   }
 }
+if (!isRealMap(location.search)) document.querySelector('.title-kicker')!.textContent = 'Las Vegas Blvd • Welcome sign to Slots-A-Fun';
 const titleSaveInfo = $('title-save-info');
 const titleLoading = $('title-loading');
 const btnPuff = $<HTMLButtonElement>('btn-puff');
@@ -176,6 +202,7 @@ renderer.toneMappingExposure = 1.12;
 capSpecularHighlights();
 // the point lights as one loop in the shader, on a desktop only (src/pointLightLoop.ts; ?unrolled=1 / ?rolled=1 override)
 if (rollPointLights(deviceClass(), location.search)) rollPointLightLoop();
+const sendsLightsOnce = lightsOnce(renderer);
 softShadowFilter();
 // Ultra draws the generated textures (roads, pavers, facades, signs) at twice the resolution; decided at load.
 const startTier = startingQuality(); // the level the load starts at, known before anything builds (decideTier in tier.ts)
@@ -183,6 +210,7 @@ setTextureDetail(startTier === 'ultra' ? 2 : 1);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 1600);
+camera.layers.enable(NEAR_ONLY_LAYER); // people (world/lifeMath.ts)
 const sfx = new SoundFX();
 const ambience = new Ambience();
 const world = await buildInStages(buildVegasStripSteps(scene));
@@ -200,6 +228,7 @@ envLighting.update(world.atmosphere);
 // the composer keeps its one RenderPass and the canvas is drawn with one render call.
 // `?map=real` draws miles with its own three passes (src/realMap/farView.ts), which stand where the far ring would.
 const onRealMap = isRealMap(location.search);
+if (onRealMap) closePeople.start(scene); // before anybody is built
 const farRing = onRealMap
   ? new (await import('./realMap/farView')).FarView(scene, camera)
   : parseFarRingFlag(location.search)
@@ -214,6 +243,22 @@ if (loaderCore) {
   const at = (import.meta.env.DEV || import.meta.env.MODE === 'check' ? parseCoreAt(location.search) : null) ?? start; // `?coreat=x,z`: check and dev builds only
   const focus = new THREE.Vector3(at.x, 0, at.z);
   farRing?.prime(at.x, at.z); // the skyline around the start, not around wherever the camera is before Lou's pose is set
+  // Nobody is playing yet: the ground is built in long stretches, not in the few milliseconds a frame that a drive can spare.
+  if (onRealMap) world.streaming.loader.setBudget({ budgetMs: 40, stepsPerUpdate: 4096 });
+  if (onRealMap && farRing) warmAside(renderer, farRing.farScene, farRing.camera);
+  if (farRing && 'sight' in farRing) {
+    farRing.sight.roomAt = world.roomAt;
+    farRing.sight.prime(renderer);
+  }
+  const keys = onRealMap ? programKeys(deviceClass(), location.search, TIERS[startTier]) : null;
+  const asked = new Set<string>();
+  let warmed = { loads: 0, at: 0 };
+  const warm = (): void => {
+    const loads = world.streaming.loader.stats().loads;
+    if (!keys || loads === warmed.loads || performance.now() - warmed.at < 500) return;
+    warmEarly(renderer, scene, camera, keys, openingPose(S.position, S.yaw, S === saved), asked);
+    warmed = { loads, at: performance.now() };
+  };
   coreReport = await runCoreFirst({
     at,
     registry: world.streaming.registry,
@@ -224,11 +269,13 @@ if (loaderCore) {
     loader: world.streaming.loader,
     registered: world.heroesLoaded,
     pump: () => world.streaming.update(1 / 60, focus),
+    warm,
     skyline: farRing ? { pump: () => farRing.buildSome(), pending: () => farRing.pending() } : undefined,
     pause: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
     now: () => performance.now(),
     mark: (name) => performance.mark(name),
   });
+  if (onRealMap) world.streaming.loader.setBudget({ budgetMs: DEFAULT_LOADER.budgetMs, stepsPerUpdate: DEFAULT_LOADER.stepsPerUpdate });
   console.info(`Loader: core ${coreReport.core.map((r) => `${r.id} (${Math.round(r.distanceM)} m)`).join(', ') || 'none'} in ${Math.round(coreReport.coreMs)} ms${coreReport.skylineMs === null ? '' : `, skyline ${farRing?.stats.cells ?? 0} cells in ${Math.round(coreReport.skylineMs)} ms`}${coreReport.timedOut ? ' (timed out)' : ''}${coreReport.failed ? `; failed: ${coreReport.failed}` : ''}`);
 }
 // Loader step 3: on a desktop the opening view's shaders start compiling here, while the rest of the setup goes on (loading.ts warmEarly; nothing else changes).
@@ -358,6 +405,8 @@ function applyQuality(): void {
     composer.addPass(grade);
     output = makeOutputPass(ss);
     composer.addPass(output);
+    // (not the output pass: it writes its shader when it first draws)
+    if (onRealMap) warmAside(renderer, null, camera, [bloom, grade, farRing && 'plate' in farRing ? farRing.plate : null].flatMap((p) => Object.values(p ?? {}).flat()));
   }
   world.setDrawDistance(tier.drawDistance);
   world.setFarTraffic(deviceClass() === 'desktop' ? tier.farCars : 0); // the Boulevard's traffic stream: desktop-class devices only, none on a phone or tablet at any level
@@ -505,6 +554,8 @@ function save(): void {
     S.position = [catHolder.position.x, Math.max(0.2, catHolder.position.y), catHolder.position.z];
     S.yaw = catYaw;
   }
+  // a game saved in the cell goes on before the station's door
+  if (jail.shut) [S.position, S.yaw] = [[CELL_OUT[0], 0.2, CELL_OUT[1]], PAVEMENT.yaw];
   S.timePreset = world.getTimePreset();
   S.mission = missions.snapshot();
   localSaveBackend.save(S);
@@ -655,6 +706,12 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
       addCash: (n) => {
         S.cash += n;
       },
+      // (the photo of the welcome sign was free, and he may have only one)
+      pawn: () => {
+        const i = S.collectibles.map((c) => c !== 'welcome-photo').lastIndexOf(true);
+        if (i >= 0) S.collectibles.splice(i, 1);
+        return i >= 0;
+      },
     });
   const id = item.id;
   if (id === 'pack' || id === 'carton' || id === 'cigarillo') {
@@ -729,6 +786,7 @@ function applyAbcItemCore(item: AbcItem): { ok: boolean; msg: string } {
     return { ok: true, msg: equipped.includes(cid) ? `Wearing the ${def.name}. Swag ${swag()}.` : `Took off the ${def.name}.` };
   }
   if (COLLECTIBLES.has(id)) {
+    if (item.price === 0 && S.collectibles.includes(id)) return { ok: false, msg: 'Free, but one each. He already has his.' };
     S.collectibles.push(id);
     degen.add(10, 'Souvenir Hoarder');
     return { ok: true, msg: `${item.name} added to the collection (${S.collectibles.length} souvenirs).` };
@@ -835,8 +893,24 @@ const bowling = new BowlingGame(sfx, {
   degen: (n, label) => degen.add(n, label),
   toast: (msg) => showToast(msg),
 });
+// Topgolf's game, fetched the first time somebody steps up to a bay
+let golf: import('./golfRange').GolfRange | null = null;
+async function openGolf(label: string): Promise<void> {
+  const { GolfRange } = await import('./golfRange');
+  golf ??= new GolfRange(sfx, {
+    getCash: () => S.cash,
+    addCash: (n) => {
+      S.cash += n;
+      updateHUD();
+      save();
+    },
+    degen: (n, what) => degen.add(n, what),
+    toast: (msg) => showToast(msg),
+  });
+  if (!anyDialogOpen()) golf.open(label);
+}
 const access = new AccessUi({ describe: () => describeNow() });
-const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
+const anyDialogOpen = () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || legend.isOpen() || access.isOpen() || menuOpen() || phone.busy();
 
 // ---------------------------------------------------------------- chaos: score + wanted level
 const degen = new DegenScore(
@@ -881,6 +955,27 @@ const missions = new MissionManager(
   },
   (msg) => showToast(msg, 3600)
 );
+/** Fares for a cab he took: the true-size map's own game (its kerbs and places). */
+const cab = onRealMap
+  ? new CabFares({
+      scene,
+      camera,
+      driving,
+      toast: showToast,
+      paid: (cash, streak) => {
+        S.cash += cash;
+        S.stats.cabFares += 1;
+        S.stats.cabBest = Math.max(S.stats.cabBest, streak);
+        sfx.playCash();
+        updateHUD();
+        goals.check(S);
+        save();
+      },
+      points: (n, label) => degen.add(n, label),
+      leaves: (x, z, toX, toZ, line) => void crowd.spawnBystander(x, z, toX, toZ, line),
+    })
+  : null;
+if (cab) void import('./realMap/boulevard').then((m) => cab.onto(m.kerbLane));
 function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }
@@ -897,12 +992,15 @@ function crime(amount: number): void {
   else if (wanted.stars > before && wanted.stars === 5) showToast('They sent a HELICOPTER. For a cat.');
 }
 function impound(kind: 'ac' | 'cop'): void {
+  if (onRealMap && rideSkip.busy) return; // (in the dark between two places: they catch him when he is there)
+  if (jail.phase === 'held') return wanted.clearAll(); // (nobody is arrested in a cell)
   const lawyer = hasPerk(S, 'good-lawyer') ? 0.5 : 1; // a Legend perk: half the bail, half the smokes
-  const bail = Math.min(S.cash, Math.floor(Math.max(25, Math.floor(S.cash * 0.3)) * lawyer));
+  const bail = bailFor(S.cash, lawyer < 1);
   const lost = Math.min(S.cigStash, Math.ceil(8 * lawyer));
-  S.cash -= bail;
   S.cigStash -= lost;
   wanted.clearAll();
+  if (onRealMap) return takeToStation(kind, bail, lost);
+  S.cash -= bail;
   if (riding) exitRide();
   if (driving.active) exitCar();
   endRagdoll();
@@ -919,6 +1017,146 @@ function impound(kind: 'ac' | 'cop'): void {
   updateHUD();
   save();
 }
+
+/** People and loose things in the way of what Lou drives or flies: `at` is its middle, `reach` how far to the side it takes them. */
+function runInto(at: THREE.Vector3, velocity: THREE.Vector3, speed: number, reach: number): void {
+  if (speed > 4) {
+    for (const npc of crowd.allPeople()) {
+      if (npc.knock) continue;
+      const dx = npc.mesh.position.x - at.x;
+      const dz = npc.mesh.position.z - at.z;
+      if (dx * dx + dz * dz > reach * reach || Math.abs(npc.mesh.position.y - at.y) > 1.5) continue;
+      crowd.knockdown(npc, velocity.x + dx, velocity.z + dz, Math.min(9, speed * 0.5));
+      S.stats.knockdowns += 1;
+      degen.add(75, 'Pedestrian Bowling');
+      crime(0.8);
+      sfx.playBusted();
+    }
+  }
+  for (const k of props.hit(at, velocity, reach - 0.09, 3)) {
+    S.stats.propsSmashed += 1;
+    degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
+  }
+}
+
+/** A frame at the controls of a helicopter or a plane (src/realMap/flying.ts): the keys and the controller to it, and what came of them. False when that was the end of it: he is out. */
+/** What he does with the car just now: the Roadster's gas and wing go by it (world/roadsterFx.ts). */
+const carKeys = { throttle: 0, steer: 0, lift: 0 };
+const roadsterFx = new RoadsterFx();
+/** He flew the Roadster into something at more than a hundred miles an hour. */
+function wreckRoadster(): void {
+  const { x, y, z } = driving.car!.mesh.position;
+  sky.space?.blast(x, y, z, 7, driving.velocity.x, driving.velocity.z);
+  driving.scrap();
+  sfx.playCrash();
+  sfx.stopEngine();
+  btnBus.innerHTML = 'Ride <kbd>G</kbd>';
+  degen.add(500, 'Unscheduled Landing');
+  viewer.noises.push({ x, z, kind: 'crash' });
+  crime(1);
+  sky.space?.aloft();
+  catHolder.position.set(x, y + 0.6, z);
+  startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
+  showToast('That was one of his nine lives, and all of the Roadster.');
+}
+
+function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
+  const live = started && !anyDialogOpen();
+  const held = (a: string, b: string): number => (live && (keys.has(a) || keys.has(b)) ? 1 : 0);
+  const one = (v: number): number => THREE.MathUtils.clamp(v, -1, 1);
+  jumpQueued = false;
+  const r = craft.step(
+    {
+      ahead: one(held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - stick.y),
+      turn: one(held('KeyA', 'ArrowLeft') - held('KeyD', 'ArrowRight') - stick.x - padDrive.steer),
+      lift: one(held('Space', 'Space') - held('ShiftLeft', 'ShiftRight') + padDrive.gas - padDrive.brake),
+    },
+    dt
+  );
+  if (r.low) runInto(r.low.at, r.low.velocity, r.low.velocity.length(), r.low.reach);
+  if (r.impact > 2 || r.landed > 5) {
+    sfx.playCrash();
+    if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.5, Math.max(r.impact * 0.03, r.landed * 0.03)));
+  }
+  if (!r.crashed) return true;
+  degen.add(500, 'Unscheduled Landing');
+  viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
+  crime(1);
+  exitRide();
+  startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
+  return false;
+}
+
+// Caught on the real-size map (src/realMap/arrest.ts): it goes dark as when a ride is skipped, and he comes to in the cell of the Metro station.
+const CELL = { name: 'the Metro station', ...((([x, z]) => ({ x, z }))(inWorld(LANDING.x, LANDING.z))), room: STATION_ID };
+const CELL_OUT = inWorld(PAVEMENT.x, PAVEMENT.z);
+let arrestText = '';
+function takeToStation(kind: 'ac' | 'cop', bail: number, lost: number): void {
+  S.stats.busted += 1;
+  const smokes = lost ? ` They kept ${lost} of his smokes.` : '';
+  arrestText = kind === 'cop' ? `BUSTED by Metro.${smokes}` : `Caught in the catch-pole! Animal Control handed Lou to Metro.${smokes}`;
+  jail.take(bail);
+  sfx.playBusted();
+  rideSkip.start(CELL);
+  updateHUD();
+  save();
+}
+const arrestSkip: Parameters<typeof rideSkip.update>[1] = {
+  still: () => true,
+  leave: (to) => {
+    if (riding) exitRide('');
+    if (driving.active) exitCar();
+    endRagdoll();
+    putLou(to.x, to.z);
+    landedAt(to.x, to.z);
+  },
+  ready: (to) => world.streaming.loader.state(STATION_ID) === 'failed' || skipReady(to),
+  land: (to) => {
+    if (world.streaming.loader.state(STATION_ID) === 'loaded') {
+      putLou(to.x, to.z);
+      catYaw = LANDING.yaw;
+      camYaw = LANDING.yaw + Math.PI;
+      return jail.lock();
+    }
+    // the station did not come: let out before its door with the bail paid, so nobody is left in the dark
+    S.cash -= Math.min(S.cash, jail.bail);
+    jail.end();
+    putLou(CELL_OUT[0], CELL_OUT[1]);
+    catYaw = PAVEMENT.yaw;
+    showToast(`${arrestText} Bail was $${jail.bail}, and he is out.`, 5200);
+    updateHUD();
+    save();
+  },
+};
+/** [F] in the cell: the bail, if he has it. */
+function payBail(): void {
+  const paid = jail.pay(S.cash);
+  if (paid === null) return showToast('Officer: “No money, no bail. Sit down, cat.”', 3200);
+  S.cash -= paid;
+  sfx.playCash();
+  showToast(`Paid $${paid} bail. The door slides open. Officer: “Stay out of trouble. You will not, but say it.”`, 4600);
+  updateHUD();
+  save();
+}
+function stepArrest(dt: number): void {
+  if (!onRealMap) return;
+  Object.assign(jail.record, { busts: S.stats.busted, stars: wanted.stars });
+  const how = jail.update(dt, catHolder.position, riding ? NOWHERE : moveDir);
+  // (a moment after the light is back: the line that names a new place comes first, and would take this one away)
+  if (arrestText && jail.phase === 'held' && jail.left < SERVE_S - 1.3) {
+    showToast(`${arrestText} The bars are four inches apart. Lou is not.`, 6500);
+    arrestText = '';
+  }
+  if (how === 'served') showToast('Time served. The door slides open and nobody says goodbye.', 4200);
+  if (how === 'squeezed') {
+    catHolder.position.x = STATION_AT[0] + SQUEEZED.x;
+    crime(Math.max(0, SQUEEZE_STARS + 0.05 - wanted.heat));
+    sfx.playBusted();
+    showToast('He pours himself out between the bars. Officer: “HEY! The cat is out! THE CAT IS OUT!”', 5200);
+  }
+  if (how) save();
+}
+const NOWHERE = { x: 0, z: 0 };
 
 function startRagdoll(launch?: THREE.Vector3): void {
   if (riding) return;
@@ -978,6 +1216,21 @@ function triggerPounce(): void {
   // the physics launches him now, so the clip starts at its leap (past the crouch and butt wiggle)
   motion.play(actions.Pounce ?? actions.Steal, 0.6, actions.Pounce ? 0.34 : 0);
   sfx.playMeow();
+}
+
+/** What a place that keeps its own score (the stadium's touchdown) has for him: the money, the points, the crowd's noise, the words. */
+function payWins(): void {
+  for (const w of viewer.wins.splice(0)) {
+    if (w.degen) degen.add(...w.degen);
+    if (w.cheer) soundscape.crowd.react(w.cheer);
+    if (w.cash) {
+      S.cash += w.cash;
+      sfx.playJackpot();
+      updateHUD();
+      save();
+    }
+    showToast(w.text);
+  }
 }
 
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
@@ -1069,6 +1322,7 @@ loadLou().then(
       if (mesh.isMesh) {
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        mesh.renderOrder = ABOVE_POOLS; // Lou stands over the lamp glow, not under it (drawOrder.ts)
         const m = mesh.material as THREE.MeshStandardMaterial;
         if (m?.name === 'CigEmber') cigEmberMat = m;
         if (mesh.name.startsWith('Cig')) cigMeshes.push(mesh);
@@ -1132,7 +1386,7 @@ if (saved) {
   btnContinue.hidden = false;
   const zone = world.getZoneName(S.position[0], S.position[2]);
   titleSaveInfo.hidden = false;
-  titleSaveInfo.textContent = `Saved hustle: $${S.cash.toLocaleString()} • ${S.cigStash} smokes • ${S.goalsDone.length} goals • last seen at ${zone}`;
+  titleSaveInfo.textContent = `Saved hustle: $${S.cash.toLocaleString()} • ${S.cigStash} smokes • ${S.goalsDone.length} goals • ${justMoved() ? 'ready for the real-size Strip' : `last seen at ${zone}`}`;
 }
 btnNewGame.disabled = true;
 btnContinue.disabled = true;
@@ -1148,6 +1402,8 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       S.legacy = carry.legacy;
     }
     catHolder.position.copy(world.spawn);
+    // the camera is there at once: it glided in from the old map's start, up to two miles off, and a slow first second was a picture without Lou
+    if (onRealMap) camTarget.set(world.spawn.x, world.spawn.y + 0.75, world.spawn.z);
     landedAt(catHolder.position.x, catHolder.position.z);
     catYaw = world.spawnYaw;
     // behind him when `?map=real` starts him facing a landmark; 0 as before for every other start
@@ -1162,6 +1418,7 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
   }
   missions.refreshMarkers();
   started = true;
+  window.setTimeout(sayParty, 6000);
   titleScreen.hidden = true;
   sfx.playBusBell();
   updateHUD();
@@ -1171,7 +1428,9 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
       ? `Run ${carry.legacy + 1}: a fresh Strip. Your perks came along, and goals pay +${Math.round((legacyMult(S) - 1) * 100)}%.`
       : fresh
         ? 'Welcome to the Strip! Beg [B], steal [Q], smoke [E], ride [G], gamble & shop [F].'
-        : 'Back on the Strip. The hustle never sleeps.',
+        : justMoved()
+          ? 'Welcome to the real-size Strip! Your cash, smokes, swag and goals came along.'
+          : 'Back on the Strip. The hustle never sleeps.',
     4200
   );
   if (!fresh) missions.restore(S.mission); // a mission he was in the middle of
@@ -1558,6 +1817,33 @@ function carInReach(): ReturnType<typeof driving.nearestCar> {
   return at < 1.7 && at < Math.hypot(c.x - p.x, c.z - p.z) ? null : car;
 }
 
+const gRide: InReach = { x: 0, z: 0 };
+const gCar: InReach = { x: 0, z: 0 };
+const gLou = { x: 0, z: 0, yaw: 0 };
+/** The car [G] takes: one in reach, unless a ride or a Deuce stop is nearer or is what Lou faces (src/reach.ts). The prompt asks this too. */
+function carToTake(): ReturnType<typeof driving.nearestCar> {
+  const car = carInReach();
+  if (!car) return null;
+  const ride = nearestRideable();
+  const stop = ride ? null : nearestDeuceStop();
+  if (!ride && !stop) return car;
+  const at = 'mesh' in car ? car.mesh.position : car;
+  Object.assign(gLou, { x: catHolder.position.x, z: catHolder.position.z, yaw: catYaw });
+  Object.assign(gCar, { x: at.x, z: at.z, yaw: 'mesh' in car ? car.mesh.rotation.y : car.yaw, hl: car.halfLen - 0.3, hw: 0.95 });
+  const bus = ride?.kind === 'deuce' ? world.deuceBuses.find((_, i) => `deuce-${i}` === ride.id) : undefined;
+  if (stop) Object.assign(gRide, { x: deuceStopX(stop), z: stop.z, yaw: 0, hl: 0, hw: 0 });
+  else if (bus) Object.assign(gRide, { x: bus.mesh.position.x, z: bus.mesh.position.z, yaw: bus.mesh.rotation.y, hl: bus.halfLen, hw: 1.3 });
+  else {
+    ride!.boardPoint(tmpV);
+    // the car is the ride: the Waymo that came for him
+    if (Math.hypot(tmpV.x - at.x, tmpV.z - at.z) < car.halfLen + 1) return null;
+    Object.assign(gRide, { x: tmpV.x, z: tmpV.z, yaw: 0, hl: 0, hw: 0 });
+  }
+  return means(gLou, gRide, gCar) ? car : null;
+}
+const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string =>
+  `Press [G] — steal this ${car.label ?? carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+
 function nearestDeuceStop() {
   for (const s of world.deuceStops) {
     const x = deuceStopX(s);
@@ -1658,8 +1944,11 @@ function putLou(x: number, z: number): void {
   camTarget.set(x, 0.95, z);
   camSwing = camSwingWant = camLeadX = camLeadZ = 0;
 }
+/** The road he is let out at (or the room he is put in) is there, and what stands nearest it. */
+const skipReady = (to: SkipTarget): boolean =>
+  (to.room ? world.streaming.loader.state(to.room) === 'loaded' : !!trafficCalls.hire?.curb(to.x, to.z)) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id) ?? ''));
 function stepSkip(dt: number): void {
-  rideSkip.update(dt, {
+  rideSkip.update(dt, jail.phase === 'taken' ? arrestSkip : {
     still: () => !!skipped && riding === skipped,
     leave: (to) => {
       const kind = riding!.kind;
@@ -1672,8 +1961,9 @@ function stepSkip(dt: number): void {
       landedAt(to.x, to.z);
     },
     // the road he is let out at, and what stands nearest it
-    ready: (to) => !!trafficCalls.hire?.curb(to.x, to.z) && world.streaming.loader.wantedIds().slice(0, 4).every((id) => ['loaded', 'failed'].includes(world.streaming.loader.state(id))),
+    ready: skipReady,
     land: (to) => {
+      if (to.room && world.streaming.loader.state(to.room) === 'loaded') return putLou(to.x, to.z);
       const c = trafficCalls.hire?.curb(to.x, to.z);
       if (c) {
         const free = (x: number, z: number): boolean => spotIsClear({ x, z, name: '' }, world.colliders) && !world.trafficVehicles.some((v) => Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 0.6);
@@ -1685,7 +1975,7 @@ function stepSkip(dt: number): void {
     },
   });
   if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
-  rideDark.style.opacity = String(rideSkip.dark);
+  rideDark.style.opacity = String(Math.max(rideSkip.dark, riding?.dark?.() ?? 0));
 }
 
 /** Take a bench, a lounger or a pool edge (src/world/seats.ts). */
@@ -1734,6 +2024,10 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'taxi') return 'taxi';
   if (kind === 'limo') return 'limo';
   if (kind === 'sport') return 'sports car';
+  if (kind === 'cobra') return 'Cobra';
+  if (kind === 'gt40') return 'GT40';
+  if (kind === 'gt500') return 'GT500';
+  if (kind === 'roadster') return 'Tesla Roadster';
   if (kind === 'suv') return 'SUV';
   if (kind === 'van') return 'van';
   if (kind === 'bus') return 'bus';
@@ -1775,12 +2069,14 @@ function driveDeuce(bus: (typeof world.deuceBuses)[number]): void {
 }
 
 function exitCar(): void {
-  driving.exit(tmpV);
+  driving.exit(tmpV, nearSolids.along(world.colliders, catHolder.position.x, catHolder.position.z));
+  const riderLeft = cab?.reading().state === 'riding';
+  cab?.update(0, { impact: 0, nearMiss: 0 });
   catHolder.position.copy(tmpV);
   catVelocity.set(0, 0, 0);
   sfx.stopEngine();
   btnBus.innerHTML = 'Ride <kbd>G</kbd>';
-  showToast('Lou ditched the car. Somebody else can explain the scratches.');
+  showToast(riderLeft ? 'Lou ditched the cab, and his fare got out too. No pay.' : 'Lou ditched the car. Somebody else can explain the scratches.');
 }
 
 function toggleRide(): void {
@@ -1791,6 +2087,8 @@ function toggleRide(): void {
     if (can && !can.ok) return showToast(can.reason ?? 'Not right now.');
     return exitRide();
   }
+  const car = carToTake();
+  if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();
   if (parkedDeuce?.kind === 'deuce') {
@@ -1804,8 +2102,6 @@ function toggleRide(): void {
       showToast(`Waiting at the ${stop.name} stop. ${deuceEta(stop)}`);
       return;
     }
-    const car = carInReach();
-    if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   }
   const r = nearestRideable() ?? nearestRideable(true); // a bench is the last thing [G] reaches for
   if (!r && isRealMap(location.search)) return showToast('Nothing to ride or sit on here. Any car on the street, Deuce stops, benches, stools and chairs take [G] when you stand close.');
@@ -1822,7 +2118,15 @@ function toggleRide(): void {
   if (r.kind === 'deuce') S.stats.deuceRides += 1;
   if (r.kind === 'highroller') S.stats.highRollerRides += 1;
   if (r.kind === 'gondola') S.stats.gondolaRides += 1;
-  btnBus.innerHTML = 'Hop off <kbd>G</kbd>';
+  btnBus.innerHTML = r.fly ? 'Get out <kbd>G</kbd>' : 'Hop off <kbd>G</kbd>';
+  if (r.fly) {
+    jumpQueued = false;
+    crime(2.2);
+    degen.add(400, 'Grand Theft Aero');
+    showToast(r.boardMessage ?? `Lou took ${r.label}.`, 6000);
+    goals.check(S);
+    return;
+  }
   sfx.playBusBell();
   showToast(`Boarded ${r.label}!`);
   goals.check(S);
@@ -1891,15 +2195,28 @@ function pickInteract() {
   return { shop, game };
 }
 
+/** He reads one of the old neon signs on the Boulevard: its story, and the first time a tip and how many he has read. */
+function readNeon(id: string, story: string): void {
+  const { fresh, line } = readSign(S.stats, id);
+  if (!fresh) return showToast(story, 5200);
+  S.cash += NEON_TIP;
+  sfx.playCash();
+  showToast(`${story} ${line} A tourist takes his picture under it (+$${NEON_TIP}).`, 7000);
+  goals.check(S);
+  save();
+}
+
 function vipProgress(): string {
   return `$${Math.min(500, S.stats.casinoWon)}/$500 won at the tables, or ${swag()}/5 Swag`;
 }
 
 function triggerInteract(): void {
+  if (jail.phase === 'held') return payBail();
   if (riding?.kind === 'deuce') return takeDeuceWheel();
   if (riding?.takeWheel) return takeRideWheel();
   if (riding?.controls) return showToast(riding.controls.taken() ? riding.controls.release() : riding.controls.take(), 3600);
   if (riding?.byF) return toggleRide();
+  if (riding?.swapView) return showToast(riding.swapView(), 2600);
   const offer = missions.nearbyOffer(catHolder.position);
   if (offer) {
     missions.start(offer);
@@ -1909,10 +2226,14 @@ function triggerInteract(): void {
   if (restaurants.interact(catHolder.position)) return;
   const { shop, game } = pickInteract();
   if (shop) {
-    if (shop.kind === 'talk') return showToast(shop.say?.() ?? shop.label, 4600);
+    if (shop.kind === 'talk') {
+      const said = shop.say?.() ?? shop.label;
+      return shop.sign ? readNeon(shop.sign, said) : showToast(said, 4600);
+    }
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
+    if (shop.kind === 'golf') return void openGolf(shop.label).catch(() => showToast('The bay is busy. Try again in a moment.'));
     if (shop.kind === 'boutique') return boutique.open();
     if (shop.kind === 'vip-host') {
       if (S.vip) return showToast('VIP Host: "Welcome back, high roller. Your tables are waiting."');
@@ -2088,6 +2409,7 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+let camBehind = 0; // how long something has stood between him and the camera (s)
 /** Dev and check builds only (`__game.camFree`): a camera put at a world position, for the Sphere likeness rig. */
 let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
@@ -2104,10 +2426,22 @@ const camDistBlend = new BlendNum();
 const camAimBlend = new BlendVec();
 const camAimWant = new THREE.Vector3();
 
+/** The solid boxes around Lou, for him and his camera. */
+const nearSolids = new NearSolids();
+/** How far back Lou is drawn so that his head stays out of the wall he faces: wanted this frame (x and z of the world), and now. */
+const headWant = { x: 0, z: 0 };
+/** How far a bridge's wall or pier moves him. */
+const bridgeShove = { x: 0, z: 0 };
+const headBack = { x: 0, z: 0 };
+const crowdSolids = new NearSolids();
+/** And round the car he drives, which asks about them for each wheel and corner. */
+const driveSolids = new NearSolids();
+viewer.solid = (x, y, z) => crowdSolids.along(world.colliders, x, z).some((c) => c.maxX > x - 0.25 && c.minX < x + 0.25 && c.maxZ > z - 0.25 && c.minZ < z + 0.25 && c.minY < y + 1.5 && c.topY > y + 0.45);
+
 /**
  * First hit (as a 0..1 fraction of the segment) of the camera boom against the world's boxes: walls,
  * ceilings and solid buildings, so the camera stays inside a casino instead of showing its outside.
- * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in.
+ * Thin posts are skipped (the camera would pop on every lamp), and so is any box the cat's head is in, and a row of slot machines (they turn see-through).
  */
 function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r = 0): number {
   const dx = bx - ax;
@@ -2118,14 +2452,14 @@ function boomHit(ax: number, ay: number, az: number, bx: number, by: number, bz:
   const z0 = Math.min(az, bz) - r;
   const z1 = Math.max(az, bz) + r;
   let best = 1;
-  for (const box of world.colliders) {
+  for (const box of nearSolids.along(world.colliders, ax, az, bx, bz)) {
     if (box.maxX < x0 || box.minX > x1 || box.maxZ < z0 || box.minZ > z1) continue;
-    if (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9) continue;
+    if (box.see || (box.maxX - box.minX < 0.9 && box.maxZ - box.minZ < 0.9)) continue;
     // `r` = a clearance around every box (the camera is a small ball, not a point): the walls are that much thicker for it
     const minX = box.minX - r;
     const maxX = box.maxX + r;
     const minY = box.minY - r;
-    const topY = box.topY + r;
+    const topY = (box.seeOver ? box.minY + (box.topY - box.minY) * box.seeOver : box.topY) + r;
     const minZ = box.minZ - r;
     const maxZ = box.maxZ + r;
     if (ax > minX && ax < maxX && az > minZ && az < maxZ && ay > minY && ay < topY) continue;
@@ -2172,6 +2506,10 @@ const CAM_CLEARANCE = 0.22;
 /** On foot, running, with less than this much boom before a wall (metres) the camera swings up over it; it comes back down once the plain boom has this much. */
 const SWING_CRUSH = 1.5;
 const SWING_RELEASE = 1.9;
+/** Standing still it swings only when the plain boom would put it inside the thing behind him: a row of slot machines, say, whose backs then filled the screen. */
+const SWING_INSIDE = 0.9;
+/** And only for a view as near as the game opens with, or a little farther (metres): from far out the swing went ten metres up over a fence, and he was a speck. */
+const SWING_STILL = 6;
 /** The camera's swing (radians added to the player's pitch) over a wall or under a ceiling: where it is, and where it is going (src/gameCamera.ts `chooseSwing`). */
 let camSwing = 0;
 let camSwingWant = 0;
@@ -2356,15 +2694,20 @@ btnSound.addEventListener('click', () => {
   btnSound.textContent = sfx.enabled ? 'Sound: On' : 'Sound: Off';
 });
 
+/** What [F] does at the prompt that shows, for the key bar (src/hud.ts). */
+let promptUse: UseKind | null = null;
+
 // Key hints, context button, menu, title screen (src/hud.ts).
 new Hud({
   started: () => started,
   context: () => ({
     prompt: promptEl.hidden ? '' : (promptEl.textContent ?? ''),
+    use: promptUse,
     riding: !!riding,
     seated: !!riding?.casual,
     skip: !!riding?.skipTo?.(),
     driving: driving.active,
+    flying: !!riding?.fly,
     eating: restaurants.cat.state === 'eating',
     vape: S.deviceMode === 'vape',
     mod: S.hasVapeMod,
@@ -2387,12 +2730,13 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
+    if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
   },
   stars: () => wanted.stars,
-  blocked: () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
+  blocked: () => casino.isOpen() || abcShop.isOpen() || bowling.isOpen() || !!golf?.isOpen() || boutique.isOpen() || restaurants.isOpen() || menuOpen(),
   onFoot: () => !riding && !driving.active && !rag.active && restaurants.cat.state !== 'eating',
   pose: (clip, at) => motion.holdPose(clip ? actions[clip] : null, at),
   model: () => catModel,
@@ -2403,6 +2747,7 @@ const phone = new Phone({
     world.setTimePreset(p);
     updateMoodButton();
   },
+  party: { start: () => startParty(false), left: () => party?.left ?? null },
   scene,
   photo: {
     canvas,
@@ -2469,7 +2814,13 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
   const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
-  const floorY = moveCat(pos, catVelocity, dt, cars.length ? world.colliders.concat(cars) : world.colliders, playerGround());
+  const solids = nearSolids.along(world.colliders, pos.x, pos.z);
+  const around = cars.length ? solids.concat(cars) : solids;
+  const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z, pos.y + CAT_STEP));
+  if (raisedRoads.push(pos.x, pos.z, pos.y + CAT_STEP, pos.y + CAT_HEAD, CAT_RADIUS, bridgeShove)) {
+    pos.x += bridgeShove.x;
+    pos.z += bridgeShove.z;
+  }
   if (catVelocity.x) catVelocity.x -= beltX;
   if (catVelocity.z) catVelocity.z -= beltZ;
   if (pos.y <= floorY) {
@@ -2488,6 +2839,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
     isGrounded = false;
     coyoteTimer = Math.max(0, coyoteTimer - dt);
   }
+  if (isGrounded && !rag.active) headRoom(pos, catYaw, around, headWant, REAL_MAP ? drawnWalls : undefined, raisedRoads);
 
   // Cats don't swim: bounce out of fountains, canals and pools
   for (const wz of world.waterZones) {
@@ -2522,6 +2874,8 @@ function keepDry(pos: THREE.Vector3): void {
   const falling = isGrounded ? catWasInAir : catVelocity.y < 0 && pos.y < 0.4;
   catWasInAir = !isGrounded;
   if (!realWater || (!isGrounded && !falling)) return;
+  // the map's water is under the sky: the pool on the roof of Paris is not in the casino under it
+  if (world.isIndoors(pos)) return;
   if (falling) {
     const body = realWater.at(pos.x, pos.y, pos.z);
     if (body) {
@@ -2666,7 +3020,7 @@ function describeNow(): string {
   const act = crowd.nearestPerformer(p, 12);
   const doing = driving.active ? `driving a car at ${Math.round(Math.abs(driving.speed) * 2.237)} mph` : riding ? (riding.stateText ?? `on ${riding.label}`).toLowerCase() : restaurants.cat.state === 'eating' ? 'eating' : '';
   return describeSurroundings({
-    place: `${world.getZoneName(p.x, p.z)}, ${world.getDaylightLabel()}`,
+    place: `${placeName(world.getZoneName(p.x, p.z))}, ${world.getDaylightLabel()}`,
     doing,
     inReach,
     tourists,
@@ -2683,8 +3037,9 @@ function describeNow(): string {
 // ---------------------------------------------------------------- context prompt + zones
 /** What [F] does where Lou is: the shop or the game in reach (pickInteract), as the prompt says it. */
 function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: ReturnType<typeof pickInteract>['game']): string {
+  promptUse = shop ? useOfShop(shop, catalogById(shop.catalog ?? '')?.items) : game ? 'gamble' : null;
   if (shop) {
-    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'bar' || shop.kind === 'talk'
+    return shop.kind === 'store' || shop.kind === 'bowling' || shop.kind === 'golf' || shop.kind === 'bar' || shop.kind === 'talk'
       ? `Press [F] — ${shop.label}${shop.hint ? `: ${shop.hint}` : ''}`
       : shop.kind === 'abc'
         ? 'Press [F] — ABC Stores: packs, cartons, vapes & pods'
@@ -2700,11 +3055,15 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
   return '';
 }
 
+
 function updatePrompt(): void {
   let text = '';
+  promptUse = null;
   const foodPrompt = restaurants.promptFor(catHolder.position);
-  if (foodPrompt && !driving.active && !riding) text = foodPrompt;
-  else if (driving.active) text = 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
+  if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
+  else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
+  else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {
@@ -2712,12 +3071,15 @@ function updatePrompt(): void {
       const { shop, game } = pickInteract();
       if (shop || game) text = `${text} · ${interactPrompt(shop, game)}`;
     }
+    if (riding.byF) promptUse = 'up';
   }
   else if (waitingStop) text = `Waiting for THE DEUCE at ${waitingStop.name} — ${deuceEta(waitingStop)}`;
   else if (missions.nearbyOffer(catHolder.position)) {
+    promptUse = 'mission';
     text = `Press [F] — start mission: ${missions.nearbyOffer(catHolder.position)!.title}`;
     const ride = nearestRideable();
-    if (ride) text = `${text} · ${ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
+    const car = ride && carToTake();
+    if (ride) text = `${text} · ${car ? carPrompt(car) : ride.boardPrompt}`; // (the marker by the BLVD lift hid the lift's own prompt)
   }
   else {
     const { shop, game } = pickInteract();
@@ -2725,7 +3087,8 @@ function updatePrompt(): void {
     if (shop || game) {
       text = interactPrompt(shop, game);
     } else if (ride) {
-      text = ride.boardPrompt;
+      const car = carToTake();
+      text = car ? carPrompt(car) : ride.boardPrompt;
     } else {
       for (const p of world.cigPickups) {
         if (p.stolenCooldown === 0 && p.position.distanceTo(catHolder.position) < 3.2) {
@@ -2737,7 +3100,12 @@ function updatePrompt(): void {
         // A bench or lounger in reach: sit. A car to steal (also [G]) wins over it; a tourist to hustle does not.
         // With a pack to swipe in reach as well, the swipe stays the prompt and the seat is added to it ([G] still sits).
         const seat = nearestRideable(true);
-        if (seat && !carInReach()) text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        const stop = nearestDeuceStop();
+        if (stop && !carToTake()) text = `${text ? `${text} · or` : 'Press'} [G] to wait for THE DEUCE at ${stop.name}`;
+        else if (seat && !stop && !carInReach()) {
+          if (!text && seat.byF) promptUse = 'sit';
+          text = text ? `${text} · or [G] to ${seat.kind === 'seat' ? 'sit' : 'ride'}` : seat.boardPrompt;
+        }
       }
       if (!text) {
         for (const t of crowd.tourists) {
@@ -2757,8 +3125,8 @@ function updatePrompt(): void {
         if (w >= 0) text = viewer.life.hasCamera(w) ? 'Press [B] — pose for a tourist photo (camera = big tips)' : 'Press [B] to hustle this tourist';
       }
       if (!text) {
-        const car = driving.nearestCar(world.trafficVehicles, catHolder.position);
-        if (car) text = `Press [G] — steal this ${'mesh' in car && car.label ? car.label : carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
+        const car = carToTake();
+        if (car) text = carPrompt(car);
       }
     }
   }
@@ -2766,6 +3134,17 @@ function updatePrompt(): void {
   if (text && promptEl.textContent !== text) promptEl.textContent = text;
 }
 
+/** The door the place text, the radar and the light over it lead to on the true-size map (realMap/doors.ts). */
+let toDoor: Door | null = null;
+let doorLight: DoorLight | null = null;
+if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = new m.DoorLight(scene)));
+
+/** The place's name, or where the real-size map has none the street's; from the air he is over it. */
+function placeName(zone: string): string {
+  const { x, y, z } = catHolder.position;
+  const name = /^Las Vegas Boulevard( South)?$/.test(zone) && realBase ? realBase.nameAt(x, z) : zone; // (the south end's own box is much wider than the street)
+  return riding?.fly && y > 25 ? `Over ${name.replace(/^Off /, '')}` : name;
+}
 function trackZone(): void {
   const z = world.getZoneName(catHolder.position.x, catHolder.position.z);
   if (z !== lastZone) {
@@ -2776,8 +3155,9 @@ function trackZone(): void {
       goals.check(S);
     }
   }
-  const door = onRealMap ? doorHint(catHolder.position.x, catHolder.position.z) : '';
-  zoneEl.textContent = `${z} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
+  if (onRealMap) toDoor = chooseDoor(catHolder.position.x, catHolder.position.z, z, toDoor);
+  const door = toDoor ? doorHint(catHolder.position.x, catHolder.position.z, toDoor) : '';
+  zoneEl.textContent = `${placeName(z)} • ${world.getDaylightLabel()}${door && ` • ${door}`}`;
 }
 
 // ---------------------------------------------------------------- loop
@@ -2881,6 +3261,39 @@ function tick(now: number): void {
   onFirstFrame?.();
 }
 
+// ---- New Year's Eve (realMap/newYear.ts): the real one at midnight in Las Vegas, and one of his own from the phone on any night
+let party: NewYear | null = null;
+let partyComing = false;
+let partyLook = 0;
+function startParty(real: boolean): void {
+  if (party || partyComing) return;
+  partyComing = true;
+  void import('./realMap/newYear.ts')
+    .then((m) => {
+      party = new m.NewYear({ scene, camera, height: () => renderer.domElement.height, toast: showToast, calm: reduceMotion, night: () => { if (world.getTimePreset() !== 'night') { world.setTimePreset('night'); updateMoodButton(); } }, struck: (year) => { degen.add(year, 'Happy New Year'); soundscape.crowd.react(9); } }, real);
+    })
+    .catch(() => showToast('No fireworks right now. Try again in a moment.'))
+    .finally(() => (partyComing = false));
+}
+function tickParty(dt: number): void {
+  party?.tick(dt);
+  if (party?.over) {
+    party.dispose();
+    party = null;
+  }
+  if (!onRealMap || !started || (partyLook += dt) < 1) return;
+  partyLook = 0;
+  const s = sinceMidnight(Date.now());
+  if (s !== null && s > -75 && s < 470) startParty(true);
+}
+/** What the night is, for whoever starts to play on it. */
+function sayParty(): void {
+  const s = onRealMap ? sinceMidnight(Date.now()) : null;
+  if (s === null || s > -80 || !partyStreet(location.search)) return;
+  const min = Math.ceil(-s / 60);
+  showToast(`New Year’s Eve: the Boulevard is closed to cars tonight. Fireworks at midnight, in ${min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`}.`, 7000);
+}
+
 function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
@@ -2911,8 +3324,13 @@ function step(now: number, render = true): void {
   viewer.car.on = driving.active;
   viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
+  const lastNoise = viewer.noises.at(-1);
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
+  tickParty(dt);
+  // everybody has heard these now; what was knocked over just now is heard in the next frame
+  if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
+  payWins();
   envLighting.update(world.atmosphere);
   // Phone out (or the Camera's photo mode): Lou's paws are busy and he can't run, so nobody may grab him.
   // The world keeps going (a hailed ride still drives up); chasers stop at arm's length and wait (npcs.ts).
@@ -2935,10 +3353,19 @@ function step(now: number, render = true): void {
     const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y + (started && !anyDialogOpen() ? padPedals(padDrive.gas, padDrive.brake, driving.speed) : 0) : 0;
     // the controller's stick and triggers are analog (half a push, half a turn): src/padDrive.ts, added to the keys and the touch stick here, so driveModel.ts is as it was
     const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
+    const held = (...k: string[]): number => (started && !anyDialogOpen() && k.some((q) => keys.has(q)) ? 1 : 0);
+    const lift = driving.spec.hover ? held('Space') - held('ShiftLeft', 'ShiftRight') : 0;
+    if (lift) jumpQueued = false;
+    Object.assign(carKeys, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), lift });
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
-    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, world.colliders, world.trafficVehicles, world.deuceBuses);
+    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') && !driving.spec.hover, lift }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
+    if (res.wrecked) return void wreckRoadster();
+    if ((res.landed ?? 0) > 1.5) {
+      sfx.playWhoosh(0.5);
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.3, res.landed! * 0.04));
+    }
     if (res.crashed) {
       sfx.playCrash();
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
@@ -2968,6 +3395,7 @@ function step(now: number, render = true): void {
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
+    cab?.update(dt, res);
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
@@ -2975,24 +3403,8 @@ function step(now: number, render = true): void {
     sfx.setSiren(!!driving.spec.siren && Math.abs(driving.speed) > 2);
     const carPos = driving.car!.mesh.position;
     Object.assign(viewer.car, { on: true, x: carPos.x, y: carPos.y, z: carPos.z, yaw: driving.heading, speed: driving.speed, hl: driving.car!.halfLen });
-    if (Math.abs(driving.speed) > 4) {
-      for (const npc of crowd.allPeople()) {
-        if (npc.knock) continue;
-        const dx = npc.mesh.position.x - carPos.x;
-        const dz = npc.mesh.position.z - carPos.z;
-        if (dx * dx + dz * dz > 3.2 || Math.abs(npc.mesh.position.y - carPos.y) > 1.5) continue;
-        crowd.knockdown(npc, driving.velocity.x + dx, driving.velocity.z + dz, Math.min(9, Math.abs(driving.speed) * 0.5));
-        S.stats.knockdowns += 1;
-        degen.add(75, 'Pedestrian Bowling');
-        crime(0.8);
-        sfx.playBusted();
-      }
-    }
-    for (const k of props.hit(carPos, driving.velocity, 1.7, 3)) {
-      S.stats.propsSmashed += 1;
-      degen.add(k === 'newsrack' ? 30 : 15, k === 'trash' ? 'Trash Day' : k === 'cone' ? 'Cone Zone' : 'Street Sweeper');
-    }
-  } else if (riding) {
+    runInto(carPos, driving.velocity, Math.abs(driving.speed), 1.79);
+  } else if (riding && (!riding.fly || flyOn(riding.fly, dt))) {
     if (riding.controls?.taken()) {
       // Lou has the tram: W/S are its throttle
       const thr = started && !anyDialogOpen() ? (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - stick.y : 0;
@@ -3001,10 +3413,14 @@ function step(now: number, render = true): void {
     riding.seat(catHolder.position);
     catYaw = riding.yaw();
     catVelocity.set(0, 0, 0);
-    if (riding.wantsExit?.()) {
+    const end = riding.wantsExit?.() ? riding.endsAt?.() : null;
+    if (end) {
+      skipped = riding;
+      if (!rideSkip.busy) rideSkip.start(end);
+    } else if (riding.wantsExit?.()) {
       const r = riding;
       emit('ride', { kind: r.kind });
-      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? 'Doors open.' : undefined);
+      exitRide(r.kind === 'highroller' ? 'Full loop on the High Roller — what a view!' : r.kind === 'gondola' ? 'Grazie! End of the canal.' : r.kind === 'elevator' ? r.exitMessage?.() ?? 'Doors open.' : undefined);
     }
     if ((keys.has('Space') || jumpQueued) && !anyDialogOpen() && riding?.kind === 'deuce') {
       exitRide();
@@ -3043,8 +3459,21 @@ function step(now: number, render = true): void {
     chaosStep(dt, inX !== 0 || inZ !== 0);
   }
   stepSkip(dt);
+  stepArrest(dt);
+  // (headWant is set while he is on his feet, by resolveCatPhysics: a jump, a flop, a seat or a ride leaves it at nothing)
+  const easeBack = Math.min(1, dt * 14);
+  headBack.x += (headWant.x - headBack.x) * easeBack;
+  headBack.z += (headWant.z - headBack.z) * easeBack;
+  headWant.x = headWant.z = 0;
+  if (catModel) {
+    catModel.position.x = headBack.x * Math.cos(catYaw) - headBack.z * Math.sin(catYaw);
+    catModel.position.z = headBack.x * Math.sin(catYaw) + headBack.z * Math.cos(catYaw);
+    carryProps.root.position.set(catModel.position.x, 0, catModel.position.z);
+  }
   catHolder.rotation.y = catYaw;
-  catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
+  catHolder.rotation.order = 'YXZ';
+  catHolder.rotation.x = driving.craft ? driving.craft.pitch : 0;
+  catHolder.rotation.z = driving.craft ? driving.craft.roll : driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it, and in the air
   props.update(dt, world.colliders);
   rideshare.update(dt);
   // Moving things live outside the baked world, so the world's distance culling never sees them.
@@ -3062,6 +3491,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
+  roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
@@ -3081,8 +3511,8 @@ function step(now: number, render = true): void {
   }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
-    inCar: driving.active,
-    indoors: INDOOR_ZONE.test(zoneNow),
+    inCar: driving.active || !!riding?.fly,
+    indoors: viewer.indoors,
     dark: world.getNight(),
   });
   ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
@@ -3094,9 +3524,10 @@ function step(now: number, render = true): void {
   const motionMode = restaurants.cat.state === 'eating' ? 'eat' : driving.active ? 'drive' : rag.active ? (rag.kind === 'flop' ? 'flop' : 'rag') : riding ? (riding.pose === 'lounge' ? 'lounge' : riding.kind === 'seat' || riding.kind === 'rideshare' ? 'seat' : 'ride') : 'free';
   motion.handsFull = restaurants.cat.state === 'carrying';
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
-  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, INDOOR_ZONE.test(zoneNow), motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
+  soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, viewer.indoors, motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
-  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
+  else if (motionMode === 'drive' && driving.craft) stateEl.textContent = `Flying ${Math.round((driving.craft.y * 3.281) / 5) * 5} ft · ${Math.round(Math.abs(driving.speed) * 2.237)} mph${driving.craft.hurt > 0.04 ? ` · damage ${Math.round(driving.craft.hurt * 100)}%` : ''}`;
+  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') && !driving.spec.hover ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
@@ -3160,14 +3591,16 @@ function step(now: number, render = true): void {
     zoneTimer = 0;
     trackZone();
   }
+  doorLight?.update(started ? toDoor : null, catHolder.position.x, catHolder.position.z, elapsed);
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? [])];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
-    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers);
+    if (toDoor) markers.push(doorPin(toDoor));
+    minimap.draw(catHolder.position.x, catHolder.position.z, catYaw, markers, riding?.fly ? catHolder.position.y : 0);
   }
   saveTimer += dt;
   if (saveTimer > 10) {
@@ -3180,9 +3613,12 @@ function step(now: number, render = true): void {
   const camSpeedFrac = driving.active ? Math.min(1.1, Math.abs(driving.speed) / driving.spec.vmax) : 0;
   // a rig: look at the middle of the cab-and-trailer, from behind and above the trailer, so the trailer isn't in the lens
   const rigCam = driving.active && driving.car!.rig ? 4.5 : 0;
+  // a bus (the shuttle, the Deuce): Lou sits at its very front, so the look goes to its middle, from higher up, or its roof fills the lens
+  const busCam = driving.active && driving.spec.name === 'bus' ? driving.car!.halfLen * 0.55 : 0;
+  const backCam = rigCam || busCam;
   // Aim a little ahead of the car, by the distance the smoothing below would otherwise leave it in front of the lens (speed / 6 m): without this the camera drifts back as the car speeds up and the car shrinks on screen
   const camLead = driving.active ? CHASE_LEAD : 0;
-  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * rigCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : 0), catHolder.position.z - Math.cos(driving.heading) * rigCam + driving.velocity.z * camLead);
+  desiredTarget.set(catHolder.position.x - Math.sin(driving.heading) * backCam + driving.velocity.x * camLead, catHolder.position.y + 0.75 + (rigCam ? 1 : busCam ? 1.1 : 0), catHolder.position.z - Math.cos(driving.heading) * backCam + driving.velocity.z * camLead);
   // On foot, mouse or pad, not reduced motion: the view leans toward where he is running (to a metre and a bit at a full run), eased both ways, so
   // the street ahead is in the picture instead of the road behind. Touch, cars and rides keep the old centred view exactly.
   const aheadOk = !touchUi && !riding && !driving.active && !reduceMotion();
@@ -3206,7 +3642,7 @@ function step(now: number, render = true): void {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     camYaw += diff * damp(rev ? 1.6 : 2.5, dt);
-    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : 0.24 - camSpeedFrac * 0.05, damp(2, dt));
+    camPitch = THREE.MathUtils.lerp(camPitch, rigCam ? 0.4 : (busCam ? 0.33 : 0.24) - camSpeedFrac * 0.05, damp(2, dt));
   }
   // A ride can frame its own shot (a seat facing the Sphere's screen, say); dragging still wins.
   const rideView = riding?.view?.() ?? null;
@@ -3219,18 +3655,19 @@ function step(now: number, render = true): void {
   }
   // Looking up is for standing still: once he moves on, or a car or ride takes over, the view eases back down to him.
   if (camLookUp > 0 && !isDragging && (rideView || driving.active || horizSpeed > 0.6)) camLookUp -= camLookUp * damp(1.6, dt);
-  const distWant = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (driving.car!.rig ? 7 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
+  const distWant = rideView ? rideView.dist : driving.active ? Math.max(camDist, 8.5 + Math.max(0, driving.car!.halfLen - 3) * 1.2 + (rigCam ? 7 : busCam ? 3.5 : 0)) + camSpeedFrac * CHASE_PULLBACK : riding?.kind === 'highroller' || riding?.kind === 'elevator' ? Math.max(camDist, 6) : camDist;
   // Into a car, onto a ride, out again: the boom and the aim glide to the new shot (0.8 s) instead of jumping (the boom cut 4.3 m in one frame).
   const camMode = driving.active ? (driving.car!.rig ? 'rig' : 'car') : riding ? `ride:${riding.kind}${rideView ? ':view' : ''}` : 'foot';
   const dist = camDistBlend.step(camMode, distWant, dt, reduceMotion() || touchUi); // touch: the old cut
   // A wall or ceiling crushing the boom while he runs (the camera squeezed in to his flank, wall filling half the screen): swing the boom up over it
-  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait, and so does any wall
-  // with room enough for the plain boom. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
+  // (or down under a ceiling) so the whole cat and the street stay in view. Standing at a wall keeps today's close portrait (no swing gets
+  // clear of a house), and so does any wall with room enough for the plain boom; a slot machine or a counter at his back is looked over instead. On foot, mouse or pad only: a touch screen, cars and rides keep the old boom.
   const swingOk = !touchUi && !riding && !driving.active;
   const clear = swingOk ? CAM_CLEARANCE : 0;
   const placeBoom = (pitch: number): void => {
     const h = Math.cos(pitch) * dist;
-    camWant.set(camTarget.x + Math.sin(camYaw) * h, Math.max(0.4, camTarget.y + Math.sin(pitch) * dist), camTarget.z + Math.cos(camYaw) * h);
+    const z = camTarget.z + Math.cos(camYaw) * h;
+    camWant.set(camTarget.x + Math.sin(camYaw) * h, cameraY(camTarget.y + Math.sin(pitch) * dist, camTarget, z), z); // never under the ground, the airport tunnel apart
   };
   /** The usable share (0..1) of the boom at this pitch: how far it runs before a wall, less the margin. */
   const boomClear = (pitch: number): number => {
@@ -3242,7 +3679,7 @@ function step(now: number, render = true): void {
     camSwingTick = (camSwingTick + 1) & 3;
     const plainUse = boomClear(camPitch) * dist;
     if (camSwingWant === 0) {
-      if (plainUse < SWING_CRUSH && horizSpeed > 0.6) camSwingWant = chooseSwing(camPitch, 0, boomClear);
+      if (plainUse < (horizSpeed > 0.6 ? SWING_CRUSH : dist < SWING_STILL ? SWING_INSIDE : 0)) camSwingWant = chooseSwing(camPitch, 0, boomClear);
     } else if (plainUse >= SWING_RELEASE) camSwingWant = 0;
     else if (camSwingTick === 0) camSwingWant = chooseSwing(camPitch, camSwingWant, boomClear); // the wall's distance changed: pick again
   } else camSwingWant = 0;
@@ -3256,14 +3693,19 @@ function step(now: number, render = true): void {
   // Never closer than ~1.1 m: with a wall right behind Lou it's better to see through the wall's back
   // face (it's culled) than to put the camera inside the cat.
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
+  const inAir = !!riding?.fly || !!driving.craft;
+  camBehind = fit < camClip ? camBehind + dt : 0;
   // Pulling in is a quick ease on a mouse or pad (a boom hitting a kiosk or a corner used to jump the camera a metre in one frame: it goes through
   // the wall's culled back face for about a tenth of a second instead); out is slower. A touch screen keeps the instant pull-in.
+  // In the air the masts, signs and roof edges he flies past go by between the two all the time: each used to yank the camera in and let it go again, which is
+  // what made low flying shake. Only what stays there for a third of a second is a wall, and then the camera glides in.
   if (fit < camClip) {
-    camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    if (!inAir) camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    else if (camBehind > 0.33) camClip = THREE.MathUtils.lerp(camClip, fit, damp(3.5 * Math.min(1, (camBehind - 0.33) / 0.4), dt));
     if (camClip - fit < 0.01) camClip = fit;
-  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : 3, dt));
+  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : inAir ? 1.4 : 3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
+  if (camSpeedFrac > 0.6 && !driving.craft) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
@@ -3299,10 +3741,12 @@ function step(now: number, render = true): void {
       anisotropy.tick(dt);
       farRing?.update(world.atmosphere, scene.fog);
       nearCars.update(camera.position, farCars);
+      closePeople.update(camera);
       composer.render(dt);
     } else {
       farRing?.update(world.atmosphere, scene.fog);
       nearCars.update(camera.position, farCars);
+      closePeople.update(camera);
       drawScene();
     }
   }
@@ -3327,7 +3771,9 @@ step(performance.now(), false);
 if (import.meta.env.MODE === 'check' && (window as unknown as { __freezeEarly?: boolean }).__freezeEarly) freezeSim();
 world.streaming.attach({ renderer, camera, target: drawTarget }); // streamed districts upload their textures and compile their shaders ahead of showing (PR 3)
 markStage('warm');
-const stripWarm = warmWorld(renderer, scene, camera, drawTarget());
+if (deviceClass() === 'desktop') void warmScreen(intro);
+if (isRealMap(location.search) && deviceClass() === 'desktop') warmFonts(); // (the signs of the new map are lettered while Lou drives)
+const stripWarm = warmWorld(renderer, scene, camera, drawTarget(), isRealMap(location.search) && deviceClass() === 'desktop');
 installCrashContext({ quality: () => quality, started: () => started, loaded: () => loadSeconds() !== null, gl: () => renderer.getContext() });
 startStats({
   started: () => started,
@@ -3338,7 +3784,7 @@ startStats({
   // schema s2 (src/stats.ts): read-only views of what the game already knows
   qualityChoice: () => graphics.choice,
   mission: () => missions.snapshot()?.id ?? '',
-  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : INDOOR_ZONE.test(world.getZoneName(catHolder.position.x, catHolder.position.z)) ? 'interior' : 'foot'),
+  mode: () => (anyDialogOpen() ? 'menu' : driving.active ? 'drive' : world.isIndoors(catHolder.position) ? 'interior' : 'foot'),
   position: () => (driving.active && driving.car ? driving.car.mesh.position : catHolder.position),
   driving: () => driving.active,
   stars: () => wanted.stars,
@@ -3384,6 +3830,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     restaurants,
     /** Check and dev builds: the missions of the map in use (start, snapshot). */
     missions,
+    /** Check and dev builds: the cab game (null on the old map). */
+    cab,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
@@ -3401,12 +3849,14 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     trafficBrakes,
     /** Check-only: what the kits drew that looks usable, and how much of it works (checks/usable.json holds it). */
     usable: () => {
-      for (const f of world.prebuild) f();
+      for (const f of world.prebuild) for (const parts = f(); parts && !parts.next().done; );
       // everything Lou can steal with [G]: the traffic and the far (instanced or parked) cars
       const vehicles = [...world.trafficVehicles.map((c) => ({ x: c.mesh.position.x, z: c.mesh.position.z })), ...farCars.filter((c) => !c.taken).map((c) => ({ x: c.x, z: c.z }))];
       return usableReport({ gamblingSpots: world.gamblingSpots, shopSpots: world.shopSpots, colliders: world.colliders, rideables: world.rideables, vehicles, stoolAt }, moveCat);
     },
     /** Check and dev builds: what the true-size map has so far, place by place (src/gameplay/parity.ts; checks/real-map.json holds it). */
+    /** What makes the real-size map's frames cheaper, for a timing script to switch off and on. */
+    savings: { nearSolids, lights: sendsLightsOnce, farBatches: async () => (await import('./streaming/farBatch')).farBatches, districtParts: async () => (await import('./streaming/partCull')).districtParts },
     realMapCounts: async () => (await import('./gameplay/parity')).realMapCounts(world.streaming.host),
     /** Check and dev builds: every stool and chair Lou can sit on so far (the casinos' interiors register theirs as they are built; `usable()` builds them all). */
     stools: () => allStools(),
@@ -3449,6 +3899,8 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check and dev builds: what drawing the pictures again cost (by where they were opted in), and a way to start counting from now. */
     keepRevives: reviveReport,
     keepResetStats: resetReviveStats,
+    /** Check and dev builds: the people drawn in full beside the camera (closePeople.ts). */
+    closePeople,
     /** Dev-only: every far (instanced or parked) car and its district's live flag. */
     farCars,
     /**
@@ -3489,7 +3941,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
       // the crowd (seeded around the camera) differed by up to 48 k triangles with whichever view the shard ran before: a view's numbers
       // depended on its neighbours, so adding a view moved other views' budgets. Check/dev hooks only: the live game is unchanged.
       const horiz = Math.cos(camPitch) * camDist;
-      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, Math.max(0.4, camTarget.y + Math.sin(camPitch) * camDist), camTarget.z + Math.cos(camYaw) * horiz);
+      camera.position.set(camTarget.x + Math.sin(camYaw) * horiz, cameraY(camTarget.y + Math.sin(camPitch) * camDist, camTarget, camTarget.z + Math.cos(camYaw) * horiz), camTarget.z + Math.cos(camYaw) * horiz);
     },
     /** Dev-only: put the camera at (x, y, z) looking at (tx, ty, tz) with this vertical field of view (degrees); `null` gives it back to the cat. The Sphere likeness rig uses it (tools/sphere-likeness.mjs). */
     camFree: (pos: [number, number, number] | null, look?: [number, number, number], fov = 56) => {
@@ -3574,6 +4026,15 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
+    /** The fireworks, `at` seconds into the show. */
+    party: (at?: number) => {
+      if (at !== undefined && party) party.jump(at);
+      else startParty(false);
+      return party?.left ?? null;
+    },
+    /** Every aircraft that can be taken now, and the one he flies put somewhere else, standing. */
+    aircraft: () => [...parkedAircraft].map(({ kind, x, z, yaw, scale, paint }) => ({ kind, x, z, yaw, scale, paint })),
+    flyTo: (x: number, z: number, yaw: number, y?: number) => (riding as { place?(x: number, z: number, yaw: number, y?: number): void } | null)?.place?.(x, z, yaw, y),
     tp: (x: number, y: number, z: number) => {
       catHolder.position.set(x, y, z);
       camTarget.set(x, y + 0.75, z);

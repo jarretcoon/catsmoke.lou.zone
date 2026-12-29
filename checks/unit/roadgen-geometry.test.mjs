@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { C, SIGN_PLACEMENT_IDS, SIGN_ROWS, bendDeg, buildNet, cellRect, cellUV, lanesOf, miter, primOf, rowsOf, specsOf, straightRoad } from '../../src/world/roadGen.ts';
+import { splitsApart } from '../../src/world/roadgen/splits.ts';
 import { FLAT, ROOT, budgetOf, buildDistrict, crossings, fixtureChunks, fixtureDistrict, heightAt, sha, synth, vertices, way } from './lib/roadgen-lib.mjs';
 
 const FT = 0.3048;
@@ -171,10 +172,9 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   let medians = 0;
   for (const [id, p] of net.pair) {
     const w = net.byId.get(id);
-    const partner = net.byId.get(p.id);
     const specs = specsOf(w, 'P9', net);
-    const pw = specsOf(partner, 'P9', net)[0].width;
     specs.forEach((s, i) => {
+      const pw = specsOf(net.byId.get(p.by[i]), 'P9', net)[0].width;
       assert.ok(Math.abs(s.median - Math.max(C.MEDIAN_MIN_M, p.gap[i] - (s.width + pw) / 2)) < 1e-9);
       assert.ok(Math.abs(s.width - s.lanes * C.LANE_M) < 1e-9 || w.tags.width, `${id}: width of ${s.lanes} lanes`);
       medians++;
@@ -193,6 +193,21 @@ test('C3 lanes, median and carriageway width per segment match the road records 
   assert.ok(Math.abs(zm0 - (20 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
   const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 230).map((v) => v[2])); // past the rounded bend
   assert.ok(zm1 > zm0 + 0.5, `the second segment, where the carriageways drift apart, draws a different median (z ${zm1} against ${zm0})`);
+});
+
+test('C3b a median is as wide as the gap beside it, wherever the map cuts the two sides into pieces', () => {
+  // one side in one piece, the other in three, cut where the first one is not
+  const tags = { name: 'Pieces Blvd', oneway: 'yes', lanes: '3' };
+  const west = way(1, [[0, 0], [100, 0], [200, 0], [300, 0], [400, 0]], tags, 'primary');
+  const east = [way(2, [[400, 14], [260, 14]], tags, 'primary'), way(3, [[260, 14], [130, 14]], tags, 'primary'), way(4, [[130, 14], [0, 14]], tags, 'primary')];
+  const net = buildNet([west, ...east], []);
+  assert.deepEqual(net.pair.get(1).gap, [14, 14, 14, 14]);
+  assert.deepEqual(net.pair.get(1).by, [4, 3, 3, 2], 'each stretch goes by the piece beside it');
+  for (const s of specsOf(west, 'P9', net)) assert.ok(Math.abs(s.median - (14 - 3 * C.LANE_M)) < 1e-9, `a median of ${s.median} m`);
+  // it swelled to a hundred yards and lay on the other side's sidewalk
+  const d = synth([west, ...east], { origin: { x: 0, z: 0 } });
+  const med = ownParts(d, 'way/1').find((p) => p.material === 'median');
+  assert.ok(Math.max(...[...vertices(d, med)].map((v) => Math.abs(v[2]))) < 7 + C.MEDIAN_LAP_M + 1e-3);
 });
 
 // ---------------------------------------------------------------- C4 clearances and grades
@@ -250,13 +265,16 @@ test('C4 clearances and grades: 16.5 ft under every deck, ramps at most 6 percen
   }
   assert.ok(segments > 1000);
   // A ramp joins its road with a continuous centre line: at every node two ways share, x, z and height agree.
+  // (but for a street's two one-way halves, which start beside its middle: checks/unit/roadsplits.test.mjs)
+  const halves = new Set(splitsApart(fixtureChunks().flatMap((c) => c.ways)).splits.flatMap((s) => s.halves.map((h) => `${h.way}/${h.last}`)));
   const at = new Map();
   for (const w of fixtureChunks().flatMap((c) => c.ways)) {
     const e = fixture.entities.find((x) => x.id === `way/${w.id}`);
     // the drawn line has more points than the way has nodes where a bend is rounded: take the one at the node
     const nearest = (i) => e.centre.reduce((best, q) => (Math.hypot(q[0] - w.pts[i][0], q[2] - w.pts[i][1]) < Math.hypot(best[0] - w.pts[i][0], best[2] - w.pts[i][1]) ? q : best));
     const shared = (i) => Math.hypot(nearest(i)[0] - w.pts[i][0], nearest(i)[2] - w.pts[i][1]) < 1.01;
-    w.nodes.forEach((n, i) => shared(i) && (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: nearest(i), deck: e.deck }));
+    const half = (i) => (i === 0 && halves.has(`${w.id}/false`)) || (i === w.nodes.length - 1 && halves.has(`${w.id}/true`));
+    w.nodes.forEach((n, i) => shared(i) && !half(i) && (at.get(n) ?? at.set(n, []).get(n)).push({ id: e.id, k: e.kind, p: nearest(i), deck: e.deck }));
   }
   let joins = 0;
   for (const [n, list] of at) {
@@ -284,11 +302,12 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
   assert.equal(zs.length, 4, `rail heads at ${zs}`);
   assert.ok(Math.abs(zs[2] - zs[1] - C.GAUGE_M) < 1e-3, `inner edges ${zs[2] - zs[1]} m apart`);
   const ballast = ownParts(d, 'way/1').find((p) => p.material === 'ballast');
-  const tie = ownParts(d, 'way/1').find((p) => p.material === 'tie');
   const [bz0, bz1] = range([...vertices(d, ballast)].map((v) => v[2]));
-  const [tz0, tz1] = range([...vertices(d, tie)].map((v) => v[2]));
-  assert.ok(bz1 - bz0 > tz1 - tz0 + 1, `ballast ${bz1 - bz0} m wide, ties ${tz1 - tz0} m`);
-  assert.ok(Math.abs(tz1 - tz0 - C.TIE_L) < 1e-3, 'ties are 8 ft 6 in');
+  assert.ok(bz1 - bz0 > C.TIE_L + 1, `ballast ${bz1 - bz0} m wide, ties ${C.TIE_L} m`);
+  assert.ok(Math.abs(C.TIE_L - 8.5 * 0.3048) < 1e-2, 'ties are 8 ft 6 in');
+  // the ties are in the ballast's picture (roadKit.ts), laid by metres from the middle of the track: v is how far across, u how far along
+  const across = [...ballast.uvs].filter((_, i) => i % 2);
+  assert.ok(Math.abs(Math.min(...across) + Math.max(...across)) < 1e-3 && Math.abs(Math.max(...across) - (bz1 - bz0) / 2) < 1e-3, `the picture runs from ${Math.min(...across)} to ${Math.max(...across)} m across`);
   // A level crossing: one rail entity through the node, no split, plus gate and signal entities with ids.
   const nodes = [{ id: 555, x: 60, z: 0, tags: { railway: 'level_crossing', 'crossing:barrier': 'double_half' } }];
   const lc = synth([
@@ -296,8 +315,11 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
     way(2, [[60, -80], [60, 0], [60, 80]], { name: 'Crossing Rd', lanes: '2' }, 'residential', 'road', [570, 555, 571]),
   ], { nodes });
   const track = lc.entities.find((e) => e.id === 'way/1');
-  assert.equal(track.centre.length, 3, 'the track is one polyline through the crossing');
-  assert.ok(track.centre.every((p) => Math.abs(p[1]) < 1e-9) && track.centre[1][0] === 60);
+  assert.equal(track.centre[0][0], 0);
+  assert.equal(track.centre.at(-1)[0], 120, 'the track is one polyline through the crossing');
+  assert.ok(Math.abs(track.centre[0][1]) < 1e-9 && Math.abs(track.centre.at(-1)[1]) < 1e-9, 'on its ballast away from the road');
+  const inRoad = track.centre.filter((p) => Math.abs(p[0] - 60) < 6);
+  assert.ok(inRoad.length && inRoad.every((p) => Math.abs(p[1] + C.CROSSING_SINK_M) < 1e-9), 'in the road the rail heads are flush with it');
   const have = new Set(lc.entities.map((e) => e.id));
   for (const id of ['node/555', 'node/555/gate#0', 'node/555/gate#1', 'node/555/signal#0', 'node/555/signal#1']) assert.ok(have.has(id), `${id} missing`);
   for (const id of ['node/555/gate#0', 'node/555/gate#1']) {
@@ -306,6 +328,28 @@ test('C5 rail (P20): gauge 4 ft 8.5 in, ballast wider than the ties, a continuou
   }
   assert.equal(lc.entities.find((e) => e.id === 'node/555').role, 'decor');
   assert.ok(!lc.colliders.some((c) => c.entity === 'node/555'), 'the crossing zone itself blocks nothing');
+  // Its masts stand beside the road and clear of the track, also where the two meet at a slant.
+  const slant = synth([
+    way(1, [[-200, -100], [0, 0], [200, 100]], { name: 'Test Line' }, 'rail', 'rail', [554, 555, 556]),
+    way(2, [[0, 80], [0, 0], [0, -80]], { name: 'Crossing Blvd', lanes: '4', oneway: 'yes' }, 'primary', 'road', [570, 555, 571]),
+  ], { nodes: [{ id: 555, x: 0, z: 0, tags: { railway: 'level_crossing' } }] });
+  for (const id of ['node/555/gate#0', 'node/555/gate#1']) {
+    const [x, , z] = slant.entities.find((e) => e.id === id).at;
+    assert.ok(Math.abs(x) > 4 * C.LANE_M / 2, `${id} is off the lanes: ${x}`);
+    assert.ok(z > 0, `${id} is where the drivers of a one-way road see it before the track`);
+    assert.ok(Math.abs(x * 100 - z * 200) / Math.hypot(200, 100) > 4, `${id} is clear of the track`);
+  }
+  // A rail bridge a quarter of a mile off does not hold the track up over the road.
+  const down = synth([
+    way(1, [[-700, 0], [-400, 0]], { bridge: 'yes', layer: '1' }, 'rail', 'rail', [550, 551]),
+    way(3, [[-400, 0], [0, 0], [300, 0]], { name: 'Test Line' }, 'rail', 'rail', [551, 555, 556]),
+    way(2, [[0, -80], [0, 0], [0, 80]], { name: 'Crossing Rd', lanes: '2' }, 'residential', 'road', [570, 555, 571]),
+    way(4, [[-550, -80], [-550, 80]], {}, 'motorway', 'road', [580, 581]),
+  ], { nodes: [{ id: 555, x: 0, z: 0, tags: { railway: 'level_crossing' } }] });
+  const run = down.entities.find((e) => e.id === 'way/3').centre;
+  assert.ok(Math.abs(run[0][1] - C.DECK_PER_LAYER_M) < 1e-6, 'it leaves the bridge at the deck');
+  assert.ok(run.filter((p) => p[0] > -6).every((p) => p[1] <= 1e-9), 'and is down at the road and after it');
+  for (let i = 1; i < run.length; i++) if (run[i][0] < -50) assert.ok(Math.abs(run[i][1] - run[i - 1][1]) <= 0.0201 * (run[i][0] - run[i - 1][0]), 'no steeper than it has to be');
   // A fixture crossing has the same pieces.
   const fx = fixtureDistrict();
   const crossingsInFixture = fx.entities.filter((e) => e.kind === 'level-crossing');
@@ -334,16 +378,16 @@ test('C6 nothing pretends: colliders are drawn, barriers collide, gantries and p
       if (e.role === 'solid') assert.ok(d.colliders.some((c) => c.entity === e.id), `${e.id} is solid but nothing collides`);
       if (e.prim === 'P17') assert.ok(d.colliders.some((c) => c.entity === e.id) && d.parts.some((p) => p.entity === e.id), `${e.id}: a barrier is drawn and collides`);
     }
-    // Every deck is carried: along each deck, no point is more than PIER_SPACING_M from a pier or abutment of that deck.
+    // Every deck is carried: along each deck, no point is more than PIER_SPACING_M from a pier or abutment, its own or, where one deck goes on as
+    // another, the one they share. A pier may stand up to 12 m off its even place, to be out of the lanes below.
+    const supports = d.entities.filter((s) => s.kind === 'pier' || s.kind === 'abutment');
     for (const e of d.entities.filter((x) => x.deck)) {
-      const supports = d.entities.filter((s) => s.id.startsWith(`${e.id}/pier#`) || s.id.startsWith(`${e.id}/abutment#`));
-      assert.ok(supports.length >= 2, `${e.id}: deck without supports`);
       const along = [0];
       for (let i = 1; i < e.centre.length; i++) along.push(along[i - 1] + Math.hypot(e.centre[i][0] - e.centre[i - 1][0], e.centre[i][2] - e.centre[i - 1][2]));
       for (let s = 0; s <= e.length; s += 5) {
         let nearest = Infinity;
         for (const sup of supports) nearest = Math.min(nearest, Math.hypot(sup.at[0] - atArc(e.centre, along, s)[0], sup.at[2] - atArc(e.centre, along, s)[2]));
-        assert.ok(nearest <= C.PIER_SPACING_M + 0.5, `${e.id}: ${nearest.toFixed(1)} m from the nearest support at arc ${s}`);
+        assert.ok(nearest <= C.PIER_SPACING_M + 12.5, `${e.id}: ${nearest.toFixed(1)} m from the nearest support at arc ${s}`);
       }
     }
   }
@@ -447,14 +491,59 @@ test('C9 float safety: every vertex within 5 km of its district origin, and loca
   }
 });
 
+// ---------------------------------------------------------------- C11 bridges
+
+test('C11 a bridge: a slab that reaches out past its girder, round columns with a beam across them, every face turned outward, and no beam hung low over a road', () => {
+  const faces = (d, p) => {
+    const at = [...vertices(d, p)];
+    return Array.from({ length: p.indices.length / 3 }, (_, i) => {
+      const [a, b, c] = [0, 1, 2].map((k) => at[p.indices[i * 3 + k]]);
+      const [e, f] = [b.map((v, k) => v - a[k]), c.map((v, k) => v - a[k])];
+      const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+      return { n, mid: a.map((v, k) => (v + b[k] + c[k]) / 3), area: Math.hypot(...n) / 2 };
+    }).filter((t) => t.area > 1e-4);
+  };
+  // 200 m of bridge from west to east, with a road under its middle
+  const d = synth([
+    way(1, [[0, 0], [100, 0], [200, 0]], { bridge: 'yes', layer: '1', lanes: '4' }, 'primary', 'road', [1, 2, 3]),
+    way(2, [[100, -80], [100, 80]], { lanes: '4' }, 'primary', 'road', [8, 9]),
+  ]);
+  const deck = d.parts.find((p) => p.entity === 'way/1' && p.material === 'deck');
+  const wide = range([...vertices(d, deck)].map((v) => v[2]));
+  const down = faces(d, deck).filter((t) => t.n[1] < -0.9 * t.area);
+  const foot = Math.min(...down.map((t) => t.mid[1]));
+  const girder = down.filter((t) => t.mid[1] < foot + 0.05).reduce((s, t) => s + t.area, 0) / 200;
+  assert.ok(girder > 0 && girder < wide[1] - wide[0] - 1.2, `the girder's foot is ${girder.toFixed(1)} m wide under a slab of ${(wide[1] - wide[0]).toFixed(1)} m`);
+  const piers = d.parts.filter((p) => p.material === 'pier');
+  assert.ok(piers.length >= 4, `${piers.length} piers`);
+  let beams = 0;
+  for (const p of piers) {
+    const all = faces(d, p);
+    const x = all.reduce((s, t) => s + t.mid[0] * t.area, 0) / all.reduce((s, t) => s + t.area, 0);
+    // a beam's long sides look away from the pier's middle, its bottom down
+    const beam = all.filter((t) => t.area > 0.9 && Math.abs(t.n[2]) < 0.05 * t.area && Math.abs(t.n[0]) > t.area);
+    for (const t of beam) assert.ok(t.n[0] * (t.mid[0] - x) > 0, `${p.entity}: a side of the beam is turned inward`);
+    if (!beam.length) continue;
+    beams++;
+    const low = all.filter((t) => t.n[1] < -t.area);
+    assert.ok(low.length >= 2, `${p.entity}: the beam has a bottom`);
+    if (Math.abs(x - 100) < 6) assert.ok(Math.min(...low.map((t) => t.mid[1])) > 4.8, `${p.entity}: the beam hangs ${Math.min(...low.map((t) => t.mid[1])).toFixed(1)} m over the road`);
+  }
+  assert.ok(beams >= 3, `${beams} beams`);
+});
+
 // ---------------------------------------------------------------- C10 budgets
 
 // Vertices per kilometre of centre line, by primitive: what the fixture costs today, plus 3 percent. A primitive that grows past
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
+// P20 lowered 12-27: a railroad's ties are in the picture of its ballast, not a face each.
+// P2 raised 12-27: a bridge is a slab over a girder with leaning sides, on round columns with a beam across them, not one flat box on square posts.
+// P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts).
+// P3, P9 and P12 raised 12-27: a road that climbs or bends into a wider one spreads to meet it, a row of points every 5 m (curve.ts).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1268, P10: 897, P11: 1122, P12: 1859, P13: 379, P14: 3924, P2: 3076, P20: 7827, P3: 3853, P4: 455, P5: 1220, P6: 893, P7: 2957, P9: 2168 };
+const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 4830, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
-const CEILING_TOTAL_VERTS = 119194;
+const CEILING_TOTAL_VERTS = 141000;
 
 test('C10 budgets: vertices per kilometre of every primitive, and per pole, stay under their ceilings', () => {
   const d = fixtureDistrict();

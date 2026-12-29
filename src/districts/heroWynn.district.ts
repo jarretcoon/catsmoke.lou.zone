@@ -10,8 +10,10 @@ import * as R from '../world/realScale.ts';
 import { lamps } from './heroCaesarsKit.ts';
 import { WYNN_OSM } from './heroWynnMap.ts';
 import { Pile, Skin, board, footprintColliders, glowing, merge, roof, solid, spans, words, type FacadeStyle, type Pt } from './heroNynyKit.ts';
+import { hillWoods, type HillTree } from './heroWynnTrees.ts';
 import { scriptOf, written, wynnSigns, type Script } from './heroWynnSign.ts';
 import { clearing } from './laneClear.ts';
+import { wynnBed } from './wynnBed.ts';
 import { finishLeds } from './ledBoards.ts';
 import { hang, type Letters } from './signLetters.ts';
 
@@ -119,31 +121,32 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
     }
     g.computeVertexNormals();
     rock.add(g, x, y0 + h / 2, z);
-    b.collider(x - r * 0.65, x + r * 0.65, z - r * 0.65, z + r * 0.65, y0, y0 + h * 0.5, true);
+    // its foot is as wide as it looks: a square two thirds of that let him walk far into the hollow hill
+    for (const [low, high, wide] of [[0, 0.14, 0.95], [0.14, 0.3, 0.84], [0.3, 0.5, 0.65]]) {
+      const foot = Array.from({ length: 26 }, (_, i): Pt => [x + Math.cos((i / 13) * Math.PI) * r * wide, z + Math.sin((i / 13) * Math.PI) * r * wide]);
+      footprintColliders(b, foot, y0 + h * low, y0 + h * high);
+    }
   }
-  rock.mesh(b, solid(b, 0x8a7d68, 0.95), true);
+  rock.mesh(b, solid(b, 0x4b4a30, 0.98), true); // needles, ivy and shade under the pines, not bare sand
   yield 'rock';
 
-  const dark = new Pile();
-  const light = new Pile();
-  const tree = (x: number, y: number, z: number, i: number) => {
+  const trees: HillTree[] = [];
+  const tree = (x: number, y: number, z: number) => {
     const h = 6 + b.rand() * 5;
-    const g = new THREE.ConeGeometry(h * 0.3, h, 7);
-    (i % 3 ? dark : light).add(g, x, y + h * 0.4, z);
+    if (x < 432 && z > -1249 && z < -1225) return; // where the waterfalls stand (wynnFalls.district.ts)
+    trees.push({ x, y: y - h * 0.1, z, h, near: x < 460 });
   };
-  let i = 0;
   for (const [x, z, r, h] of peaks) {
-    for (let n = 0; n < r * 2.4; n++, i++) {
+    for (let n = 0; n < r * 2.4; n++) {
       const a = b.rand() * Math.PI * 2;
       const d = Math.sqrt(b.rand()) * r * 0.95;
-      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d, i);
+      tree(x + Math.cos(a) * d, y0 + h * (1 - d / r) - 0.5, z + Math.sin(a) * d);
     }
-    yield 'trees';
   }
   // the thicket along the street
-  for (let z = -1322; z <= -1190; z += 4.5, i++) tree(415 + b.rand() * 9, y0, z + b.rand() * 3, i);
-  dark.mesh(b, solid(b, 0x2f4a2a, 0.95), true);
-  light.mesh(b, solid(b, 0x49683a, 0.95), true);
+  for (let z = -1322; z <= -1190; z += 4.5) tree(415 + b.rand() * 9, y0, z + b.rand() * 3);
+  hillWoods(b, trees);
+  yield 'trees';
 
   // water down the lake side of the two tall peaks
   const water = new Pile();
@@ -159,8 +162,11 @@ function* mountain(b: DistrictBuilder, y0: number): Generator<string, void, void
 function* grounds(b: DistrictBuilder, y0: number, pen: Script): Generator<string, void, void> {
   const lake = glowing(b, 0x2f6f80, 0x2a78c8, 0.55);
   lake.roughness = 0.15;
-  for (const id of ['way/111322088', 'way/115879537', 'way/111413431']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
+  for (const id of ['way/111322088', 'way/115879537']) roof(b, WYNN_OSM[id], y0 + 0.12, lake);
   yield 'water';
+
+  wynnBed(b, y0);
+  yield 'corner bed';
 
   wynnSigns(b, y0, pen);
   yield 'signs';

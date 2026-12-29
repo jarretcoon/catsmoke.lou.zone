@@ -18,6 +18,12 @@ export interface PlatformBox {
   isWall?: boolean;
   /** A bridge approach or deck slab: cars drive up it rather than into it. */
   ramp?: boolean;
+  /** It is meant to stand in a lane (the barriers of a closed road): nothing cuts it out of one. */
+  inLane?: boolean;
+  /** A row of slot machines: solid, but the camera goes through it, because a machine between the camera and Lou is drawn see-through (sightLine.ts). */
+  see?: boolean;
+  /** A shelf or a rack that opens a window round Lou (sightWindow.ts): the camera takes it for this much of its height only, and so looks down over it. */
+  seeOver?: number;
 }
 
 export type GameType = 'slots' | 'roulette' | 'blackjack' | 'craps';
@@ -43,7 +49,7 @@ export interface CigPickup {
   stolenCooldown: number;
 }
 
-export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling' | 'talk';
+export type ShopKind = 'abc' | 'boutique' | 'vip-host' | 'bar' | 'store' | 'bowling' | 'golf' | 'talk';
 export interface ShopSpot {
   kind: ShopKind;
   position: THREE.Vector3;
@@ -59,6 +65,8 @@ export interface ShopSpot {
   gaming?: boolean;
   /** 'talk': somebody to talk to; what they say this time. */
   say?: () => string;
+  /** 'talk': one of the old neon signs on the Boulevard, by its name in the plan (src/neonTrail.ts keeps which he has read). */
+  sign?: string;
 }
 
 export interface Zone {
@@ -103,6 +111,8 @@ export const viewer = {
   sun: new THREE.Vector3(0, 1, 0),
   cat: new THREE.Vector3(),
   zone: '',
+  /** He is in a room: by the name of the zone (INDOOR_ZONE), or on the true-size map because he stands in one (gameplay/openings.ts). */
+  indoors: false,
   /** Lou's velocity (m/s), so the crowd can tell a running cat from a sitting one. */
   catVel: new THREE.Vector3(),
   /** A moving stair under him: what it adds to his speed (m/s); its district sets it every frame. */
@@ -119,6 +129,10 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /** What Lou won or heard at a place that keeps its own score (a touchdown): main empties this to pay him, say it and let the crowd be heard. */
+  wins: [] as Array<{ text: string; cash?: number; degen?: [number, string]; cheer?: number }>,
+  /** Is there something solid (a wall, a post, a parked car) where somebody standing at this spot would be? main answers it. */
+  solid: (_x: number, _y: number, _z: number): boolean => false,
   /**
    * The street crowd's people, for Lou's hustle [B] (streetCrowd.ts fills these in): `nearest` is the closest adult within `r` m of a
    * spot who can be hustled (-1 for nobody), `cooling` says they were hustled lately, `hasCamera` that they would take a photo, and
@@ -135,7 +149,7 @@ export const viewer = {
 };
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. The smallest zone at a spot wins, so a room whose name has none of the words in the first line (a bar, a poker room, a mall) has to be named here too. */
-export const INDOOR_ZONE = /Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Sphere (?:Bowl|Gallery)|Shark Reef (?!Aquarium)|Garden Arena •/;
+export const INDOOR_ZONE = /Hurricane Hall|Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Sphere (?:Bowl|Gallery)|Shark Reef (?!Aquarium)|Garden Arena •|(?:JD Sports|H&M|adidas|lululemon|Pandora|PUMA) \(BLVD\)/;
 
 /** Shared state every district writes into while the world is assembled. */
 /** The zone name where no zone matches (a streamed district's meta is only asked when this comes back). */
@@ -158,8 +172,11 @@ export class WorldBuilder {
   readonly updaters: Array<(dt: number, t: number, night: number) => void> = [];
   /** How each moving thing notes where it starts and gets back there (the PR check; see `onReset`). */
   readonly resetters: Array<() => () => void> = [];
-  /** Check-only: builds every interior that waits for the cat to come near, so the usable report (usable.ts) sees them all. */
-  readonly prebuild: Array<() => void> = [];
+  /**
+   * Builds every interior that waits for the cat to come near: the check's usable report (usable.ts) sees them all, and a streamed district (placed.ts)
+   * builds its own with them. A big one hands back its parts by name, to be built one `next()` at a time so that no frame waits for the whole of it.
+   */
+  readonly prebuild: Array<() => void | Iterator<string>> = [];
   readonly crowd: CrowdConfig = { tourists: [], performers: [], guards: [] };
   /** Water the cat refuses to swim in (it gets bounced back to the edge with a splash). */
   readonly waterZones: Array<{ name: string; minX: number; maxX: number; minZ: number; maxZ: number; y: number }> = [];

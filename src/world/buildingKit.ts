@@ -1,18 +1,24 @@
 // The paint of the rebuild's buildings and ground: facade pictures and the three.js materials and meshes for the Parts that buildingGen.ts makes.
 //
 // The facade pictures are the same for every district (a window grid does not depend on where it is), so they are made once, on first use, and shared:
-// five facades plus a boarded-up one, 512 x 256 colour and 256 x 128 night-light pictures, 3.6 MB of canvas resident for the life of the page (counted by
-// hand: they are not in any district's canvas budget because no district owns them). Every picture is painted from a hash of its own pixels, never from
+// six walls of 24 metres (wallPictures.ts, 2048 x 512 and half that for the lights at night) and two older ones, their canvases let go once the graphics card
+// has them (they are not in any district's canvas budget because no district owns them). Every picture is painted from a hash of its own pixels, never from
 // Math.random, so it is the same picture on every machine. Pictures are in metres (FACADE_TILE): u along the wall, v up, so a window is the same size on a
 // 6 m shed and a 60 m wall. A wall's colour is its vertex colour times the picture, which is why the stucco is painted near white and the glass dark.
 import * as THREE from 'three';
+import { driftWater, waterMaterial } from './poolWater.ts';
+import { addGroundDetail } from './groundDetail.ts';
+import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
+import { grassTexture, gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
+import { WALL_H, WALL_W, paintWall } from './wallPictures.ts';
+import { releaseAfterUpload } from './textureKeep.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
 import type { Sign } from './namedPlaces.ts';
 
-export type PictureKind = FacadeKind | 'boarded';
-export const PICTURE_TILE: Record<PictureKind, [number, number]> = { ...FACADE_TILE, boarded: FACADE_TILE.stucco };
+export type PictureKind = FacadeKind | 'boarded' | 'motel';
+export const PICTURE_TILE: Record<PictureKind, [number, number]> = { ...FACADE_TILE, boarded: FACADE_TILE.stucco, motel: FACADE_TILE.stucco };
 
 const hashPx = (x: number, y: number, s: number): number => {
   let h = (Math.imul(x + 1, 0x9e3779b1) ^ Math.imul(y + 1, 0x85ebca6b) ^ Math.imul(s + 1, 0xc2b2ae35)) >>> 0;
@@ -55,10 +61,6 @@ const MAP_W = 512;
 const MAP_H = 256;
 const GLOW_W = 256;
 const GLOW_H = 128;
-
-/** Lit window colours: warm for rooms and shops, cooler for offices. */
-const WARM = '#ffd9a0';
-const COOL = '#dfeaff';
 
 /**
  * The Town Square facade (S2): two floors of windows 4 m apart, each in a light surround with a sill and a shadow under it, a 2 x 2 mullion cross, a lighter pane at the top where the
@@ -114,61 +116,15 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
   const seed = kind.length * 977 + kind.charCodeAt(0);
   const lit = (i: number, density: number): boolean => hashPx(i, 7, seed) < density;
   const [tw, th] = tile;
-  if (kind === 'shop') {
-    grain(g, MAP_W, MAP_H, [238, 236, 232], 14, seed);
-    // storefront: dark glazing in 3.2 m bays between 0.8 m pilasters, a 0.35 m kick plate, a 1.4 m sign band, a cornice line
-    for (let i = 0; i < 3; i++) {
-      const x = i * 4 + 0.8;
-      m.rect(x, 0.35, 3.2, 2.9, '#36434c');
-      m.rect(x + 0.1, 0.45, 3.0, 2.7, '#44535d');
-      m.rect(x + 1.55, 0.35, 0.1, 2.9, '#252c31');
-      m.rect(x, 3.2, 3.2, 0.1, '#7e8184');
-      m.rect(x - 0.1, 0.0, 3.4, 0.35, '#9a948a');
-      if (lit(i, 0.8)) l.rect(x + 0.1, 0.5, 3.0, 2.6, WARM);
-    }
-    m.rect(0, 3.9, tw, 1.5, '#dcd8cf');
-    m.rect(0, 3.9, tw, 0.08, '#8d8a83');
-    m.rect(0, 5.4, tw, 0.08, '#8d8a83');
-    m.rect(0, 5.6, tw, 0.18, '#cfcbc2');
-    for (let i = 0; i < 3; i++) if (lit(i + 9, 0.5)) l.rect(i * 4 + 1, 4.2, 2.0, 0.9, '#6a5a40');
-  } else if (kind === 'glass') {
-    grain(g, MAP_W, MAP_H, [232, 232, 230], 10, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      m.rect(0, y + 0.9, tw, 2.0, '#34444f');
-      m.rect(0, y + 1.0, tw, 0.5, '#4d6270');
-      m.rect(0, y + 0.85, tw, 0.08, '#7d8588');
-      for (let i = 0; i < 4; i++) {
-        m.rect(i * 3 - 0.05, y + 0.9, 0.12, 2.0, '#22292e');
-        if (lit(i + f * 4, 0.45)) l.rect(i * 3 + 0.1, y + 1.0, 2.8, 1.8, hashPx(i, f, seed) < 0.3 ? COOL : WARM);
-      }
-    }
-  } else if (kind === 'stucco' || kind === 'boarded') {
-    grain(g, MAP_W, MAP_H, [240, 238, 232], 16, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      for (let i = 0; i < 3; i++) {
-        const x = i * 4 + 1.2;
-        if (kind === 'boarded') {
-          m.rect(x - 0.1, y + 0.9, 1.9, 1.9, '#f0f0f0');
-          m.rect(x, y + 1.0, 1.7, 1.7, '#9c7d52');
-          for (let p = 0; p < 4; p++) m.rect(x, y + 1.0 + p * 0.43, 1.7, 0.04, '#6e5636');
-          m.rect(x + 0.8, y + 1.0, 0.04, 1.7, '#6e5636');
-        } else {
-          m.rect(x - 0.12, y + 0.88, 1.94, 1.94, '#f2f2f2');
-          m.rect(x, y + 1.0, 1.7, 1.7, '#3b4650');
-          m.rect(x, y + 1.0, 1.7, 0.18, '#27303a');
-          m.rect(x + 0.82, y + 1.0, 0.06, 1.7, '#d9d9d9');
-          if (lit(i + f * 3, 0.25)) l.rect(x, y + 1.0, 1.7, 1.7, WARM);
-        }
-      }
-      // the walkway edge and its rail between the floors (a motel's second storey is reached from outside)
-      m.rect(0, 3.28, tw, 0.2, '#b9b3a8');
-      m.rect(0, 3.48, tw, 0.04, '#5d5a55');
-    }
+  if (kind !== 'med' && kind !== 'board') {
+    map.width = kind === 'shop' ? WALL_W * 2 : WALL_W;
+    map.height = WALL_H;
+    glow.width = map.width / 2;
+    glow.height = WALL_H / 2;
+    paintWall(kind, g, e, tile[1]);
   } else if (kind === 'med') {
     paintMed(g, m, l, tw, th, seed, lit);
-  } else if (kind === 'board') {
+  } else {
     // vertical board and batten (the Little Church of the West): 30 cm boards, a narrow batten over every second joint, near white so the wall colour carries
     grain(g, MAP_W, MAP_H, [238, 232, 226], 14, seed);
     for (let x = 0; x < tw; x += 0.3) m.rect(x, 0, 0.012, th, '#8d8379');
@@ -178,27 +134,6 @@ function paintFacade(kind: PictureKind): { map: HTMLCanvasElement; glow: HTMLCan
       m.rect(x + 0.023, 0, 0.012, th, '#9a9086');
     }
     m.rect(0, 0, tw, 0.3, '#d6cdc2');
-  } else if (kind === 'panel') {
-    grain(g, MAP_W, MAP_H, [236, 234, 228], 12, seed);
-    for (let x = 0; x < tw; x += 6) m.rect(x, 0, 0.06, th, '#a9a69d');
-    for (const y of [2.0, 4.2, 6.4]) m.rect(0, y, tw, 0.05, '#b4b1a7');
-    m.rect(4.5, 0, 3.0, 3.6, '#7e8186'); // roll-up door
-    for (let y = 0.3; y < 3.6; y += 0.3) m.rect(4.5, y, 3.0, 0.03, '#5f6166');
-    m.rect(9.5, 0, 1.0, 2.1, '#5a4a3b'); // man door
-    m.rect(0.8, 5.6, 2.4, 0.9, '#52606a'); // office clerestory strip
-    m.rect(10.2, 3.7, 0.3, 0.2, '#e8e8e8'); // wall pack
-    l.rect(10.2, 3.7, 0.3, 0.2, '#fff4d6');
-    l.rect(5.7, 3.9, 0.3, 0.2, '#fff4d6');
-  } else {
-    grain(g, MAP_W, MAP_H, [214, 212, 205], 12, seed);
-    for (let f = 0; f < 2; f++) {
-      const y = f * 3.4;
-      m.rect(0, y, tw, 1.1, '#c9c6bd');
-      m.rect(0, y + 1.1, tw, 2.1, '#26262a');
-      m.rect(0, y + 3.2, tw, 0.2, '#b4b1a7');
-      for (let c = 0; c < 2; c++) m.rect(c * 6 - 0.3, y + 1.1, 0.6, 2.1, '#bcb8ae');
-      for (let c = 0; c < 4; c++) if (lit(c + f * 4, 0.7)) l.rect(c * 3 + 0.2, y + 3.0, 2.6, 0.12, '#fff1cf');
-    }
   }
   return { map, glow };
 }
@@ -236,15 +171,18 @@ function sharedPictures(res: ResourceScope): Shared {
     const t = res.shared(new THREE.CanvasTexture(c));
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = 8;
     return t;
   };
   const facade = new Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>();
   const add = (k: PictureKind): void => {
     const p = paintFacade(k);
-    facade.set(k, { map: tex(p.map, true), glow: tex(p.glow, true) });
+    const [map, glow] = [tex(p.map, true), tex(p.glow, true)];
+    releaseAfterUpload(map, (c) => c.getContext('2d')!.drawImage(paintFacade(k).map, 0, 0), `wall ${k}`);
+    releaseAfterUpload(glow, (c) => c.getContext('2d')!.drawImage(paintFacade(k).glow, 0, 0), `wall ${k} lit`);
+    facade.set(k, { map, glow });
   };
-  for (const k of ['shop', 'glass', 'stucco', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) add(k);
+  for (const k of ['shop', 'glass', 'stucco', 'motel', 'panel', 'garage', 'board', 'boarded'] as PictureKind[]) add(k);
   const lazy = (k: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined => {
     if (k === 'med' && !facade.has(k)) add(k);
     return facade.get(k);
@@ -256,6 +194,8 @@ function sharedPictures(res: ResourceScope): Shared {
 export interface FrontageMaterials {
   /** Materials with a night-light picture: register them with `b.nightGlow(m, day, night)`. */
   glowing: THREE.MeshStandardMaterial[];
+  /** The lots' asphalt, lit by lamps at night: register with `b.nightGlow(m, 0, GROUND_NIGHT)` (groundGlow.ts). */
+  lamps: THREE.MeshStandardMaterial[];
   forKey(key: string): THREE.Material | null;
 }
 
@@ -266,6 +206,7 @@ export const UNDERSIDE_GLOW = 0.5;
 export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
   const pics = sharedPictures(res);
   const glowing: THREE.MeshStandardMaterial[] = [];
+  const lamps: THREE.MeshStandardMaterial[] = [];
   const cache = new Map<string, THREE.Material>();
   const make = (key: string): THREE.Material | null => {
     if (key.startsWith('wall/')) {
@@ -283,20 +224,40 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       glowing.push(m);
       return m;
     }
+    // the stalls on the open deck of a car park (garageTops.ts)
+    if (key === 'top/asphalt') {
+      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.asphalt, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      lamps.push(lampLit(m));
+      return m;
+    }
     if (key.startsWith('ground/')) {
       const layer = Number(key.split('/')[1]);
+      const pool = key.endsWith('/pool');
+      if (pool || key.endsWith('/lake')) {
+        const water = res.material(waterMaterial(res, pool, { vertexColors: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+        if (pool) glowing.push(water);
+        return water;
+      }
       const asphalt = key.endsWith('/asphalt');
+      const brick = key.endsWith('/brick');
+      const stones = key.endsWith('/gravel');
+      const lawn = key.endsWith('/grass');
       // Painter's order, not depth order: ground cover never writes depth, so polygons laid over one another (a bunker on a fairway on the rough) show
       // in the order they were emitted. Depth order only has to put the cover between the district's floor (y -0.04, pushed 3 units away: GROUND_FLOOR_OFFSET)
       // and the roads (y 0, no offset), so every layer is pushed one unit away.
-      return res.material(
-        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
+      const m = res.material(
+        new THREE.MeshStandardMaterial({ map: asphalt ? pics.asphalt : brick ? brickPicture(res) : stones ? gravelTexture(res) : lawn ? grassTexture(res) : null, vertexColors: true, roughness: layer === 3 ? 0.35 : 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }),
       );
+      if (asphalt || lawn) lamps.push(lampLit(m));
+      if (brick) lamps.push(lampLit(m, 0x7e4433));
+      if (stones) return addGroundDetail(m, { kind: 'dirt' });
+      return asphalt || brick ? addGroundDetail(m, { kind: asphalt ? 'asphalt' : 'paver', wear: asphalt ? 1 : 0.7 }) : m;
     }
     return null;
   };
   return {
     glowing,
+    lamps,
     forKey(key) {
       if (!cache.has(key)) {
         const m = make(key);
@@ -309,8 +270,37 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
 }
 
 /** Meshes (one per material, in key order so draw order is stable) from the Parts. Ground meshes draw after the floor, in layer order. */
-export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: ResourceScope): THREE.Mesh[] {
-  const out: THREE.Mesh[] = [];
+/** Bricks in herringbone, near white: the vertex colour makes them red. Its uv is metres; the picture is 1.6 m across. */
+function brickPicture(res: ResourceScope): THREE.Texture {
+  const N = 16; // half bricks along the picture, each 10 cm
+  const px = 32;
+  const c = document.createElement('canvas');
+  c.width = c.height = N * px;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#8f8781';
+  g.fillRect(0, 0, c.width, c.height);
+  let s = 77;
+  const r = (): number => (s = (s * 48271) % 2147483647) / 2147483647;
+  const lay = (x: number, y: number, w: number, h: number): void => {
+    const v = Math.floor(206 + r() * 49);
+    g.fillStyle = `rgb(${v},${v - 5},${v - 9})`;
+    for (const ox of [0, -N]) for (const oy of [0, -N]) g.fillRect((x + ox) * px + 2, (y + oy) * px + 2, w * px - 4, h * px - 4);
+  };
+  // each step of the stair lays one brick along and one across
+  for (let y = 0; y < N; y++) for (let k = 0; k < N / 4; k++) {
+    const x = (y + k * 4) % N;
+    lay(x, y, 2, 1);
+    lay((x + 3) % N, y, 1, 2);
+  }
+  const t = res.texture(new THREE.CanvasTexture(c));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / (N * 0.1), 1 / (N * 0.1));
+  t.anisotropy = 8;
+  return t;
+}
+
+export function* frontageMeshes(parts: Parts, mats: FrontageMaterials, res: ResourceScope): Generator<THREE.Mesh, void, void> {
   for (const key of [...parts.keys()].sort()) {
     const p = parts.get(key)!;
     const m = mats.forKey(key);
@@ -323,14 +313,24 @@ export function frontageMeshes(parts: Parts, mats: FrontageMaterials, res: Resou
     g.setIndex(new THREE.BufferAttribute(p.pos.length / 3 > 65535 ? new Uint32Array(p.idx) : new Uint16Array(p.idx), 1));
     const mesh = new THREE.Mesh(g, m);
     mesh.name = key;
-    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]);
-    out.push(mesh);
+    // (lawns lie on the paving of their layer, bricks among it, and stones on the lawns: as in stripGround.ts)
+    if (key.startsWith('ground/')) mesh.renderOrder = 1 + Number(key.split('/')[1]) + (key.endsWith('/grass') ? 0.6 : key.endsWith('/gravel') ? 0.7 : 0);
+    if (key.endsWith('/pool') || key.endsWith('/lake')) mesh.onBeforeRender = driftWater;
+    yield mesh;
   }
-  return out;
 }
 
 /** The district's floor is pushed this many depth units away so the ground cover (2 cm above it) wins at any distance. */
 export const GROUND_FLOOR_OFFSET = 3;
+/** The same straight down, where the ground has no slope for the offset above to count: a step of depth is 2 cm at 300 m, and a floor half a mile wide is off by
+ *  a few steps itself, so layers with less between them show through each other in stripes. From below: 60 (the valley's one floor, realMap/streets.ts), 20 (S1 and the airport), 15 (the Strip's asphalt),
+ *  10 (the airfield's desert), 5 (paving), 1 (cover). */
+export const GROUND_FLOOR_UNITS = 20;
+
+/** A landmark's own sheet of paving, laid over the district's floor and under the map's lots, lawns and roads: by its height close to, and by its depth
+ *  offset from afar. (Above road level it covered the Boulevard at the Fontainebleau.) */
+export const SITE_PAVING_Y = -0.028;
+export const SITE_PAVING = { polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 5 } as const;
 
 // ---------------------------------------------------------------- signs of the named places (namedPlaces.ts)
 //
@@ -449,75 +449,6 @@ export function paintSign(g: Ctx, art: string, w: number, h: number): void {
     g.fillStyle = grad;
     g.fillRect(w * 0.34, h * 0.55, w * 0.6, h * 0.36);
     line('PLAY!', w * 0.64, h * 0.62, w * 0.5, h * 0.07, '#ffe28a');
-    return;
-  }
-  if (art === 'hd-welcome') {
-    // references\S12\las-vegas-harley-davidson photo 02: the Welcome sign's shape with HARLEY-DAVIDSON under LAS VEGAS
-    g.fillStyle = '#d6322e';
-    g.fillRect(w * 0.46, 0, w * 0.08, h * 0.12);
-    for (let i = 0; i < 7; i++) {
-      const cx = w * (0.16 + i * 0.113);
-      g.fillStyle = '#eceae4';
-      g.beginPath();
-      g.arc(cx, h * 0.2, w * 0.056, 0, Math.PI * 2);
-      g.fill();
-      line('WELCOME'[i], cx, h * 0.205, w * 0.07, w * 0.07, '#c2262a', '900');
-    }
-    g.beginPath();
-    g.moveTo(w * 0.02, h * 0.56);
-    g.lineTo(w * 0.17, h * 0.34);
-    g.lineTo(w * 0.83, h * 0.34);
-    g.lineTo(w * 0.98, h * 0.56);
-    g.lineTo(w * 0.5, h * 0.97);
-    g.closePath();
-    g.fillStyle = '#f6f4ee';
-    g.fill();
-    g.lineWidth = w * 0.022;
-    g.strokeStyle = '#f2c617';
-    g.stroke();
-    line('to Fabulous', w * 0.5, h * 0.44, w * 0.5, h * 0.09, '#2a4fa8', 'bold', 'Georgia, serif', true);
-    line('LAS VEGAS', w * 0.5, h * 0.56, w * 0.62, h * 0.14, '#c2262a');
-    line('HARLEY-DAVIDSON', w * 0.5, h * 0.7, w * 0.62, h * 0.09, '#1a1a1a');
-    line('NEVADA', w * 0.5, h * 0.8, w * 0.3, h * 0.07, '#2a4fa8');
-    return;
-  }
-  if (art === 'hd-shield') {
-    g.fillStyle = '#e8561b';
-    g.beginPath();
-    g.moveTo(w * 0.04, h * 0.1);
-    g.lineTo(w * 0.96, h * 0.1);
-    g.lineTo(w * 0.92, h * 0.56);
-    g.lineTo(w * 0.5, h * 0.98);
-    g.lineTo(w * 0.08, h * 0.56);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#121212';
-    g.beginPath();
-    g.moveTo(w * 0.1, h * 0.17);
-    g.lineTo(w * 0.9, h * 0.17);
-    g.lineTo(w * 0.86, h * 0.54);
-    g.lineTo(w * 0.5, h * 0.9);
-    g.lineTo(w * 0.14, h * 0.54);
-    g.closePath();
-    g.fill();
-    g.fillStyle = '#e8561b';
-    g.fillRect(w * 0.02, h * 0.38, w * 0.96, h * 0.24);
-    g.fillStyle = '#121212';
-    g.fillRect(w * 0.05, h * 0.42, w * 0.9, h * 0.16);
-    line('HARLEY-DAVIDSON', w * 0.5, h * 0.5, w * 0.78, h * 0.1, '#f4efe2');
-    line('MOTOR', w * 0.5, h * 0.27, w * 0.4, h * 0.1, '#e8561b');
-    line('CYCLES', w * 0.5, h * 0.74, w * 0.4, h * 0.1, '#e8561b');
-    return;
-  }
-  if (art === 'hd-letters') {
-    // references\S12\las-vegas-harley-davidson photo 08: gold block letters in the yard, lit from below at night
-    const font = (px: number) => `900 ${px}px Arial, Helvetica, sans-serif`;
-    const px = fit('LAS VEGAS HARLEY-DAVIDSON', font, w * 0.98, h * 0.95);
-    g.font = font(px);
-    g.fillStyle = '#6e5420';
-    g.fillText('LAS VEGAS HARLEY-DAVIDSON', w / 2 + px * 0.03, h / 2 + px * 0.04);
-    g.fillStyle = '#d2ae52';
-    g.fillText('LAS VEGAS HARLEY-DAVIDSON', w / 2, h / 2);
     return;
   }
   if (art === 'church-sign') {

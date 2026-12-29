@@ -7,11 +7,12 @@ import { centroid, hash32, inRing, lin, part } from '../world/buildingGen.ts';
 import type { Area, Look, Parts } from '../world/buildingGen.ts';
 import { GARAGE_PREFIX, GARAGE_ROOF, GARAGE_WALL, addGarage, addHotelPortal, addStoneTower } from '../world/medBigBoxes.ts';
 import { MED_PAVER, MED_PAVER_TINTS, MED_PLAZA, addMediterranean, addModernPanels, addPadCanopy, addPadFronts, addPanelHotel, addRoofUnits, addStoneBlock, mediterraneanLook } from '../world/mediterranean.ts';
-import type { Street } from '../world/mediterranean.ts';
+import type { Stores, Street } from '../world/mediterranean.ts';
 import { GROUND_Y, SOLID, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk, FrontageStyle } from './s1Frontage.ts';
-import { MODERN_BANDS, MODERN_PREFIX, TILE_ALL_ROUND, isHotelShop, placeLook } from './s2Places.ts';
+import { MODERN_BANDS, MODERN_PREFIX, isHotelShop, placeLook } from './s2Places.ts';
 import type { Tree } from './s1TreeSelect.ts';
+import { mayReach } from './ringBox.ts';
 
 /** Two districts across the site, one band of z: Sunset Road (z 4880) to the I-215 crossing's north side (z 5760). */
 export const S2_X = [-690, -290, 100] as const;
@@ -51,14 +52,14 @@ export function frontStreets(chunks: readonly { ways: readonly NamedWay[] }[], o
   return streetWays(chunks, FRONT_STREETS).map((w) => ({ pts: w.pts.map(([x, z]): [number, number] => [x - origin.x, z - origin.z]) }));
 }
 
-/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the plaza module (s2PlazaBuild.ts) draws, not a walled block with windows. */
+/** The map has the park's gazebo as a building: it is an open pavilion on columns, which the park draws (heroTownSquarePark.district.ts), not a walled block with windows. */
 export const isGazebo = (a: Area): boolean => a.k === 'building' && a.cls === 'gazebo';
 
-/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the plaza draws), and the ground cover west of S1's edge (S1 draws the rest). */
+/** Which areas S2 draws: the solid ones S1 leaves out (but not the gazebo, which the park draws), and the ground cover west of S1's edge (S1 draws the rest). */
 export const includeArea = (a: Area, cx: number, cz: number): boolean => (SOLID.has(a.k) ? isTownSquare(a, cx, cz) && !isGazebo(a) : cx < S2_WEST_EDGE);
 
 /** The Mediterranean style: stucco, tile, arcades, balconies, towers on every building that is not a garage or a canopy (those keep the generic look until their own PR). */
-export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
+export function townSquareStyle(streets: readonly Street[], stores?: Stores): FrontageStyle {
   return {
     include: includeArea,
     look(a: Area, base: Look, rnd: () => number, area: number): Look {
@@ -95,12 +96,12 @@ export function townSquareStyle(streets: readonly Street[]): FrontageStyle {
         // the retail pads (shop glass, no tile) get the flat bronze canopy over the walk
         else if (look.facade === 'shop') {
           addPadCanopy(parts, ring, look.height, streets);
-          addPadFronts(parts, ring, look.height, streets, look.name === `${MODERN_PREFIX}-way/206891029`);
+          addPadFronts(parts, ring, look.height, streets, look.name === `${MODERN_PREFIX}-way/206891029`, stores);
         }
         return;
       }
       // the Raiders Preview Center (OSM way 206891033): black dome awnings over every arch
-      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', hipAll: TILE_ALL_ROUND.has(look.name.slice('s2-spanish-'.length)) });
+      addMediterranean(parts, ring, look, area, streets, rnd, { bays: true, domeAwnings: look.name === 's2-spanish-way/206891033', stores });
     },
   };
 }
@@ -113,8 +114,8 @@ export const GUITAR_CENTER_WALL = 0xe6d3a6;
 export const PLAZA_HALF_WIDTH_M = 30;
 export const PAVEMENT_HALF_WIDTH_M = 14;
 /** A flat ribbon of constant width along a polyline (buildingGen `addRibbon`), but with the quads of a bend overlapped by at most 2 m instead of half the width: a 9 m half width would stick a spike out of every street end. */
-function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number): void {
-  const p = part(parts, 'ground/1');
+function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number, color: number, brick = false): void {
+  const p = part(parts, brick ? BRICK_KEY : 'ground/1');
   const col = lin(color);
   const ext = Math.min(half * 0.5, 2);
   for (let i = 0; i + 1 < pts.length; i++) {
@@ -130,16 +131,19 @@ function paveRibbon(parts: Parts, pts: readonly [number, number][], origin: { x:
     const ez = ((bz - az) / len) * ext;
     const base = p.pos.length / 3;
     p.pos.push(ax - ex + nx, y, az - ez + nz, bx + ex + nx, y, bz + ez + nz, bx + ex - nx, y, bz + ez - nz, ax - ex - nx, y, az - ez - nz);
-    for (let k = 0; k < 4; k++) {
+    for (const [s, u] of [[-ext, half], [len + ext, half], [len + ext, -half], [-ext, -half]]) {
       p.nrm.push(0, 1, 0);
       p.col.push(col[0], col[1], col[2]);
-      p.uv.push(0, 0);
+      p.uv.push(brick ? s : 0, brick ? u : 0); // metres, the same as the slabs' on top
     }
     const up = (bz - az) * (bx + ex + nx - (ax - ex + nx)) - (bx - ax) * (bz + ez + nz - (az - ez + nz));
     if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     else p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
   }
 }
+
+/** The part the brick goes in: drawn after the concrete of `ground/1` (the number is its place in the order) and before what lies on either. */
+export const BRICK_KEY = 'ground/1.5/brick';
 
 /** Slab size of the stamped pavement, metres along and across the street. */
 export const SLAB_ALONG_M = 3;
@@ -149,7 +153,7 @@ export const slabTint = (wayId: number, row: number, col: number): number => MED
 
 /** The brick layer as tinted slabs (flat quads, vertex colour, same y and layer as the ribbon, drawn on top of it): rows of SLAB_ALONG_M along each segment, columns of SLAB_ACROSS_M across, every other row shifted half a slab (running bond). */
 function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][], origin: { x: number; z: number }, half: number, y: number): number {
-  const p = part(parts, 'ground/1');
+  const p = part(parts, BRICK_KEY);
   const cols = Math.round((2 * half) / SLAB_ACROSS_M);
   const across = (2 * half) / cols;
   let row0 = 0;
@@ -178,10 +182,10 @@ function paveSlabs(parts: Parts, wayId: number, pts: readonly [number, number][]
         const u1 = u0 + across;
         const base = p.pos.length / 3;
         p.pos.push(ax + tx * s0 + nx * u0, y, az + tz * s0 + nz * u0, ax + tx * s1 + nx * u0, y, az + tz * s1 + nz * u0, ax + tx * s1 + nx * u1, y, az + tz * s1 + nz * u1, ax + tx * s0 + nx * u1, y, az + tz * s0 + nz * u1);
-        for (let k = 0; k < 4; k++) {
+        for (const [s, u] of [[s0, u0], [s1, u0], [s1, u1], [s0, u1]]) {
           p.nrm.push(0, 1, 0);
           p.col.push(col[0], col[1], col[2]);
-          p.uv.push(0, 0);
+          p.uv.push(s, u); // metres, for the bricks (buildingKit.ts)
         }
         const up = tz * nx - tx * nz;
         if (up > 0) p.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -213,7 +217,7 @@ export function nearRuns(pts: readonly Pt[], rings: readonly Pt[][], within: num
     for (let k = 0; k < n; k++) dense.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
   }
   if (pts.length) dense.push(pts[pts.length - 1]);
-  const near = dense.map(([x, z]) => rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) <= within));
+  const near = dense.map(([x, z]) => rings.some((r) => mayReach(r, x, z, within) && (inRing([x, z], r) || edgeDist(r, x, z) <= within)));
   const runs: Pt[][] = [];
   let i = 0;
   while (i < dense.length) {
@@ -239,7 +243,7 @@ export function addPavement(parts: Parts, chunks: readonly { ways: readonly Name
   const runsOf = (pts: [number, number][], within: number): [number, number][][] => (rings ? (nearRuns(pts, rings, within) as [number, number][][]) : [pts]);
   // concrete first, brick on top of every street's concrete (painter's order inside the layer)
   for (const w of here) for (const r of runsOf(w.pts, PLAZA_NEAR_M)) paveRibbon(parts, r, origin, PLAZA_HALF_WIDTH_M, GROUND_Y, MED_PLAZA);
-  for (const w of here) for (const r of runsOf(w.pts, PAVER_NEAR_M)) paveRibbon(parts, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER);
+  for (const w of here) for (const r of runsOf(w.pts, PAVER_NEAR_M)) paveRibbon(parts, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y, MED_PAVER, true);
   for (const w of here) runsOf(w.pts, PAVER_NEAR_M).forEach((r, k) => paveSlabs(parts, w.id * 100 + k, r, origin, PAVEMENT_HALF_WIDTH_M, GROUND_Y));
   return here.length;
 }
@@ -278,7 +282,7 @@ const edgeDist = (r: Pt[], x: number, z: number): number => {
 };
 
 /** A point is free when it is outside every building and at least `margin` m from its walls. */
-const free = (rings: readonly Pt[][], x: number, z: number, margin: number): boolean => !rings.some((r) => inRing([x, z], r) || edgeDist(r, x, z) < margin);
+const free = (rings: readonly Pt[][], x: number, z: number, margin: number): boolean => !rings.some((r) => mayReach(r, x, z, margin) && (inRing([x, z], r) || edgeDist(r, x, z) < margin));
 
 /** Points every `step` m along a polyline, `off` m to one side (+1 left of the direction of travel, -1 right), with their unit direction. Deterministic: the phase comes from `seed`. */
 function alongSide(pts: readonly Pt[], step: number, off: number, side: 1 | -1, seed: number, each: (x: number, z: number, tx: number, tz: number) => void): void {
@@ -357,7 +361,7 @@ export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, area
     if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1) return false;
     if (!free(rings, x, z, 2)) return false;
     // only where a shop front is close (a street along a car park or the desert gets none)
-    if (!rings.some((r) => edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
+    if (!rings.some((r) => mayReach(r, x, z, FURNITURE_FRONT_M) && edgeDist(r, x, z) < FURNITURE_FRONT_M)) return false;
     if (clear.some((c) => Math.hypot(c.x - x, c.z - z) < SIGN_CLEAR_M)) return false;
     if (trees.some((t) => Math.hypot(t.x + origin.x - x, t.z + origin.z - z) < treeGap)) return false;
     if (lanterns.some((l) => Math.hypot(l.x + origin.x - x, l.z + origin.z - z) < poleGap)) return false;
@@ -383,6 +387,60 @@ export function furnitureOf(tile: S2Tile, origin: { x: number; z: number }, area
     }
   }
   for (const k of ['benches', 'bins', 'planters'] as const) out[k].sort((a, b) => a.z - b.z || a.x - b.x);
+  return out;
+}
+
+/** Where shoppers walk: this far from a street's middle, whichever is clear, tried from the middle of the brick outward and then in toward the kerb. */
+const WALK_OFFSETS_M = [9.6, 10.2, 9, 10.8, 8.4, 11.4, 7.6];
+const WALK_STEP_M = 2;
+/** Clear of the wall: the arcades' columns stand 0.7 m out from it. */
+const WALK_WALL_M = 1.7;
+/** People per 100 m of each side at its busiest: a shopping street in the evening, about as thick as the Boulevard at a resort's front. */
+export const SHOPPERS = 22;
+
+/**
+ * The walks along both sides of the shopping streets, world metres: on the brick between the planters and the arcades, off the roads (`onRoad`) and the buildings, only where there are
+ * shops to walk past. What still stands in the way (trees, benches, pots) is steered round afterwards. Deterministic.
+ */
+export function shopperWalks(tile: S2Tile, areas: readonly AreaChunk[], roads: readonly { ways: readonly NamedWay[] }[], onRoad: (x: number, z: number) => boolean): { id: string; kind: 'sidewalk'; points: number[]; width: number; y: number; density: number; flow: 0 }[] {
+  const rings = buildingRings(areas);
+  const out: ReturnType<typeof shopperWalks> = [];
+  const round = (v: number): number => Math.round(v * 1000) / 1000;
+  for (const w of streetWays(roads, SHOPPING_STREETS)) {
+    for (const side of [1, -1] as const) {
+      let run: number[] = [];
+      let last = 0;
+      const end = (): void => {
+        if (run.length >= 2 * 5) out.push({ id: `shoppers/${w.id}/${side}/${out.length}`, kind: 'sidewalk', points: run, width: 1.8, y: 0, density: SHOPPERS, flow: 0 });
+        run = [];
+        last = 0;
+      };
+      for (let i = 0; i + 1 < w.pts.length; i++) {
+        const [ax, az] = w.pts[i];
+        const [bx, bz] = w.pts[i + 1];
+        const len = Math.hypot(bx - ax, bz - az);
+        const n = Math.max(1, Math.ceil(len / WALK_STEP_M));
+        for (let k = i ? 1 : 0; k <= n && len > 0.5; k++) {
+          const [mx, mz] = [ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n];
+          const at = (o: number): [number, number] => [mx + ((bz - az) / len) * o * side, mz - ((bx - ax) / len) * o * side];
+          const ok = (o: number): boolean => {
+            const [x, z] = at(o);
+            if (x < tile.x0 || x >= tile.x1 || z < tile.z0 || z >= tile.z1 || onRoad(x, z)) return false;
+            return free(rings, x, z, WALK_WALL_M) && rings.some((r) => mayReach(r, x, z, FURNITURE_FRONT_M) && edgeDist(r, x, z) < FURNITURE_FRONT_M);
+          };
+          // the line they are on as long as it is clear, else the first that is and is one step to the side
+          const o = last && ok(last) ? last : WALK_OFFSETS_M.find((q) => (!last || Math.abs(q - last) <= 1.3) && ok(q));
+          if (o === undefined) {
+            end();
+            continue;
+          }
+          last = o;
+          run.push(...at(o).map(round));
+        }
+      }
+      end();
+    }
+  }
   return out;
 }
 

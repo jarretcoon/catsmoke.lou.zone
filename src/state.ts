@@ -32,6 +32,9 @@ export interface GameStats {
   wantedEscapes: number;
   maxStars: number;
   carsStolen: number;
+  /** Fares he dropped off in a cab he took (src/cabFares.ts), and the most in a row. */
+  cabFares: number;
+  cabBest: number;
   burgersEaten: number;
   tablesLost: number;
   vapeTricks: number;
@@ -40,6 +43,8 @@ export interface GameStats {
   /** Times he sat down on a bench, lounger, pool edge or steps (src/world/seats.ts), and which spots ("x,z" metres). */
   seatsTaken: number;
   seatsVisited: string[];
+  /** The old neon signs on the Boulevard he has read (src/neonTrail.ts). */
+  signsFound: string[];
   /** Degen Points spent on Legend perks (src/legend.ts). The rank is the total earned; what he can spend is earned − spent. */
   degenSpent: number;
 }
@@ -137,6 +142,8 @@ export function defaultState(): GameState {
       wantedEscapes: 0,
       maxStars: 0,
       carsStolen: 0,
+      cabFares: 0,
+      cabBest: 0,
       burgersEaten: 0,
       tablesLost: 0,
       vapeTricks: 0,
@@ -144,6 +151,7 @@ export function defaultState(): GameState {
       missionsDone: [],
       seatsTaken: 0,
       seatsVisited: [],
+      signsFound: [],
       degenSpent: 0,
     },
     perks: [],
@@ -162,16 +170,30 @@ export interface SaveBackend {
   clear(): void;
 }
 
-/** `?map=real` keeps its own save (and marks it as the real map's, whose positions reach farther): it never touches a player's. */
+/** Each map keeps its own save (the real map's is marked as such: its positions reach farther), so the old map finds its game as it was left. */
 const REAL = typeof location !== 'undefined' && isRealMap(location.search);
-const SAVE_KEY = REAL ? SAVE_KEY_PREVIEW : 'smoking-cat-sim.save.v1';
+const OLD_KEY = 'smoking-cat-sim.save.v1';
+const SAVE_KEY = REAL ? SAVE_KEY_PREVIEW : OLD_KEY;
+
+let moved = false;
+/** Whether this game was brought over from the old map just now. */
+export const justMoved = (): boolean => moved;
+
+/** A player's first visit to the real map: all he has comes along but where he stood and the mission he was in the middle of. The old save is only read. */
+function moveIn(): GameState | null {
+  const raw = localStorage.getItem(OLD_KEY);
+  const state = raw ? migrate(JSON.parse(raw)) : null;
+  if (!state) return null;
+  const { lou, face } = placeFor('');
+  moved = true;
+  return { ...state, position: [lou[0], 0.3, lou[1]], yaw: face, mission: null, world: 2 };
+}
 
 export const localSaveBackend: SaveBackend = {
   load() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      const state = migrate(JSON.parse(raw));
+      const state = raw ? migrate(JSON.parse(raw)) : REAL ? moveIn() : null;
       // `&at=<place>` puts him there, whether he starts anew or continues
       if (REAL && state && new URLSearchParams(location.search).has('at')) {
         const { lou, face } = placeFor(location.search);

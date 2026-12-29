@@ -1,0 +1,110 @@
+{
+ "_note": "The A's ballpark, half built (src/districts/heroBallpark.district.ts), for scripts/rebuild-lab.mjs: world metres (x east, y up, z south). The outline x 131..355, z 1622..1846; home plate in the south-east.",
+ "views": [
+  {
+   "id": "ballpark-air-day",
+   "time": "day",
+   "at": [
+    430,
+    120,
+    1960
+   ],
+   "look": [
+    230,
+    35,
+    1720
+   ],
+   "fov": 52
+  },
+  {
+   "id": "ballpark-east-day",
+   "time": "day",
+   "at": [
+    470,
+    5,
+    1860
+   ],
+   "look": [
+    250,
+    45,
+    1730
+   ],
+   "fov": 60
+  },
+  {
+   "id": "ballpark-corner-day",
+   "time": "day",
+   "at": [
+    8,
+    9,
+    1575
+   ],
+   "look": [
+    230,
+    40,
+    1720
+   ],
+   "fov": 60
+  },
+  {
+   "id": "ballpark-corner-night",
+   "time": "night",
+   "at": [
+    8,
+    9,
+    1575
+   ],
+   "look": [
+    230,
+    40,
+    1720
+   ],
+   "fov": 60
+  },
+  {
+   "id": "ballpark-inside-day",
+   "time": "day",
+   "at": [
+    196,
+    1.7,
+    1686
+   ],
+   "look": [
+    262,
+    20,
+    1752
+   ],
+   "fov": 80
+  },
+  {
+   "id": "ballpark-stands-day",
+   "time": "day",
+   "at": [
+    312,
+    24,
+    1700
+   ],
+   "look": [
+    170,
+    18,
+    1760
+   ],
+   "fov": 70
+  },
+  {
+   "id": "ballpark-gate-day",
+   "time": "day",
+   "at": [
+    146,
+    1.7,
+    1622
+   ],
+   "look": [
+    215,
+    20,
+    1700
+   ],
+   "fov": 70
+  }
+ ]
+}

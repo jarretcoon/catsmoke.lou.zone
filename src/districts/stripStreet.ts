@@ -6,12 +6,15 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
+import type { Parts } from '../world/buildingGen.ts';
+import { addDesertPlant } from '../world/desertPlants.ts';
+import { desertLeaves } from './desertLeaves.ts';
 import { hash32 } from '../world/hash.ts';
 import * as R from '../world/realScale.ts';
 import type { Rect } from './s1Median.ts';
 import type { Solid } from '../world/resortFronts.ts';
-import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
-import { leafBlob } from './leafBlob.ts';
+import { BRIDGE_SETS } from './stripBridges.ts';
+import { nearDeck } from './decks.ts';
 import { OUT, carriageway, roadGrid } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
 import type { Stripe } from './stripCrossings.ts';
@@ -19,6 +22,8 @@ import type { Stripe } from './stripCrossings.ts';
 
 /** Curbs this near a footbridge's end have the rail instead of bollards. */
 const RAIL_R = 34;
+/** The bollards are the county's, along its part of the Strip: north of Sahara Avenue, in the city, the curbs are bare. */
+const BOLLARDS_END_Z = -3010;
 
 
 
@@ -98,9 +103,6 @@ export interface Lamp {
   solid: boolean;
 }
 
-/** Under or beside a footbridge deck: no lamp stands there. */
-export const nearDeck = (x: number, z: number): boolean => BRIDGE_SETS.some((set) => set.decks.some((d) => inSpan(x, z, { ...d, w: d.w + 6 })));
-
 /** A curb lamp every LAMP_EVERY curb points (36 m), this high. */
 const LAMP_EVERY = 30;
 const LAMP_H = 10.5;
@@ -148,7 +150,7 @@ export interface Shrub {
   y: number;
   z: number;
   r: number;
-  tone: number;
+  seed: number;
 }
 
 /** Low planting down the median bands, staggered about their middle, never over a carriageway (where two run close, one's median can lie under the other). */
@@ -176,7 +178,7 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
         const z = a.z + (c.z - a.z) * f + ((c.x - a.x) / run) * off;
         k++;
         if (w < 1.3 || (seed >>> 16) % 5 === 0 || [-r, 0, r].some((q) => onCar(x + q, z) || onCar(x, z + q)) || keepOut.some((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1)) continue;
-        out.push({ x, y: a.y + (c.y - a.y) * f, z, r, tone: (seed >>> 4) % 3 });
+        out.push({ x, y: a.y + (c.y - a.y) * f, z, r, seed });
       }
       walked += run;
     }
@@ -184,13 +186,27 @@ export function medianShrubs(d: District, keepOut: readonly Rect[], spacing = 1.
   return out;
 }
 
-/** Builds the lot into `b`. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): void {
+/** The medians' planting: shrubs, agaves and bunch grass, all in one mesh. */
+export function plantBeds(b: DistrictBuilder, shrubs: readonly Shrub[]): void {
+  const beds: Parts = new Map();
+  for (const s of shrubs) addDesertPlant(beds, 'plants', s.x, s.y, s.z, s.r * 1.25, s.seed);
+  desertLeaves(b, shrubs.map((s) => ({ ...s, r: s.r * 1.25 })));
+  const bed = beds.get('plants');
+  if (!bed) return;
+  const g = b.res.geometry(new THREE.BufferGeometry());
+  for (const [name, list, size] of [['position', bed.pos, 3], ['normal', bed.nrm, 3], ['uv', bed.uv, 2], ['color', bed.col, 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(bed.idx);
+  const m = new THREE.Mesh(g, b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })));
+  m.receiveShadow = true;
+  b.add(m);
+}
+
+/** Builds the lot into `b`, a kind of thing a step. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
+export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): Generator<string, void, void> {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
   const iron = std({ color: 0x141518, roughness: 0.6, metalness: 0.5 });
-  const greens = [0x3f5f2c, 0x5d7a35, 0x7d8d52].map((color) => std({ color, roughness: 1 }));
   const mg = new Merger();
 
   const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
@@ -199,7 +215,7 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
   const at: number[] = [];
   spots.forEach((s, i) => {
     const t = spots[i + 1];
-    if (!t || t.run !== s.run || t.k !== s.k + 1) return;
+    if (!t || t.run !== s.run || t.k !== s.k + 1 || !s.w || !t.w) return;
     const corner = (q: CurbSpot, d: number) => [q.x + q.nx * d, q.y + 0.02, q.z + q.nz * d];
     const [a, b0, c, e] = [corner(s, -OUT), corner(s, s.w - OUT), corner(t, t.w - OUT), corner(t, -OUT)];
     // wound so that the face looks up
@@ -212,8 +228,9 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     g.computeVertexNormals();
     mg.add(g, walk, false);
   }
+  yield 'street walks';
 
-  spots.forEach((s, i) => {
+  const stand = (s: CurbSpot, i: number): void => {
     const next = spots[i + 1];
     if (!s.post) return;
     if (rail[i]) {
@@ -231,15 +248,22 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
       else for (const f of [0.25, 0.75]) b.collider(s.x + dx * f - 0.3, s.x + dx * f + 0.3, s.z + dz * f - 0.3, s.z + dz * f + 0.3, s.y, s.y + 1.1, true);
       return;
     }
-    if (s.k % 2) return;
+    if (s.k % 2 || s.z + oz < BOLLARDS_END_Z) return;
     const body = new THREE.CylinderGeometry(0.11, 0.125, 1.0, 6);
     mg.at(post, body, s.x, s.y + 0.5, s.z);
     for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);
     b.collider(s.x - 0.13, s.x + 0.13, s.z - 0.13, s.z + 0.13, s.y, s.y + 1.0, true);
-  });
+  };
+  for (let i = 0; i < spots.length; i++) {
+    stand(spots[i], i);
+    if (i % 100 === 99) yield 'street posts';
+  }
+
+  yield 'street posts';
 
   // street lamps: a tapered grey pole, an arm that sweeps up and over, and the flat head the light comes from
   const zinc = std({ color: 0x8b9299, roughness: 0.45, metalness: 0.65 });
+  let up = 0;
   for (const lamp of posts) {
     const [x, y, z] = lamp.at;
     const [hx, hy, hz] = lamp.head;
@@ -252,11 +276,12 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     mg.box(zinc, hx, hy + 0.14, hz, 0.42, 0.16, 0.85, Math.atan2(hx - x, hz - z));
     mg.box(zinc, x, y + 0.2, z, 0.5, 0.4, 0.5);
     if (lamp.solid) b.collider(x - 0.17, x + 0.17, z - 0.17, z + 0.17, y, y + h, true);
+    if (++up % 16 === 0) yield 'street lamps';
   }
 
-  // the crosswalks' bars, a finger above the asphalt
-  const paint = std({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
+  yield 'street lamps';
+
+  paintStripes(b, mg, stripes, ox, oz);
 
   const faces = new Map<string, THREE.Material>();
   for (const sign of signs) {
@@ -270,18 +295,21 @@ export function plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sign
     }
   }
 
-  const bush = leafBlob(1);
-  for (const s of shrubs) {
-    const g = bush.clone();
-    g.scale(s.r, s.r * 0.65, s.r);
-    mg.at(greens[s.tone], g, s.x, s.y + s.r * 0.5, s.z, (s.x * 7 + s.z * 3) % 6.28);
-  }
-  bush.dispose();
+  yield 'street names';
 
-  const meshes = mg.flush(b);
+  plantBeds(b, shrubs);
+  yield 'street shrubs';
+
+  const meshes = yield* mg.flushing(b);
   for (const mesh of meshes) mesh.castShadow = false;
   adopt(b, meshes);
   b.nightGlow(band, 0.02, 0.7); // reflective tape catches headlights
+}
+
+/** The crosswalks' bars and the stop lines, a finger above the asphalt. */
+export function paintStripes(b: DistrictBuilder, mg: Merger, stripes: readonly Stripe[], ox: number, oz: number): void {
+  const paint = b.res.material(new THREE.MeshStandardMaterial({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
 }
 
 /** What of the curbs stands in a walker's way, in world metres (spots are local to the district at (ox, oz)): the posts plantStreet stands, and circles along its bridge rails. */

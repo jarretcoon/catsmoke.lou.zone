@@ -1,0 +1,21 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":24,"digest":"90862ea3d62fd22d21f7e9679118967c6af556b55f4a85e32007f878276a563f"},
+  "format": 1,
+  "kind": "areas",
+  "area": "downtown",
+  "cell_miles": 1,
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "totals": {"areas":6515,"trees":528,"stops":151,"pins":0,"by_kind":{"building":4499,"dirt":41,"golf":1,"grass":258,"parking":1566,"part":111,"pitch":8,"water":31},"unassembled_relations_dropped":0},
+  "cells": [
+    {"file":"e+00_n+04.json","e":0,"n":4,"bounds":[1048.79,-4458.35,1629.94,-3552.77],"areas":142,"trees":0,"stops":1,"pins":0,"by_kind":{"building":137,"golf":1,"parking":3,"water":1},"bytes":37404,"sha256":"fa9cf52f34a79b5b2168f409e1fed5a5a89f2b99713d3b1f43917935eb7e4432"},
+    {"file":"e+00_n+05.json","e":0,"n":5,"bounds":[1125.81,-6117.32,1877.61,-4408.43],"areas":1228,"trees":259,"stops":10,"pins":0,"by_kind":{"building":61,"dirt":1,"grass":89,"parking":1062,"part":14,"water":1},"bytes":281379,"sha256":"1518289e123652e505760294ad50066367cd33776b32bfe159354ad3d8dfd175"},
+    {"file":"e+00_n+06.json","e":0,"n":6,"bounds":[1078.91,-7128.85,1858.74,-5982.53],"areas":25,"trees":0,"stops":3,"pins":0,"by_kind":{"building":24,"dirt":1},"bytes":8308,"sha256":"0146ec34ce23a92fc937e02292bf4b486bfe244a9434669c5d80f8ea8bd2c126"},
+    {"file":"e+01_n+04.json","e":1,"n":4,"bounds":[1314.67,-4424.84,3189.31,-3502.37],"areas":1061,"trees":0,"stops":8,"pins":0,"by_kind":{"building":1049,"dirt":1,"grass":1,"parking":2,"pitch":1,"water":7},"bytes":255574,"sha256":"9a18b897776b885b41deb1ce18e941993b2898488168f64e22583144ca0c0789"},
+    {"file":"e+01_n+05.json","e":1,"n":5,"bounds":[1560.84,-6089.24,3239.97,-4323.45],"areas":2018,"trees":253,"stops":70,"pins":0,"by_kind":{"building":1304,"dirt":20,"grass":155,"parking":458,"part":67,"pitch":6,"water":8},"bytes":545429,"sha256":"2ab9db06a992d9cca0e6d5ee811bfc1552e1351fb67f4fd7d7b7bb78ec5d76b0"},
+    {"file":"e+01_n+06.json","e":1,"n":6,"bounds":[1504.16,-7175.33,3356.65,-5806.07],"areas":320,"trees":0,"stops":32,"pins":0,"by_kind":{"building":254,"dirt":6,"grass":4,"parking":23,"part":30,"water":3},"bytes":104513,"sha256":"ac8bf1ebc9517a7b861e6f48740faf6031814f3c1e53a139733c0111f06fac44"},
+    {"file":"e+02_n+04.json","e":2,"n":4,"bounds":[3093.5,-4897.01,3871.36,2904.7],"areas":479,"trees":0,"stops":1,"pins":0,"by_kind":{"building":472,"dirt":1,"parking":2,"pitch":1,"water":3},"bytes":141257,"sha256":"9f40ae37e48980fd16f591e2ce7c1e7c6a3651a396f2576d21da220da030a0d5"},
+    {"file":"e+02_n+05.json","e":2,"n":5,"bounds":[3170.51,-6085.85,3895.01,-4387.5],"areas":862,"trees":14,"stops":12,"pins":0,"by_kind":{"building":833,"dirt":8,"grass":3,"parking":11,"water":7},"bytes":222125,"sha256":"4e8362d5568f148da5f73911a81144d8d38dc13d5ce63682ae91e8eefe2c9016"},
+    {"file":"e+02_n+06.json","e":2,"n":6,"bounds":[3167.79,-7106.62,3855.58,-6004.56],"areas":380,"trees":2,"stops":14,"pins":0,"by_kind":{"building":365,"dirt":3,"grass":6,"parking":5,"water":1},"bytes":88176,"sha256":"b05cb4beef24ad4f295fd3cd5e9d5c29f80cf7395c7d8b69d6899631e80f1180"}
+  ]
+}

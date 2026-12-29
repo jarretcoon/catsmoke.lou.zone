@@ -45,7 +45,7 @@ if (process.argv.includes('--pix')) {
 page.on('pageerror', (e) => errs.push(String(e).slice(0, 300)));
 page.on('console', (m) => m.type() === 'error' && errs.push(m.text().slice(0, 300)));
 const quality = arg('q', '');
-await page.goto(base + '?' + [off ? '' : 'farring=ghost', quality ? `quality=${quality}` : ''].filter(Boolean).join('&'), { waitUntil: 'commit' });
+await page.goto(base + '?' + ['map=old', off ? '' : 'farring=ghost', quality ? `quality=${quality}` : ''].filter(Boolean).join('&'), { waitUntil: 'commit' });
 let ready = false;
 for (let i = 0; i < 480 && !ready; i++) { await sleep(250); ready = await page.evaluate(() => performance.getEntriesByType('mark').some((m) => m.name === 'game-ready')).catch(() => false); }
 console.log('ready', ready, off ? '(ring off)' : '(ring: ghost)');

@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cellBoxes } from '../../src/world/sphere/inside/field.ts';
 import { COUNTERS, DOORS, FRONT, STANDS, Y, freeSeat, rowFloor, runsOf, seatR, spansAt, toTS, toXZ } from '../../src/world/sphere/inside/plan.ts';
-import { DECK, LENGTHS, PATH, along, bridgeSpans, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
+import { DECK, LENGTHS, PATH, STAIRS, along, bridgeSpans, bridgeWalk, deckY, point } from '../../src/world/sphere/bridgePlan.ts';
 import { screenArea } from '../../src/world/sphere/inside/screen.ts';
 import { buildSigns } from '../../src/world/sphere/inside/signs.ts';
 import { seenThrough, wedge } from '../../src/world/sphere/inside/wedge.ts';
+import { MAIN, PLAZA, TOTEMS, WEST, arrowTo } from '../../src/world/sphere/wayfinding.ts';
+import { REAL_PLACES } from '../../src/realMap/places.ts';
 import { BOLTS, SCENES, SHOW_LEN, sceneAt } from '../../src/world/sphere/inside/scenes.ts';
 
 test('about 17,600 seats, and a screen of about 160,000 square feet', () => {
@@ -81,6 +83,24 @@ test('the show: every moment has a scene, and the lightning falls inside the sto
   assert.equal(new Set(COUNTERS.map((c) => c.id)).size, COUNTERS.length);
 });
 
+test('whoever walks up a stair and over the footbridge has the floor under his feet all the way', () => {
+  STAIRS.forEach((_, i) => {
+    const { points, height, length } = bridgeWalk(i);
+    let s0 = 0;
+    for (let k = 0; k + 3 < points.length; k += 2) {
+      const [ax, az, bx, bz] = points.slice(k, k + 4);
+      const len = Math.hypot(bx - ax, bz - az);
+      for (let q = 0.1; q < len; q += 0.4) {
+        const over = bridgeSpans(ax + ((bx - ax) * q) / len, az + ((bz - az) * q) / len);
+        const y = height(s0 + q);
+        if (y > 0.3) assert.ok(over.some(([, top, wall]) => !wall && Math.abs(top - y) < 0.35), `stair ${i + 1}, ${(s0 + q).toFixed(1)} m along, at ${y.toFixed(2)}`);
+      }
+      s0 += len;
+    }
+    assert.ok(Math.abs(s0 - length) < 1.5, `${s0.toFixed(1)} m, not ${length.toFixed(1)}`);
+  });
+});
+
 test('all the signs find room on their sheet', () => {
   const g = new Proxy({}, { get: (o, k) => (k in o ? o[k] : (...a) => (/^create/.test(String(k)) ? { addColorStop() {} } : { width: 10 * String(a[0] ?? '').length })), set: (o, k, v) => ((o[k] = v), true) });
   const same = (v) => v;
@@ -100,4 +120,30 @@ test('from inside, the city through a door: what is in the opening is drawn, wha
     assert.ok(!seenThrough(w, box(0, 400)), 'behind');
     assert.ok(seenThrough(wedge({ x: 0, z: -59.5 }, a, b), box(0, 400)), 'in the door: all of it');
   }
+});
+
+test('a player set down at the Sphere faces a door that opens, less than 60 yards off', () => {
+  const { lou, face } = REAL_PLACES.find((p) => p.id === 'sphere');
+  const near = DOORS.map((d) => {
+    const [x, z] = toXZ(Math.sin(d.phi) * 74, Math.cos(d.phi) * 74);
+    const [dx, dz] = [955.7 + x - lou[0], -704 + z - lou[1]];
+    return { yards: Math.hypot(dx, dz) / 0.9144, off: Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - face), Math.cos(Math.atan2(dx, dz) - face))) };
+  }).sort((a, b) => a.yards - b.yards)[0];
+  assert.ok(near.yards < 60, `${near.yards.toFixed(0)} yards`);
+  assert.ok(near.off < 0.08, `${near.off.toFixed(2)} radians off`);
+});
+
+test('the arrows on the plaza lead the short way to the doors', () => {
+  // walk along the wall the way the arrow says, a step at a time: he is there in less than half a turn
+  for (const t of TOTEMS)
+    for (const g of [MAIN, PLAZA, WEST]) {
+      const say = arrowTo(t, g);
+      const way = Math.atan2(Math.sin(g.a - t.a), Math.cos(g.a - t.a));
+      if (say === '↑') assert.ok(Math.abs(way) < 0.2, g.name);
+      // before the stone, looking at the building: more bearing (east toward south) is on the left
+      else assert.equal(say, way > 0 ? '←' : '→', `${g.name} from ${t.a.toFixed(2)}`);
+    }
+  // seen from the north with the building ahead (south), west is on the right hand
+  assert.equal(arrowTo({ a: PLAZA.a, r: 87 }, WEST), '→');
+  assert.equal(arrowTo({ a: PLAZA.a, r: 87 }, WEST, true), '←', 'and on the back of the stone the other way');
 });

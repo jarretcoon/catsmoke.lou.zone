@@ -4,6 +4,9 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { mesh } from './heroLuxorKit.ts';
 import { ORIGIN } from './heroExcaliburPlan.ts';
 import type { Ring } from './heroExcaliburPlan.ts';
+import { noteRoof } from './roofTops.ts';
+import { lampPoints } from './nightGlow.ts';
+import { skin } from './rowGeo.ts';
 
 /** A mapped outline in the district's own numbers, turned so that walls raised on it face outward. */
 export function local(ring: Ring): THREE.Vector2[] {
@@ -62,7 +65,7 @@ export function lid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
-  mesh(b, g, m);
+  noteRoof(b, list.map((p) => [p.x, p.y] as const), y, mesh(b, g, m));
 }
 
 /** Battlements along the top of an outline: a tooth every `step` metres. */
@@ -95,7 +98,7 @@ export function twinkle(b: DistrictBuilder, l: Lights): THREE.Points {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(l.pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(l.col, 3));
-  const m = b.res.material(new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const m = b.res.material(lampPoints());
   b.every((_dt, _t, night) => {
     m.opacity = 0.85 * night;
     m.visible = night > 0.02;
@@ -152,4 +155,5 @@ export function solid(b: DistrictBuilder, pts: readonly THREE.Vector2[], y0: num
     }
     open = next;
   }
+  skin(b, pts.map((p) => [p.x, p.y] as const), { x: 0, z: 0 }, y0, y1); // the squares stop short of the walls
 }

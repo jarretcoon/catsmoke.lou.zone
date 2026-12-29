@@ -3,14 +3,20 @@
 // placing comes from a hash of its own position, never from Math.random.
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
-import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
+import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
+import { courseOf } from './golfCourses.ts';
+import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
+import { addGroundDetail } from './groundDetail.ts';
+import { lampLit } from './groundGlow.ts';
+import { keptCanvas, sharedPicture } from './sharedPicture.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
 export const APRON_TILE_M = 12;
-export const GRAVEL_TILE_M = 8;
+export const GRAVEL_TILE_M = GRAVEL_REPEAT_M;
 export const DECK_TILE_M = 24;
+export const GRASS_TILE_M = GRAVEL_REPEAT_M;
 
 /** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
 const rand = (s: string): number => {
@@ -55,8 +61,8 @@ function paint({ name, size, pixel }: Picture, rows: number): { data: Uint8Clamp
 }
 
 /** The ground pictures, painted ahead of their first use, a short step each. Does nothing once they are painted. */
-export function* paintGroundPictures(): Generator<string, void, void> {
-  for (const p of [YARD, APRON, GRAVEL_STONES, DECK]) {
+export function* paintGroundPictures(which: readonly Picture[] = [YARD, APRON, GRAVEL_STONES, DECK, GRASS]): Generator<string, void, void> {
+  for (const p of which) {
     while ((painted.get(p.name)?.rows ?? 0) < p.size) {
       paint(p, Math.ceil(BAND_PX / p.size));
       yield 'ground pictures';
@@ -65,16 +71,18 @@ export function* paintGroundPictures(): Generator<string, void, void> {
 }
 
 function picture(res: ResourceScope, p: Picture): THREE.CanvasTexture {
-  const canvas = res.canvas(p.size, p.size);
-  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const img = g.createImageData(p.size, p.size);
-  img.data.set(paint(p, p.size).data);
-  g.putImageData(img, 0, 0);
-  const t = res.texture(new THREE.CanvasTexture(canvas));
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
-  return t;
+  return sharedPicture(res, p, () => {
+    const canvas = keptCanvas(p.size, p.size);
+    const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+    const img = g.createImageData(p.size, p.size);
+    img.data.set(paint(p, p.size).data);
+    g.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    return t;
+  });
 }
 
 /** The noise's corner values, by name and size: a picture asks for each thousands of times. */
@@ -134,11 +142,68 @@ const GRAVEL_STONES: Picture = {
   name: 'gravel',
   size: 256,
   pixel: (x, y, n) => {
-    const stone = (rand(`stone ${x >> 2},${y >> 2}`) - 0.5) * 56;
-    const v = 222 + stone + n * 34;
+    const at = (cell: number): number => noise(`stones ${cell}`, x / cell, y / cell, 256 / cell) - 0.5; // (round: squares of one shade read as tiles)
+    const v = 222 + at(4) * 52 + at(16) * 26 + n * 30;
     return [v, v, v];
   },
 };
+
+/** Mown grass, thicker and thinner in soft patches (8 m repeat). */
+const GRASS: Picture = {
+  name: 'grass',
+  size: 256,
+  pixel: (x, y, n) => {
+    const at = (cell: number, tall = 1): number => noise(`grass ${cell} ${tall}`, x / cell, y / cell, 256 / cell) - 0.5;
+    const blade = (rand(`blade ${x},${y >> 2}`) - 0.5) * 44; // (blades stand a few pixels long)
+    const v = at(64) * 26 + at(16) * 22 + at(4) * 16 + blade + n * 16;
+    return [100 + v * 0.85, 132 + v, 62 + v * 0.6];
+  },
+};
+
+/** A mown fairway, white so the vertex colour gives it its green: the mower's stripes, up and down, six metres each (12 m repeat), over fine short grass. */
+const MOWN: Picture = {
+  name: 'mown',
+  size: 512,
+  pixel: (x, y, n) => {
+    const at = (cell: number): number => noise(`mown ${cell}`, x / cell, y / cell, 512 / cell) - 0.5;
+    const edge = Math.min(1, Math.min(x % 256, 256 - (x % 256)) / 5);
+    const v = 206 + (x < 256 ? 13 : -13) * edge + at(64) * 20 + at(8) * 16 + (rand(`mown blade ${x},${y >> 2}`) - 0.5) * 38 + n * 14;
+    return [v, v, v];
+  },
+};
+
+/** Raked sand, white: fine grains and the rake's lines, a hand apart and never quite straight (4 m repeat). */
+const SAND: Picture = {
+  name: 'sand',
+  size: 256,
+  pixel: (x, y, n) => {
+    const at = (cell: number): number => noise(`sand ${cell}`, x / cell, y / cell, 256 / cell) - 0.5;
+    const v = 212 + Math.sin(((y + at(64) * 26) * Math.PI * 2 * 32) / 256) * 7 + at(32) * 16 + at(8) * 8 + n * 18;
+    return [v, v, v];
+  },
+};
+
+/** The golf courses' ground (golf.district.ts): their materials, and how many metres one repeat of each picture covers. */
+export interface GolfCovers {
+  turf: THREE.MeshStandardMaterial;
+  mown: THREE.MeshStandardMaterial;
+  sand: THREE.MeshStandardMaterial;
+  stone: THREE.MeshStandardMaterial;
+  path: THREE.MeshStandardMaterial;
+}
+export const MOWN_TILE_M = 12;
+export const SAND_TILE_M = 4;
+export function* golfCovers(res: ResourceScope): Generator<string, GolfCovers, void> {
+  yield* paintGroundPictures([GRASS, MOWN, SAND, GRAVEL_STONES, APRON]);
+  // (white pictures under a vertex colour: the lamps' light on them needs the colour said again)
+  const of = (p: Picture, night?: number): THREE.MeshStandardMaterial => lampLit(cover(res, picture(res, p)), night);
+  const out = {} as GolfCovers;
+  for (const [k, p, night] of [['turf', GRASS, 0xb0c690], ['mown', MOWN, 0x6f9a3e], ['sand', SAND, 0xd8cdb8], ['stone', GRAVEL_STONES, 0xc9bfae], ['path', APRON, 0xa58f80]] as const) {
+    out[k] = of(p, night);
+    yield 'ground pictures';
+  }
+  return out;
+}
 
 /** A flat roof: speckled membrane with a seam every 4 m and a few patches, white so the vertex colour tints it (24 m repeat). */
 const DECK: Picture = {
@@ -152,6 +217,14 @@ const DECK: Picture = {
   },
 };
 
+const aprons: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
+/** The slabs' picture, one to a district. */
+export function apronTexture(res: ResourceScope): THREE.CanvasTexture {
+  let t = aprons.get(res);
+  if (!t) aprons.set(res, (t = picture(res, APRON)));
+  return t;
+}
+
 let decks: WeakMap<ResourceScope, THREE.CanvasTexture> = new WeakMap();
 /** The roof picture, one to a district. */
 export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
@@ -160,7 +233,24 @@ export function deckTexture(res: ResourceScope): THREE.CanvasTexture {
   return t;
 }
 
+/** Mown grass, and the pictures of grass and stones painted a short step at a time ahead of their first use. */
+export const grassTexture = (res: ResourceScope): THREE.CanvasTexture => picture(res, GRASS);
+/** Mown grass on a box or a plane whose corners run from 0 to 1, `w` by `d` metres: one stripe of the mower, `tint` for its shade. */
+export function mownStripe(res: ResourceScope, w: number, d: number, tint: number): THREE.MeshStandardMaterial {
+  const map = grassTexture(res);
+  map.repeat.set(w / GRASS_TILE_M, d / GRASS_TILE_M);
+  return res.material(new THREE.MeshStandardMaterial({ map, color: tint, roughness: 1 }));
+}
+export const paintLawns = (): Generator<string, void, void> => paintGroundPictures([GRASS, GRAVEL_STONES]);
+
 /** A ground-cover material: painter's order (it writes no depth), one unit nearer than the floor under it. */
+/** Stones on bare ground, nearly white (a colour goes over it): `over` is the size in metres of the plane it covers, when its corners run from 0 to 1. */
+export function gravelTexture(res: ResourceScope, over?: readonly [number, number]): THREE.CanvasTexture {
+  const t = picture(res, GRAVEL_STONES);
+  if (over) t.repeat.set(over[0] / GRAVEL_TILE_M, over[1] / GRAVEL_TILE_M);
+  return t;
+}
+
 function cover(res: ResourceScope, map: THREE.Texture): THREE.MeshStandardMaterial {
   return res.material(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
 }
@@ -199,6 +289,9 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   const sign = ringArea(ring) > 0 ? 1 : -1;
   const spots: [number, number][] = [];
   const push = (pts: Ring): void => {
+    // it must face up whichever way the outline runs and the corner bends: seen from behind it would be lit from below, a dark wedge in the concrete
+    const facing = pts.reduce((s, q, i) => s + q[1] * pts[(i + 1) % pts.length][0] - q[0] * pts[(i + 1) % pts.length][1], 0);
+    if (facing < 0) pts = [...pts].reverse();
     const base = p.pos.length / 3;
     for (const q of pts) {
       p.pos.push(q[0], y, q[1]);
@@ -231,50 +324,45 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
   return spots;
 }
 
-/** A small bush: two five-sided points base to base, into a vertex-coloured part. */
-function addBush(parts: Parts, key: string, x: number, z: number, r: number, color: number): void {
-  const p = part(parts, key);
-  const col = lin(color);
-  const tri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]): void => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const l = Math.hypot(n[0], n[1], n[2]) || 1;
-    const base = p.pos.length / 3;
-    for (const q of [a, b, c]) {
-      p.pos.push(q[0], q[1], q[2]);
-      p.nrm.push(n[0] / l, n[1] / l, n[2] / l);
-      p.uv.push(0, 0);
-      p.col.push(col[0], col[1], col[2]);
-    }
-    p.idx.push(base, base + 1, base + 2);
-  };
-  for (let i = 0; i < 5; i++) {
-    const a0 = (i / 5) * Math.PI * 2;
-    const a1 = ((i + 1) / 5) * Math.PI * 2;
-    const p0: [number, number, number] = [x + Math.cos(a0) * r, r * 0.55, z + Math.sin(a0) * r];
-    const p1: [number, number, number] = [x + Math.cos(a1) * r, r * 0.55, z + Math.sin(a1) * r];
-    tri(p1, p0, [x, r * 1.35, z]);
-    tri(p0, p1, [x, 0, z]);
-  }
-}
-
-const BUSHES = [0x55713a, 0x6c8742, 0x87925e, 0x4f6b45];
-const GRAVEL = { apron: 0xffffff, bed: 0xa5855f };
+const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6, coping: 0xfffaf0 };
+/** How far a house's yard reaches from its walls. */
+const YARD_M = 6;
+/** Metres of paved deck round a swimming pool and round a hot tub. */
+const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
 export interface GroundCover {
   meshes: THREE.Mesh[];
+  /** Those of them the street's lamps show at night by their own colours (groundGlow.ts): for `b.nightGlow(m, 0, GROUND_NIGHT)`. */
+  lit: THREE.MeshStandardMaterial[];
+  /** What grows round the lots and in the yards, from the tile's origin. */
+  plants: DesertPlant[];
 }
 
+/** Sports played on a hard floor: every other pitch is grass. */
+const HARD_COURTS = new Set(['tennis', 'pickleball', 'basketball', 'four_square', 'chess', 'volleyball', 'boules', 'equestrian']);
+/** A lawn. (The festival grounds are mapped as one, but nothing has ever grown there.) */
+const isLawn = (a: Area): boolean => (a.k === 'grass' && a.tags.amenity !== 'festival_grounds') || (a.k === 'golf' && (a.cls === 'driving_range' || a.cls === 'green') && courseOf(a) === null) || (a.k === 'pitch' && !HARD_COURTS.has(a.tags.sport ?? ''));
+/** A planted island in a parking lot or beside a walk: in Las Vegas that is stones and desert shrubs, not grass. */
+const isPlanter = (a: Area): boolean => a.k === 'grass' && a.cls === 'garden' && (a.tags.surface === 'dirt' || (a.tags.surface === undefined && a.polys.reduce((s, p) => s + polyArea(p), 0) < 400));
+/** Whether somebody lays this cover with a picture: `stripGround` itself (bare ground and lawns), or a golf course its own. */
+export const laidWithPicture = (a: Area): boolean => courseOf(a) !== null || a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub' || a.k === 'yard' || isLawn(a);
+
 /**
- * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, gravel (textured) on its bare ground, and a gravel bed with
- * bushes round each of its parking lots. Bushes go into `parts` under 'paint' (the tile's vertex-coloured material). `inTile` asks by centroid.
+ * What a tile lays besides the mapped cover: a concrete apron round each of its buildings, a paved deck round each of its pools, gravel (textured) on its bare ground, and a gravel bed with
+ * desert plants round each of its parking lots. The plants go into `parts` under 'paint' (the tile's vertex-coloured material), and none where `open` says
+ * no: a bed runs right across the lot's own driveways and along the street. `inTile` asks by centroid; so does `lawnsElsewhere`: another district lays those.
  */
-export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number): GroundCover {
+export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: readonly Area[], inTile: (x: number, z: number) => boolean, origin: [number, number], y: number, open: (x: number, z: number, r: number) => boolean = () => true, lawnsElsewhere?: (x: number, z: number) => boolean): Generator<string, GroundCover, void> {
   const flat: Parts = new Map();
   const blocked: Ring[] = [];
   for (const a of areas) if (a.k === 'building' || a.k === 'part' || a.k === 'water' || a.k === 'parking' || a.k === 'pitch') for (const p of a.polys) blocked.push(p.o);
   const taken = ringsAt(blocked);
+  let planted = 0;
+  const plants: DesertPlant[] = [];
+  const plant = (x: number, z: number, r: number, seed: number): void => {
+    addDesertPlant(parts, 'paint', x, y, z, r, seed);
+    plants.push({ x, y, z, r, seed });
+  };
   for (const a of areas) {
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
@@ -282,32 +370,132 @@ export function stripGround(parts: Parts, res: ResourceScope, areas: readonly Ar
       for (const poly of a.polys) {
         const size = polyArea(poly);
         if (size < 60) continue;
-        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : 4.5, y, GRAVEL.apron);
+        const home = isHome(a, size, elongation(poly.o));
+        addBorder(flat, 'apron', local(poly.o, origin), size > 3000 ? 8 : home ? 1.1 : 4.5, y, GRAVEL.apron);
+        // a house has a path round it and then a yard of stones, with a few plants
+        if (home) for (const [x, z] of addBorder(flat, 'bed', local(poly.o, origin), YARD_M, y, GRAVEL.yard, 10)) {
+          if (++planted % 24 === 0) yield 'plants round the lots';
+          const wx = x + origin[0], wz = z + origin[1], seed = hash32(`yard@${Math.round(wx)},${Math.round(wz)}`), r = 0.36 + ((seed >>> 4) % 40) / 100;
+          if (seed % 3 === 0 && !taken(wx, wz) && open(wx, wz, r)) plant(x, z, r, seed);
+        }
       }
+    } else if (a.k === 'water') {
+      const deck = POOL_DECK[a.tags?.leisure as keyof typeof POOL_DECK];
+      if (deck) for (const poly of a.polys) {
+        // round a good-sized pool a strip of lawn, where its palms stand (poolPalms.district.ts)
+        if (polyArea(poly) > 40 && deck > 5) addBorder(flat, 'lawn', local(poly.o, origin), deck + 3.4, y, 0xffffff);
+        addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
+        addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
+      }
+    } else if (courseOf(a)) {
+      continue; // golf.district.ts lays it
+    } else if (isLawn(a)) {
+      if (lawnsElsewhere?.(cx, cz)) continue;
+      if (isPlanter(a)) {
+        for (const poly of a.polys) {
+          addFlat(part(flat, 'bed'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(GRAVEL.bed), () => [0, 0]);
+          const [xs, zs] = [poly.o.map((q) => q[0]), poly.o.map((q) => q[1])], [x0, z0] = [Math.min(...xs), Math.min(...zs)];
+          for (let i = 0; x0 + i * 2.6 < Math.max(...xs); i++) for (let j = 0; z0 + j * 2.6 < Math.max(...zs); j++) {
+            const seed = hash32(`island@${Math.round(x0)},${Math.round(z0)},${i},${j}`);
+            const wx = x0 + (i + 0.2 + (seed % 61) / 100) * 2.6, wz = z0 + (j + 0.2 + ((seed >>> 7) % 61) / 100) * 2.6, r = 0.36 + ((seed >>> 13) % 30) / 100;
+            if (++planted % 24 === 0) yield 'plants round the lots';
+            if (seed % 3 && inRing([wx, wz], poly.o) && !poly.h.some((h) => inRing([wx, wz], h)) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+          }
+        }
+        continue;
+      }
+      for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
+    } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
+      for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
         if (polyArea(poly) < 400) continue;
-        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 6.5);
+        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 4.5);
         for (const [x, z] of spots) {
+          if (++planted % 24 === 0) yield 'plants round the lots';
           const wx = x + origin[0];
           const wz = z + origin[1];
           if (taken(wx, wz)) continue;
           const seed = hash32(`bush@${Math.round(wx)},${Math.round(wz)}`);
-          if (seed % 5 === 0) continue;
-          addBush(parts, 'paint', x, z, 0.55 + ((seed >>> 4) % 40) / 100, BUSHES[(seed >>> 12) % BUSHES.length]);
+          if (seed % 4 === 0) continue;
+          const r = 0.42 + ((seed >>> 4) % 36) / 100;
+          if (open(wx, wz, r)) plant(x, z, r, seed);
         }
       }
     }
   }
-  const gravel = cover(res, picture(res, GRAVEL_STONES));
+  yield 'plants round the lots';
+  const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
+  const slabs = lampLit(cover(res, apronTexture(res)));
+  const grass = flat.has('grass') || flat.has('lawn') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
-    flatMesh(flat, 'apron', res, cover(res, picture(res, APRON)), APRON_TILE_M, origin, 1.5),
+    grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
+    flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
+    grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
-  return { meshes };
+  return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
+}
+
+/** Open desert under everything a tile lays (the land beside the freeways): pieces as an outline and its holes, world metres. */
+export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring, ...Ring[]])[], origin: [number, number], y: number): Generator<string, THREE.Mesh | null, void> {
+  yield* paintGroundPictures([GRAVEL_STONES]);
+  const flat: Parts = new Map();
+  for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(0xb09a78), () => [0, 0]);
+  return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
+}
+
+/** An airfield's concrete: slabs of 25 ft with tarred joints, each its own grey, with oil drips where jets stand and tyre rubber (30 m repeat). */
+const RAMP: Picture = {
+  name: 'ramp',
+  size: 512,
+  pixel: (x, y, n) => {
+    const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, 512 / cell);
+    const joint = x % 128 < 2 || y % 128 < 2;
+    const seal = !joint && (x % 128 < 4 || y % 128 < 4);
+    const slab = (rand(`ramp-slab ${x >> 7},${y >> 7}`) - 0.5) * 26;
+    const drift = (at(64, 'ramp-a') - 0.5) * 22 + (at(16, 'ramp-b') - 0.5) * 12;
+    const oil = Math.max(0, at(32, 'ramp-oil') - 0.8) * 130;
+    const v = joint ? -62 : seal ? -20 + drift : slab + drift - oil + n * 13;
+    return [158 + v, 155 + v, 147 + v * 0.98];
+  },
+};
+const RAMP_TILE_M = 30;
+export type PavingKind = 'field' | 'apron' | 'walk' | 'gravel';
+/** The ground of an airport: the open field's desert, and on it the jets' concrete, the walks' slabs and the beds' stones, all under the roads. `lit` is for `b.nightGlow`. */
+export function* airfieldPaving(res: ResourceScope, pieces: readonly { kind: PavingKind; ring: Ring }[], origin: [number, number], y: Readonly<Record<PavingKind, number>>): Generator<string, { meshes: THREE.Mesh[]; lit: THREE.MeshStandardMaterial[] }, void> {
+  const of = { field: [GRAVEL_STONES, GRAVEL_TILE_M, 0xb09a78, 'dirt'], apron: [RAMP, RAMP_TILE_M, 0xffffff, 'concrete'], walk: [APRON, APRON_TILE_M, 0xfff6ea, 'concrete'], gravel: [GRAVEL_STONES, GRAVEL_TILE_M, 0xa8895f, 'dirt'] } as const;
+  const meshes: THREE.Mesh[] = [];
+  const lit: THREE.MeshStandardMaterial[] = [];
+  const flat: Parts = new Map();
+  for (const { kind, ring } of pieces) addFlat(part(flat, kind), local(ring, origin), [], y[kind], lin(of[kind][2]), () => [0, 0]);
+  for (const kind of ['field', 'apron', 'walk', 'gravel'] as const) {
+    if (!flat.has(kind)) continue;
+    const [pic, tile, , detail] = of[kind];
+    yield* paintGroundPictures([pic]);
+    const material = cover(res, picture(res, pic));
+    yield 'ground pictures';
+    // (below the roads, and offset so that they stay on top from far off: buildingKit's SITE_PAVING)
+    const m = addGroundDetail(Object.assign(material, { depthWrite: true, polygonOffsetFactor: kind === 'field' ? 1.8 : 1.5, polygonOffsetUnits: kind === 'field' ? 10 : 5 }), { kind: detail, wear: 0.7 });
+    if (kind === 'apron' || kind === 'walk') lit.push(lampLit(m));
+    // (after the floors: where the near picture ends all depths are one, and the last one drawn wins)
+    const mesh = flatMesh(flat, kind, res, m, tile, origin, kind === 'field' ? 0.2 : 0.3);
+    if (mesh) meshes.push(mesh);
+    yield 'ground pictures';
+  }
+  return { meshes, lit };
+}
+
+/** The same in one go. */
+export function stripGround(...args: Parameters<typeof stripGroundSteps>): GroundCover {
+  const steps = stripGroundSteps(...args);
+  for (;;) {
+    const at = steps.next();
+    if (at.done) return at.value;
+  }
 }
 
 // ---------------------------------------------------------------- roofs

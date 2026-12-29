@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottleGeometry } from './bottleShape';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import { makeChaseBulbTexture, makeFanFrondTexture, makeFanTrunkTexture, makePalmFrondTexture, makePalmTrunkTexture, makeSignTexture, rng } from './textures';
@@ -323,18 +324,20 @@ function palmKit(): PalmKit {
   const frondTex = makePalmFrondTexture();
   palmKitCache = {
     trunk: new THREE.MeshStandardMaterial({ map: makePalmTrunkTexture(), roughness: 0.95 }),
-    frond: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7 }),
+    frond: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.7, color: 0xcfc2a2 }),
     frondPink: new THREE.MeshStandardMaterial({ map: frondTex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.55, color: 0xff9ad6, emissive: 0xff2b9e, emissiveIntensity: 0.8 }),
     dates: mat(0xc8782a, 0.7),
     trunks: new Map(),
     crowns: [0, 1, 2, 3].map(crownGeometry),
     clusters: [0, 1].map(dateClusterGeometry),
     fanTrunk: new THREE.MeshStandardMaterial({ map: makeFanTrunkTexture(), roughness: 1 }),
-    fanFrond: new THREE.MeshStandardMaterial({ map: makeFanFrondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, flatShading: true }),
+    fanFrond: new THREE.MeshStandardMaterial({ map: makeFanFrondTexture(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.85, flatShading: true, color: 0xcfc2a2 }),
     skirt: mat(0xa8925f, 1),
     fanCrowns: [0, 1, 2, 3].map(fanCrownGeometry),
     skirts: [0, 1, 2, 3].map(skirtGeometry),
   };
+  // they never change, so copies may wear a material of their own (src/streaming/cheapDraws.ts)
+  for (const m of [palmKitCache.trunk, palmKitCache.frond, palmKitCache.dates, palmKitCache.fanTrunk, palmKitCache.fanFrond, palmKitCache.skirt]) m.userData.still = true;
   return palmKitCache;
 }
 
@@ -963,6 +966,8 @@ export function crapsTable(feltHex: number): THREE.Group {
   return g;
 }
 
+let bottleGlass: THREE.MeshStandardMaterial | undefined;
+
 export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(len, 1.05, 0.8), mat(frontHex, 0.5), 0, 0.525, 0, true));
@@ -972,7 +977,8 @@ export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e):
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 12), mat(0x220d12, 0.6), x, 0.78, 0.85));
   }
   for (let x = -len / 2 + 0.4; x < len / 2; x += 0.5) {
-    g.add(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.3, 8), mat([0x2e8b57, 0x8b4513, 0x87ceeb, 0xd2b48c][Math.abs(Math.round(x * 2)) % 4], 0.1, 0.1, { transparent: false }), x, 1.28, -0.25));
+    const { shape, turn } = bottleGeometry([0x2e8b57, 0x8b4513, 0x87ceeb, 0xd2b48c][Math.abs(Math.round(x * 2)) % 4], x, 1.13, -0.25, 0.32);
+    g.add(mesh(shape.rotateY(turn), (bottleGlass ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2 })), x, 1.13, -0.25));
   }
   return g;
 }
@@ -980,12 +986,12 @@ export function barCounter(len: number, topHex = 0x1a1a22, frontHex = 0x6b3a1e):
 export function cigPack(): THREE.Group {
   const g = new THREE.Group();
   g.add(mesh(new THREE.BoxGeometry(0.24, 0.34, 0.11), mat(0xd9362b, 0.35, 0, { emissive: 0xff6224, emissiveIntensity: 0.45 })));
-  g.add(mesh(new THREE.BoxGeometry(0.25, 0.1, 0.115), mat(0xf7efe0, 0.4), 0, 0.08, 0));
+  g.add(mesh(new THREE.BoxGeometry(0.25, 0.1, 0.115), mat(0xf7efe0, 0.6), 0, 0.08, 0));
   for (const ox of [-0.04, 0.04]) {
     g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.14, 8), mat(0xffffff, 0.6), ox, 0.21, 0));
     g.add(mesh(new THREE.CylinderGeometry(0.0185, 0.0185, 0.04, 8), mat(0xc97b32, 0.7), ox, 0.26, 0));
   }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.33, 20), basic(0xffb347, { side: THREE.DoubleSide, transparent: true, opacity: 0.85 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.33, 20), basic(0xffb347, { side: THREE.DoubleSide, transparent: true, opacity: 0.85, forceSinglePass: true }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = -0.16;
   g.add(ring);
@@ -1012,10 +1018,10 @@ export function flamingoBird(phase: number): THREE.Group {
 
 // ---------- vehicles ----------
 // Shaped bodies live in ./vehicles; these wrappers keep the old entry points.
-export type CarKind = 'taxi' | 'limo' | 'suv' | 'sedan' | 'sport' | 'van' | 'bus' | 'pickup' | 'truck' | 'moto';
+export type CarKind = 'taxi' | 'limo' | 'suv' | 'sedan' | 'sport' | 'van' | 'bus' | 'pickup' | 'truck' | 'moto' | 'cobra' | 'gt40' | 'gt500' | 'roadster';
 
-export function car(kind: CarKind, color: number): { group: THREE.Group; length: number } {
-  return buildCar(kind, color);
+export function car(kind: CarKind, color: number, open = false): { group: THREE.Group; length: number } {
+  return buildCar(kind, color, open);
 }
 
 /**

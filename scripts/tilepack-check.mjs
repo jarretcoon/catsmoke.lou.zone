@@ -81,7 +81,7 @@ async function visit(label, query, until, waitMs = 240000) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('request', (r) => requestedPaths.push(r.url()));
   log.length = 0;
-  await page.goto(base + query, { waitUntil: 'load' });
+  await page.goto(`${base}?map=old${query.replace('?', '&')}`, { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, { timeout: 300000, polling: 500 });
   await page.click('#btn-new-game');
   await page.waitForFunction(() => document.getElementById('title-screen')?.hidden === true, null, { timeout: 30000 });

@@ -3,6 +3,8 @@
 //
 // Which wall is the front: the edge of the footprint that faces the Boulevard most (longest, and turned toward the street's centre line). All three places in
 // S1 face it; a place that does not (an airport terminal facing its ramp) names its front when it is added.
+import { bush } from './bush.ts';
+import { pinkElephant } from './pinkElephant.ts';
 import { addBox, centroid, lin, part } from './buildingGen.ts';
 import type { Box, Look, Parts, Ring } from './buildingGen.ts';
 import type { HallmarkId, Sign } from './namedPlaces.ts';
@@ -167,21 +169,6 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     const [px, pz] = road(e.len * 0.3, 24);
     pole(px, pz, 13.6, 0.7, 0x3a5a8a);
     sign('pinball-pole', px, pz, 6.4, 5.6, 7.2, 2, 1.3, true);
-  } else if (id === 'harley') {
-    // the Welcome-sign-shaped wall sign and the shield on the pale wall, the gold letters in the yard, the shield on twin poles by the road
-    const [bnx, bnz] = at(0, 0.2);
-    addBox(part(parts, 'paint'), bnx, look.height - 2.3, bnz, e.len, 0.8, 0.3, yaw, lin(0xe4691a));
-    addBox(part(parts, 'paint'), bnx, look.height - 3.2, bnz, e.len, 0.55, 0.3, yaw, lin(0xf0bf2e));
-    const [wx, wz] = at(-e.len * 0.22, 0.12);
-    sign('hd-welcome', wx, wz, Math.max(2.6, look.height - 6.2), 6.4, 4.9, 1, 1.0);
-    const [hx, hz] = at(e.len * 0.2, 0.12);
-    sign('hd-shield', hx, hz, 2.6, 3.4, 2.9, 1, 1.0);
-    const [lx, lz] = at(-e.len * 0.16, 11);
-    sign('hd-letters', lx, lz, 0.25, 32, 2.2, 2, 1.4);
-    out.colliders.push({ box: [Math.min(lx - e.ux * 16, lx + e.ux * 16) - 0.4, Math.max(lx - e.ux * 16, lx + e.ux * 16) + 0.4, Math.min(lz - e.uz * 16, lz + e.uz * 16) - 0.4, Math.max(lz - e.uz * 16, lz + e.uz * 16) + 0.4], top: 2.6 });
-    const [tx, tz] = road(e.len * 0.36, 22);
-    for (const s of [-1, 1]) pole(tx + e.ux * 1.6 * s, tz + e.uz * 1.6 * s, 13.8, 0.5, 0x2c2e33);
-    sign('hd-shield', tx, tz, 8.2, 6.4, 5.4, 2, 1.2, true);
   } else if (id === 'diamond') {
     // a teal fascia round the roof edge, the open upper walkway (slab, white rail, an end stair) and a carport on the front wall, the pole sign and a chain-link fence by the road
     const teal = lin(0x1f7f86);
@@ -225,62 +212,20 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
       addBox(paint, px, 0, pz, 0.22, 2.7, 0.22, yaw, white);
       out.colliders.push({ box: [px - 0.12, px + 0.12, pz - 0.12, pz + 0.12], top: 2.7 });
     }
-    // the pole sign by the road and the chain-link fence of a closed lot (posts and rails: the wire is thin enough not to draw)
+    // the pole sign and the big board by the road
     const [tx, tz] = road(e.len * 0.1, 23);
     pole(tx, tz, 9.0, 0.35, 0xe8e6df);
     sign('diamond-pole', tx, tz, 5.0, 2.6, 5.2, 2, 0.8, true);
     const [bdx, bdz] = road(e.len * 0.1 - 16, 22);
     for (const k of [-1, 1]) pole(bdx, bdz + k * 2.1, 3.7, 0.32, 0xf4f2ea);
     sign('diamond-board', bdx, bdz, 3.7, 5.6, 3.6, 2, 0.8, true);
-    // the pink elephant by the sign: concrete, dusty pink, 13.5 ft (4.1 m) to the ear tops, trunk raised, white tusks, in a ring of hedge
-    // (Highsmith photo, Library of Congress: notes look/references/S1/diamond-inn); it faces the Boulevard here
+    // the pink elephant by the sign in its ring of hedge (pinkElephant.ts); it faces the Boulevard here
     const [elx, elz] = road(e.len * 0.1 + 8, 21);
     const face = -side;
-    const pink = lin(0xc9929f);
-    const pinkDark = lin(0xb5808d);
-    const ivory = lin(0xe9e4d6);
-    addBlob(paint, elx, 2.35, elz, 2.0, 1.35, pink, 1.25); // the body, long in x
-    for (const [lx2, lz2] of [[-1.2, -0.65], [-1.2, 0.65], [1.2, -0.65], [1.2, 0.65]]) addBox(paint, elx + lx2, 0, elz + lz2, 0.65, 1.7, 0.65, 0, pinkDark);
-    addBlob(paint, elx + face * 2.0, 2.95, elz, 1.0, 1.0, pink, 0.95); // the head
-    addBox(paint, elx + face * 2.75, 1.95, elz, 0.5, 0.7, 0.5, 0, pinkDark); // the trunk: out of the face, then up, ending above the head
-    addBox(paint, elx + face * 3.15, 2.1, elz, 0.45, 1.9, 0.45, 0, pinkDark);
-    addBox(paint, elx + face * 2.95, 3.9, elz, 0.8, 0.4, 0.4, 0, pinkDark);
-    for (const s2 of [-1, 1]) {
-      addBlob(paint, elx + face * 1.55, 3.0, elz + s2 * 1.15, 0.16, 1.1, pinkDark, 0.8); // the ears, broad and flat
-      addBox(paint, elx + face * 2.7, 1.75, elz + s2 * 0.42, 1.2, 0.1, 0.1, 0, ivory); // the tusks
-    }
-    addBlob(paint, elx - face * 2.0, 2.3, elz, 0.16, 0.6, pinkDark, 0.16); // the tail
-    const hedge = lin(0x3f6b35);
-    for (const [hx2, hz2] of [[-2.6, -1.9], [0.2, -2.2], [2.8, -1.8], [-2.8, 1.9], [0.3, 2.3], [2.9, 1.9]]) addBlob(paint, elx + hx2, 0.55, elz + hz2, 0.95, 0.6, hedge);
-    out.colliders.push({ box: [elx - 2.2, elx + 2.2, elz - 1.3, elz + 1.3], top: 3.2 });
-    // the closed lot is fenced all round the frontage (RJ photos 2023: chain-link panels with dark green screening about head height): a screen along the whole
-    // Boulevard side of the property and a return to the building at each end; the sign and the elephant stand inside it
-    let zLo = Infinity, zHi = -Infinity, xNear = Infinity;
-    for (const [px, pz] of o) {
-      zLo = Math.min(zLo, pz);
-      zHi = Math.max(zHi, pz);
-      xNear = Math.min(xNear, Math.abs(px - streetX));
-    }
-    const steel = lin(0x8b9096);
-    const screen = lin(0x365f40);
-    const fenceX = streetX + side * 16.5;
-    const fenceRun = (x0: number, z0: number, x1: number, z1: number): void => {
-      const l = Math.hypot(x1 - x0, z1 - z0);
-      if (l < 1) return;
-      const ux = (x1 - x0) / l;
-      const uz = (z1 - z0) / l;
-      const yawF = Math.atan2(z1 - z0, x1 - x0);
-      addBox(paint, (x0 + x1) / 2, 0.15, (z0 + z1) / 2, l, 1.85, 0.07, yawF, screen);
-      addBox(paint, (x0 + x1) / 2, 2.0, (z0 + z1) / 2, l, 0.07, 0.09, yawF, steel);
-      for (let u = 0; u <= l + 0.01; u += 3) addBox(paint, x0 + ux * u, 0, z0 + uz * u, 0.14, 2.1, 0.14, 0, steel);
-      out.colliders.push({ box: [Math.min(x0, x1) - 0.1, Math.max(x0, x1) + 0.1, Math.min(z0, z1) - 0.1, Math.max(z0, z1) + 0.1], top: 2.1 });
-    };
-    const zA = zLo - 4;
-    const zB = zHi + 4;
-    fenceRun(fenceX, zA, fenceX, zB);
-    const legX = streetX + side * Math.max(xNear, 20);
-    fenceRun(fenceX, zA, legX, zA);
-    fenceRun(fenceX, zB, legX, zB);
+    pinkElephant(paint, elx, elz, [face, 0.35]);
+    for (let i = 0; i < 15; i++) { const q = ((i + 0.5) / 15) * Math.PI * 2; bush(paint, elx + Math.cos(q) * 3.9, elz + Math.sin(q) * 3.1, 0.62 + (i % 3) * 0.07, 0.62 + (i % 4) * 0.06, i % 5 === 2 ? 0x8a4a70 : 0x4a7a3a); }
+    out.colliders.push({ box: [elx - 2.1, elx + 2.1, elz - 1.5, elz + 1.5], top: 3.4 });
+    out.colliders.push({ box: [Math.min(elx, elx + face * 4), Math.max(elx, elx + face * 4), elz + 0.2, elz + 1.6], top: 2.7 });
   } else if (id === 'chapel') {
     // a steep shingled gable over the oriented box of the footprint, a square steeple at the street end, the log-post sign by the road
     const edge = longestEdge(o);
@@ -345,7 +290,7 @@ export function addHallmark(id: HallmarkId, parts: Parts, o: Ring, look: Look, s
     // clipped hedges beside the doors
     for (const v of [towerV - 2.4, -3.1, 0.7]) {
       const [hx, hz] = at2(len / 2 + 0.6, v);
-      addBlob(paint, hx, 0.5, hz, 0.75, 0.55, lin(0x3f6b35));
+      bush(paint, hx, hz, 0.75, 0.95);
     }
     // a clipped hedge row along both long walls
     for (const sv of [-1, 1]) for (let u = -len / 2 + 2.5; u <= len / 2 - 2; u += 2.0) {

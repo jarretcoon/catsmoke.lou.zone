@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { inset, lid, lit, local, mesh, picture, std, walls } from './heroParisKit.ts';
 import type { Ctx, Glow } from './heroParisKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 import { HOTEL, HOTEL_HEIGHT, ORIGIN, PODIUM_HEIGHT, WING_ENDS } from './heroParisPlan.ts';
 
 /** A cream stone facade of 8 bays by 8 floors, with a pilaster every other bay; the same floodlit with some rooms lit at night. */
@@ -12,6 +13,7 @@ export function stoneFacade(b: DistrictBuilder, wall: string, night: string, lam
   const paint = (g: Ctx, dark: boolean) => {
     g.fillStyle = dark ? night : wall;
     g.fillRect(0, 0, 512, 512);
+    if (!dark) weather(g, 512, 512, 0.62);
     g.fillStyle = dark ? 'rgba(0,0,0,0.22)' : 'rgba(110,90,60,0.22)';
     for (let j = 0; j < 8; j++) g.fillRect(0, j * 64 + 58, 512, 5);
     g.fillStyle = dark ? 'rgba(255,240,200,0.18)' : 'rgba(255,255,255,0.45)';
@@ -27,10 +29,19 @@ export function stoneFacade(b: DistrictBuilder, wall: string, night: string, lam
           g.arc(x + 11, y + 11, 11, Math.PI, 0);
           g.fill();
         }
+        // French windows: two leaves, a rail, and an iron balcony before them
+        const head = y + (arch ? 11 : 0);
+        const foot = y + 40;
+        finishWindow(g, dark, x, head, 22, foot - head, { frame: '#f2ecdc', rail: arch ? undefined : 0.24, round: arch, sill: '#efe6d0' });
+        if (dark) continue;
+        g.fillStyle = 'rgba(28,26,30,0.85)';
+        g.fillRect(x - 2, foot - 11, 26, 1.2);
+        g.fillRect(x - 2, foot - 1.4, 26, 1.2);
+        for (let k = 0; k <= 10; k++) g.fillRect(x - 2 + k * 2.52, foot - 11, 0.7, 11);
       }
     }
   };
-  const map = picture(b, 512, 512, (g) => paint(g, false));
+  const map = picture(b, 512, 512, (g) => paint(g, false), true, 2);
   const glow = picture(b, 512, 512, (g) => paint(g, true));
   map.repeat.set(1 / 8, 1 / 8);
   glow.repeat.set(1 / 8, 1 / 8);

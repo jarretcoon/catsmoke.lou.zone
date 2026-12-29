@@ -38,6 +38,15 @@ interface Cross {
 function crossed(w: { points: ReadonlyArray<number>; width: number; y?: number }, graph: TileGraph): Cross[] {
   const found: Cross[] = [];
   let s = 0;
+  // the lanes that come anywhere near the whole path: a few of the tile's hundreds
+  const box = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let i = 0; i + 1 < w.points.length; i += 2) {
+    box[0] = Math.min(box[0], w.points[i]);
+    box[1] = Math.max(box[1], w.points[i]);
+    box[2] = Math.min(box[2], w.points[i + 1]);
+    box[3] = Math.max(box[3], w.points[i + 1]);
+  }
+  const segs = graph.segs.filter((g) => !g.closed && g.minX <= box[1] && g.maxX >= box[0] && g.minZ <= box[3] && g.maxZ >= box[2]);
   for (let i = 0; i + 3 < w.points.length; i += 2) {
     const ax = w.points[i];
     const az = w.points[i + 1];
@@ -49,13 +58,15 @@ function crossed(w: { points: ReadonlyArray<number>; width: number; y?: number }
     const x1 = Math.max(ax, ax + ux);
     const z0 = Math.min(az, az + uz);
     const z1 = Math.max(az, az + uz);
-    for (const g of graph.segs) {
-      if (g.closed || g.minX > x1 || g.maxX < x0 || g.minZ > z1 || g.maxZ < z0 || Math.abs(g.ys[0] - (w.y ?? g.ys[0])) > 2.5) continue;
+    for (const g of segs) {
+      if (g.minX > x1 || g.maxX < x0 || g.minZ > z1 || g.maxZ < z0 || Math.abs(g.ys[0] - (w.y ?? g.ys[0])) > 2.5) continue;
       for (let j = 0; j + 1 < g.cum.length; j++) {
         const bx = g.pts[2 * j];
         const bz = g.pts[2 * j + 1];
         const vx = g.pts[2 * j + 2] - bx;
         const vz = g.pts[2 * j + 3] - bz;
+        // this piece of the lane is nowhere near: nearly always
+        if (Math.max(bx, bx + vx) < x0 - 0.01 || Math.min(bx, bx + vx) > x1 + 0.01 || Math.max(bz, bz + vz) < z0 - 0.01 || Math.min(bz, bz + vz) > z1 + 0.01) continue;
         const l = Math.hypot(vx, vz);
         const cross = ux * vz - uz * vx;
         const sine = Math.abs(cross) / (len * l || 1);

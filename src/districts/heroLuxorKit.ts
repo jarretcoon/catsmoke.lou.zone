@@ -1,11 +1,17 @@
 // Small helpers the Luxor files share: district-owned canvas pictures and materials, and geometry placement.
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { sharpPicture } from './facadePaint.ts';
 
 export type Ctx = CanvasRenderingContext2D;
 
 /** A repeating picture the district owns (freed on unload). */
-export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true): THREE.CanvasTexture {
+export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, repeat = true, sharp = 1): THREE.CanvasTexture {
+  if (sharp > 1) {
+    const fine = sharpPicture(b, w, h, paint, sharp);
+    if (repeat) fine.wrapS = fine.wrapT = THREE.RepeatWrapping;
+    return fine;
+  }
   const c = b.res.canvas(w, h);
   paint(c.getContext('2d') as Ctx);
   const t = b.res.texture(new THREE.CanvasTexture(c));

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { looksUsable } from './usable';
 import { viewer, type WorldBuilder } from './builder';
 import { cobbleTexture } from './interiorAtlas';
@@ -1161,7 +1162,7 @@ export function nynyVillageSet(b: WorldBuilder, gate: GateBox): void {
       k.box(glowMat(), 0xff4fa8, bbx0 + 0.2, 0.08, bcz, 0.03, 0.05, bw);
       for (const y of [1.4, 1.9]) {
         k.box(vcMat(0.4), 0x2a1a10, ix1 - 0.2, y, bcz, 0.3, 0.04, bw - 0.4);
-        for (let z = bbz0 + 0.3; z < bbz1 - 0.3; z += 0.18) k.cyl(glowMat(), [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], ix1 - 0.2, y + 0.16, z, 0.025, 0.04, 0.3, 6);
+        for (let z = bbz0 + 0.3; z < bbz1 - 0.3; z += 0.18) bottle(k, [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a][Math.floor(rnd() * 5)], ix1 - 0.2, y + 0.16, z, 0.3);
       }
       ppl.standing.push({ x: ix1 - 0.6, z: bcz, rot: -Math.PI / 2, shirt: 0x101010, vest: 0xff4fa8 });
       for (let z = bbz0 + 0.6; z < bbz1 - 0.4; z += 0.9) {

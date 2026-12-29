@@ -7,6 +7,7 @@ import type { CarKind } from './props';
 import { L1, L2, Merger, canvasTex, ground, palmInto, paving, v3 } from './southKit';
 import { ownMat, ownTex } from './ownership';
 import { zFromS } from './strip';
+import { TUBES, letterSign } from './welcomeLetters';
 
 // A streamed district (districts/s1Boulevard) frees what the sign makes when it unloads: every texture and material below is made through these two (ownership.ts),
 // which hand it back untouched on the compressed Strip. A new one made with `new` or `canvasTex` directly would leak there; checks/unit/ownership.test.mjs reads this file for that.
@@ -16,43 +17,51 @@ const ownedStd = (p?: THREE.MeshStandardMaterialParameters): THREE.MeshStandardM
 /**
  * The "Welcome to Fabulous Las Vegas" sign (Betty Willis, Western Neon, 1959; owned by YESCO, leased to Clark
  * County) in the median at 5100 Las Vegas Blvd S, built to its real proportions:
- * - 25 ft (7.6 m) to the top of the frame. The cabinet is a horizontally stretched diamond, pointed top and
- *   bottom with rounded side points (about 5.9 x 3.0 m), hung OFF-CENTRE on two flat blue poles joined by a
+ * - 25 ft (7.6 m) to the tip of the star. The cabinet is a horizontally stretched diamond, pointed top and
+ *   bottom with broad round ends (about 5.9 x 2.93 m), hung OFF-CENTRE on two flat blue poles joined by a
  *   crosspiece; the poles stand left of centre seen from the south and poke up above the cabinet.
- * - A red-painted eight-point metal star outlined in yellow neon sits between the poles under the crosspiece;
- *   its four long rays reach past the frame.
- * - Seven silver dollars (white neon circles, red letters outlined in neon) spell WELCOME across the top;
- *   "to Fabulous" in blue 1950s script, "LAS VEGAS" in big red capitals nearly the full width, "NEVADA" in small
- *   blue capitals. A yellow band trims the edge and ~89 chasing bulbs ring it.
+ * - A red sheet-metal star as deep as a box sits between the poles: four long rays outlined in yellow neon that
+ *   reach past the frame, four short ones between them in red neon.
+ * - Seven silver dollars, each ringed with white neon and with a letter in a single red tube, spell WELCOME
+ *   across the top; the painted words are traced from photographs (welcomeLetters.ts). A yellow sheet-metal trim
+ *   runs round the lit face, and one row of warm bulbs on short stems chases round its edge.
+ * (All measured on photographs taken square on, in the proportions of a 5.9 m wide cabinet.)
  * - The north face reads DRIVE / CAREFULLY in red capitals, "Come Back" in blue script and SOON in blue capitals.
  * - Artificial turf under it (2007), the photo line and median parking lot south of it (2008-2015), three solar
  *   trees just north of it (2014) and a state historical marker.
  */
 
 const SIGN_W = 5.9;
-const SIGN_H = 3.0;
-const SIGN_CY = 4.46; // centre of the cabinet above the ground
+const SIGN_H = 2.93;
+const SIGN_CY = 4.72; // centre of the cabinet above the ground
 const SIGN_D = 0.42; // cabinet depth
-const FRAME_X = -0.88; // centre of the pole frame, relative to the cabinet centre (left of centre seen from the south)
-const POLE_DX = 0.64; // each pole's offset from the frame centre
-const POLE_W = 0.32;
+/** The yellow sheet metal round the lit face. */
+const TRIM = 0.115;
+const FRAME_X = -0.92; // centre of the pole frame, relative to the cabinet centre (left of centre seen from the south)
+const POLE_DX = 0.55; // each pole's offset from the frame centre
+const POLE_W = 0.27;
 const POLE_D = 0.24;
-const FRAME_TOP = 7.6;
-const BAR_H = 0.36;
-const STAR_Y = 6.72;
-const STAR_VALLEY = 0.21; // radius of the notches between the star's rays
+const FRAME_TOP = 7.32;
+const BAR_H = 0.27;
+const STAR_Y = 6.7;
+const STAR_VALLEY = 0.172; // radius of the notches between the star's rays
+const STAR_D = 0.36; // it is a box: this deep, through the frame and out on both sides
+/** The star's rays: up, down and sideways, and the short ones between. */
+const starRay = (k: number): number => (k % 2 ? 0.57 : k === 0 ? 0.9 : k === 4 ? 0.88 : 0.79);
 /** Ground-level half-width of the median island (inner-lane cars run from |x| ≈ 2.17). */
 const ISLAND = 2.1;
 
-const RED = '#d6202c';
-const BLUE = '#2153b4';
-const GOLD = '#f2b72c';
+const RED = '#d6162a';
+const BLUE = '#1b4fae';
 
-/** The cabinet outline (sign-local metres, centre at 0,0), counter-clockwise: rounded side points, near-sharp top and bottom. */
+/** The cabinet outline (sign-local metres, centre at 0,0), counter-clockwise: straight edges from a near-sharp top and bottom into broad round ends. */
 function boardOutline(W: number, H: number): THREE.Vector2[] {
-  const V = [new THREE.Vector2(0, H / 2), new THREE.Vector2(-W / 2, 0), new THREE.Vector2(0, -H / 2), new THREE.Vector2(W / 2, 0)];
-  const cut = [0.09, 0.62, 0.09, 0.62];
-  const segs = [3, 12, 3, 12];
+  // the straight edges would meet far outside; the ends are rounded off from two thirds of the way out
+  const far = (W / 2) * 1.365;
+  const V = [new THREE.Vector2(0, H / 2), new THREE.Vector2(-far, 0), new THREE.Vector2(0, -H / 2), new THREE.Vector2(far, 0)];
+  const round = Math.hypot(far, H / 2) * 0.535;
+  const cut = [0.05, round, 0.05, round];
+  const segs = [2, 26, 2, 26];
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i < 4; i++) {
     const v = V[i];
@@ -122,122 +131,66 @@ function spacedText(ctx: CanvasRenderingContext2D, text: string, cx: number, cy:
   ctx.textAlign = 'center';
 }
 
-/** The cabinet face: yellow band, white field, painted lettering (the silver dollars are separate 3D drums). */
+/** The cabinet's lit face: milky plastic in panels, a shade darker towards the trim where the tubes behind it end, and the painted words. */
 function faceTexture(back: boolean): THREE.CanvasTexture {
-  const cw = 1536;
+  const cw = 2048;
   const ch = Math.round((cw * SIGN_H) / SIGN_W);
   return ownedTex(cw, ch, (ctx, w, h) => {
-    const toPx = (p: THREE.Vector2) => [(p.x / SIGN_W + 0.5) * w, (0.5 - p.y / SIGN_H) * h] as const;
-    const path = (pts: THREE.Vector2[]) => {
-      ctx.beginPath();
-      pts.forEach((p, i) => {
-        const [x, y] = toPx(p);
-        if (i) ctx.lineTo(x, y);
-        else ctx.moveTo(x, y);
-      });
-      ctx.closePath();
-    };
+    ctx.fillStyle = '#fbfaf6';
+    ctx.fillRect(0, 0, w, h);
     const outline = boardOutline(SIGN_W, SIGN_H);
-    ctx.clearRect(0, 0, w, h);
-    path(offsetPoly(outline, 0.02));
-    ctx.fillStyle = '#c98a12';
-    ctx.fill();
-    path(outline);
-    ctx.fillStyle = GOLD;
-    ctx.fill();
-    path(offsetPoly(outline, -0.115));
-    ctx.fillStyle = '#ffe58a';
-    ctx.fill();
-    path(offsetPoly(outline, -0.135));
-    const field = ctx.createLinearGradient(0, 0, 0, h);
-    field.addColorStop(0, '#fbfaf5');
-    field.addColorStop(1, '#f1efe6');
-    ctx.fillStyle = field;
-    ctx.fill();
+    for (const [d, a] of [[-0.12, 0.05], [-0.17, 0.045], [-0.23, 0.035], [-0.31, 0.025], [-0.4, 0.018]] as const) {
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      offsetPoly(outline, d).forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo']((p.x / SIGN_W + 0.5) * w, (0.5 - p.y / SIGN_H) * h));
+      ctx.closePath();
+      ctx.fillStyle = `rgba(120,118,100,${a})`;
+      ctx.fill('evenodd');
+    }
+    // the joints between the panels
+    ctx.fillStyle = 'rgba(120,115,100,0.28)';
+    for (const u of [0.285, 0.69]) ctx.fillRect(u * w, 0, 1.6, h);
+    ctx.fillRect(0.285 * w, 0.612 * h, 0.405 * w, 1.6);
+    if (!back) return letterSign(ctx, w, h, RED, BLUE);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const X = (u: number) => u * w;
     const Y = (v: number) => v * h;
-    if (!back) {
-      // "TO" small blue capitals + "Fabulous" in 1950s brush script with its swash underline
-      ctx.fillStyle = BLUE;
-      ctx.font = `600 ${Math.round(h * 0.085)}px "Trebuchet MS", Arial, sans-serif`;
-      ctx.fillText('TO', X(0.272), Y(0.395));
-      ctx.font = `italic bold ${Math.round(h * 0.17)}px "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive`;
-      ctx.textAlign = 'left';
-      ctx.fillText('Fabulous', X(0.33), Y(0.405), X(0.44));
-      ctx.lineWidth = h * 0.011;
-      ctx.strokeStyle = BLUE;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(X(0.4), Y(0.43));
-      ctx.quadraticCurveTo(X(0.6), Y(0.415), X(0.775), Y(0.405));
-      ctx.stroke();
-      ctx.textAlign = 'center';
-      // "LAS VEGAS": big red capitals almost the full width, a thin dark edge so they read at a distance
-      ctx.font = `bold ${Math.round(h * 0.215)}px Arial, Helvetica, sans-serif`;
-      ctx.lineJoin = 'round';
-      ctx.lineWidth = h * 0.008;
-      ctx.strokeStyle = '#8e1018';
-      const lv = (lw: number) => {
-        ctx.save();
-        ctx.translate(X(0.5), Y(0.635));
-        ctx.scale(1, 1.08);
-        ctx.strokeText('LAS VEGAS', 0, 0, lw);
-        ctx.fillStyle = RED;
-        ctx.fillText('LAS VEGAS', 0, 0, lw);
-        ctx.restore();
-      };
-      lv(X(0.75));
-      // "NEVADA": small blue capitals, letter-spaced
-      ctx.fillStyle = BLUE;
-      ctx.font = `bold ${Math.round(h * 0.075)}px Arial, Helvetica, sans-serif`;
-      spacedText(ctx, 'NEVADA', X(0.5), Y(0.775), X(0.25));
-    } else {
-      ctx.fillStyle = RED;
-      ctx.lineJoin = 'round';
-      ctx.font = `bold ${Math.round(h * 0.12)}px Arial, Helvetica, sans-serif`;
-      spacedText(ctx, 'DRIVE', X(0.5), Y(0.28), X(0.27));
-      ctx.font = `bold ${Math.round(h * 0.19)}px Arial, Helvetica, sans-serif`;
-      ctx.fillText('CAREFULLY', X(0.5), Y(0.5), X(0.78));
-      ctx.fillStyle = BLUE;
-      ctx.font = `italic bold ${Math.round(h * 0.16)}px "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive`;
-      ctx.fillText('Come Back', X(0.5), Y(0.665), X(0.56));
-      ctx.font = `bold ${Math.round(h * 0.09)}px Arial, Helvetica, sans-serif`;
-      spacedText(ctx, 'SOON', X(0.5), Y(0.795), X(0.22));
-    }
+    ctx.fillStyle = RED;
+    ctx.font = `bold ${Math.round(h * 0.12)}px Arial, Helvetica, sans-serif`;
+    spacedText(ctx, 'DRIVE', X(0.5), Y(0.28), X(0.27));
+    ctx.font = `900 ${Math.round(h * 0.19)}px "Arial Black", Arial, Helvetica, sans-serif`;
+    ctx.fillText('CAREFULLY', X(0.5), Y(0.5), X(0.76));
+    ctx.fillStyle = BLUE;
+    ctx.font = `italic bold ${Math.round(h * 0.16)}px "Brush Script MT", "Segoe Script", "Lucida Handwriting", cursive`;
+    ctx.fillText('Come Back', X(0.5), Y(0.665), X(0.56));
+    ctx.font = `bold ${Math.round(h * 0.09)}px Arial, Helvetica, sans-serif`;
+    spacedText(ctx, 'SOON', X(0.5), Y(0.795), X(0.22));
   });
 }
 
-/** Seven silver-dollar faces in one atlas (one column each) + the glow map for their neon letters. */
-function coinAtlas(steady: boolean): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
-  const S = 256;
+/** Seven silver-dollar faces in one atlas (one column each) + the glow map of their neon: a white ring, a letter in one red tube and the red it throws on the metal. */
+function coinAtlas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } {
+  const S = 292;
   const draw = (glow: boolean) =>
     ownedTex(S * 7, S, (ctx) => {
       'WELCOME'.split('').forEach((ch, i) => {
         const cx = i * S + S / 2;
         const cy = S / 2;
-        if (!glow) {
-          const g = ctx.createRadialGradient(cx - 30, cy - 40, 10, cx, cy, S / 2);
-          g.addColorStop(0, '#fbfbfb');
-          g.addColorStop(0.75, '#e2e3e6');
-          g.addColorStop(1, '#b9bcc2');
-          ctx.fillStyle = g;
-        } else ctx.fillStyle = steady ? '#a9a59c' : '#5a5856';
-        ctx.fillRect(i * S, 0, S, S);
-        // the coin's raised rim and its lettering (Liberty, the motto, a date) in faint relief
-        ctx.strokeStyle = glow ? '#fff4e0' : '#9a9da4';
-        ctx.lineWidth = glow ? 7 : 5;
+        ctx.save();
         ctx.beginPath();
-        ctx.arc(cx, cy, S * 0.43, 0, Math.PI * 2);
-        ctx.stroke();
+        ctx.rect(i * S, 0, S, S);
+        ctx.clip();
+        const g = ctx.createRadialGradient(cx - (glow ? 0 : 34), cy - (glow ? 0 : 46), 8, cx, cy, S / 2);
+        for (const [at, c] of glow ? ([[0, '#b01408'], [0.42, '#8c1206'], [0.66, '#3a1410'], [0.86, '#30201e'], [1, '#6a6260']] as const) : ([[0, '#f6f5f2'], [0.7, '#dcdcda'], [1, '#aeb0b2']] as const)) g.addColorStop(at, c);
+        ctx.fillStyle = g;
+        ctx.fillRect(i * S, 0, S, S);
+        ctx.translate(cx, cy);
         if (!glow) {
-          ctx.save();
-          ctx.translate(cx, cy);
-          ctx.fillStyle = 'rgba(110,112,120,0.55)';
+          // what is stamped in a silver dollar: LIBERTY over it, the motto under it, strands of hair and feathers, all in faint relief
+          ctx.fillStyle = ctx.strokeStyle = 'rgba(96,98,104,0.6)';
           ctx.font = 'bold 15px Georgia, serif';
           ctx.textAlign = 'center';
-          // upright letters around the top (LIBERTY) and along the bottom (the motto), as on a silver dollar
           const ring = (txt: string, span: number, r: number, bottom: boolean) => {
             for (let k = 0; k < txt.length; k++) {
               const f = k / Math.max(1, txt.length - 1) - 0.5;
@@ -247,88 +200,67 @@ function coinAtlas(steady: boolean): { map: THREE.CanvasTexture; glow: THREE.Can
               ctx.restore();
             }
           };
-          ring('LIBERTY', 1.3, 88, false);
-          ring('IN GOD WE TRUST', 2.0, 88, true);
+          ring('LIBERTY', 1.3, 104, false);
+          ring('IN GOD WE TRUST', 2.0, 104, true);
+          ctx.lineWidth = 1.6;
+          for (let k = 0; k < 46; k++) {
+            const a = k * 2.39996 + i;
+            const r = 34 + ((k * 37) % 62);
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * r, Math.sin(a) * r, 8 + (k % 5) * 3, a, a + 1.1 + (k % 3) * 0.3);
+            ctx.stroke();
+          }
+        }
+        // the painted letter behind its tube
+        const tube = new Path2D(TUBES[ch]);
+        const line = (px: number, c: string, blur = 0, halo = c) => {
+          ctx.save();
+          ctx.scale(98, 98);
+          ctx.lineWidth = px / 98;
+          ctx.lineCap = ctx.lineJoin = 'round';
+          ctx.strokeStyle = c;
+          ctx.shadowColor = halo;
+          ctx.shadowBlur = blur;
+          ctx.stroke(tube);
           ctx.restore();
-        }
-        // the letter: orange-red paint with a neon tube traced down its strokes
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = `bold ${ch === 'M' || ch === 'W' ? 132 : 150}px Arial, Helvetica, sans-serif`;
-        if (!glow) {
-          ctx.lineWidth = 7;
-          ctx.strokeStyle = '#7a2010';
-          ctx.strokeText(ch, cx, cy + 6);
-          ctx.fillStyle = '#e8532a';
-          ctx.fillText(ch, cx, cy + 6);
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = '#ffb08a';
-          ctx.strokeText(ch, cx, cy + 6);
-        } else {
-          ctx.fillStyle = steady ? '#ff2612' : '#ff5a2a';
-          ctx.shadowColor = '#ff6a3a';
-          ctx.shadowBlur = 14;
-          ctx.fillText(ch, cx, cy + 6);
+        };
+        const circle = (r: number, px: number, c: string, blur = 0) => {
+          ctx.lineWidth = px;
+          ctx.strokeStyle = ctx.shadowColor = c;
+          ctx.shadowBlur = blur;
+          ctx.beginPath();
+          ctx.arc(0, 0, r, -Math.PI / 2 + 0.07, Math.PI * 1.5 - 0.07);
+          ctx.stroke();
           ctx.shadowBlur = 0;
-          ctx.lineWidth = 3;
-          ctx.strokeStyle = steady ? '#c01208' : '#ffd0b0';
-          ctx.strokeText(ch, cx, cy + 6);
+        };
+        if (glow) {
+          line(40, '#ff1606', 30);
+          line(12, '#ff4a1e', 8, '#ff2a10');
+          line(4.5, '#ffd08c');
+          circle(S * 0.468, 12, '#e8dcd8', 12);
+          circle(S * 0.468, 7, '#ffffff');
+        } else {
+          line(46, '#a7b9cc');
+          line(38, '#d9502a');
+          line(8, '#f3b49c');
+          circle(S * 0.468, 9, '#f4f4f2');
+          circle(S * 0.44, 2, '#8d9096');
         }
+        ctx.restore();
       });
     });
   return { map: draw(false), glow: draw(true) };
 }
 
-/** An eight-point star with ridged (faceted) rays, front and back, centred at 0,0 in the xy plane. */
-function starGeometry(): THREE.BufferGeometry {
-  const rays: Array<[number, number, number]> = []; // [angle, length, half-width at the base]
-  for (let k = 0; k < 8; k++) {
-    const a = Math.PI / 2 + (k * Math.PI) / 4;
-    const main = k % 2 === 0;
-    const len = !main ? 0.7 : k === 0 ? 1.12 : k === 4 ? 1.02 : 0.96;
-    rays.push([a, len, main ? 0.15 : 0.11]);
-  }
-  const pos: number[] = [];
-  const t = 0.15; // ridge height at the centre
-  for (const side of [1, -1]) {
-    const C = v3(0, 0, side * t);
-    for (let k = 0; k < 8; k++) {
-      const [a, len, hw] = rays[k];
-      const tip = v3(Math.cos(a) * len, Math.sin(a) * len, side * 0.015);
-      void hw;
-      const valley = (da: number) => {
-        const va = a + da;
-        return v3(Math.cos(va) * STAR_VALLEY, Math.sin(va) * STAR_VALLEY, side * 0.02);
-      };
-      const vl = valley(Math.PI / 8);
-      const vr = valley(-Math.PI / 8);
-      const tris = [
-        [C, vr, tip],
-        [C, tip, vl],
-      ];
-      for (const [p, q, r] of tris) {
-        const order = side > 0 ? [p, q, r] : [p, r, q];
-        for (const v of order) pos.push(v.x, v.y, v.z);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** The star's outline (tips and valleys) for the yellow neon. */
-function starOutline(): THREE.Vector2[] {
+/** Corners of the star, tips and notches in turn, counter-clockwise from the top; `less` draws the tips in. */
+function starCorners(less = 0, notch = STAR_VALLEY): THREE.Vector2[] {
   const pts: THREE.Vector2[] = [];
   for (let k = 0; k < 8; k++) {
     const a = Math.PI / 2 + (k * Math.PI) / 4;
-    const main = k % 2 === 0;
-    const len = (!main ? 0.7 : k === 0 ? 1.12 : k === 4 ? 1.02 : 0.96) - 0.07;
-    pts.push(new THREE.Vector2(Math.cos(a) * len, Math.sin(a) * len));
-    const va = a + Math.PI / 8;
-    const r = STAR_VALLEY * 0.78;
-    pts.push(new THREE.Vector2(Math.cos(va) * r, Math.sin(va) * r));
+    pts.push(new THREE.Vector2(Math.cos(a), Math.sin(a)).multiplyScalar(starRay(k) - less));
+    // (the long rays are the slimmer ones at their foot)
+    const va = a + (k % 2 ? Math.PI / 4 - 0.45 : 0.45);
+    pts.push(new THREE.Vector2(Math.cos(va), Math.sin(va)).multiplyScalar(notch));
   }
   return pts;
 }
@@ -453,23 +385,27 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
     const t = faceTexture(back);
     t.anisotropy = 8;
     const m = ownedStd({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.55 });
-    b.nightGlow(m, 0.0, real ? 0.36 : 0.5);
+    b.nightGlow(m, 0.0, real ? 0.62 : 0.6);
     return m;
   };
-  // The cabinet: gold-painted sheet-metal sides
+  // The cabinet: yellow sheet metal, its trim a step proud of the lit faces
   const body = new THREE.ExtrudeGeometry(shape, { depth: SIGN_D, bevelEnabled: false, curveSegments: 1 });
   body.translate(0, 0, -SIGN_D / 2);
-  const gold = mat(0xe0a826, 0.45, 0.35);
+  const gold = mat(0xf2c43c, 0.55, 0.02);
   signG.add(mesh(body, gold, 0, 0, 0, true));
-  signG.add(mesh(remapUV(new THREE.ShapeGeometry(shape)), faceMat(false), 0, 0, SIGN_D / 2 + 0.004));
-  const backM = mesh(remapUV(new THREE.ShapeGeometry(shape)), faceMat(true), 0, 0, -SIGN_D / 2 - 0.004);
+  const lit = new THREE.Shape(offsetPoly(outline, -TRIM));
+  signG.add(mesh(remapUV(new THREE.ShapeGeometry(lit)), faceMat(false), 0, 0, SIGN_D / 2 + 0.004));
+  const lip = new THREE.Shape(offsetPoly(outline, 0.012));
+  lip.holes.push(new THREE.Path(offsetPoly(outline, -TRIM)));
+  for (const s of [1, -1]) signG.add(mesh(new THREE.ExtrudeGeometry(lip, { depth: 0.035, bevelEnabled: false, curveSegments: 1 }), gold, 0, 0, s > 0 ? SIGN_D / 2 : -SIGN_D / 2 - 0.035));
+  const backM = mesh(remapUV(new THREE.ShapeGeometry(lit)), faceMat(true), 0, 0, -SIGN_D / 2 - 0.004);
   backM.rotation.y = Math.PI; // reads left-to-right from the north
   signG.add(backM);
 
   // Seven silver dollars across the top (front face only; from the north you see the backs of the outer ones)
-  const atlas = coinAtlas(real);
+  const atlas = coinAtlas();
   const coinFace = ownedStd({ map: atlas.map, emissiveMap: atlas.glow, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.35, metalness: 0.25 });
-  b.nightGlow(coinFace, 0.0, real ? 0.55 : 1.25);
+  b.nightGlow(coinFace, 0.0, real ? 1 : 1.2);
   const reed = ownedTex(256, 8, (ctx, w, h) => {
     for (let x = 0; x < w; x += 4) {
       ctx.fillStyle = (x / 4) % 2 ? '#7d8087' : '#d6d8dc';
@@ -480,16 +416,18 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   reed.repeat.set(6, 1);
   const coinRim = ownedStd({ map: reed, roughness: 0.3, metalness: 0.7 });
   const coinBack = mat(0xa9acb2, 0.4, 0.6);
-  const R = 0.345;
+  const R = 0.32;
   const coinZ = SIGN_D / 2 + 0.11;
   const faces: THREE.BufferGeometry[] = [];
   const rims: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 7; i++) {
-    const x = (i - 3) * 0.685;
-    const y = 1.0 + 0.012 * (3 - Math.abs(i - 3));
+    const x = (i - 3) * 0.643;
+    const y = 0.957;
     const f = new THREE.CircleGeometry(R, 32);
     const uv = f.attributes.uv;
     for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 7);
+    // the bracket its tube comes out of, on the rim
+    mg.box(coinBack, x, y + R - 0.02 + SIGN_CY, zSign + coinZ + 0.085, 0.035, 0.05, 0.02);
     f.translate(x, y, coinZ + 0.08);
     faces.push(f);
     const rim = new THREE.CylinderGeometry(R, R, 0.16, 32, 1, true);
@@ -530,7 +468,7 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
   signG.add(mesh(merge(rims), coinRim));
 
   // Pole frame: two flat poles (left of centre from the south) joined by a crosspiece, standing above the cabinet
-  const blue = mat(0x2a5cbf, 0.42, 0.3);
+  const blue = mat(0x2a74d2, 0.5, 0.05);
   for (const s of [-1, 1]) {
     const px = FRAME_X + s * POLE_DX;
     mg.box(blue, px, (FRAME_TOP - BAR_H) / 2, zSign, POLE_W, FRAME_TOP - BAR_H, POLE_D, 0, true);
@@ -538,49 +476,46 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
     b.collider(px - POLE_W / 2, px + POLE_W / 2, zSign - POLE_D / 2, zSign + POLE_D / 2, 0, FRAME_TOP, true);
   }
   mg.box(blue, FRAME_X, FRAME_TOP - BAR_H / 2, zSign, POLE_DX * 2 + POLE_W, BAR_H, POLE_D, 0, true);
-  // mitred corner braces
-  for (const s of [-1, 1]) {
-    const g = new THREE.BoxGeometry(0.3, 0.12, POLE_D);
-    g.rotateZ(s * Math.PI / 4);
-    mg.at(blue, g, FRAME_X + s * (POLE_DX - POLE_W / 2 - 0.08), FRAME_TOP - BAR_H - 0.08, zSign);
-  }
-
-  // The star: red-painted metal, ridged rays, yellow neon tube around it, front and back
-  const starMat = ownedStd({ color: 0xe0441c, roughness: 0.5, metalness: 0.15, flatShading: true, emissive: 0xff3a10, emissiveIntensity: 0 });
-  b.nightGlow(starMat, 0.0, 0.32);
-  signG.add(mesh(starGeometry(), starMat, FRAME_X, STAR_Y - SIGN_CY, 0, true));
-  const neonY = ownedStd({ color: 0xff8a3c, emissive: 0xff6a20, emissiveIntensity: 0.15, roughness: 0.4 });
-  b.nightGlow(neonY, 0.15, real ? 0.95 : 1.6);
-  const so = starOutline();
-  for (const fz of [0.065, -0.065]) {
-    for (let i = 0; i < so.length; i++) {
-      const p = so[i];
-      const q = so[(i + 1) % so.length];
-      mg.beam(neonY, v3(FRAME_X + p.x, STAR_Y + p.y, zSign + fz), v3(FRAME_X + q.x, STAR_Y + q.y, zSign + fz), 0.022, 4);
+  // The star: a red sheet-metal box right through the frame, its neon standing just off both faces: yellow round the long rays, red round the short ones
+  const starMat = ownedStd({ color: 0xc22a2e, roughness: 0.5, metalness: 0.15, emissive: 0xff1c10, emissiveIntensity: 0 });
+  b.nightGlow(starMat, 0.0, 0.3);
+  const starG = new THREE.ExtrudeGeometry(new THREE.Shape(starCorners()), { depth: STAR_D, bevelEnabled: false, curveSegments: 1 });
+  starG.translate(0, 0, -STAR_D / 2);
+  signG.add(mesh(starG, starMat, FRAME_X, STAR_Y - SIGN_CY, 0, true));
+  const neonY = ownedStd({ color: 0xf2c53a, emissive: 0xffb01c, emissiveIntensity: 0.1, roughness: 0.4 });
+  const neonR = ownedStd({ color: 0xe9c0b8, emissive: 0xff4038, emissiveIntensity: 0.08, roughness: 0.4 });
+  b.nightGlow(neonY, 0.1, real ? 1.25 : 1.6);
+  b.nightGlow(neonR, 0.08, real ? 1.35 : 1.6);
+  const so = starCorners(0.05, STAR_VALLEY * 0.8);
+  for (const fz of [STAR_D / 2 + 0.03, -STAR_D / 2 - 0.03]) {
+    const at = (p: THREE.Vector2): THREE.Vector3 => v3(FRAME_X + p.x, STAR_Y + p.y, zSign + fz);
+    for (let i = 0; i < 16; i++) {
+      // corner 0, 4, 8 and 12 are the long rays' tips, 2, 6, 10 and 14 the short ones'
+      const long = Math.round(i / 2) % 2 === 0 ? i % 2 === 0 || i % 4 === 3 : i % 4 === 0;
+      mg.beam(long ? neonY : neonR, at(so[i]), at(so[(i + 1) % 16]), 0.011, 5);
     }
+    // the red tube goes on across the long rays' feet, so that the short ones hang together
+    for (let k = 0; k < 4; k++) mg.beam(neonR, at(so[(k * 4 + 15) % 16]), at(so[k * 4 + 1]), 0.009, 5);
   }
 
   signG.position.set(0, SIGN_CY, zSign);
   b.add(signG);
   b.collider(-SIGN_W / 2, SIGN_W / 2, zSign - SIGN_D / 2, zSign + SIGN_D / 2, SIGN_CY - SIGN_H / 2, SIGN_CY + SIGN_H / 2, true);
 
-  // ~89 chasing bulbs ringing each face, just outside the yellow band
-  const bulbMats = [0xffc860, 0xff4a30, 0xffc860].map((glow) => ownedStd({ color: 0xf0d890, roughness: 0.15, metalness: 0.1, emissive: glow, emissiveIntensity: 0 }));
-  const ring = offsetPoly(outline, 0.075);
-  const bulbs = alongPerimeter(ring, 89, 0.25);
-  const stalk = mat(0xb8bcc4, 0.4, 0.7);
-  bulbs.forEach((p, i) => {
-    for (const fz of [0.12, -0.12]) {
-      mg.add(new THREE.SphereGeometry(0.05, 8, 6).translate(p.x, SIGN_CY + p.y, zSign + fz), bulbMats[i % 3]);
-    }
-  });
-  const sockets = offsetPoly(outline, 0.03);
-  for (const p of alongPerimeter(sockets, 89, 0.25)) mg.box(stalk, p.x, SIGN_CY + p.y, zSign, 0.03, 0.03, 0.3);
+  // One row of warm bulbs on short stems round the cabinet's edge; every fourth is lit, and the lit ones run round
+  const COUNT = 96;
+  const bulbMats = [0, 1, 2, 3].map(() => ownedStd({ color: 0xf0cf6a, roughness: 0.25, metalness: 0, emissive: 0xffc04a, emissiveIntensity: 0 }));
+  const stalk = mat(0xc79a2c, 0.5, 0.3);
+  const [foot, neck, head] = [0.01, 0.055, 0.092].map((d) => alongPerimeter(offsetPoly(outline, d), COUNT, 0.25));
+  for (let i = 0; i < COUNT; i++) {
+    const at = (p: THREE.Vector2): THREE.Vector3 => v3(p.x, SIGN_CY + p.y, zSign);
+    mg.beam(stalk, at(foot[i]), at(neck[i]), 0.02, 6);
+    mg.add(new THREE.SphereGeometry(0.036, 9, 7).translate(head[i].x, SIGN_CY + head[i].y, zSign), bulbMats[i % 4]);
+  }
   b.every((_dt, t, night) => {
-    const k = Math.floor(t * 6) % 3;
+    const k = Math.floor(t * 5) % 4;
     bulbMats.forEach((m, i) => {
-      m.emissiveIntensity = night < 0.3 ? 0 : i === k ? 0.3 : real ? 0.95 : 1.7;
-      m.color.setHex(night < 0.3 ? 0xf0d890 : 0xffe2a0);
+      m.emissiveIntensity = night < 0.3 ? 0 : i === k ? (real ? 2.2 : 2.4) : 0.42;
     });
   });
 
@@ -722,3 +657,5 @@ export function buildWelcomeSign(b: WorldBuilder, opts: WelcomeSignOptions = {})
 
 /** Where the sign stands in the compressed Strip's own metres: the shifted real-scale mount subtracts it. */
 export const WELCOME_SIGN_STRIP_Z = zFromS(-3635);
+/** The island's plan in this file's own coordinates, and how high its paving and lot are drawn: what he stands on. */
+export const WELCOME_ISLAND = { x0: -2.1, x1: 2.1, z0: 890.6, z1: 951.4, top: L1 } as const;

@@ -93,15 +93,16 @@ export function buildFashionShowFront(b: WorldBuilder): void {
 
 /**
  * The same restaurants along the two sides of a way in, for the true-size map (insideFashion.district.ts), where the mall's street front is a curve:
- * six on the north side looking south, five on the south side looking north, between x0 and x1.
+ * six on the north side looking south, five on the south side looking north, between x0 and x1. `gap` is left free on the south side, after the first.
  */
-export function buildFashionRow(b: WorldBuilder, x0: number, x1: number, north: number, south: number): void {
+export function buildFashionRow(b: WorldBuilder, x0: number, x1: number, north: number, south: number, gap: readonly [number, number]): void {
   const c = new FrontCluster2((x0 + x1) / 2, (north + south) / 2, 60);
-  const row = (fronts: NFront[], face: 'S' | 'N', at: number): void => {
-    const w = (x1 - x0) / fronts.length;
-    fronts.forEach((s, i) => c.add(b, { ...s, face, at, a0: x0 + w * i, a1: x0 + w * (i + 1), patio: undefined }));
+  const row = (fronts: NFront[], face: 'S' | 'N', at: number, from: number, to: number): void => {
+    const w = (to - from) / fronts.length;
+    fronts.forEach((s, i) => c.add(b, { ...s, face, at, a0: from + w * i, a1: from + w * (i + 1), patio: undefined }));
   };
-  row(FRONTS.slice(0, 6), 'S', north);
-  row(FRONTS.slice(6), 'N', south);
+  row(FRONTS.slice(0, 6), 'S', north, x0, x1);
+  row(FRONTS.slice(6, 7), 'N', south, x0, gap[0]);
+  row(FRONTS.slice(7), 'N', south, gap[1], x1);
   c.flush(b);
 }

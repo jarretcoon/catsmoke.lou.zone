@@ -25,7 +25,8 @@ export function pavedNear(parts: Iterable<PavedPart>): (x: number, z: number, re
     const v = p.positions;
     const ix = p.indices;
     for (let n = 0; n + 2 < ix.length; n += 3) {
-      const t = [0, 1, 2].flatMap((c) => [v[ix[n + c] * 3], v[ix[n + c] * 3 + 2]]);
+      const [a, b, c] = [ix[n] * 3, ix[n + 1] * 3, ix[n + 2] * 3];
+      const t = [v[a], v[a + 2], v[b], v[b + 2], v[c], v[c + 2]];
       for (let i = Math.floor(Math.min(t[0], t[2], t[4]) / CELL); i <= Math.floor(Math.max(t[0], t[2], t[4]) / CELL); i++) {
         for (let j = Math.floor(Math.min(t[1], t[3], t[5]) / CELL); j <= Math.floor(Math.max(t[1], t[3], t[5]) / CELL); j++) {
           const list = cells.get(key(i, j));
@@ -35,12 +36,17 @@ export function pavedNear(parts: Iterable<PavedPart>): (x: number, z: number, re
       }
     }
   }
-  const on = (x: number, z: number): boolean =>
-    !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some(([ax, az, bx, bz, cx, cz]) => {
-      const d1 = (x - bx) * (az - bz) - (ax - bx) * (z - bz);
-      const d2 = (x - cx) * (bz - cz) - (bx - cx) * (z - cz);
-      const d3 = (x - ax) * (cz - az) - (cx - ax) * (z - az);
-      return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
-    });
+  const on = (x: number, z: number): boolean => {
+    const list = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (!list) return false;
+    for (let n = 0; n < list.length; n++) {
+      const t = list[n]; // [ax, az, bx, bz, cx, cz] (read by number: this is asked hundreds of thousands of times)
+      const d1 = (x - t[2]) * (t[1] - t[3]) - (t[0] - t[2]) * (z - t[3]);
+      const d2 = (x - t[4]) * (t[3] - t[5]) - (t[2] - t[4]) * (z - t[5]);
+      const d3 = (x - t[0]) * (t[5] - t[1]) - (t[4] - t[0]) * (z - t[1]);
+      if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
+    }
+    return false;
+  };
   return (x, z, reach = 0) => on(x, z) || (reach > 0 && AROUND.some(([cx, cz]) => on(x + cx * reach, z + cz * reach) || on(x + (cx * reach) / 2, z + (cz * reach) / 2)));
 }

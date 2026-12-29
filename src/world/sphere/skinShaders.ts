@@ -1,5 +1,5 @@
 import { SKIN_FRAG as OLD_SKIN_FRAG } from '../sphereShaders';
-import { REAL_LIB, REAL_PICK } from './skinShows';
+import { REAL_PICK, realLib } from './skinShows';
 import { SHELL, bandHeight, m } from './spec';
 
 /**
@@ -181,5 +181,5 @@ const TRUE_SIZE: SkinGeom = { R, E0, bands: SHELL.ringBands, side: SIDE, nl: NL,
 /** The true-size skin with the old map's shows (the lab). */
 export const SKIN_FRAG = skinFrag(TRUE_SIZE);
 
-/** The true-size skin of the real-size map: its own shows (skinShows.ts), one of them per light. */
-export const REAL_SKIN_FRAG = skinFrag(TRUE_SIZE, REAL_LIB, REAL_PICK);
+/** The true-size skin of the real-size map with one of its own shows (skinShows.ts). */
+export const realSkinFrag = (show: number): string => skinFrag(TRUE_SIZE, realLib(show), REAL_PICK);

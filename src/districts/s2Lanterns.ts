@@ -50,7 +50,7 @@ function lantern(mg: Merger, iron: THREE.Material, glass: THREE.Material, yaw: n
   place(mg, cyl(0.02, 0.02, 0.28, top + w * 0.9, 4), iron, yaw, px, pz); // finial
 }
 
-export function plantLanterns(b: DistrictBuilder, lanterns: readonly Lantern[]): void {
+export function* plantLanterns(b: DistrictBuilder, lanterns: readonly Lantern[]): Generator<string, void, void> {
   if (!lanterns.length) return;
   const mg = new Merger();
   const iron = b.res.material(new THREE.MeshStandardMaterial({ color: 0x35352f, roughness: 0.5, metalness: 0.5 }));
@@ -58,7 +58,9 @@ export function plantLanterns(b: DistrictBuilder, lanterns: readonly Lantern[]):
   const globe = b.res.material(new THREE.MeshStandardMaterial({ color: 0xf4f0e6, emissive: 0xfff0cf, emissiveIntensity: 0, roughness: 0.3 }));
   b.nightGlow(glass, 0, 2.4);
   b.nightGlow(globe, 0, 3.2);
+  let up = 0;
   for (const l of lanterns) {
+    if (++up % 6 === 0) yield 'lanterns';
     const yaw = l.yaw;
     const at = (g: THREE.BufferGeometry, m: THREE.Material): void => place(mg, g, m, yaw, l.x, l.z);
     // the base: a wide bell, a waist, a collar
@@ -82,5 +84,5 @@ export function plantLanterns(b: DistrictBuilder, lanterns: readonly Lantern[]):
     lantern(mg, iron, glass, yaw, l.x, l.z, -0.86, 3.9, 0.22, 0.6);
     b.collider(l.x - 0.25, l.x + 0.25, l.z - 0.25, l.z + 0.25, 0, LANTERN_POLE_H, true);
   }
-  adopt(b, mg.flush(b));
+  adopt(b, yield* mg.flushing(b));
 }

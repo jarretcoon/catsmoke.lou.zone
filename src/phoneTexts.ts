@@ -51,6 +51,8 @@ export interface Trigger {
   text: string | ((s: GameState, zone: string) => string);
   /** Ready to send? `t` = seconds of play this session. */
   when: (s: GameState, zone: string, t: number, stars: number) => boolean;
+  /** Only on the real-size map: it speaks of a place the old one does not have. */
+  real?: true;
 }
 
 const zoneHas = (zone: string, ...names: string[]) => names.some((n) => zone.toLowerCase().includes(n));
@@ -73,6 +75,8 @@ export const TRIGGERS: Trigger[] = [
   { id: 'lucky-3', from: 'lucky', text: 'you played the slots for me. nobody does that anymore 🥲', when: (s) => s.stats.missionsDone.includes('slots-a-fun') },
   { id: 'slapper-1', from: 'slapper', text: '*slap slap* free show tickets. you’re a cat? free show tickets anyway', when: (_s, _z, t) => t > 240 },
   { id: 'elvis-wrong', from: 'elvis', text: 'Thank you. Thank you very much. (wrong number)', when: (_s, _z, t) => t > 420 },
+  { id: 'cab-museum', from: 'cab', text: 'Ray here. You like cars? Shelby museum, Ensworth Street, behind Town Square. It’s free. And between us, they leave the keys in', when: (_s, z, t) => t > 540 || (t > 60 && zoneHas(z, 'town square')), real: true },
+  { id: 'cab-museum-2', from: 'cab', text: 'Ray again. A blue Cobra just passed me with nobody in it. Just ears. I didn’t see a thing', when: (s, z, t) => t > 900 && s.stats.zonesVisited.some((v) => zoneHas(v, 'shelby')), real: true },
   { id: 'mom-late', from: 'mom', text: 'It’s late Lou. Are you wearing your collar with the bell', when: (_s, _z, t) => t > 600 },
 ];
 

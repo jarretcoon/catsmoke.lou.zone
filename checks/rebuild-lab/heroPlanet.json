@@ -2,5 +2,11 @@
   {"id":"ph-front-day","time":"day","at":[-150,14,470],"look":[95,55,555],"fov":58},
   {"id":"ph-front-night","time":"night","at":[-150,14,470],"look":[95,55,555],"fov":58},
   {"id":"ph-street-night","time":"night","at":[-28,3,460],"look":[40,14,530],"fov":74},
+  {"id":"mm-north-day","time":"day","at":[-22,6,408],"look":[24,10,450],"fov":70},
+  {"id":"mm-north-night","time":"night","at":[-22,6,408],"look":[24,10,450],"fov":70},
+  {"id":"mm-south-day","time":"day","at":[-22,5,598],"look":[24,11,630],"fov":70},
+  {"id":"mm-south-night","time":"night","at":[-22,5,598],"look":[24,11,630],"fov":70},
+  {"id":"harmon-day","time":"day","at":[-38,8,718],"look":[30,18,680],"fov":70},
+  {"id":"harmon-night","time":"night","at":[-38,8,718],"look":[30,18,680],"fov":70},
   {"id":"ph-air-day","time":"day","at":[-190,190,760],"look":[170,30,540],"fov":46}
 ] }

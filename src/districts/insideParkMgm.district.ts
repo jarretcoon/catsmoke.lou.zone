@@ -8,12 +8,26 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { WorldBuilder } from '../world/builder';
 import { usableDoor } from '../world/interiorKit';
 import { canopy } from './insideKit.ts';
-import { buildParkMgmWalkIn } from '../world/parkMgmInterior';
+import { moreFloor } from './moreFloor.ts';
+import { PARK_MGM_HALL } from './moreFloorPlan.ts';
+import { buildParkMgmWalkIn, parkCarpet } from '../world/parkMgmInterior';
 import { basic, mat, mesh, neonSign } from '../world/props';
 import { makeCarpetTexture } from '../world/textures';
 
 function casino(b: WorldBuilder): void {
-  buildParkMgmWalkIn(b, true, { indoors: true });
+  buildParkMgmWalkIn(b, true, { indoors: true }, PARK_MGM_HALL.way);
+}
+
+/** The big floor behind it: green and brass, as calm as the rest. The one casino on the Strip where nobody is allowed to smoke: a cat might not have read that. */
+function gamingFloor(b: WorldBuilder): void {
+  moreFloor(b, {
+    ...PARK_MGM_HALL, id: 'park-mgm-floor', casinoName: 'Park MGM', slotLabel: 'Park MGM Slots',
+    carpet: ['#16241f', '#2f6a5a', '#d8b878'], carpetMap: { map: parkCarpet(), metres: 3.2 }, wall: 0x2a3a34, ceiling: 0x141c18, ceilingGlow: 0x2a6a5a, light: 0xffe0b0, felt: 0x1a4a3a,
+    slots: { accent: '#40e0c0', topper: 0x40e0c0, rows: [] },
+    pit: { x: -62, z: 304.6, along: 'x', games: ['blackjack', 'roulette', 'craps', 'blackjack', 'blackjack', 'blackjack', 'roulette', 'blackjack'] },
+    interior: { ceiling: 'coffer', ceilingY: 6.5, trim: 0xb08a5a, cove: 0xffd8a0, wainscot: 0x3a2a1c, upperWall: 0x2a3a34, seat: 0x2a6a5a, columnWrap: 0x3a2a1c, slotThemes: [2, 0, 5, 3, 7] },
+    sign: { text: 'CASINO', sub: 'smoke-free, they say', bg: '#10181a', fg: '#f6e8c8' },
+  });
 }
 
 const ART = 6;
@@ -123,5 +137,5 @@ function walls(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, PARK_MGM, [casino, walls], { vertices: 60000, geometryMB: 3, canvasMB: 60 });
+  return insideDistrict(registry, PARK_MGM, [casino, gamingFloor, walls], { vertices: 177000, geometryMB: 10, canvasMB: 60 });
 }

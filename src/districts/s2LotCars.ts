@@ -16,6 +16,8 @@ import { yawMatrix } from '../world/lifeMath.ts';
 import { getCarGeos } from '../world/westKit';
 import { carCorners, KIND_LEN_M, KIND_WID_M } from './s2LotCarSelect.ts';
 import type { LotCar } from './s2LotCarSelect.ts';
+import { ABOVE_POOLS } from '../world/drawOrder.ts';
+import { givesWay } from '../world/nearBodies';
 
 /** Cars farther than this from the camera are not drawn (a parked car is 14 pixels at 200 m), and the radius grows with the height of the camera over the ground (an aerial sees the whole lot), up to CAR_CULL_MAX_M. */
 export const CAR_CULL_M = 200;
@@ -27,8 +29,8 @@ export const CAR_H_M = 1.45;
 export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void {
   if (!cars.length) return;
   const geos = getCarGeos();
-  const paintMat = b.res.material(carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 }));
-  const trimMat = b.res.material(new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 }));
+  const paintMat = b.res.material(givesWay(carPaintMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.45 })));
+  const trimMat = b.res.material(givesWay(new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.72, metalness: 0.15 })));
   const col = new THREE.Color();
   // a far car is in reach of Lou only while its district is in the world (its mount is in the scene)
   const src: FarSource = {
@@ -36,13 +38,17 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
       return b.mount.parent !== null;
     },
   };
-  const far: FarCar[] = [];
+  const far: (FarCar | null)[] = [];
   const gone: boolean[] = [];
   let lastX = Infinity;
   let lastZ = Infinity;
   let lastY = Infinity;
   const at = new THREE.Vector3();
   cars.forEach((c, i) => {
+    if (c.y !== undefined) {
+      far.push(null);
+      return;
+    }
     const f = makeFarCar(farKindShared(c.kind, c.color), c.color, src, true);
     f.look = c.kind;
     b.toWorld(c.x, 0, c.z, at);
@@ -64,7 +70,8 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
     };
     far.push(f);
   });
-  registerDistrictFarCars(b, far);
+  const real = far.filter((f) => f !== null);
+  if (real.length) registerDistrictFarCars(b, real);
 
   interface Batch {
     ids: number[];
@@ -73,7 +80,7 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
     trim: THREE.InstancedMesh;
   }
   const batches: Batch[] = [];
-  for (let k = 0; k < 3; k++) {
+  for (let k = 0; k < geos.paint.length; k++) {
     const ids: number[] = [];
     cars.forEach((c, i) => {
       if (c.kind === k) ids.push(i);
@@ -88,6 +95,7 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
       m.frustumCulled = false;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.count = 0;
+      m.renderOrder = ABOVE_POOLS;
       b.add(m);
     }
     (paint.instanceColor as THREE.InstancedBufferAttribute).setUsage(THREE.DynamicDrawUsage);
@@ -123,10 +131,11 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
         const c = cars[i];
         const dx = c.x - cx;
         const dz = c.z - cz;
-        const drawn = !gone[i] && dx * dx + dz * dz <= r2;
-        far[i].hidden = !drawn;
+        const drawn = !gone[i] && dx * dx + dz * dz <= r2 && (c.y === undefined || cy > c.y + 0.5);
+        const f = far[i];
+        if (f) f.hidden = !drawn;
         if (!drawn) continue;
-        yawMatrix(pm, n, c.x, 0, c.z, c.yaw, 1);
+        yawMatrix(pm, n, c.x, c.y ?? 0, c.z, c.yaw, 1);
         tm.set(pm.subarray(n * 16, n * 16 + 16), n * 16);
         cl[n * 3] = bt.rgb[j * 3];
         cl[n * 3 + 1] = bt.rgb[j * 3 + 1];
@@ -134,6 +143,8 @@ export function plantLotCars(b: DistrictBuilder, cars: readonly LotCar[]): void 
         n++;
       }
       bt.paint.count = bt.trim.count = n;
+      bt.paint.visible = bt.trim.visible = n > 0; // (a lot out of reach costs no draw)
+      if (!n) continue;
       range(bt.paint.instanceMatrix, n, 16);
       range(bt.trim.instanceMatrix, n, 16);
       range(bt.paint.instanceColor as THREE.InstancedBufferAttribute, n, 3);

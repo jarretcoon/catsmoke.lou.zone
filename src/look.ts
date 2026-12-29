@@ -166,7 +166,7 @@ export class EnvLighting {
     u.top.value.copy(a.top);
     u.horizon.value.copy(a.horizon);
     // Desert floor by day, warm sodium/neon bounce at night.
-    u.ground.value.setHex(0x2a2018).lerp(new THREE.Color(0x8a7458), a.day);
+    u.ground.value.setHex(0x2a2018).lerp(new THREE.Color(0x857b6e), a.day);
     u.glow.value.setRGB(0.55, 0.2, 0.42).multiplyScalar(a.night * 0.9).add(new THREE.Color(1.0, 0.45, 0.2).multiplyScalar(a.sunset * 0.6));
 
     this.sun.visible = a.sunDir.y > -0.02 && a.day > 0.05;
@@ -290,11 +290,12 @@ export function makeGradePass(): ShaderPass {
       void main() {
         vec2 uv = vUv;
         if (shimmer > 0.001) {
-          // heat haze: a thin band under the horizon where the picture ripples, strongest at the horizon and gone toward the camera
-          float band = smoothstep(horizon - 0.16, horizon - 0.012, uv.y) * (1.0 - smoothstep(horizon - 0.012, horizon + 0.006, uv.y));
+          // heat haze: a thin band under the horizon where the picture ripples, strongest at the horizon and gone toward the camera. The road from about 100 m
+          // on lies in the last fiftieth of the picture: a deeper band bent the posts and tables in front of his nose (this pass does not know how far a thing is)
+          float band = smoothstep(horizon - 0.028, horizon - 0.006, uv.y) * (1.0 - smoothstep(horizon - 0.006, horizon + 0.004, uv.y));
           float w = sin(uv.y * 260.0 + time * 3.1 + sin(uv.x * 37.0 + time * 0.7) * 2.2) + 0.5 * sin(uv.y * 410.0 - time * 4.3 + uv.x * 23.0);
-          uv.x += w * 0.0011 * band * shimmer;
-          uv.y += w * 0.0004 * band * shimmer;
+          uv.x += w * 0.0006 * band * shimmer;
+          uv.y += w * 0.0003 * band * shimmer;
         }
         vec4 c = texture2D(tDiffuse, uv);
         vec3 col = max(c.rgb, 0.0);

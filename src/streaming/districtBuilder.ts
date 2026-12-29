@@ -42,6 +42,7 @@ import type { ResourceScope } from './resources.ts';
 import { terrainActive } from './terrainState.ts';
 import * as R from '../world/realScale.ts';
 import { drapedFloorGeometry } from '../world/drapedFloor.ts';
+import type { Raised } from '../world/raisedRoads.ts';
 
 /** The WorldBuilder lists a district's records are merged into the world's from (and taken out of again on unload). */
 export const MERGED_LISTS = [
@@ -97,6 +98,10 @@ export class DistrictBuilder extends WorldBuilder {
   private readonly around: Pick<WorldBuilder, 'colliders' | 'waterZones'>;
   /** The people of `crowd`, once the host has built them. */
   readonly people: PeopleSet = { tourists: [], performers: [], guards: [] };
+  /** The roads here that leave the ground, in world metres: the host hands them to world/raisedRoads.ts. */
+  readonly raised: Raised[] = [];
+  /** Pictures still to be painted on sheets that are in use already: the host paints them one a step when the build is over, before anything reads them. */
+  readonly paints: (() => void)[] = [];
   /** The number of the first person here: it picks who they are, so two districts do not show the same faces in the same order. */
   readonly firstPerson: number;
   /** Megabytes of pictures that were not painted through `res` but are here because of this district (an old room's cached textures). */
@@ -237,6 +242,7 @@ export class DistrictBuilder extends WorldBuilder {
       // a district with two sizes is counted at its far one: the near one's small parts are there only while somebody is near
       const g = lods.get(o)?.far ?? ((o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined);
       if (!g || seen.has(g) || o.userData.farBatch || o.userData.small) return; // (a far batch is a second copy: it does not count against the loader's cap)
+      if (this.res.isShared(g)) return; // one shape for the whole map: a hundred districts with it cost what one does
       seen.add(g);
       vertices += g.attributes.position?.count ?? 0;
       for (const k in g.attributes) bytes += (g.attributes[k] as THREE.BufferAttribute).array.byteLength;

@@ -7,6 +7,7 @@ import { lifeSpots } from './lifeSpots';
 import { CROSSWALKS, STRIP } from './strip';
 import { bridgePinch, SPAN_BRIDGES, SPAN_X } from './stripBridges';
 import { rng } from './textures';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 /**
  * The Boulevard's sidewalk crowd, all instanced (5 draw calls for everyone, whatever the count):
@@ -298,6 +299,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
     };
     const l: Lod = { mesh: null!, colA: attr('iColA'), colB: attr('iColB'), style: attr('iStyle'), anim: attr('iAnim'), extra: attr('iExtra'), n: 0 };
     l.mesh = new THREE.InstancedMesh(g, cm.mat, cap);
+    l.mesh.renderOrder = ABOVE_POOLS;
     return l;
   };
   // the close-up body for the few right beside the camera, the near one to ~20 m (at most NEAR_MAX), a mid one to ~55 m, a light one beyond
@@ -526,6 +528,7 @@ export function buildStreetCrowd(b: WorldBuilder, deuceStops: Array<{ z: number;
 
   // ---- baby strollers: one instanced mesh, pushed ahead of the parent who holds the handle
   const strollerMesh = new THREE.InstancedMesh(strollerGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.04, side: THREE.DoubleSide }), N_STROLLER);
+  strollerMesh.renderOrder = ABOVE_POOLS;
   const strollerOwners: number[] = [];
   agents.forEach((a, i) => {
     if (a.stroller && strollerOwners.length < N_STROLLER) strollerOwners.push(i);

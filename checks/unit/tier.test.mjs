@@ -115,9 +115,11 @@ test('the ember: main.ts makes its light from EMBER_LIGHT, and the early compile
   const main = fs.readFileSync(new URL('../../src/main.ts', import.meta.url), 'utf8');
   assert.equal((main.match(/new THREE\.PointLight\(\.\.\.EMBER_LIGHT\)/g) ?? []).length, 1);
   assert.equal(/new THREE\.PointLight\(0xff8a3c/.test(main), false, 'the ember light is not spelled out a second time');
-  // the early compile is called only where programKeys said yes, and the only use of it in main.ts is that guard
+  // the early compile is called only where programKeys said yes: once after the start area is built, and while it is being built (the real map only)
   const calls = main.match(/warmEarly\(/g) ?? [];
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   assert.match(main, /if \(earlyKeys\) warmEarly\(/);
+  assert.match(main, /const keys = onRealMap \? programKeys\(deviceClass\(\), location\.search, [^\n]*\) : null;/);
+  assert.match(main, /if \(!keys \|\|[^\n]*\) return;\r?\n\s*warmEarly\(renderer, scene, camera, keys, /);
   assert.match(main, /programKeys\(deviceClass\(\), location\.search, /);
 });

@@ -9,6 +9,7 @@ export const SHOULDER_OUT_M = 3.05; // 10 ft right shoulder on freeways (estimat
 export const SHOULDER_IN_M = 1.22; // 4 ft left shoulder, narrow (estimate)
 export const SIDEWALK_M = 1.52; // 5 ft sidewalk (estimate)
 export const CURB_H = 0.15; // curb face height (6 in)
+export const CURB_TOP_M = 0.3; // the width of a median curb's top (1 ft)
 export const MEDIAN_MIN_M = 1.2;
 export const MEDIAN_LAP_M = 0.3; // each carriageway's half of a median reaches this far past the middle of the gap, so the wedge that opens where the two carriageways drift apart (a median crack, 5 to 20 cm, light as a line down the planted median) is covered by the other half
 export const MEDIAN_DEFAULT_M = 4.6; // 15 ft raised median when no partner way gives a width (estimate, low end of 15 to 50 ft)
@@ -52,7 +53,12 @@ export const TIE_SPACING_M = 0.6;
 export const BALLAST_TOP_W = 3.4; // wider than the ties
 export const BALLAST_BASE_W = 4.6;
 export const BALLAST_H = 0.3;
-export const CROSSING_GATE_OFFSET_M = 3.2; // gate arm distance from the track centre line
+export const CROSSING_GATE_OFFSET_M = 4.5; // gate mast distance from the track centre line (the US manual asks for at least 12 ft)
+/** Where a road crosses it on one level the track lies this much lower, so that its rail heads are a hair proud of the asphalt and not a foot over it. */
+export const CROSSING_SINK_M = BALLAST_H + RAIL_H - 0.07;
+export const CROSSING_RUN_M = 36; // and over this length it comes back up on its ballast (the 1.2 percent a railroad climbs)
+export const CROSSING_MAX_GRADE = 0.04; // a bridge nearer than this lets it down to: the track stays up and the road goes under it
+export const CROSSING_REACH_M = 700; // as far as the lift of a rail bridge goes, down at its own grade
 
 // Poles (P16) and sign gantries (P15).
 export const POLE_SPACING_M: Record<string, number> = { motorway: 45, motorway_link: 45, trunk: 45, trunk_link: 40, primary: 35, secondary: 35, tertiary: 35, default: 40 };

@@ -1,9 +1,10 @@
 // The Venetian's front on the Boulevard, copied from Venice: the Doge's Palace, the Campanile, the Rialto Bridge, the two
-// columns of the Piazzetta and the canal. No gondolas: nothing here may look like a ride that does not work.
+// columns of the Piazzetta and the canal with its gondolas (heroVenetianGondolas.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Roman, palms, statue } from './heroCaesarsKit.ts';
 import { Pile, board, footprintColliders, glowing, roof, solid, throughHaze, words, type Pt } from './heroNynyKit.ts';
+import { gondolas } from './heroVenetianGondolas.ts';
 import { VENETIAN_OSM } from './heroVenetianMap.ts';
 
 const STONE = '#e8ddc8';
@@ -242,12 +243,13 @@ export function* venice(b: DistrictBuilder, y0: number): Generator<string, void,
   const poles = new Pile();
   const bands = new Pile();
   for (let z = -860; z <= -784; z += 6.5) {
-    const x = z < -845 ? 185 : 176 - (z > -800 ? 2 : 6) + b.rand() * 3;
+    const x = z < -845 ? 185 : 176.6 + (b.rand() * 3) / 2.4; // along the far kerb, out of the gondolas' way
     poles.add(new THREE.CylinderGeometry(0.17, 0.17, 3.4, 7), x, y0 + 1.7, z);
     for (const h of [1.2, 2.1, 3]) bands.add(new THREE.CylinderGeometry(0.19, 0.19, 0.32, 7), x, y0 + h, z);
   }
   poles.mesh(b, solid(b, 0xeee8da, 0.8));
   bands.mesh(b, solid(b, 0x9c2f2a, 0.8));
+  gondolas(b, y0);
   t.mesh();
   const line: Pt[] = [];
   // along the Boulevard's east kerb, which runs from x 150 at z -860 to x 105 at z -760 (the map's lanes)

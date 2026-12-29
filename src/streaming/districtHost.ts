@@ -28,6 +28,17 @@ import { freePeople, peopleSteps } from '../npcs';
 import type { PeopleSet } from '../npcs';
 import { DistrictBuilder, MERGED_LISTS } from './districtBuilder.ts';
 import { FarBatch, farBatches } from './farBatch.ts';
+import { GpuQueue, programsOf, shadowPrograms, useOnce } from './firstUse.ts';
+import { onPlainCanvas } from './plainCanvas.ts';
+import { raisedRoads } from '../world/raisedRoads.ts';
+import { pictureOf } from '../world/textureKeep.ts';
+import type { Raised } from '../world/raisedRoads.ts';
+import { readWalls } from './coverWalls.ts';
+import { drawnWalls } from './drawnWalls.ts';
+import { ShutWalls } from './shutWalls.ts';
+import { districtParts } from './partCull.ts';
+import { coverGlow } from '../world/drawOrder.ts';
+import { cheapDraws } from './cheapDraws.ts';
 import { lods, weldSteps } from './weld.ts';
 import { trimSmall } from './farLite.ts';
 import type { MergedList } from './districtBuilder.ts';
@@ -60,9 +71,28 @@ export interface HostOptions {
 export interface DistrictOpenings {
   /** Called when a district's build is over, before anything of it is batched, uploaded or shown: one yield a step. */
   cut(b: DistrictBuilder): Generator<unknown, void, void>;
+  /** What is left of upright walls (`Raised.walls`) of that district outside every room: also where a room only takes the solid things out and leaves what is drawn. */
+  clear(b: DistrictBuilder, walls: readonly number[]): readonly number[];
   /** A district is in the world, or is leaving it. */
   mounted(id: string, b: DistrictBuilder): void;
   unmounted(id: string, b: DistrictBuilder): void;
+  /** The inside whose room that spot is in, if it is there now, and the house light it wants (0 to 1). */
+  room(x: number, y: number, z: number): {
+    readonly id: string;
+    readonly house?: number;
+    readonly rooms: readonly RoomSpace[];
+  } | null;
+  /** The rooms under the open sky that an inside's own rooms look out on: he sees them as one with his. */
+  terraces(id: string): readonly RoomSpace[];
+}
+
+export interface RoomSpace {
+  readonly x0: number;
+  readonly x1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly z0: number;
+  readonly z1: number;
 }
 
 /** The parts of the game that keep lists of their own of what a district brings. */
@@ -109,6 +139,10 @@ export interface PrepStats {
   longestCompileSyncMs: number;
   /** Updates a district spent waiting for the GPU to link its shaders. */
   waits: number;
+  /** Steps a finished shader waited for the GPU's queue to be empty, steps a depth shader was still linking, and questions about the queue that got no answer (firstUse.ts). */
+  queueWaits: number;
+  shadowWaits: number;
+  queueGaveUp: number;
   /** Compiles that gave up waiting (a driver that never says ready) and carried on. */
   timeouts: number;
   /** Compiles that threw (reported to the console, the district carries on). */
@@ -167,14 +201,25 @@ type Merged = Map<MergedList, Set<unknown>>;
 
 /** Where a district is on its way to the scene: building, then (with a renderer) uploads, then compile, then ready for `finish`. */
 interface Prep {
-  phase: 'build' | 'people' | 'openings' | 'weld' | 'batch' | 'uploads' | 'compile' | 'linking' | 'ready';
+  phase: 'build' | 'paint' | 'people' | 'openings' | 'walls' | 'weld' | 'batch' | 'uploads' | 'compile' | 'shadows' | 'linking' | 'use' | 'ready';
   people?: Generator<void>;
   cutting?: Generator<unknown, void, void>;
+  /** Where its walls are drawn (drawnWalls.ts), read before anything is welded. */
+  reading?: Generator<void, void, void>;
+  /** Which of them nothing makes solid (shutWalls.ts). */
+  shut?: ShutWalls;
+  shutting?: Generator<void, Raised | null, void>;
+  /** Its large walls (coverWalls.ts), read then too. */
+  covering?: Generator<void, void, void>;
   welding?: Generator<void, void, void>;
   /** `batchFar`: the district's far-pass batches, being built and then built. */
   batching?: ReturnType<typeof FarBatch.build>;
   far?: FarBatch | null;
   queue: THREE.Texture[];
+  /** The depth shaders it was the first to need, and the programs still to be asked about (firstUse.ts). */
+  shadows?: THREE.Material[];
+  use?: ReturnType<typeof programsOf>;
+  gpuQueue?: GpuQueue;
   /** Set by `abort`: a compile that comes back later finds nobody waiting. */
   cancelled: boolean;
   linked: boolean;
@@ -202,7 +247,7 @@ function removeAll(list: unknown[], gone: Set<unknown>): void {
 const LOG_ROWS = 256;
 const emptyRow = (id: string): DistrictPrepRow => ({ id, buildSteps: 0, buildMs: 0, longestStepMs: 0, longestStep: '', textures: 0, uploadMs: 0, compileSyncMs: 0, linkWaitMs: 0, finishMs: 0, totalMs: 0 });
 
-const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, timeouts: 0, failures: 0 });
+const emptyPrep = (): PrepStats => ({ districts: 0, buildSteps: 0, buildMs: 0, longestBuildStepMs: 0, finishMs: 0, longestFinishMs: 0, textures: 0, uploadMs: 0, longestUploadMs: 0, weldMs: 0, longestWeldStepMs: 0, compiles: 0, compileSyncMs: 0, longestCompileSyncMs: 0, waits: 0, queueWaits: 0, shadowWaits: 0, queueGaveUp: 0, timeouts: 0, failures: 0 });
 
 export function createDistrictHost(o: HostOptions): DistrictHostApi {
   const mounted = new Map<string, { merged: Merged; b: DistrictBuilder }>();
@@ -247,7 +292,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
       }
     });
     const size = (t: THREE.Texture): number => {
-      const img = t.image as { width?: number; height?: number } | null;
+      const img = pictureOf(t);
       return (img?.width ?? 0) * (img?.height ?? 0);
     };
     return [...seen].filter((t) => t.version > 0 && !uploaded(t)).sort((a, b2) => size(a) - size(b2));
@@ -317,6 +362,11 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
     }
     if (p.phase === 'compile') {
       startCompile(b, p);
+      p.phase = 'shadows';
+      return false;
+    }
+    if (p.phase === 'shadows') {
+      p.shadows = withRandom(draw, () => shadowPrograms(g.renderer, o.scene, g.camera, [b.mount, ...b.worldObjects]));
       p.phase = 'linking';
       if (!p.linked) return 'wait';
     }
@@ -330,22 +380,57 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         prep.waits++;
         return 'wait';
       }
-      p.phase = 'ready';
+      p.phase = 'use';
+      p.use = programsOf(g.renderer, [b.mount, ...b.worldObjects], p.shadows);
+      p.gpuQueue = new GpuQueue(g.renderer);
       p.row.linkWaitMs = realNow() - p.startedAt;
       prep.districts++;
+    }
+    if (p.phase === 'use') {
+      // one a step, and none while the GPU has work queued: the question would hold the page until that is done
+      const list = p.use ?? [];
+      const late = realNow() - p.startedAt > LINK_TIMEOUT_MS;
+      const at = list.findIndex((x) => x.isReady());
+      if (at >= 0 && !late) {
+        if (!p.gpuQueue!.done()) {
+          prep.queueWaits++;
+          return 'wait';
+        }
+        useOnce(list.splice(at, 1)[0]);
+      } else if (list.length && !late) {
+        prep.shadowWaits++; // a depth shader still linking
+        return 'wait';
+      } else {
+        prep.queueGaveUp += p.gpuQueue!.gaveUp;
+        p.gpuQueue!.drop();
+        p.phase = 'ready';
+      }
+      if (p.phase === 'use') return false;
     }
     return true;
   };
 
   /** One resumption of the build alone (no uploads, no compile): what the detached purity builds run. */
-  const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => gen.next());
+  const buildStep = (gen: Generator<unknown, void, void>): IteratorResult<unknown, void> => withRandom(draw, () => onPlainCanvas(() => gen.next()));
+
+  /** Paints the next picture its sheets wait for; false when there is none. */
+  const paintStep = (b: DistrictBuilder): boolean => {
+    const next = b.paints.shift();
+    if (next) withRandom(draw, () => onPlainCanvas(next));
+    return !!next;
+  };
 
   const free = (b: DistrictBuilder): void => {
+    b.paints.length = 0;
     const p = preps.get(b);
     if (p) p.cancelled = true;
+    p?.gpuQueue?.drop();
     preps.delete(b);
     const far = batched.get(b);
     if (far) farBatches.delete(far);
+    districtParts.delete(b.mount);
+    drawnWalls.drop(b);
+    raisedRoads.drop(b);
     b.mount.traverse((o) => {
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose(); // its matrices and colours (the geometry's own attributes go with the geometry)
     });
@@ -376,6 +461,21 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         p.row.buildSteps++;
         p.row.buildMs += took;
         if (!at.done) return false;
+        p.phase = 'paint';
+      }
+      if (p.phase === 'paint') {
+        const t0 = realNow();
+        if (paintStep(b)) {
+          const took = realNow() - t0;
+          prep.buildMs += took;
+          p.row.buildMs += took;
+          if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
+          if (took > p.row.longestStepMs) {
+            p.row.longestStepMs = took;
+            p.row.longestStep = 'a picture';
+          }
+          return false;
+        }
         p.phase = 'people';
       }
       if (p.phase === 'people') {
@@ -392,9 +492,26 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           const steps = p.cutting;
           if (!withRandom(draw, () => steps.next().done)) return false;
         }
+        p.phase = 'walls';
+      }
+      if (p.phase === 'walls') {
+        // (before the question for the renderer: what stands round the place he starts in is built before there is one)
+        if (o.batchFar) {
+          p.shut ??= new ShutWalls(b.def.bounds);
+          p.reading ??= drawnWalls.read(b, b.mount, p.shut.take);
+          if (!p.reading.next().done) return false;
+          p.shutting ??= p.shut.shut(b.colliders, b.raised);
+          const more = p.shutting.next();
+          if (!more.done) return false;
+          if (more.value) b.raised.push({ floors: [], walls: o.openings?.()?.clear(b, more.value.walls) ?? more.value.walls });
+          p.covering ??= readWalls(b.mount);
+          if (!p.covering.next().done) return false;
+          cheapDraws(b.mount, (m) => b.res.shared(m));
+        }
         if (!gpu) return true; // no renderer attached (a node test, a build with no game): nothing to prepare
         // (an inside is not welded: its builder is older than this and may keep hold of a geometry to move it; and it is never in the far pass)
-        p.phase = b.def.near ? 'uploads' : 'weld';
+        // (streets and planting say that theirs may be)
+        p.phase = b.def.near && !b.def.near.thin ? 'uploads' : 'weld';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
       }
@@ -410,7 +527,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           if (took > prep.longestWeldStepMs) prep.longestWeldStepMs = took;
         } while (!done && realNow() - from < BATCH_SLICE_MS);
         if (!done) return false;
-        p.phase = o.batchFar ? 'batch' : 'uploads';
+        p.phase = o.batchFar && (!b.def.near || b.def.near.batched) ? 'batch' : 'uploads';
         if (p.phase === 'uploads') p.queue = pendingTextures(b);
         return false;
       }
@@ -443,8 +560,15 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
           merged.set(k, new Set(items));
         }
         b.mount.updateMatrixWorld(true);
+        coverGlow(b.mount); // only now: the far batches were built from the plain order, so they cost no extra draws
+        for (const obj of b.worldObjects) {
+          obj.updateMatrixWorld(true);
+          coverGlow(obj);
+        }
       });
       mounted.set(def.id, { merged, b });
+      raisedRoads.add(b, b.raised);
+      if (o.batchFar) districtParts.add(b.mount, def.bounds);
       const small: THREE.Mesh[] = [];
       b.mount.traverse((x) => {
         if (lods.has(x) || x.userData.small) small.push(x as THREE.Mesh);
@@ -532,6 +656,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         while (!buildStep(gen).done) {
           // every step of the build, back to back (no uploads, no compile: nothing is shown)
         }
+        while (paintStep(b));
         b.assertSupported();
       } catch (e) {
         api.abort(def, b); // a build that throws must not leave its half-made district behind

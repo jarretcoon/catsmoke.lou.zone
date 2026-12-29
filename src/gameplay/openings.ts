@@ -9,7 +9,8 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictOpenings } from '../streaming/districtHost.ts';
 import type { PlatformBox } from '../world/builder';
-import { cutGeometry, splitSolid } from './carve.ts';
+import { cutWalls, cutSteps, splitSolid } from './carve.ts';
+import type { CutGeometry } from './carve.ts';
 import type { Space } from './carve.ts';
 
 export interface Inside {
@@ -17,6 +18,10 @@ export interface Inside {
   readonly id: string;
   /** The space of each room, from under its floor to over its roof, and of its doorways (world metres). */
   readonly rooms: readonly Space[];
+  /** Its rooms are in the open air: standing in one is not being indoors. */
+  readonly outdoors?: boolean;
+  /** How much house light its rooms want over what stands in them, 0 to 1 (vegasWorld.ts): a casino floor is lit by hundreds of small lamps nobody could draw one by one. */
+  readonly house?: number;
 }
 
 interface Plug {
@@ -24,6 +29,9 @@ interface Plug {
   boxes: Array<{ c: PlatformBox; minY: number; topY: number }>;
   copies: Array<{ mesh: THREE.InstancedMesh; i: number; at: THREE.Matrix4 }>;
 }
+
+/** How far from a room a terrace of its own begins, at most. */
+const TERRACE_M = 8;
 
 /** Where a plug's solid waits while the room is open: under everything. */
 const AWAY_Y = -10000;
@@ -35,6 +43,7 @@ const touches = (b: THREE.Box3, s: Space): boolean => b.min.x < s.x1 && b.max.x 
 
 export function createOpenings(insides: readonly Inside[]): DistrictOpenings & { isOpen(id: string): boolean } {
   const ids = new Set(insides.map((i) => i.id));
+  const roomy = insides.filter((i) => !i.outdoors);
   const open = new Set<string>();
   /** Inside -> the plugs each outside in the world has for it. */
   const plugs = new Map<string, Map<DistrictBuilder, Plug>>(insides.map((i) => [i.id, new Map()]));
@@ -52,16 +61,17 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
     }
   };
 
-  const cutMesh = (b: DistrictBuilder, m: THREE.Mesh, rooms: readonly Space[], p: Plug): void => {
+  const cutMesh = function* (b: DistrictBuilder, m: THREE.Mesh, rooms: readonly Space[], p: Plug): Generator<string, void, void> {
+    if ((m.material as THREE.Material).userData?.over) return; // it is built round these rooms and over their ceilings (heroCrystals.district.ts)
     const g = m.geometry;
     if (!g.boundingBox) g.computeBoundingBox();
     const box = new THREE.Box3().copy(g.boundingBox!).applyMatrix4(m.matrixWorld);
     const near = rooms.filter((s) => !s.solids && touches(box, s));
     if (!near.length) return;
-    let parts: ReturnType<typeof cutGeometry>;
+    let parts: CutGeometry | null;
     try {
       if (Array.isArray(m.material)) throw new Error('carve: a mesh with several materials');
-      parts = cutGeometry(g, m.matrixWorld, near);
+      parts = yield* cutSteps(g, m.matrixWorld, near);
     } catch (e) {
       console.warn(`Openings: ${m.name || 'a mesh'} of ${b.def.id} stays whole in a room:`, e);
       return;
@@ -93,12 +103,27 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
     }
   };
 
+  /** The insides with a room in that district. */
+  const within = (b: DistrictBuilder): Inside[] => {
+    const d = b.def.bounds;
+    return ids.has(b.def.id) ? [] : insides.filter((i) => i.rooms.some((s) => s.x0 < d.maxX && s.x1 > d.minX && s.z0 < d.maxZ && s.z1 > d.minZ));
+  };
+
   return {
     isOpen: (id) => open.has(id),
+    room(x, y, z) {
+      // a little over his feet, so the slab a room begins at does not matter
+      const at = y + 0.5;
+      for (const i of roomy) if (open.has(i.id)) for (const s of i.rooms) if (!s.solids && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && at > s.y0 && at < s.y1) return i;
+      return null;
+    },
+    terraces(id) {
+      const mine = insides.find((i) => i.id === id)?.rooms ?? [];
+      const by = (a: Space, s: Space): boolean => a.x0 < s.x1 + TERRACE_M && a.x1 > s.x0 - TERRACE_M && a.z0 < s.z1 + TERRACE_M && a.z1 > s.z0 - TERRACE_M;
+      return insides.filter((i) => i.outdoors && i.id !== id && i.rooms.some((a) => mine.some((s) => by(a, s)))).flatMap((i) => i.rooms);
+    },
     *cut(b) {
-      if (ids.has(b.def.id)) return;
-      const d = b.def.bounds;
-      const here = insides.filter((i) => i.rooms.some((s) => s.x0 < d.maxX && s.x1 > d.minX && s.z0 < d.maxZ && s.z1 > d.minZ));
+      const here = within(b);
       if (!here.length) return;
       b.mount.updateMatrixWorld(true);
       const meshes: THREE.Mesh[] = [];
@@ -112,10 +137,12 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
           if ((m as THREE.InstancedMesh).isInstancedMesh) cutCopies(m as THREE.InstancedMesh, inside.rooms, p);
           else {
             const before = p.meshes.length;
-            cutMesh(b, m, inside.rooms, p);
+            yield* cutMesh(b, m, inside.rooms, p);
             if (p.meshes.length > before) yield `opened ${inside.id}`;
           }
         }
+        // (for good, unlike the boxes: while the room is away the boxes inside it stand there)
+        for (const r of b.raised) r.walls = cutWalls(r.walls, inside.rooms);
         const list = b.colliders;
         const kept: PlatformBox[] = [];
         let hit = false;
@@ -141,6 +168,7 @@ export function createOpenings(insides: readonly Inside[]): DistrictOpenings & {
         yield `opened ${inside.id}`;
       }
     },
+    clear: (b, walls) => cutWalls(walls, within(b).flatMap((i) => i.rooms)),
     mounted(id, b) {
       if (ids.has(id)) {
         open.add(id);

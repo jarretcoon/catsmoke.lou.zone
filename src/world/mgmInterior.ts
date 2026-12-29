@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { fixtureSpot, pokerCatalog, sportsbookCatalog } from './walkinFixtures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { viewer, type WorldBuilder } from './builder';
@@ -1182,7 +1183,7 @@ export function mgmFloorSet(b: WorldBuilder, gate: GateBox, look: TableLook): vo
       const y = 0.8 + t * 0.5;
       for (let i = 0; i < 20; i++) {
         const a = (i / 20) * Math.PI * 2;
-        k.cyl(glowMat(), [0x7dffb8, 0xffd27a, 0xff8a4a, 0xe8f0ff, 0xc8203a][(i + t) % 5], bx + Math.sin(a) * 1.32, y + 0.15, bz + Math.cos(a) * 1.32, 0.025, 0.04, 0.28, 6);
+        bottle(k, [0x3aa86a, 0xd8a83a, 0xc8622a, 0xb8c8d8, 0xc8203a][(i + t) % 5], bx + Math.sin(a) * 1.32, y + 0.16, bz + Math.cos(a) * 1.32, 0.31);
       }
       const ring = new THREE.TorusGeometry(1.36, 0.02, 4, 28);
       ring.rotateX(Math.PI / 2);

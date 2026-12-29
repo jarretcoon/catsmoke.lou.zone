@@ -34,6 +34,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { START_PROGRAM_LIMIT, startProgramsStep } from './startPrograms.mjs';
 import { callsAllowed, parseShard, realMapProblems, realMapTotal, shardViews, summaryLines, usableProblems } from './check-report.mjs';
 import { loadPostcards, viewsFor } from './postcards-config.mjs';
 import { firstLoadProblems } from './true-size.mjs';
@@ -161,6 +162,8 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
+/** The postcards, the walks and the frame counts are the old map's; the real map has steps of its own at the end. */
+const oldMap = `${url}?map=old`;
 
 const gpuArgs = useGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const browser = await chromium.launch({
@@ -209,7 +212,7 @@ let streaming = null;
 const views_out = [];
 let walkInfo = null;
 try {
-  await page.goto(url, { waitUntil: 'load' });
+  await page.goto(oldMap, { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
     timeout: cfg.maxLoadSeconds * 1000,
     polling: 500,
@@ -473,7 +476,7 @@ try {
         if (m.type() === 'error') errors.push(m.text());
       });
       lp.on('pageerror', (e) => errors.push(String(e)));
-      await lp.goto(url, { waitUntil: 'load' });
+      await lp.goto(oldMap, { waitUntil: 'load' });
       await lp.waitForFunction(() => document.getElementById('title-loading')?.textContent?.startsWith('Ready'), null, {
         timeout: cfg.maxLoadSeconds * 1000,
         polling: 500,
@@ -644,6 +647,12 @@ try {
     } catch (e) {
       failures.push(`the real-size map count crashed: ${e.message.split('\n')[0]}`);
     }
+  }
+
+  // ---------------------------------------------------------------- 8. the real-size map's start stays warmed (the second shard, or a whole run)
+  // Three loads of its own with a new game each (scripts/startPrograms.mjs): shader programs still built inside draws after "Ready" are counted.
+  if (!shard || shard.i === Math.min(2, shard.n)) {
+    await startProgramsStep(browser, url, { limit: START_PROGRAM_LIMIT, loadSeconds: Math.max(cfg.maxLoadSeconds, 300), failures });
   }
 } catch (e) {
   failures.push(loadSeconds === null ? `the game didn't reach "Ready" (${e.message.split('\n')[0]})` : `the check stopped early: ${e.message.split('\n')[0]}`);

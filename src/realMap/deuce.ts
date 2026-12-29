@@ -1,6 +1,7 @@
 // The Deuce on `?map=real`: the buses themselves (the old map's gold double-decker) and Lou's ride on one. Where they drive, stop and stand is the
 // traffic's (src/streaming/trafficSim.ts, drawn by src/world/realTraffic.ts, which reads the list in trafficCalls). They wait far away until it does.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bakeGroup } from '../meshBake';
 import type { Rideable } from '../rides';
 import type { WorldBuilder } from '../world/builder';
@@ -48,6 +49,17 @@ export function buildDeuces(b: WorldBuilder): DeuceState[] {
   // one bus is baked, the others are copies that share its geometry
   const first = deuceBus(DEUCE_LIVERY);
   bakeGroup(first.group, (m) => !!m.userData.keep);
+  // the few bright strips go with the biggest piece of the body, and the wheels leave the shadow to the body above them: fewer draws, nothing to see
+  const baked = (first.group.children as THREE.Mesh[]).filter((m) => !m.userData.keep && (m.material as THREE.MeshStandardMaterial).vertexColors);
+  baked.sort((p, q) => q.geometry.getAttribute('position').count - p.geometry.getAttribute('position').count);
+  const strips = baked.length > 1 && baked[baked.length - 1].geometry.getAttribute('position').count < 300 ? baked[baked.length - 1] : null;
+  const both = strips && mergeGeometries([baked[0].geometry, strips.geometry], false);
+  if (strips && both) {
+    baked[0].geometry = both;
+    both.computeBoundingSphere();
+    first.group.remove(strips);
+  }
+  for (const w of first.wheels) w.castShadow = false;
   const parts = first.wheels.map((w) => first.group.children.indexOf(w));
   const buses: DeuceState[] = [];
   for (let i = 0; i < BUSES; i++) {

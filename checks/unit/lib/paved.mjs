@@ -5,27 +5,53 @@ import fs from 'node:fs';
 import { buildDistrict } from '../../../src/world/roadGen.ts';
 import { localChunks, oneOwner, stripTiles } from '../../../src/districts/stripTiles.ts';
 import { carriageway, clipAcross } from '../../../src/districts/stripClip.ts';
+import { ROAD_TILES } from '../../../src/districts/downtownPlan.ts';
+import { SOUTH_TILES, southRoads } from '../../../src/districts/southPlan.ts';
+import { ROAD_TILES as EAST_TILES } from '../../../src/districts/airportPlan.ts';
 
 const read = (area, keep = () => true) => fs.readdirSync(`data/osm/chunks/${area}`).filter((f) => /^e.*\.json$/.test(f) && keep(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${area}/${f}`, 'utf8')));
 /** S1's southern edge (the strip tiles start there) and its four districts, as s1Boulevard.district.ts cuts them. */
 const S1_Z = [2300, 3165, 4030, 4895, 5700];
 const CELL = 4;
 
-/** Every road the true-size map draws: the Strip's tiles, S1's four districts and Town Square's streets. */
+/** The Boulevard's roads past the Beltway (southRoads.district.ts), those that touch a box. */
+const southOf = (x0, x1, z0, z1) => {
+  const near = SOUTH_TILES.filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1);
+  const sets = near.length ? southRoads(read('south', (f) => /^e(-0[12]|\+0[01])_n-0[1234]\.json$/.test(f))) : [];
+  return near.map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+};
+
+/** Every road the true-size map draws: the Strip's tiles, S1's four districts, Town Square's streets and the Boulevard past the Beltway. */
 function roadDistricts() {
   const sets = oneOwner(oneOwner(read('south'), read('strip')), read('strat'));
   const s1 = read('south', (f) => /^e(-01|\+00)_n(-02|-01|\+00)\.json$/.test(f));
   const make = (id, chunks, cut) => buildDistrict({ id, sets: [{ id: 'south', chunks }], cut, ground: { y: () => 0 }, origin: { x: 0, z: 0 } });
   return [
-    // the Strip's tiles cut their walks and medians off the carriageways before drawing them (stripClip.ts); S1 and Town Square draw them as made
+    // the Strip's tiles and S1's districts cut their walks and medians off the carriageways before drawing them (stripClip.ts); Town Square does not
     ...stripTiles(S1_Z[0]).map((t) => clipAcross(make(t.id, localChunks(t, sets), [t.x0, t.z0, t.x1, t.z1]))),
-    ...S1_Z.slice(1).map((z1, i) => make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1])),
+    ...S1_Z.slice(1).map((z1, i) => clipAcross(make(`s1-${i}`, s1, [-460, S1_Z[i], 440, z1]))),
     make('s2', s1, [-690, 4860, -460, 5760]),
+    ...southOf(-Infinity, Infinity, -Infinity, Infinity),
   ];
 }
 
+/** The road tiles that touch a box, the Strip's and downtown's, as the game draws them: for a check of one small place. */
+export function roadsIn(x0, x1, z0, z1) {
+  const sets = oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown'));
+  return [...stripTiles(S1_Z[0]), ...ROAD_TILES].filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
+    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } }))).concat(southOf(x0, x1, z0, z1));
+}
+
+/** The road tiles east of the Strip's (Paradise Road, Harmon, Flamingo, UNLV and on: airportRoads.district.ts) that touch a box. `pavement()` alone knows nothing
+ * of them: a check of a place out there passes these to it. (Streets on the ground only: the airport's own roads and tunnels are not looked after here.) */
+export function eastRoadsIn(x0, x1, z0, z1) {
+  const sets = oneOwner(read('south'), read('strip'));
+  return EAST_TILES.filter((t) => t.x1 > x0 && t.x0 < x1 && t.z1 > z0 && t.z0 < z1)
+    .map((t) => clipAcross(buildDistrict({ id: t.id, sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 }, origin: { x: 0, z: 0 } })));
+}
+
 /** Triangles of the parts `take` accepts, filed in squares; `at(x, z)` gives their heights at a point. */
-function surface(districts, take) {
+export function surface(districts, take) {
   const cells = new Map();
   for (const d of districts) {
     for (const p of d.parts) {
@@ -57,9 +83,8 @@ function surface(districts, take) {
   };
 }
 
-/** `at(x, z)`: the heights at which there is bare asphalt at that point (empty where there is none). */
-export function pavement() {
-  const roads = roadDistricts();
+/** `at(x, z)`: the heights at which there is bare asphalt at that point (empty where there is none), on every road or on those given. */
+export function pavement(roads = roadDistricts()) {
   // (not 'deck': a bridge's whole slab, its walks included; its lanes are road and shoulder parts of their own)
   const asphalt = surface(roads, (m) => carriageway(m) && m !== 'deck');
   const raised = surface(roads, (m) => m === 'median' || m === 'sidewalk' || m === 'curb');

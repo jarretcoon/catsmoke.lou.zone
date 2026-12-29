@@ -26,6 +26,11 @@ export interface GraphWay {
   k: string;
   nodes: ReadonlyArray<number>;
   pts: ReadonlyArray<readonly [number, number]>;
+  /** Where its line is drawn, when an end of it lies beside the node and not on it (half of a street that splits: world/roadgen/splits.ts). */
+  drawn?: ReadonlyArray<readonly [number, number]>;
+  /** The way it runs where its first and its last end are cut, when that is not simply square to it (half way to the road that carries it on). */
+  into?: readonly [number, number];
+  outOf?: readonly [number, number];
   tags: Record<string, string | undefined>;
 }
 export interface GraphNode {
@@ -388,12 +393,14 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
   for (const { way, i } of uses) {
     const lanes = byWay.get(way.id);
     if (!lanes) continue;
+    const line = way.drawn ?? way.pts;
+    const [ox, oz] = line[i];
     const arm = (j: number): Arm | null => {
-      const q = way.pts[j];
+      const q = line[j];
       if (!q) return null;
-      const l = Math.hypot(q[0] - x, q[1] - z);
+      const l = Math.hypot(q[0] - ox, q[1] - oz);
       if (l < 1e-6) return null;
-      const a: Arm = { way, dx: (q[0] - x) / l, dz: (q[1] - z) / l, ins: [], outs: [], trim: 0, step: j > i ? 1 : -1 };
+      const a: Arm = { way, dx: (q[0] - ox) / l, dz: (q[1] - oz) / l, ins: [], outs: [], trim: 0, step: j > i ? 1 : -1 };
       arms.push(a);
       return a;
     };
@@ -403,7 +410,7 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
       let v = -1;
       let best = 1e9;
       for (let j = 0; j < l.cum.length; j++) {
-        const d = Math.hypot(l.pts[2 * j] - x, l.pts[2 * j + 1] - z);
+        const d = Math.hypot(l.pts[2 * j] - ox, l.pts[2 * j + 1] - oz);
         if (d < best) {
           best = d;
           v = j;
@@ -416,7 +423,8 @@ function armsAt(x: number, z: number, uses: ReadonlyArray<{ way: GraphWay; i: nu
       const vx = l.pts[2 * v] - x;
       const vz = l.pts[2 * v + 1] - z;
       const bent = before && after ? 1 + (before.dx * after.dx + before.dz * after.dz) : 0;
-      if (Math.abs(vx * ref.dx + vz * ref.dz) > 0.6 + best * (0.12 + bent * 1.2)) continue;
+      const [rx, rz] = (!before ? way.into : !after ? way.outOf : undefined) ?? [ref.dx, ref.dz];
+      if (Math.abs((l.pts[2 * v] - ox) * rx + (l.pts[2 * v + 1] - oz) * rz) > 0.6 + best * (0.12 + bent * 1.2)) continue;
       const side = (dx: number, dz: number): Arm | null => (!before || !after ? ref.dx * dx + ref.dz * dz > 0 ? ref : null : before.dx * dx + before.dz * dz > after.dx * dx + after.dz * dz ? before : after);
       const s = l.cum[v];
       if (v > 0) {
@@ -606,7 +614,15 @@ function widen(moves: Move[]): void {
 
 const touching = (p: ArrayLike<number>, q: ArrayLike<number>, d: number): boolean => {
   const d2 = d * d;
-  for (let i = 0; i < p.length; i += 2)
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (let j = 0; j < q.length; j += 2) {
+    x0 = Math.min(x0, q[j]);
+    x1 = Math.max(x1, q[j]);
+    z0 = Math.min(z0, q[j + 1]);
+    z1 = Math.max(z1, q[j + 1]);
+  }
+  for (let i = 0; i < p.length; i += 2) {
+    if (p[i] < x0 - d || p[i] > x1 + d || p[i + 1] < z0 - d || p[i + 1] > z1 + d) continue; // nowhere near it: most
     for (let j = 0; j + 3 < q.length; j += 2) {
       const dx = q[j + 2] - q[j];
       const dz = q[j + 3] - q[j + 1];
@@ -615,6 +631,7 @@ const touching = (p: ArrayLike<number>, q: ArrayLike<number>, d: number): boolea
       const z = p[i + 1] - q[j + 1] - dz * t;
       if (x * x + z * z < d2) return true;
     }
+  }
   return false;
 };
 
@@ -853,7 +870,10 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     for (const a of armsAt(u.x, u.z, u.list, byWay)) {
       const phase = input.signals.phase(node, a.dx, a.dz);
       const paint = a.way.tags.oneway === 'yes' ? a.way.tags['turn:lanes']?.split('|') : undefined;
-      const says = a.ins.map((e, k) => (paint?.length === a.ins.length ? paint[a.ins.length - 1 - k] : e.lane.want));
+      // which lane of the road each is, the curb's first: one that comes up in two pieces (a drive joins it just before the light) is still one lane
+      const place = a.ins.map((e) => e.lane.id.slice(e.lane.id.lastIndexOf('/')));
+      const across = [...new Set(place)];
+      const says = a.ins.map((e, k) => (paint?.length === across.length ? paint[across.length - 1 - across.indexOf(place[k])] : e.lane.want));
       for (const [k, e] of a.ins.entries()) {
         if (!lit) {
           const list = crossingLines.get(e.lane) ?? [];
@@ -893,6 +913,8 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
         const p = at(l, g.s - back);
         stands.push(p.x, p.z);
       }
+
+  yield;
 
   // ---- lanes to segments
   const segs: Seg[] = [];
@@ -945,6 +967,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const links: Seg[] = [];
   const linked = new Set<string>();
   for (const { m, node } of moves) {
+    if (++work % 60 === 0) yield;
     const a = endOf.get(`${m.from.lane.id}|${node}`);
     const b = startOf.get(`${m.to.lane.id}|${node}`);
     if (!a || !b) continue;
@@ -954,12 +977,17 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
     join(a, b, m, links, input.id, stands);
   }
   const over = new Map<Seg, Seg[]>(); // a sweep -> the stretches before the junction it leaves out
-  const spent = sweepTurns(links, input.id, over, stands);
+  yield;
+  const spent = sweepTurns(links, input.id, over, stands, new OnLanes(segs, links));
+  yield;
   bridge(links, input.id, over, stands);
+  yield;
   unswing(links, input.id, stands);
+  yield;
   abreast(links);
   uncross(links);
   segs.push(...links);
+  yield;
 
   // ---- lanes that stop short of the next one (the generator drops stretches under 6 m)
   const open = segs.filter((s) => !s.link && !s.next.length && !spent.has(s));
@@ -1013,20 +1041,43 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   }
   for (const s of segs) s.lights.sort((p, q) => p.s - q.s);
   // which light a link is behind: the last one before it, back through the short pieces of the same junction
+  const past = new Set<Seg>();
   for (const s of links) {
     let p: Seg | undefined = s.prev[0];
     for (let hop = 0, d = 0; p && hop < 6 && d < 50; hop++) {
       if (p.lights.length) {
-        s.phase = p.lights[p.lights.length - 1].phase;
+        const l = p.lights[p.lights.length - 1];
+        s.phase = l.phase;
+        // a lane with an arrow of its own only turns: straight on it would squeeze into the lane beside it
+        if (s.turn === 0 && l.stage % 2 && s.prev[0].next.some((o) => o.turn < 0) && s.next[0]?.prev.some((o) => o !== s && o.turn === 0 && !past.has(o))) past.add(s);
         break;
       }
       d += p.len;
       p = p.prev.find((q) => q.turn === 0) ?? p.prev[0];
     }
   }
+  for (const s of past) {
+    s.prev[0].next.splice(s.prev[0].next.indexOf(s), 1);
+    s.next[0].prev.splice(s.next[0].prev.indexOf(s), 1);
+    links.splice(links.indexOf(s), 1);
+    segs.splice(segs.indexOf(s), 1);
+  }
   yield* standSteps(segs, () => merge(segs, new Set(edgeEnds), links, input.id, stands));
-  // a light's stop line moves back with the place to wait
-  for (const s of segs) for (const l of s.lights) if (s.hold > 0.5 && l.s > s.len - s.hold) l.s = s.len - s.hold;
+  // a light's stop line moves back with the place to wait; behind the lane's own start it is the lanes that lead there which wait for it
+  for (const s of segs) {
+    for (const l of s.lights) if (s.hold > 0.5 && l.s > s.len - s.hold) l.s = s.len - s.hold;
+    const behind = s.lights.filter((l) => l.s < -0.5);
+    if (!behind.length) continue;
+    s.lights = s.lights.filter((l) => l.s >= -0.5);
+    const l = behind[behind.length - 1];
+    for (const p of s.prev) {
+      const a = p.link ? p.prev[0] : p;
+      if (p.link && p.phase < 0) p.phase = l.phase;
+      // (one that also leads to a lane with a light of its own, an arrow say, goes by that)
+      const another = a?.next.some((n) => (n.link ? n.next[0] : n) !== s && (n.link ? n.next[0] : n)?.lights.length);
+      if (a && !a.link && !another && !a.lights.some((o) => a.len - a.hold - o.s < 12)) a.lights.push({ s: a.len - (a.hold > 0.5 ? a.hold : 0), phase: l.phase, stage: l.stage });
+    }
+  }
   const within = segs.filter((s) => s.inner || isInside(s));
   yield* clashSteps([...links, ...within]);
   for (const s of segs) {
@@ -1053,7 +1104,7 @@ const endSpot = (a: Seg): Spot => along(a.pts, a.cum, a.len, { x: 0, z: 0, dx: 1
 /** Left turns cut across early, so that those from opposite sides pass in front of each other; the later ones are for where cars stand at a light in the way. */
 const LEFT_REACH = [0.2, 0.3, 0.4, 0.5];
 /** `stands`: where cars wait at the lights (x, z, x, z, ...). */
-function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands: readonly number[] = [], turn: -1 | 0 | 1 = m ? m.turn : 0): void {
+function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands: readonly number[] = [], turn: -1 | 0 | 1 = m ? m.turn : 0, road?: number[]): void {
   const p = endSpot(a);
   const q = along(b.pts, b.cum, 0, spot());
   if (Math.hypot(p.x - q.x, p.z - q.z) < 0.08) {
@@ -1064,7 +1115,8 @@ function join(a: Seg, b: Seg, m: Move | null, links: Seg[], tile: string, stands
   const own = m && m.from.lane === m.to.lane;
   const c = own ? cutLane(a.lane!, a.o + a.len, b.o) : null;
   let pts = c ? c.pts : curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz);
-  if (!c && turn < 0) {
+  if (road) pts = road;
+  else if (!c && turn < 0) {
     let least = Infinity;
     for (const reach of LEFT_REACH) {
       const way = curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz, reach);
@@ -1141,11 +1193,99 @@ const INSIDE_LINK_M = 75;
 
 const isInside = (s: Seg): boolean => !s.link && s.len < INSIDE_M && s.prev.length > 0 && s.next.length > 0 && s.prev.every((p) => p.link) && s.next.every((n) => n.link);
 
+/** How far from the middle of a lane there is road for sure: half a lane and the gutter. */
+const ON_LANE_M = 4;
+/** Whether a turn keeps to where there are lanes, by squares of 32 m of the lanes as they were before the turns across a junction were drawn in one go. */
+class OnLanes {
+  private readonly cells = new Map<number, number[]>();
+  constructor(...lists: (readonly Seg[])[]) {
+    for (const list of lists) for (const s of list) for (let i = 0; i + 3 < s.pts.length; i += 2) {
+      const [ax, az, bx, bz] = [s.pts[i], s.pts[i + 1], s.pts[i + 2], s.pts[i + 3]];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 32));
+      let last = -1;
+      for (let k = 0; k <= n; k++) {
+        const key = this.key(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
+        if (key === last) continue;
+        last = key;
+        const cell = this.cells.get(key);
+        if (cell) cell.push(ax, az, bx, bz);
+        else this.cells.set(key, [ax, az, bx, bz]);
+      }
+    }
+  }
+  private key(x: number, z: number): number { return Math.floor(x / 32) * 65536 + Math.floor(z / 32); }
+  /** The metres of a way that lie off every lane. */
+  astray(pts: ArrayLike<number>): number {
+    let m = 0;
+    for (let i = 0; i + 3 < pts.length; i += 2) {
+      const [dx, dz] = [pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]];
+      const long = Math.hypot(dx, dz);
+      const n = Math.max(1, Math.ceil(long / 2.5));
+      for (let k = 0; k < n; k++) if (!this.has(pts[i] + (dx * (k + 0.5)) / n, pts[i + 1] + (dz * (k + 0.5)) / n)) m += long / n;
+    }
+    return m;
+  }
+  private has(x: number, z: number): boolean {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      if ((i || j) && this.key(x + i * ON_LANE_M, z + j * ON_LANE_M) === this.key(x, z)) continue;
+      const c = this.cells.get(this.key(x + i * ON_LANE_M, z + j * ON_LANE_M));
+      if (c) for (let q = 0; q < c.length; q += 4) {
+        const [dx, dz] = [c[q + 2] - c[q], c[q + 3] - c[q + 1]];
+        const t = Math.max(0, Math.min(1, ((x - c[q]) * dx + (z - c[q + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(x - c[q] - dx * t, z - c[q + 1] - dz * t) < ON_LANE_M) return true;
+      }
+    }
+    return false;
+  }
+}
+/** How far before and behind its corner a turn that follows the street bends: the widest that stays on the road. */
+const BENDS_M = [36, 28, 21, 15, 10];
+/**
+ * The way of a sweep that follows the street, for one whose smooth curve would go over the lot at the corner: the lanes as they are up to the corner `l`,
+ * a bend, and the lanes behind it. `to`: the lane it ends in, which may be one beside the last of `after`.
+ */
+function alongStreet(before: readonly Seg[], l: Seg, after: readonly Seg[], to: Seg, on: OnLanes): number[] {
+  const pts: number[] = [];
+  const add = (s: Seg, dx = 0, dz = 0): void => {
+    for (let i = 0; i < s.pts.length; i += 2) {
+      const [x, z] = [s.pts[i] + dx, s.pts[i + 1] + dz];
+      const n = pts.length;
+      if (!n || Math.hypot(x - pts[n - 2], z - pts[n - 1]) > 0.3) pts.push(x, z);
+    }
+  };
+  for (const s of before) add(s);
+  const lead = pts.length ? cumOf(pts).at(-1)! : 0;
+  const end = after.length ? endSpot(after[after.length - 1]) : endSpot(l);
+  const [sx, sz] = [to.pts[0] - end.x, to.pts[1] - end.z];
+  const half = Math.max(2, Math.floor(l.pts.length / 4) * 2);
+  add({ ...l, pts: l.pts.slice(0, half) } as Seg);
+  add({ ...l, pts: l.pts.slice(half) } as Seg, sx, sz);
+  for (const s of after) add(s, sx, sz);
+  const cum = cumOf(pts);
+  const all = cum[cum.length - 1];
+  const corner = lead + l.len / 2;
+  let best: number[] = pts;
+  let least = Infinity;
+  for (const bend of BENDS_M) {
+    const [s0, s1] = [Math.max(0, corner - bend), Math.min(all, corner + bend)];
+    const p = along(pts, cum, s0, spot());
+    const q = along(pts, cum, s1, spot());
+    const way: number[] = [];
+    for (let i = 0; i < cum.length && cum[i] < s0 - 0.5; i++) way.push(pts[i * 2], pts[i * 2 + 1]);
+    way.push(...curve(p.x, p.z, p.dx, p.dz, q.x, q.z, q.dx, q.dz));
+    for (let i = 0; i < cum.length; i++) if (cum[i] > s1 + 0.5) way.push(pts[i * 2], pts[i * 2 + 1]);
+    const off = on.astray(way);
+    if (off < least - 1) [best, least] = [way, off];
+    if (off < 1) break;
+  }
+  return best;
+}
+
 /**
  * A left turn at a big junction goes over two or three of its nodes. Node by node it would be a stop-and-go of tight corners, so it is replaced by one sweep
  * from the lane before the junction to the lane after it.
  */
-function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[]): Set<Seg> {
+function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: readonly number[], on: OnLanes): Set<Seg> {
   const spent = new Set<Seg>(); // lanes inside the junction nobody needs any more
   /** How many lanes lie on the inner side of the turn. */
   const place = (s: Seg, turn: number): number => {
@@ -1153,24 +1293,24 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
     for (let q = turn < 0 ? s.lane?.left : s.lane?.right; q && n < 12; q = turn < 0 ? q.left : q.right) n++;
     return n;
   };
-  const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1 }[] = [];
+  const plan: { from: Seg; to: Seg; past: Seg[]; turn: -1 | 0 | 1; before: Seg[]; corner: Seg; after: Seg[] }[] = [];
   const inside = isInside;
   const gone = new Set<Seg>();
   for (const l of [...links]) {
     if (l.turn === 0) continue;
     // back to where the traffic comes from, on to where it goes, straight over the other nodes
-    const froms: { s: Seg; past: Seg[] }[] = [];
-    const back = (s: Seg, d: number, hop: number, past: Seg[]): void => {
+    const froms: { s: Seg; past: Seg[]; before: Seg[] }[] = [];
+    const back = (s: Seg, d: number, hop: number, past: Seg[], before: Seg[]): void => {
       if (!inside(s) || hop > 3) {
-        froms.push({ s, past });
+        froms.push({ s, past, before });
         return;
       }
-      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1, [...past, s]);
+      for (const p of s.prev) if (p.turn === 0 && d + p.len < INSIDE_LINK_M) back(p.prev[0], d + p.len + s.len, hop + 1, [...past, s], [p, s, ...before]);
     };
-    const tos: { s: Seg; d: number }[] = [];
-    const on = (s: Seg, d: number, hop: number): void => {
+    const tos: { s: Seg; d: number; after: Seg[] }[] = [];
+    const ahead = (s: Seg, d: number, hop: number, after: Seg[]): void => {
       if (!inside(s) || hop > 3) {
-        tos.push({ s, d });
+        tos.push({ s, d, after });
         return;
       }
       // a lane that only turns off again is left for the one beside it
@@ -1180,10 +1320,10 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
         if (!r) return;
         q = r;
       }
-      for (const n of q.next) if (n.turn === 0 && d + n.len < INSIDE_LINK_M) on(n.next[0], d + n.len + q.len, hop + 1);
+      for (const n of q.next) if (n.turn === 0 && d + n.len < INSIDE_LINK_M) ahead(n.next[0], d + n.len + q.len, hop + 1, [...after, q, n]);
     };
-    back(l.prev[0], 0, 0, []);
-    on(l.next[0], 0, 0);
+    back(l.prev[0], 0, 0, [], []);
+    ahead(l.next[0], 0, 0, []);
     if (froms.length === 1 && tos.length === 1 && froms[0].s === l.prev[0] && tos[0].s === l.next[0]) continue;
     if (!froms.length || !tos.length) continue;
     // where the road gets wider behind the junction, a turn keeps to its inner side: the lanes that turn beside it need the others
@@ -1194,7 +1334,7 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
     gone.add(l);
     for (const f of froms)
       for (const t of tos) {
-        if (f.s !== t.s) plan.push({ from: f.s, to: t.s, past: f.past, turn: l.turn });
+        if (f.s !== t.s) plan.push({ from: f.s, to: t.s, past: f.past, turn: l.turn, before: f.before, corner: l, after: t.after });
       }
   }
   // two or three lanes that turn together each get a lane of their own on the other side, as far as there are any
@@ -1218,6 +1358,16 @@ function sweepTurns(links: Seg[], tile: string, over: Map<Seg, Seg[]>, stands: r
       const n = links.length;
       join(p.from, p.to, null, links, tile, stands, p.turn);
       if (links.length === n) continue;
+      const astray = on.astray(links[n].pts);
+      if (astray > 2) {
+        const way = alongStreet(p.before, p.corner, p.after, p.to, on);
+        if (on.astray(way) < astray - 1) {
+          const cut = links.pop()!;
+          p.from.next.pop();
+          p.to.prev.pop();
+          join(p.from, p.to, null, links, tile, stands, cut.turn, way);
+        }
+      }
       const s = links[n];
       over.set(s, p.past);
       s.speed = cornerSpeed(s.pts, p.from.speed);
@@ -1453,7 +1603,7 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
     }
   };
   for (let i = 0; i < segs.length; i++) {
-    if (i % 250 === 249) yield;
+    if (i % 90 === 89) yield;
     put(i);
   }
   const q = spot();
@@ -1488,6 +1638,7 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
       }
     return false;
   };
+  yield;
   // two directions drawn into each other: only one of the two lanes is driven
   const other = spot();
   for (const w of segs) {
@@ -1506,12 +1657,13 @@ function* standSteps(segs: Seg[], mend: () => void): Generator<void, void, void>
       }
     }
   }
+  yield;
   const had = segs.length;
   mend();
   for (let i = had; i < segs.length; i++) put(i);
   yield;
   for (let i = 0; i < segs.length; i++) {
-    if (i % 120 === 119) yield;
+    if (i % 40 === 39) yield;
     const w = segs[i];
     if (w.link) continue;
     for (const front of [false, true]) {
@@ -1598,7 +1750,7 @@ function* clashSteps(links: Seg[]): Generator<void, void, void> {
   yield;
   const near = new Set<number>();
   for (let i = 0; i < links.length; i++) {
-    if (i % 150 === 149) yield;
+    if (i % 50 === 49) yield;
     const a = links[i];
     const p = pts[i];
     near.clear();

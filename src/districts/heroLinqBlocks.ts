@@ -3,13 +3,16 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { footprintBoxes, hash32, rng } from '../world/buildingGen.ts';
-import { CASINO_ID, CHAYO_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
+import { CASINO_ID, CHAYO_ID, HALL_ID, NORTH_ROW_ID, SOUTH_ROW_ID, TOWER_ID } from './heroLinqFacts.ts';
 import { IN_N_OUT, SHOPS } from './heroLinqPlan.ts';
 import { shape } from './heroLinqArt.ts';
 import { X, Z } from './heroLinqKit.ts';
 import type { LinqKit } from './heroLinqKit.ts';
+import { HALL_M, isRollerWall } from './heroLinqStation.ts';
+import { PORTE, ROW_M } from './heroLinqPorte.ts';
 import { collector, deck, edges, flatRoof, mat, onOutline, picture, wall } from './mandalayHeroKit.ts';
 import type { Ctx, Edge, Pt } from './mandalayHeroKit.ts';
+import { finishWindow, weather } from './facadePaint.ts';
 
 const TOWER_M = 66;
 const CASINO_M = 24;
@@ -32,7 +35,14 @@ function gridPictures(b: DistrictBuilder): { map: THREE.CanvasTexture; glow: THR
         g.fillRect(x + 7, y + 6, 36, 46);
         g.fillStyle = night ? (on ? '#d8a860' : '#060912') : u < 0.3 ? '#8cc63f' : u < 0.62 ? '#35b6c8' : '#5a93d6';
         g.fillRect(x + 45, y + 6, 13, 46);
+        finishWindow(g, night, x + 7, y + 6, 36, 46, { frame: '#dfe4ea', rail: 0.78 });
         if (night) continue;
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(x + 45, y + 6, 13, 1.4);
+        g.fillRect(x + 45, y + 6, 1, 46);
+        g.fillStyle = 'rgba(60,70,90,0.22)';
+        g.fillRect(x, y + 59, 64, 1.4);
+        g.fillRect(x, y, 0.8, 64);
         g.fillStyle = 'rgba(255,255,255,0.35)';
         g.fillRect(x + 7, y + 6, 36, 5);
         g.fillStyle = '#b9c0ca';
@@ -40,7 +50,7 @@ function gridPictures(b: DistrictBuilder): { map: THREE.CanvasTexture; glow: THR
       }
     }
   };
-  return { map: picture(b, 384, 384, paint(false)), glow: picture(b, 384, 384, paint(true)) };
+  return { map: picture(b, 384, 384, paint(false), 2), glow: picture(b, 384, 384, paint(true)) };
 }
 
 export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void {
@@ -48,14 +58,18 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   const local = (id: string): Pt[] => rings.get(id)!.map(([x, z]) => [X(x), Z(z)]);
   const c = collector();
   const solid = (ring: Pt[], top: number) => {
-    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] }, 3, 1)) {
+    for (const [x0, x1, z0, z1] of footprintBoxes({ o: ring, h: [] })) {
       // (the boxes stand on a grid and reach past the wall here and there; at the In-N-Out's front that would shut its door)
       const bay = x1 > X(IN_N_OUT.x0) + 0.2 && x0 < X(IN_N_OUT.x1) - 0.2 && z0 < Z(IN_N_OUT.z) && z1 > Z(IN_N_OUT.z);
       b.collider(x0, x1, bay ? Z(IN_N_OUT.z) : z0, z1, 0, top, true);
     }
   };
   const flat = deck(b, 0xa89a80, true);
-  const casino = local(CASINO_ID);
+  // the outline's north-west corner is a roof over the drop-off (heroLinqPorte.ts), not a wall: the casino stands behind it
+  const whole = local(CASINO_ID);
+  const casino = whole.filter(([x, z]) => !(x < X(52) && z < Z(-405)));
+  const ROW_AT = whole.findIndex(([x, z]) => Math.abs(x - X(12.6)) < 0.3 && Math.abs(z - Z(-393.8)) < 0.3); // the corner the shops' wall starts from; the next one is its other end
+  if (ROW_AT < 0 || casino.length !== whole.length - 2) throw new Error('heroLinq: the covered entrance is not where it was');
   const onCasino = (e: Edge) => onOutline((e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2, casino);
 
   const grid = gridPictures(b);
@@ -67,11 +81,12 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     wash.addColorStop(1, night ? '#ffffff' : '#f6f4f6');
     g.fillStyle = wash;
     g.fillRect(0, 0, 64, 512);
-    g.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(70,70,90,0.22)';
-    for (let y = 0; y < 512; y += 25.6) g.fillRect(0, y, 64, 2);
-    for (const x of [0, 32]) g.fillRect(x, 0, 1, 512);
+    if (!night) weather(g, 64, 512, 0.55, 0.5);
+    g.fillStyle = night ? 'rgba(0,0,0,0.35)' : 'rgba(70,70,90,0.28)';
+    for (let y = 0; y < 512; y += 25.6) g.fillRect(0, y, 64, 0.8);
+    for (const x of [0, 32]) g.fillRect(x, 0, 0.6, 512);
   };
-  const end = mat(b, { map: picture(b, 64, 512, endPic(false)), emissiveMap: picture(b, 64, 512, endPic(true)), roughness: 0.8, emissive: 0xb45ad8 }, 0.42, true);
+  const end = mat(b, { map: picture(b, 64, 512, endPic(false), 4), emissiveMap: picture(b, 64, 512, endPic(true), 2), roughness: 0.8, emissive: 0xb45ad8 }, 0.42, true);
   const tower = local(TOWER_ID);
   for (const e of edges(tower)) {
     const isEnd = Math.abs(e.n[0]) > 0.7;
@@ -114,6 +129,10 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
   for (const e of edges(casino)) c.put(wall(e.p, e.q, 0, CASINO_M, e.n, e.at / 8, (e.at + e.len) / 8, 0, CASINO_M / 8), panel);
   flatRoof(b, c, casino, CASINO_M, flat);
   solid(casino, CASINO_M);
+  // the row of three shops under the roof's west end
+  const row: Pt[] = [whole[ROW_AT], whole[ROW_AT + 1], [whole[ROW_AT + 1][0] + ROW_M, whole[ROW_AT + 1][1] + 0.1], [whole[ROW_AT][0] + ROW_M, whole[ROW_AT][1] + 0.1]];
+  for (const e of edges(row)) if (e.n[1] < 0.7) c.put(wall(e.p, e.q, 0, PORTE.low + 0.3, e.n, e.at / 8, (e.at + e.len) / 8, 0, 0.7), panel);
+  solid(row, PORTE.low);
 
   // behind the shops: plain stucco. The south row comes in three, so that the round tower's corner is only its ground floor.
   const back = mat(b, { color: 0xc9bfae, roughness: 0.9 });
@@ -142,17 +161,20 @@ export function buildBlocks(q: LinqKit, rings: ReadonlyMap<string, Pt[]>): void 
     const back = (front.side === 'N' ? -1 : 1) * 1.9;
     return Math.sign(e.n[1]) === -Math.sign(back) ? { ...e, p: [e.p[0], e.p[1] + back], q: [e.q[0], e.q[1] + back] } : { ...e };
   };
-  for (const [ring, top] of blocks) {
+  for (const [i, [ring, top]] of blocks.entries()) {
     for (const e of edges(ring)) {
       const m: Pt = [(e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2];
+      if (isRollerWall(e)) continue;
       if (top === SHOPS_M && drawn.some((r) => onOutline(m[0], m[1], r))) continue;
       const f = behind(e);
       if (f) c.put(wall(f.p, f.q, 0, top, f.n, 0, 1, 0, 1), back);
     }
-    flatRoof(b, c, ring, top, flat);
+    flatRoof(b, c, ring, top - 0.04 - i * 0.02, flat); // under the tops of the shop fronts, and no two decks at one height
     solid(ring, top);
     if (top === SHOPS_M) drawn.push(ring);
   }
+  flatRoof(b, c, local(HALL_ID), HALL_M, flat);
+  solid(local(HALL_ID), HALL_M);
   c.done(b);
   b.building(X(40), Z(-360), 70, 48, '#d9dde3', 'The LINQ');
 }

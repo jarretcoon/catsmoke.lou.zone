@@ -288,6 +288,7 @@ export function beaconShader(b: WorldBuilder): THREE.MeshBasicMaterial {
 export function ledWrapMaterial(b: WorldBuilder, palette: number[], dir: [number, number]): THREE.MeshBasicMaterial {
   hookUpdates(b);
   const m = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  m.userData.holes = true;
   const pal = [0, 1, 2].map((i) => new THREE.Color(palette[i % palette.length]));
   const u = { uLedDir: { value: new THREE.Vector2(dir[0], dir[1]).normalize() }, uLedPal: { value: pal } };
   m.onBeforeCompile = (s) => {

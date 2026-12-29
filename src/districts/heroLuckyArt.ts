@@ -219,7 +219,7 @@ const paintTrim = (ring: Pt[]) => (c: Ctx, night: boolean): void => {
 /** The ruffled loops along the bottom of the collar, and the line they hang from. */
 const RUFF_LINE = smooth(HEAD([78, 640, 150, 668, 260, 702, 385, 726, 520, 742, 650, 725, 790, 678, 895, 596, 952, 478]), false, 6);
 export const RUFF: Pt[] = (() => {
-  const loops = 17;
+  const loops = 27;
   const per = 14;
   const drop = HEAD([0, 796])[0][1];
   const at = (t: number): Pt => {
@@ -236,6 +236,34 @@ export const RUFF: Pt[] = (() => {
     return [x + Math.sin(turn) * w * 0.5, y + 4 + (drop - y - 4) * low] as Pt;
   });
 })();
+/** A run of ribbon loops along a line, standing `high` (head-crop pixels) to one side of it. */
+function ribbon(flat: number[], loops: number, high: number): Pt[] {
+  const path = smooth(HEAD(flat), false, 6);
+  const lengths = [0];
+  for (let i = 1; i < path.length; i++) lengths.push(lengths[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]));
+  const total = lengths[path.length - 1];
+  const size = Math.hypot(hd(0, high)[0] - hd(0, 0)[0], hd(0, high)[1] - hd(0, 0)[1]) * Math.sign(high);
+  const w = total / loops;
+  return Array.from({ length: loops * 12 + 1 }, (_, n) => {
+    const d = (n / (loops * 12)) * total;
+    let i = 1;
+    while (i < path.length - 1 && lengths[i] < d) i++;
+    const [a, b] = [path[i - 1], path[i]];
+    const len = lengths[i] - lengths[i - 1] || 1;
+    const f = (d - lengths[i - 1]) / len;
+    const [tx, ty] = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const turn = (n / 12) * Math.PI * 2;
+    const along = Math.sin(turn) * w * 0.55;
+    const out = ((1 - Math.cos(turn)) / 2) * size;
+    return [a[0] + (b[0] - a[0]) * f + tx * along - ty * out, a[1] + (b[1] - a[1]) * f + ty * along + tx * out] as Pt;
+  });
+}
+/** Small loops over the line the ruff hangs from, and the run of them up each shoulder. */
+export const LOOPS: ReadonlyArray<Pt[]> = [
+  ribbon([82, 628, 150, 655, 260, 690, 385, 713, 520, 728, 650, 710, 790, 664, 890, 584, 945, 474], 34, -30),
+  ribbon([952, 478, 992, 520, 1000, 600, 975, 690, 930, 765], 9, -44),
+  ribbon([150, 790, 92, 742, 76, 690, 80, 645], 5, 36),
+];
 const SCROLLS: ReadonlyArray<[number, number, number, number]> = [
   [150, 640, 34, 1], [232, 598, 38, -1], [305, 655, 32, 1], [205, 690, 24, -1], [355, 560, 30, 1], [110, 690, 22, 1],
   [700, 560, 38, 1], [782, 500, 42, -1], [866, 470, 34, 1], [718, 478, 30, -1], [836, 580, 34, 1], [642, 642, 32, -1], [930, 540, 26, 1],
@@ -270,6 +298,10 @@ function paintCollar(c: Ctx, night: boolean): void {
     line(c, RUFF, tone(night, '#edc05a', 0.5), 5);
     line(c, RUFF_LINE, tone(night, '#8a5a20'), 6);
     dots(c, RUFF_LINE, 6.5, 2, tone(night, '#f6d477', 0.9));
+    for (const run of LOOPS) {
+      line(c, run, tone(night, '#8a2440'), 5.5);
+      line(c, run, tone(night, '#f2c254', 0.55), 3);
+    }
   });
   line(c, COLLAR, tone(night, '#7a1830'), 2.4, true);
 }
@@ -499,7 +531,7 @@ export const PIECES: readonly Piece[] = [
 
 // ---- neon ---------------------------------------------------------------------------------------------------------------------------
 
-export type Neon = 'white' | 'cyan' | 'blue' | 'red' | 'pink' | 'orange' | 'yellow' | 'curl' | 'swirl' | 'lolly0' | 'lolly1' | 'lolly2';
+export type Neon = 'white' | 'azure' | 'cyan' | 'blue' | 'red' | 'pink' | 'orange' | 'yellow' | 'curl' | 'swirl' | 'lolly0' | 'lolly1' | 'lolly2';
 
 export interface Tube {
   readonly on: Neon;
@@ -545,8 +577,9 @@ export const TUBES: readonly Tube[] = (() => {
   for (const e of [EAR_L, EAR_R]) add('pink', 'face', circle(e, 9, 14, -1.9, 1.9), 0.05);
   // the collar: the cape's scrolls in blue, the ruff in yellow
   add('pink', 'collar', inset(COLLAR, 0.985), 0.08, true);
-  for (const [x, y, r, dir] of SCROLLS) add((x + y) % 3 ? 'swirl' : 'blue', 'collar', spiral(hd(x, y), r / 2.3, 1.7, x, dir), 0.065);
+  for (const [x, y, r, dir] of SCROLLS) add((x + y) % 3 ? 'swirl' : 'yellow', 'collar', spiral(hd(x, y), r / 2.3, 1.7, x, dir), 0.065);
   add('yellow', 'collar', RUFF, 0.065);
+  for (const run of LOOPS) add('yellow', 'collar', run, 0.04);
   add('pink', 'collar', RUFF_LINE, 0.06);
   // the lollipop: three sets of petals that light in turn, so it spins
   for (let k = 0; k < 8; k++) add((['lolly0', 'lolly1', 'lolly2'] as const)[k % 3], 'lolly', petal(k), 0.075, true);
@@ -669,24 +702,67 @@ function say(c: Ctx, text: string, x: number, y: number, size: number, color: st
   c.fillText(text, x, y, maxW);
 }
 
-/** A little coaster loop, for the theme park's panel. */
+/** A coaster loop for the theme park's panel: two rails with their ties, lattice posts and a train climbing the loop. */
 function coaster(c: Ctx, x: number, y: number, r: number): void {
-  c.strokeStyle = '#ffd34d';
-  c.lineWidth = 6;
-  c.beginPath();
-  c.moveTo(x - r * 2.2, y + r);
-  c.quadraticCurveTo(x - r, y + r * 1.1, x, y + r);
-  c.arc(x, y, r, Math.PI / 2, Math.PI / 2 - Math.PI * 2, true);
-  c.quadraticCurveTo(x + r, y + r * 1.1, x + r * 2.2, y - r * 0.2);
-  c.stroke();
-  c.strokeStyle = '#e8486a';
-  c.lineWidth = 2.5;
+  c.strokeStyle = '#8f5fb8';
+  c.lineWidth = 2;
   for (let i = -4; i <= 4; i++) {
+    const px = x + (i * r) / 2.2;
     c.beginPath();
-    c.moveTo(x + (i * r) / 2.2, y + r * 1.05);
-    c.lineTo(x + (i * r) / 2.2, y + r * 1.7);
+    c.moveTo(px, y + r);
+    c.lineTo(px, y + r * 1.72);
+    c.lineTo(px + r / 2.2, y + r * 1.1);
     c.stroke();
   }
+  const track = (grow: number) => {
+    c.beginPath();
+    c.moveTo(x - r * 2.2, y + r + grow);
+    c.quadraticCurveTo(x - r, y + r * 1.1 + grow, x, y + r + grow);
+    c.arc(x, y, r + grow, Math.PI / 2, Math.PI / 2 - Math.PI * 2, true);
+    c.quadraticCurveTo(x + r, y + r * 1.1 + grow, x + r * 2.2, y - r * 0.2 + grow);
+  };
+  c.lineWidth = 4;
+  c.strokeStyle = '#ffd34d';
+  track(0);
+  c.stroke();
+  c.lineWidth = 3;
+  c.strokeStyle = '#e8486a';
+  track(7);
+  c.stroke();
+  c.strokeStyle = '#ffe9b0';
+  c.lineWidth = 1.5;
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    c.lineTo(x + Math.cos(a) * (r + 7), y + Math.sin(a) * (r + 7));
+    c.stroke();
+  }
+  // the train: three cars on the inside of the loop, riders with their arms up
+  [-0.75, -0.25, 0.25].forEach((a, i) => {
+    c.save();
+    c.translate(x + Math.cos(a) * (r - 8), y + Math.sin(a) * (r - 8));
+    c.rotate(a - Math.PI / 2);
+    c.fillStyle = ['#ff5a4a', '#4ac0ff', '#7ae06a'][i];
+    c.beginPath();
+    c.roundRect(-11, -6, 22, 12, 4);
+    c.fill();
+    for (const dx of [-5, 5]) {
+      c.fillStyle = '#f2c7a0';
+      c.beginPath();
+      c.arc(dx, -10, 4, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = '#f2c7a0';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(dx - 2, -8);
+      c.lineTo(dx - 6, -17);
+      c.moveTo(dx + 2, -8);
+      c.lineTo(dx + 6, -17);
+      c.stroke();
+    }
+    c.restore();
+  });
 }
 
 /** A little snapshot: sky or hall, then what is in it, so a board's photo never reads as an empty block. */
@@ -738,38 +814,73 @@ function snap(c: Ctx, x: number, y: number, w: number, h: number, kind: number):
   c.strokeRect(x, y, w, h);
 }
 
-/** A flyer stretched out between two bars: arms reaching one way, pointed toes the other. */
+/** A flyer stretched out from a trapeze: arms up to the bar, pointed toes trailing, in a spotlight. */
 function acrobat(c: Ctx, x: number, y: number, k: number): void {
   c.save();
   c.translate(x, y);
-  c.scale(k, k);
+  c.scale(Math.abs(k), Math.abs(k));
+  // a negative size is the partner, flying the other way
+  if (k < 0) c.scale(-1, 1);
   c.rotate(-0.12);
-  c.lineCap = 'round';
-  c.lineJoin = 'round';
-  const limb = (pts: number[], w: number, color: string) => {
-    c.strokeStyle = color;
-    c.lineWidth = w;
-    c.beginPath();
-    c.moveTo(pts[0], pts[1]);
-    for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
-    c.stroke();
+  const beam = c.createRadialGradient(0, 0, 4, 0, 0, 78);
+  beam.addColorStop(0, 'rgba(255,244,200,0.4)');
+  beam.addColorStop(1, 'rgba(255,244,200,0)');
+  c.fillStyle = beam;
+  c.fillRect(-78, -62, 156, 124);
+  // a limb drawn as joints with a width at each, so it tapers like one
+  const limb = (pts: ReadonlyArray<[number, number, number]>, color: string) => {
+    c.fillStyle = color;
+    pts.forEach(([px, py, w], i) => {
+      c.beginPath();
+      c.arc(px, py, w / 2, 0, Math.PI * 2);
+      c.fill();
+      if (!i) return;
+      const [qx, qy, v] = pts[i - 1];
+      const len = Math.hypot(px - qx, py - qy) || 1;
+      const [nx, ny] = [-(py - qy) / len, (px - qx) / len];
+      c.beginPath();
+      c.moveTo(qx + (nx * v) / 2, qy + (ny * v) / 2);
+      c.lineTo(px + (nx * w) / 2, py + (ny * w) / 2);
+      c.lineTo(px - (nx * w) / 2, py - (ny * w) / 2);
+      c.lineTo(qx - (nx * v) / 2, qy - (ny * v) / 2);
+      c.fill();
+    });
   };
-  limb([-8, 2, -34, 10, -66, 14], 8, '#e9bd97'); // legs
-  limb([-10, -4, -38, -6, -62, -18], 7, '#e9bd97');
-  limb([22, -8, 42, -2, 66, -6], 5, '#e9bd97'); // arms
-  limb([20, -14, 40, -26, 62, -30], 5, '#e9bd97');
-  c.fillStyle = '#d8d4ea';
+  // the trapeze: two ropes and the bar
+  c.strokeStyle = '#d8c9a0';
+  c.lineWidth = 1.6;
   c.beginPath();
-  c.ellipse(6, -4, 24, 10, -0.2, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#e9bd97';
+  c.moveTo(56, -62);
+  c.lineTo(62, -30);
+  c.moveTo(78, -62);
+  c.lineTo(72, -14);
+  c.stroke();
+  c.lineWidth = 4;
   c.beginPath();
-  c.arc(32, -20, 9, 0, Math.PI * 2);
-  c.fill();
-  c.fillStyle = '#5a2a1a';
+  c.moveTo(59, -32);
+  c.lineTo(73, -13);
+  c.stroke();
+  limb([[18, -10, 9], [40, -13, 6], [62, -26, 4], [64, -28, 6]], '#c99a76'); // far arm
+  limb([[-12, -4, 12], [-38, -8, 7], [-62, -20, 4], [-72, -22, 2.5]], '#c99a76'); // far leg
+  limb([[-8, 1, 13], [-35, 11, 8], [-60, 13, 4.5], [-72, 17, 2.5]], '#eab894');
+  // the body in its leotard, waist drawn in, spangles across it
+  limb([[-10, -1, 14], [2, -3, 10], [17, -9, 15]], '#d8243c');
+  c.fillStyle = '#ffe9a0';
+  for (const [px, py] of [[-12, -4], [-7, 1], [-1, -5], [5, -1], [10, -10], [16, -5], [20, -12], [13, -14]]) c.fillRect(px, py, 2, 2);
+  limb([[22, -8, 8], [44, -3, 5.5], [65, -14, 4], [68, -17, 6]], '#eab894'); // near arm
+  limb([[20, -13, 6], [27, -18, 5.5]], '#eab894'); // neck
+  c.fillStyle = '#eab894';
   c.beginPath();
-  c.arc(30, -23, 8, Math.PI * 0.75, Math.PI * 1.95);
+  c.ellipse(32, -22, 8, 9, 0.5, 0, Math.PI * 2);
   c.fill();
+  c.fillStyle = '#4a2214';
+  c.beginPath();
+  c.arc(30, -25, 8.5, Math.PI * 0.7, Math.PI * 1.9);
+  c.fill();
+  c.beginPath();
+  c.arc(23, -27, 4.5, 0, Math.PI * 2);
+  c.fill();
+  c.fillRect(34, -24, 2, 2);
   c.restore();
 }
 

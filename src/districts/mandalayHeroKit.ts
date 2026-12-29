@@ -2,6 +2,7 @@
 // can keep a tall landmark visible from far off (the skyline rule in world/realBuildingsPaint.ts).
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
+import { sharpPicture } from './facadePaint.ts';
 import { patch } from '../world/realBuildingsPaint.ts';
 import { Merger } from '../world/southKit.ts';
 import { adopt } from './s1Welcome.ts';
@@ -11,7 +12,12 @@ export type Ctx = CanvasRenderingContext2D;
 export type Pt = [number, number];
 
 /** A repeating picture the district owns (freed on unload). */
-export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void): THREE.CanvasTexture {
+export function picture(b: DistrictBuilder, w: number, h: number, paint: (g: Ctx) => void, sharp = 1): THREE.CanvasTexture {
+  if (sharp > 1) {
+    const fine = sharpPicture(b, w, h, paint, sharp);
+    fine.wrapS = fine.wrapT = THREE.RepeatWrapping;
+    return fine;
+  }
   const c = b.res.canvas(w, h);
   paint(c.getContext('2d') as Ctx);
   const t = b.res.texture(new THREE.CanvasTexture(c));

@@ -18,7 +18,20 @@ interface Pool {
   name: string;
   beds: At[];
   bar?: At;
+  /** x, z of the palms round its deck (poolPalms.district.ts). */
+  palms?: (readonly [number, number])[];
 }
+
+/** Whose pool it is, where the map gives the water no name: the resort whose pools lie nearest. */
+const RESORTS: readonly (readonly [name: string, x: number, z: number])[] = [
+  ['MGM Grand', 566, 1134], ['The Signature', 632, 1040], ['Elara', 312, 723], ['Luxor', -448, 2116], ['Excalibur', -399, 1721], ['New York-New York', -272, 1455], ['Sahara', 1441, -3009], ['Hard Rock', -401, -612], ['ARIA', -555, 902],
+];
+const nameOf = (p: Pool): string => {
+  if (p.name) return p.name;
+  const [x, z] = p.bar ?? p.beds[0];
+  const [near, d] = RESORTS.map(([n, rx, rz]) => [n, Math.hypot(rx - x, rz - z)] as const).sort((a, b) => a[1] - b[1])[0];
+  return d < 90 ? `${near} Pool` : '';
+};
 
 const NEAR = { loadM: 80, keepM: 115 };
 /** The canvas of one pool: every resort has its own colour. */
@@ -74,7 +87,8 @@ function* build(b: DistrictBuilder, p: Pool): Generator<string> {
     b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 0.42, false);
     b.seat({ kind: 'lounger', x, y: 0, z, h: 0.42, yaw });
   });
-  if (p.bar) hut(b, k, p.name ? `${p.name} Bar` : 'Pool Bar', p.bar, cloth);
+  const name = nameOf(p);
+  if (p.bar) hut(b, k, name ? `${name} Bar` : 'Pool Bar', p.bar, cloth);
   const group = new THREE.Group();
   k.flush(group);
   b.add(group);
@@ -89,10 +103,10 @@ function* build(b: DistrictBuilder, p: Pool): Generator<string> {
   });
   const [bx, bz, by] = p.beds[n % p.beds.length];
   b.pickup(bx - b.frame.x + Math.cos(by) * 0.6, 0.45, bz - b.frame.z - Math.sin(by) * 0.6, 2, 'Poolside Pack', false);
-  if (p.name) {
+  if (name) {
     const xs = p.beds.map((q) => q[0] - b.frame.x);
     const zs = p.beds.map((q) => q[1] - b.frame.z);
-    b.zone(p.name, Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...zs) - 1, Math.max(...zs) + 1);
+    b.zone(name, Math.min(...xs) - 1, Math.max(...xs) + 1, Math.min(...zs) - 1, Math.max(...zs) + 1);
   }
   yield 'guests';
 }

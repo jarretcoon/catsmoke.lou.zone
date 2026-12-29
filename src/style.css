@@ -1105,6 +1105,19 @@ kbd {
   height: min(20rem, 46dvw);
 }
 
+/* the real-size map's two big views (src/minimap.ts): the game goes on behind them */
+.hud-top .minimap.minimap--big {
+  position: fixed;
+  z-index: 13;
+  top: 47%;
+  left: 50%;
+  width: min(40rem, 94vw);
+  height: min(60rem, 86dvh);
+  transform: translate(-50%, -50%);
+  opacity: 0.96;
+  transition: none;
+}
+
 .heat-meter {
   background: var(--bg-glass);
   border: 1px solid rgba(255, 80, 80, 0.6);
@@ -2124,6 +2137,17 @@ html[data-hand="left"] .title-touch .hand-l {
 .intro[hidden] {
   display: none;
 }
+/* Drawn once behind the title card, all but invisible, so nothing has to be prepared when it is really shown (src/warmScreen.ts). */
+.intro.is-warming,
+.game-root.is-title.is-warming :is(.hud-top, .hud-bottom, .hud-menu-btn, .hud-context) {
+  visibility: visible;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.intro.is-warming,
+.intro.is-warming .intro-panel {
+  animation: none;
+}
 @keyframes intro-fade {
   from {
     opacity: 0;
@@ -2434,6 +2458,46 @@ html[data-hand="left"] .title-touch .hand-l {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-size: 0.72rem;
+}
+/* The cab game's clock, where to, and tips: top middle, under the toast's line */
+.cab-hud {
+  position: absolute;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 7rem);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  min-width: 11rem;
+  padding: 0.4rem 1.1rem 0.5rem;
+  border-radius: 12px;
+  background: rgba(24, 20, 6, 0.86);
+  border: 1px solid #ffd24d;
+  color: #fff8e0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  z-index: 11;
+}
+.cab-hud[hidden] {
+  display: none;
+}
+.cab-clock {
+  color: #ffd24d;
+  font-size: 1.7rem;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.cab-pay {
+  color: #9dffb8;
+  font-size: 0.76rem;
+}
+.cab-hud.is-late {
+  border-color: #ff5a4a;
+}
+.cab-hud.is-late .cab-clock {
+  color: #ff6a5a;
 }
 .mission-dialog {
   position: absolute;
@@ -2988,3 +3052,10 @@ html[data-motion="reduce"] *::after {
     grid-column: 1 / -1;
   }
 }
+
+/* The countdown to the fireworks (realMap/newYear.ts) */
+.party-count { position: absolute; left: 50%; top: 24%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; font: 900 clamp(4.5rem, 17vh, 11rem)/1 system-ui, sans-serif; color: #fff; text-align: center; text-shadow: 0 0 0.12em #6f9bff, 0 0 0.45em #2f5bff, 0 0.04em 0.08em rgba(0, 0, 0, 0.6); }
+.party-count.is-word { font-size: clamp(2.4rem, 8.5vh, 5.5rem); width: min(92vw, 60rem); }
+.party-count.is-new { animation: party-count 0.95s ease-out; }
+@keyframes party-count { from { transform: translate(-50%, -50%) scale(1.45); opacity: 0; } 25% { transform: translate(-50%, -50%) scale(1); opacity: 1; } to { transform: translate(-50%, -50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .party-count.is-new { animation: none; } }

@@ -5,7 +5,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import * as R from '../world/realScale.ts';
 import { merge } from './heroNynyKit.ts';
-import { buildLiberty } from './heroNynyLiberty.ts';
+import { PLINTH, buildLiberty } from './heroNynyLiberty.ts';
+import { nynyCorner } from './heroNynyCorner.ts';
 import { buildCoaster } from './heroNynyCoaster.ts';
 import { buildStreet, garageSign } from './heroNynyStreet.ts';
 import { buildTowers } from './heroNynyTowers.ts';
@@ -25,6 +26,7 @@ function* build(b: DistrictBuilder): Generator<string, void, void> {
   garageSign(b, y0);
   buildLiberty(b, y0);
   yield 'liberty';
+  yield* nynyCorner(b, y0, PLINTH);
   yield* buildCoaster(b, y0);
   yield* merge(b);
   yield* finishLeds(b);

@@ -133,7 +133,7 @@ export class StripMap {
   }
 
   private clamp(): void {
-    const own = this.bounds;
+    const own = this.base?.world ?? this.bounds;
     const lb = this.activeLayer()?.bounds();
     const b = lb ? { minX: Math.min(own.minX, lb.minX), maxX: Math.max(own.maxX, lb.maxX), minZ: Math.min(own.minZ, lb.minZ), maxZ: Math.max(own.maxZ, lb.maxZ) } : own;
     this.cx = Math.min(b.maxX, Math.max(b.minX, this.cx));
@@ -179,7 +179,7 @@ export class StripMap {
     if (this.base) {
       g.save();
       g.transform(k, 0, 0, k, ox, oz);
-      this.base.paint(g, k);
+      this.base.paint(g, k, { minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
       g.restore();
     }
     const outline = k > 1.2;
@@ -242,6 +242,16 @@ export class StripMap {
       const py = oz + m.z * k;
       if (px < -12 || py < -12 || px > this.w + 12 || py > this.h + 12) continue;
       const r = (m.size ?? 3) * scale;
+      if (m.pin) {
+        // the door the place text leads to
+        g.beginPath();
+        g.arc(px, py, 11, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(16,14,11,0.75)';
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = '#ffd24d';
+        g.stroke();
+      }
       if (m.glyph === '!' || m.glyph === '◆') {
         // missions: a big badge (gold "!" to start one, green diamond = where to go now)
         g.fillStyle = m.color;

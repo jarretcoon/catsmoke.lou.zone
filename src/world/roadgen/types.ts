@@ -78,6 +78,16 @@ export interface Collider {
   box?: [number, number, number, number, number, number];
 }
 
+/**
+ * What a road is where it has left the ground, in world metres, for whoever drives or walks there.
+ * `floors`: four corners a time, right and left edge at one place, then left and right further on, x, z and y each (12 numbers).
+ * `walls`: ax, az, bx, bz, half the thickness, then the heights it starts and ends at, at a and at b (9 numbers).
+ */
+export interface Raised {
+  floors: number[];
+  walls: number[];
+}
+
 export interface District {
   id: string;
   seed: number;
@@ -85,6 +95,7 @@ export interface District {
   parts: MeshPart[];
   entities: Entity[];
   colliders: Collider[];
+  raised: Raised;
   /** Seeded dressing only (rule 3): the one place the seed may reach. Road, rail and bridge geometry never reads it. */
   dressing: Record<string, number[]>;
   /** Way ids that were cut by the district rectangle. */

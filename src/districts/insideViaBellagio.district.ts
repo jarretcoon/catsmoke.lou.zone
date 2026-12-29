@@ -31,5 +31,5 @@ function niches(b: WorldBuilder): void {
 }
 
 export function register(registry: DistrictRegistry<DistrictBuilder>): string[] {
-  return insideDistrict(registry, VIA_BELLAGIO, [buildViaBellagio, niches], { vertices: 130000, geometryMB: 9, canvasMB: 8 });
+  return insideDistrict(registry, VIA_BELLAGIO, [buildViaBellagio, niches], { vertices: 150000, geometryMB: 9, canvasMB: 8 });
 }

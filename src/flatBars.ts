@@ -24,6 +24,21 @@ interface BarFlavor {
 
 const FLAVORS: BarFlavor[] = [
   {
+    re: /brooklyn bowl/i,
+    id: 'brooklyn-bowl',
+    sub: 'Fried chicken, cold beer, a band • lanes to rent by the foul line',
+    greeting: 'Shoes are over there, kitty. What are you drinking?',
+    bye: 'Go bowl a strike',
+    items: [
+      drink('bb-shake', 'Drinks', 'Bourbon Street Shake', 'Vanilla, bourbon, caramel, a red straw. The house favorite. 🍹 for 4 min and tips +50%.', 18, 240, {}, 'HOUSE'),
+      drink('bb-lager', 'Drinks', 'Brooklyn Lager', 'Amber, cold, in a pint glass. 🍹 for 90 s.', 11, 90),
+      food('bb-chicken', 'Kitchen', 'Fried Chicken Basket', 'Crisp, a little honey, a biscuit. Tips ×1.4 for 3 min.', 29, 1.4, 1, 180, '🍗'),
+      food('bb-mac', 'Kitchen', 'Mac & Cheese', 'Baked, with a crust. Tips ×1.2 for 2 min.', 15, 1.2, 1, 120, '🧀'),
+      food('bb-fries', 'Kitchen', 'Rock & Roll Fries', 'Gravy and melted cheese. Tips ×1.2 for 2 min.', 14, 1.2, 1, 120, '🍟'),
+      item('bb-pin', 'Keepsakes', 'Signed Bowling Pin', 'The band signed it. Collectible.', 25, { collect: true }),
+    ],
+  },
+  {
     re: /chandelier/i,
     id: 'chandelier',
     sub: 'Crystal strands overhead • cocktails with names',
@@ -151,6 +166,19 @@ const FLAVORS: BarFlavor[] = [
       drink('rt-margarita', 'Cocktails', 'Sunset Margarita', 'Salt rim, a slow fade of colours. 🍹 for 2 min.', 15, 120),
       food('rt-sliders', 'Bites', 'Skyline Sliders', 'Three small burgers. Tips ×1.2 for 2 min.', 14, 1.2, 1, 120, '🍔'),
       item('rt-card', 'Keepsakes', 'Skyline Postcard', 'The Strip at night, a little crooked. Collectible.', 3, { collect: true }),
+    ],
+  },
+  {
+    re: /tiki/i,
+    id: 'tiki',
+    sub: 'Bamboo, ceiling fans and the eighteenth green',
+    greeting: 'How was the round? Do not tell me the score.',
+    bye: 'Watch the water on eighteen',
+    items: [
+      drink('tk-maitai', 'Cocktails', 'Mai Tai', 'Two rums, lime, a paper umbrella. 🍹 for 3 min.', 15, 180, {}, 'HOUSE'),
+      drink('tk-palmer', 'Drinks', 'Iced Tea and Lemonade', 'Half and half, as golfers have it. 🍹 for 90 s.', 7, 90),
+      food('tk-sliders', 'Bites', 'Pork Sliders', 'Three of them, with pineapple. Tips ×1.15 for 2 min.', 14, 1.15, 1, 120, '🍔'),
+      item('tk-mug', 'Keepsakes', 'Tiki Mug', 'It scowls. Collectible.', 12, { collect: true }),
     ],
   },
   {

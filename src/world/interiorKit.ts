@@ -1,8 +1,12 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CrowdBatch, crowdLook, POSE } from '../humanKit';
+import { SIGHT_DITHER, SIGHT_SLOT, sightGlsl, sightLou } from '../sightLine';
+import { cameraRel } from './worldFrame';
 import { viewer, type GamblingSpot, type WorldBuilder } from './builder';
 import { addStool, occupyStools } from './seats';
+import { closePeople } from './closePeople';
 import { decor, looksUsable, type UsableKind } from './usable';
 import { R, THEME_COUNT, THEME_W, ATLAS, interiorAtlas, tickerTexture, uvRect, type Rect } from './interiorAtlas';
 
@@ -63,7 +67,7 @@ let _atlasGlow: THREE.MeshBasicMaterial | null = null;
 export function atlasGlow(): THREE.MeshBasicMaterial {
   return (_atlasGlow ??= new THREE.MeshBasicMaterial({ map: interiorAtlas(), vertexColors: true }));
 }
-const texMats = new Map<THREE.Texture, THREE.Material>();
+const texMats = new WeakMap<THREE.Texture, THREE.Material>(); // weak: a room paints new pictures every time it opens, and the old ones have to go with it
 /** One cached material per tiling texture (UVs carry the tiling). */
 export function texMat(t: THREE.Texture, kind: 'lit' | 'glow' | 'cutout' = 'lit', rough = 0.85): THREE.Material {
   let m = texMats.get(t);
@@ -82,16 +86,17 @@ const _e = new THREE.Euler();
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
 
+/** Every piece of a list needs an index: one without would leave the whole list out of the merge. */
+function indexed(g: THREE.BufferGeometry): void {
+  if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
+}
+
 function prep(g: THREE.BufferGeometry, color: number): THREE.BufferGeometry {
   for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
   if (!g.attributes.normal) g.computeVertexNormals();
   const n = g.attributes.position.count;
   if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
-  if (!g.index) {
-    const idx = new Array<number>(n);
-    for (let i = 0; i < n; i++) idx[i] = i;
-    g.setIndex(idx);
-  }
+  indexed(g);
   g.clearGroups();
   _c.setHex(color);
   const col = new Float32Array(n * 3);
@@ -156,6 +161,16 @@ export class Kit {
     }
     l.push(g);
   }
+  /** A piece that brings its own colours (and normals and uvs). */
+  painted(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, ry = 0): void {
+    indexed(g);
+    if (ry) g.rotateY(ry);
+    g.translate(x, y, z);
+    if (this.cur) g.applyMatrix4(this.cur);
+    const l = this.lists.get(m);
+    if (l) l.push(g);
+    else this.lists.set(m, [g]);
+  }
   /** Box centred at (x, y, z). */
   box(m: THREE.Material, color: number, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, rx = 0, rz = 0): void {
     this.add(new THREE.BoxGeometry(w, h, d), m, color, x, y, z, ry, rx, rz);
@@ -190,6 +205,15 @@ export class Kit {
     return this.lists.size === 0;
   }
   flush(parent: THREE.Object3D): THREE.Mesh[] {
+    const parts = this.flushing(parent);
+    for (;;) {
+      const { done, value } = parts.next();
+      if (done) return value;
+    }
+  }
+
+  /** The same, one material at a time. */
+  *flushing(parent: THREE.Object3D): Generator<string, THREE.Mesh[]> {
     const out: THREE.Mesh[] = [];
     for (const [m, geos] of this.lists) {
       if (!geos.length) continue;
@@ -203,6 +227,7 @@ export class Kit {
       me.updateMatrix();
       parent.add(me);
       out.push(me);
+      yield `${m.name || m.type} x${geos.length}`;
     }
     this.lists.clear();
     return out;
@@ -221,6 +246,9 @@ function ensureClock(b: WorldBuilder): void {
 }
 
 // ---------------------------------------------------------------- slot machines (instanced)
+/** A machine between the camera and Lou is drawn see-through, like the people are (sightLine.ts): the whole cabinet at once, body and screen. */
+const SLOT_SHOWN = `vSightShown = pplShown(${cameraRel('instanceMatrix[3].xyz')});`;
+
 const SLOT_VS = /* glsl */ `
 attribute vec4 aRegion;
 attribute float aPart;
@@ -231,9 +259,12 @@ varying vec4 vRegion;
 varying float vPart;
 varying vec4 vInfo;
 varying vec3 vAccent;
+varying float vSightShown;
 #include <common>
 #include <logdepthbuf_pars_vertex>
+${sightGlsl(SIGHT_SLOT)}
 void main() {
+  ${SLOT_SHOWN}
   vUv = uv;
   vRegion = aRegion;
   vPart = aPart < 0.0 ? aInfo.w : aPart;
@@ -256,6 +287,7 @@ varying vec4 vRegion;
 varying float vPart;
 varying vec4 vInfo;
 varying vec3 vAccent;
+varying float vSightShown;
 #include <common>
 #include <logdepthbuf_pars_fragment>
 float h1( float n ) { return fract( sin( n ) * 43758.5453123 ); }
@@ -263,6 +295,7 @@ void main() {
   #include <logdepthbuf_fragment>
   vec2 dUx = dFdx( vUv );
   vec2 dUy = dFdy( vUv );
+  ${SIGHT_DITHER}
   float theme = vInfo.x;
   float seed = vInfo.y;
   float played = vInfo.z;
@@ -361,6 +394,7 @@ function slotGlowMat(): THREE.ShaderMaterial {
       uReels: { value: new THREE.Vector4(...uvRect(R.reels)) },
       uDigits: { value: new THREE.Vector4(...uvRect(R.digits)) },
       uWheel: { value: new THREE.Vector4(...uvRect(wheelR)) },
+      uSightLou: sightLou,
     },
     vertexShader: SLOT_VS,
     fragmentShader: SLOT_FS,
@@ -374,7 +408,8 @@ function tintBodyMat(): THREE.MeshStandardMaterial {
   if (_tintMat) return _tintMat;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.45 });
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace(
+    sh.uniforms.uSightLou = sightLou;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vSightShown;\n${sightGlsl(SIGHT_SLOT)}`).replace(
       '#include <color_vertex>',
       `#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR )
         vColor = vec4( 1.0 );
@@ -384,8 +419,10 @@ function tintBodyMat(): THREE.MeshStandardMaterial {
       #endif
       #ifdef USE_INSTANCING_COLOR
         if ( color.r > 0.99 && color.g > 0.99 && color.b > 0.99 ) vColor.rgb = instanceColor.rgb;
-      #endif`
+      #endif
+      ${SLOT_SHOWN}`
     );
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSightShown;').replace('#include <color_fragment>', `#include <color_fragment>\n${SIGHT_DITHER}`);
   };
   m.customProgramCacheKey = () => 'casinoTintBody';
   _tintMat = m;
@@ -488,20 +525,33 @@ function slotBodyGeo(style: SlotStyle, seat: number): THREE.BufferGeometry {
   let g = bodyGeos.get(key);
   if (g) return g;
   const b = new Geo();
-  const black = 0x0e0f14;
-  const deck = 0x24262e;
+  const shell = 0x2b2e39;
+  const panel = 0x414656;
+  const slat = 0x14151a;
+  const deck = 0x31343f;
   const chrome = 0x9aa0aa;
-  b.box(0x15161c, 0, 0.31, -0.02, 0.86, 0.62, 0.62);
+  b.box(0x252832, 0, 0.31, -0.02, 0.86, 0.62, 0.62);
+  // what the next row looks at: a service door with its lock below, a panel with air slots above, and a line of the machine's colour down each side
+  b.box(panel, 0, 0.31, -0.334, 0.7, 0.46, 0.012);
+  b.box(chrome, 0.27, 0.31, -0.344, 0.04, 0.05, 0.012);
+  const [mid, tall, depth] = style === 'video' ? [1.4, 1.3, -0.17] : [1.25, 1, -0.14];
+  b.box(panel, 0, mid, depth - 0.204, 0.7, tall - 0.24, 0.012);
+  for (let i = 0; i < 5; i++) b.box(slat, 0, mid + 0.06 + i * 0.07, depth - 0.213, 0.5, 0.026, 0.01);
+  for (const s of [-1, 1]) {
+    b.box(panel, s * 0.434, mid, depth, 0.012, tall - 0.2, 0.26);
+    b.box(0xffffff, s * 0.435, mid, depth + 0.165, 0.014, tall - 0.08, 0.028);
+    b.box(panel, s * 0.434, 0.31, -0.02, 0.012, 0.44, 0.44);
+  }
   b.box(0xffffff, 0, 0.64, 0.29, 0.88, 0.04, 0.05); // accent rail
   b.box(deck, 0, 0.73, 0.2, 0.86, 0.1, 0.42, -0.18);
   b.box(0x2a2c34, 0.3, 0.97, 0.06, 0.14, 0.12, 0.08);
   if (style === 'video') {
-    b.box(black, 0, 1.4, -0.17, 0.86, 1.3, 0.4);
+    b.box(shell, 0, 1.4, -0.17, 0.86, 1.3, 0.4);
     b.box(0x08090c, 0, 1.4, 0.045, 0.84, 1.16, 0.04);
     b.box(0xffffff, 0, 2.16, -0.1, 0.86, 0.36, 0.36);
     b.box(chrome, 0, 2.36, -0.1, 0.88, 0.04, 0.38);
   } else {
-    b.box(black, 0, 1.25, -0.14, 0.86, 1.0, 0.4);
+    b.box(shell, 0, 1.25, -0.14, 0.86, 1.0, 0.4);
     b.box(0xffffff, 0, 1.82, -0.14, 0.88, 0.14, 0.42);
     b.cyl(0xffffff, 0, 2.3, -0.12, 0.47, 0.47, 0.22, 24, Math.PI / 2);
     b.cyl(chrome, 0, 1.92, -0.12, 0.08, 0.1, 0.2, 8);
@@ -756,14 +806,52 @@ function fillPeople(batch: CrowdBatch, list: Person[], pose: Pose): void {
   batch.touch(list.length);
 }
 
-export function buildPeople(group: THREE.Group, pose: Pose, list: Person[]): THREE.InstancedMesh | null {
+/**
+ * Many people in one room, in groups by the square of floor they are on (`size` metres), so that a group out of view is not drawn; a group farther than
+ * `near` metres from the camera has the light figure. Call what it returns once a frame. `into` says where a person is drawn (the group itself when not given).
+ */
+export function peopleInGroups(group: THREE.Group, ppl: { seated: Person[]; standing: Person[] }, size: number, near: number, into: (p: Person) => THREE.Group = () => group): () => void {
+  const cells = new Map<string, { to: THREE.Group; sit: Person[]; stand: Person[] }>();
+  for (const pose of ['sit', 'stand'] as const)
+    for (const p of pose === 'sit' ? ppl.seated : ppl.standing) {
+      const to = into(p);
+      const key = `${to.id}|${Math.floor(p.x / size)}|${Math.floor(p.z / size)}`;
+      let c = cells.get(key);
+      if (!c) cells.set(key, (c = { to, sit: [], stand: [] }));
+      c[pose].push(p);
+    }
+  const list = [...cells.values()].map(({ to, sit, stand }) => {
+    const all = [...sit, ...stand];
+    const [close, far] = [new THREE.Group(), new THREE.Group()];
+    for (const [lod, g] of [[1, close], [2, far]] as const) {
+      buildPeople(g, 'sit', sit, lod);
+      buildPeople(g, 'stand', stand, lod);
+      to.add(g);
+    }
+    const mid = new THREE.Vector3();
+    for (const p of all) mid.add(new THREE.Vector3(p.x, p.y ?? 0, p.z));
+    mid.divideScalar(all.length);
+    const r = near + Math.max(...all.map((p) => Math.hypot(p.x - mid.x, p.z - mid.z)));
+    return { close, far, mid, r2: r * r };
+  });
+  return () => {
+    for (const p of list) {
+      p.close.visible = viewer.cam.distanceToSquared(p.mid) < p.r2;
+      p.far.visible = !p.close.visible;
+    }
+  };
+}
+
+/** `lod`: the body they are drawn with, 1 as everywhere, 2 for people who are only ever seen from afar (humanKit.ts). */
+export function buildPeople(group: THREE.Group, pose: Pose, list: Person[], lod = 1): THREE.InstancedMesh | null {
   if (!list.length) return null;
   if (pose === 'sit') occupyStools(list); // a stool or chair with a drawn guest on it is taken
-  const batch = new CrowdBatch(1, list.length);
+  const batch = new CrowdBatch(lod, list.length);
   fillPeople(batch, list, pose);
   batch.mesh.computeBoundingSphere();
   batch.mesh.receiveShadow = false;
   group.add(batch.mesh);
+  closePeople.add(batch, lod);
   return batch.mesh;
 }
 
@@ -793,6 +881,7 @@ export class Walkers {
     this.total = Math.max(1, acc);
     this.mesh.frustumCulled = false;
     group.add(this.mesh);
+    closePeople.add(this.batch, 1, true);
   }
   update(t: number): void {
     this.people.forEach((p, i) => {
@@ -901,7 +990,62 @@ export function blackjack(k: Kit, x: number, z: number, rot: number, look: Table
   });
 }
 
-/** Roulette: layout along x, wheel at −x. Returns the wheel head's world position for spinning. */
+/** A brass and wood wheel head, its middle at the origin of the floor under it: [what is painted with the numbers, everything else]. */
+function wheelHead(): Kit {
+  const k = new Kit();
+  // the numbers, sloping down to the pockets
+  const ring = new THREE.RingGeometry(0.29, 0.492, 76, 2).rotateX(-Math.PI / 2);
+  const at = ring.attributes.position;
+  const uv = ring.attributes.uv;
+  for (let i = 0; i < at.count; i++) {
+    const [x, z] = [at.getX(i), at.getZ(i)];
+    at.setY(i, 0.958 + Math.max(0, Math.hypot(x, z) - 0.36) * 0.16);
+    uv.setXY(i, 0.5 + x * 0.92, 0.5 - z * 0.92); // (the picture's pockets end at 0.453 of its width)
+  }
+  ring.computeVertexNormals();
+  k.add(toRegion(ring, R.wheel), atlasLit(), 0xffffff);
+  // the cone in the middle, the frets between the pockets, and the turret
+  const wood = vcMat(0.3, 0.1);
+  const brass = vcMat(0.25, 0.85);
+  const cone = [[0.292, 0.956], [0.285, 0.972], [0.2, 0.985], [0.1, 1.008], [0.045, 1.02], [0, 1.02]].map(([r, y]) => new THREE.Vector2(r, y));
+  k.add(new THREE.LatheGeometry(cone, 32), wood, 0x6b3a1c);
+  for (let i = 0; i < 38; i++) {
+    const a = (i / 38) * Math.PI * 2;
+    k.box(brass, 0xd8b45a, Math.cos(a) * 0.325, 0.963, -Math.sin(a) * 0.325, 0.07, 0.014, 0.004, a);
+  }
+  const turret = [[0.05, 1.018], [0.034, 1.03], [0.02, 1.05], [0.02, 1.085], [0.034, 1.1], [0.03, 1.118], [0.012, 1.13], [0, 1.14]].map(([r, y]) => new THREE.Vector2(r, y));
+  k.add(new THREE.LatheGeometry(turret, 16), brass, 0xe6c266);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    k.box(brass, 0xe6c266, Math.cos(a) * 0.06, 1.07, -Math.sin(a) * 0.06, 0.09, 0.012, 0.012, a);
+    k.add(new THREE.SphereGeometry(0.013, 10, 8), brass, 0xe6c266, Math.cos(a) * 0.108, 1.07, -Math.sin(a) * 0.108);
+  }
+  // the ball has dropped
+  k.add(new THREE.SphereGeometry(0.0125, 12, 10), wood, 0xfaf8f2, Math.cos(0.083) * 0.34, 0.971, -Math.sin(0.083) * 0.34);
+  return k;
+}
+/** The heads of a room's roulette wheels, where `roulette` says they are. Call what it returns once a frame. */
+export function rouletteWheels(group: THREE.Group, wheels: ReadonlyArray<{ x: number; y: number; z: number }>): (t: number) => void {
+  const parts = (wheelHead().flush(new THREE.Group()) as THREE.Mesh[]).map((p) => {
+    const im = new THREE.InstancedMesh(p.geometry, p.material, wheels.length);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    group.add(im);
+    return im;
+  });
+  const m = new THREE.Matrix4();
+  const turn = (t: number): void => {
+    wheels.forEach((w, i) => {
+      m.makeRotationY(t * 1.1 + i).setPosition(w.x, w.y, w.z);
+      for (const im of parts) im.setMatrixAt(i, m);
+    });
+    for (const im of parts) im.instanceMatrix.needsUpdate = true;
+  };
+  turn(0); // where they are is known before the first frame asks whether they are in view
+  for (const im of parts) im.computeBoundingSphere();
+  return turn;
+}
+
+/** Roulette: layout along x, wheel at −x. Returns the spot on the floor under the wheel, for `rouletteWheels`. */
 export function roulette(k: Kit, x: number, z: number, rot: number, look: TableLook, ppl: PeopleLists, seed: number, limit: Rect): { x: number; y: number; z: number } {
   usableAt(k, 'table', x, z);
   const rnd = rngFrom(seed + 11);
@@ -916,8 +1060,10 @@ export function roulette(k: Kit, x: number, z: number, rot: number, look: TableL
     k.box(vcMat(0.55), look.rail, 1.78, 0.9, 0, 0.16, 0.1, 1.5);
     k.box(vcMat(0.5), look.wood, 0.45, 0.83, -0.7, 2.6, 0.06, 0.1);
     k.cyl(vcMat(0.4), look.wood, -1.25, 0.47, 0, 0.62, 0.55, 0.94, 24);
-    k.cyl(vcMat(0.35, 0.3), 0x3a2414, -1.25, 0.97, 0, 0.62, 0.62, 0.06, 24);
-    wheel = k.world(-1.25, 1.0, 0);
+    // the bowl: a rolled rim, the track the ball runs on, and the hollow the wheel turns in (rouletteWheels)
+    const bowl = [[0.62, 0.93], [0.64, 0.965], [0.632, 1.0], [0.605, 1.012], [0.58, 1.004], [0.545, 0.982], [0.505, 0.968], [0.5, 0.945]].map(([r, y]) => new THREE.Vector2(r, y));
+    k.add(new THREE.LatheGeometry(bowl, 40), vcMat(0.3, 0.1), 0x5a3018, -1.25, 0, 0);
+    wheel = k.world(-1.25, 0, 0);
     chipStacks(k, 0.2, 0.86, -0.55, 8, seed);
     k.cyl(vcMat(0.3, 0.8), look.trim, 1.6, 1.15, -0.5, 0.02, 0.02, 0.6, 6);
     k.sign(limit, 1.6, 1.55, -0.5, 0.32, 0.24, 0, 0x101010, 0xffffff, 0.04);
@@ -1070,7 +1216,7 @@ export function wallBar(k: Kit, x: number, z: number, rot: number, w: number, lo
       k.box(glowMat(), look.cove, 0, sy + 0.025, 0.36, w, 0.015, 0.02);
       for (let bx = -w / 2 + 0.15; bx < w / 2 - 0.1; bx += 0.17) {
         const c = [0x3aa85a, 0xc8783a, 0xe8d8a8, 0x6ab8e8, 0xc8203a, 0xf2c23a, 0x8a5a2a][Math.floor(rnd() * 7)];
-        k.cyl(glowMat(), c, bx, sy + 0.17, 0.2, 0.025, 0.04, 0.3, 6);
+        bottle(k, c, bx, sy + 0.17, 0.2, 0.3);
       }
     }
     k.sign(R.bar, 0, 3.05, 0.25, Math.min(w - 0.5, 4), 0.85, 0, 0x100614);

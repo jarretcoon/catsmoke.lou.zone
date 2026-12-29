@@ -6,25 +6,28 @@
 //
 // The instances are in world metres, straight in the scene (a car does not belong to the tile it happens to drive on).
 import * as THREE from 'three';
-import { specOf } from '../driveModel';
+import { hornOf } from '../driveModel';
 import { createLaneNet, tileGraphSteps } from '../streaming/laneGraph.ts';
 import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { curbsNear } from '../streaming/laneRoute.ts';
-import { BUS_AWAY, HIRES } from './trafficCalls';
+import { BUS_AWAY, HIRES, SHUTTLE, SHUTTLE_HALF } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
 import type { CarKit, LifeStats } from './districtLife';
 import { viewer } from './builder';
-import { busyOf, lifeMode, poseMatrix, TRAFFIC_R, TRAFFIC_R_NEAR } from './lifeMath.ts';
+import { lampMeshOf, lampSpots as bakedLamps } from './vehicles';
+import { busyOf, lampStretch, lifeMode, placeLamp, poseMatrix, stretchZ, TRAFFIC_R, TRAFFIC_R_NEAR, type LampSpot } from './lifeMath.ts';
+import { lampSpots } from './carShape.ts';
+import { carGlow, type CarLamps } from './carGlow.ts';
+import { closeReach, hasBody } from './nearBodies.ts';
 import { signalState } from './signalTime.ts';
 import { trafficHonk } from './strip';
-import { signalPhases } from './roadgen/signals.ts';
-import type { ChunkNode, ChunkWay } from './roadgen/types.ts';
 import { trafficCalls } from './trafficCalls';
+import { ABOVE_POOLS } from './drawOrder.ts';
 
 const CAR_YELLOW = 0xf2c230;
 /** The most cars at a time: well over what the Strip's middle holds within TRAFFIC_R. The stress view drives every road there is. */
@@ -63,13 +66,6 @@ export const trafficSim = (): TrafficSim | null => live?.sim ?? null;
 trafficCalls.panic = (x, z) => live?.sim.panic(x, z);
 trafficCalls.honkNear = (x, z, r) => live?.sim.honkNear(x, z, r) ?? false;
 
-/** The map a tile's lane graph is made from, with the lights' phases worked out by the rule the lamps are drawn by. */
-export function laneMap(chunks: ReadonlyArray<{ ways: ChunkWay[]; nodes: ChunkNode[] }>): Pick<TileInput, 'ways' | 'nodes' | 'signals'> {
-  const ways = chunks.flatMap((c) => c.ways);
-  const nodes = chunks.flatMap((c) => c.nodes);
-  return { ways, nodes, signals: signalPhases(ways, nodes) };
-}
-
 /** Works a tile's lane graph out, a slice at a time (nothing with `?life=off`). */
 export function* trafficSteps(input: TileInput): Generator<string, TileGraph | undefined, void> {
   if (lifeMode(location.search) === 'off') return undefined;
@@ -99,8 +95,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   const cars = mode === 'stress' ? CAP_STRESS : CAP;
   // the Deuce's buses are the simulation's last slots: meshes of their own (src/realMap/deuce.ts), no far cars
   const buses = trafficCalls.buses;
-  const cap = cars + HIRES + buses.length;
-  const hired = new Array<THREE.Object3D | null>(HIRES).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts)
+  const cap = cars + HIRES + 1 + buses.length; // the phone's cars for hire, the airport shuttle, the buses
+  const hired = new Array<THREE.Object3D | null>(HIRES + 1).fill(null); // what each car for hire is drawn as (src/realMap/realRides.ts, shuttle.ts)
   const kinds = kit.paint.length;
   const tiles = new Map<string, Tile>();
   const net = createLaneNet();
@@ -157,6 +153,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.count = 0;
+    mesh.renderOrder = ABOVE_POOLS;
     group.add(mesh);
     meshes.push(mesh);
     return mesh;
@@ -173,19 +170,23 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   first.res.shared(kit.lights);
   const head = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xfff2cc })), cap, false);
   const tail = make(kit.lights, keep(new THREE.MeshBasicMaterial({ color: 0xff2c22 })), cap, true);
-  // the turn signals of the car's left side, front and back; turned round they are the right side's
-  const turnGeo = new THREE.BufferGeometry();
-  {
-    const at: number[] = [];
-    for (const z of [2.24, -2.24]) {
-      const box = new THREE.BoxGeometry(0.2, 0.15, 0.1).translate(0.84, 0.62, z).toNonIndexed();
-      at.push(...box.getAttribute('position').array);
-      box.dispose();
-    }
-    turnGeo.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-  }
-  const amber = make(keep(turnGeo), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap, false);
+  // one turn signal; a car that blinks shows two, at its front and rear corners on one side
+  const amber = make(keep(new THREE.BoxGeometry(0.2, 0.15, 0.1)), keep(new THREE.MeshBasicMaterial({ color: 0xffa01e })), cap * 2, false);
   const lampTris = tri(kit.lights);
+  const nose = (g: THREE.BufferGeometry): number => (g.computeBoundingBox(), g.boundingBox!.max.z);
+  const stretch = kit.paint.map((p, k) => lampStretch(Math.max(nose(p), nose(kit.trim[k])))); // the lamps reach the ends of a longer car
+  // where the lamps go on a close body, and the two signal corners of each far shape
+  const onBody = stretch.map((_, k) => (hasBody(k) ? lampSpots(k) : undefined));
+  // the halo round every lamp and the light on the road ahead (carGlow.ts)
+  const glow = carGlow(cap);
+  const halo = make(keep(glow.geometry), keep(glow.material), cap, false);
+  halo.renderOrder = ABOVE_POOLS + 1;
+  halo.onBeforeRender = (renderer, _scene, camera) => glow.sized(renderer as THREE.WebGLRenderer, camera);
+  const lampsOf = stretch.map((by, k): CarLamps => {
+    const on = onBody[k];
+    return on ? { half: 0.62 * on.head.scale[0], y: on.head.to[1], front: on.head.to[2] } : { half: 0.6, y: 0.62, front: 2.26 * by };
+  });
+  const onFar = stretch.map((by): LampSpot[] => [2.24, -2.24].map((z) => ({ from: [0, 0, 0], to: [0.84, 0.62, z * by], scale: [1, 1, by] })));
 
   first.mount.add(group);
 
@@ -196,7 +197,8 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     radius: mode === 'stress' ? 1e5 : TRAFFIC_R,
     seed: 11,
     buses: buses.length,
-    hire: HIRES,
+    hire: HIRES + 1,
+    hireHalf: Array.from({ length: HIRES + 1 }, (_, i) => (i === SHUTTLE ? SHUTTLE_HALF : 2.5)),
     stops: trafficCalls.stops,
     signal: signalState,
     halfOf: (c) => far[c].halfLen - 0.3, // the cars; the simulation knows the others
@@ -204,15 +206,16 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       ball.center.set(x, 1, z);
       return viewer.frustum.intersectsSphere(ball);
     },
-    onHonk: (c, x, z) => trafficHonk.fn?.(x, z, specOf(far[c]).horn),
+    onHonk: (c, x, z) => trafficHonk.fn?.(x, z, hornOf(far[c], c >= sim.bus0)),
   };
   const sim = createTrafficSim(net, rules);
 
   group.userData.sim = sim; // for the lab and the probes
 
   trafficCalls.hire = {
-    send(x, z, mesh) {
-      for (let i = 0; i < HIRES; i++) {
+    send(x, z, mesh, slot) {
+      // a phone ride takes the first free one; the shuttle asks for its own
+      for (let i = slot ?? 0; i < (slot === undefined ? HIRES : slot + 1); i++) {
         if (sim.state[sim.hire0 + i]) continue;
         const at = sim.send(sim.hire0 + i, x, z);
         if (at) hired[i] = mesh;
@@ -220,8 +223,9 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       }
       return null;
     },
-    guide: (i, x, z) => sim.guide(sim.hire0 + i, x, z),
+    guide: (i, x, z, hx, hz) => sim.guide(sim.hire0 + i, x, z, hx, hz),
     toGo: (i) => sim.toGo(sim.hire0 + i),
+    eta: (i) => sim.eta(sim.hire0 + i),
     speed: (i) => sim.v[sim.hire0 + i],
     on: (i) => sim.state[sim.hire0 + i] === 1,
     there: (i) => sim.atStop[sim.hire0 + i] >= 0,
@@ -243,8 +247,33 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       sim.release(sim.hire0 + i);
     },
   };
-  const drawHired = (t: number): void => {
-    for (let i = 0; i < HIRES; i++) {
+  /** The lamps of a bus or a hired car are part of its own body; it only gets the glow. */
+  const bodyLamps = new WeakMap<THREE.Object3D, CarLamps | null>();
+  const lampsIn = (mesh: THREE.Object3D): CarLamps | null => {
+    let l = bodyLamps.get(mesh);
+    if (l !== undefined) return l;
+    const at = lampMeshOf(mesh);
+    const { head: front, tail: rear } = at ? bakedLamps(at) : { head: [], tail: [] };
+    const mean = (of: number[]): number => of.reduce((a, b) => a + b, 0) / of.length;
+    l = front.length && rear.length ? { half: mean([...front, ...rear].map((s) => Math.abs(s.x))), y: mean([...front, ...rear].map((s) => s.y)), front: Math.max(mean(front.map((s) => s.z)), -mean(rear.map((s) => s.z))) } : null;
+    bodyLamps.set(mesh, l);
+    return l;
+  };
+  let halos = 0;
+  const addHalo = (l: CarLamps, stop: boolean, grow: number): void => {
+    const lamp = glow.lamp.array as Float32Array;
+    lamp[halos * 4] = l.half;
+    lamp[halos * 4 + 1] = l.y;
+    lamp[halos * 4 + 2] = l.front;
+    lamp[halos * 4 + 3] = stop ? 1.3 : 0.5;
+    poseMatrix(halo.instanceMatrix.array as Float32Array, halos++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+  };
+  const addBodyHalo = (c: number, mesh: THREE.Object3D, night: number): void => {
+    const l = night > 0.25 ? lampsIn(mesh) : null;
+    if (l) addHalo(l, sim.brake[c] > 0, 1);
+  };
+  const drawHired = (t: number, night: number): void => {
+    for (let i = 0; i <= SHUTTLE; i++) {
       const c = sim.hire0 + i;
       const mesh = hired[i];
       if (!mesh) continue;
@@ -256,6 +285,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       if (sim.now - sim.born[c] < 0.1) mesh.visible = true;
       mesh.position.set(pose.x, pose.y, pose.z);
       mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+      addBodyHalo(c, mesh, night);
     }
   };
 
@@ -365,7 +395,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   };
 
   let busT = NaN;
-  const drawBuses = (t: number): void => {
+  const drawBuses = (t: number, night = 0): void => {
     const dt = t > busT ? Math.min(0.1, t - busT) : 0;
     busT = t;
     for (let i = 0; i < buses.length; i++) {
@@ -387,6 +417,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       sim.pose(c, sim.v[c] * Math.max(0, t - sim.now), pose);
       bus.mesh.position.set(pose.x, pose.y, pose.z);
       bus.mesh.rotation.set(-pose.pitch, pose.yaw, 0);
+      addBodyHalo(c, bus.mesh, night);
       bus.laneX = pose.x;
       bus.dir = Math.cos(pose.yaw) >= 0 ? 1 : -1;
       bus.speed = sim.v[c];
@@ -406,6 +437,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     let lamps = 0;
     let tails = 0;
     let turns = 0;
+    halos = 0;
     nk.fill(0);
     for (const o of tiles.values()) o.stats.cars = 0;
     const headArr = head.instanceMatrix.array as Float32Array;
@@ -440,14 +472,29 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       ca[slot * 3 + 1] = rgb[c * 3 + 1];
       ca[slot * 3 + 2] = rgb[c * 3 + 2];
       const back = pose.yaw + Math.PI;
-      if (lampOn) poseMatrix(headArr, lamps++, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+      // close to the camera the car is its close body (nearBodies.ts), whose lamps are elsewhere
+      const close = Math.hypot(pose.x - viewer.cam.x, pose.z - viewer.cam.z) < closeReach(k) ? onBody[k] : undefined;
+      if (lampOn) {
+        poseMatrix(headArr, lamps, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        if (close) placeLamp(headArr, lamps++, close.head);
+        else stretchZ(headArr, lamps++, stretch[k]);
+      }
       const stop = sim.brake[c] > 0;
+      if (lampOn) addHalo(lampsOf[k], stop, grow);
       if (lampOn || stop) {
         // the brake lamps are the tail lamps lit up; by day they only show when it brakes
         tailRgb[tails * 3] = tailRgb[tails * 3 + 1] = tailRgb[tails * 3 + 2] = stop ? 1.5 : 0.45;
-        poseMatrix(tailArr, tails++, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        poseMatrix(tailArr, tails, pose.x, pose.y, pose.z, back, -pose.pitch, grow);
+        if (close) placeLamp(tailArr, tails++, close.tail);
+        else stretchZ(tailArr, tails++, stretch[k]);
       }
-      if (flash && sim.blink[c]) poseMatrix(turnArr, turns++, pose.x, pose.y, pose.z, sim.blink[c] < 0 ? pose.yaw : back, sim.blink[c] < 0 ? pose.pitch : -pose.pitch, grow);
+      if (flash && sim.blink[c]) {
+        const side = sim.blink[c] < 0 ? 1 : -1;
+        poseMatrix(turnArr, turns, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        placeLamp(turnArr, turns++, close ? close.turnFront : onFar[k][0], side);
+        poseMatrix(turnArr, turns, pose.x, pose.y, pose.z, pose.yaw, pose.pitch, grow);
+        placeLamp(turnArr, turns++, close ? close.turnRear : onFar[k][1], side);
+      }
       const tile = tiles.get(sim.segOf(c)!.tile);
       if (tile) tile.stats.cars++;
     }
@@ -458,7 +505,14 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     }
     show(head, lamps, lampTris);
     show(tail, tails, lampTris);
-    show(amber, turns, 24);
+    show(amber, turns, 12);
+  };
+  /** Once the buses and the hired cars have their place too. */
+  const drawHalos = (night: number): void => {
+    show(halo, halos, 10);
+    if (!halos) return;
+    range(glow.lamp, halos, 4);
+    glow.material.uniforms.uNight.value = Math.min(1, (night - 0.25) * 2.5);
   };
 
   return {
@@ -520,8 +574,9 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       camX = cx;
       camZ = cz;
       draw(t, night);
-      drawBuses(t);
-      drawHired(t);
+      drawBuses(t, night);
+      drawHired(t, night);
+      drawHalos(night);
       mine.stats.carCalls = drawn.calls;
       mine.stats.carTris = drawn.tris;
       mine.stats.carMs = clock() - t0;

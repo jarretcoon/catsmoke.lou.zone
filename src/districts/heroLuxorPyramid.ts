@@ -21,10 +21,15 @@ function glass(b: DistrictBuilder): THREE.MeshStandardMaterial {
     }
     g.fillStyle = '#4a4336';
     for (let i = 0; i < PANELS; i++) {
-      g.fillRect(i * s, 0, 3, 512);
-      g.fillRect(0, i * s, 512, 3);
+      g.fillRect(i * s, 0, 2.4, 512);
+      g.fillRect(0, i * s, 512, 2.4);
     }
-  });
+    g.fillStyle = 'rgba(255,240,205,0.35)'; // the bronze bars catch the light along one edge
+    for (let i = 0; i < PANELS; i++) {
+      g.fillRect(i * s, 0, 0.6, 512);
+      g.fillRect(0, i * s, 512, 0.6);
+    }
+  }, true, 2);
   // the hotel's rooms behind the glass: a scatter of small warm windows at night (this picture covers four tiles each way, so it does not visibly repeat)
   const rooms = picture(b, 512, 512, (g) => {
     g.fillStyle = '#000';

@@ -291,3 +291,32 @@ test('rule 0.2: coreSet, coreFirst and loaderFlag read no clock and no browser g
   }
   assert.ok(!/\bimport\b/.test(fs.readFileSync(new URL('../../src/streaming/loaderFlag.ts', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')), 'loaderFlag has no import at all');
 });
+
+test('coreFirst: the ground at `also` is asked for first, and `warm` is only called once it stands', async () => {
+  const h = harness();
+  const asks = [];
+  h.o.registry = { within: (x) => (x === 900 ? [{ id: 'sign', bounds: { minX: 890, maxX: 910, minZ: 0, maxZ: 50 } }] : [{ id: 'a', bounds: { minX: 0, maxX: 50, minZ: 0, maxZ: 50 } }]) };
+  h.o.loader = { ensureIds: (ids) => new Promise((done) => asks.push({ ids, done })) };
+  let pumps = 0;
+  const warmAt = [];
+  await F.runCoreFirst({
+    ...h.o,
+    also: { x: 900, z: 20 },
+    warm: () => warmAt.push(pumps),
+    pump: () => {
+      pumps++;
+      if (pumps === 3) asks[0].done();
+      if (pumps === 6) asks[1].done();
+    },
+  });
+  assert.deepEqual(asks.map((a) => a.ids), [['sign'], ['a', 'sign']], 'both asked for at once: nothing else is built in between');
+  assert.ok(warmAt[0] >= 3 && warmAt.length >= 2, `${warmAt}`);
+});
+
+test('ensureIds: what was asked for first is built first, whatever its name', async () => {
+  const w = tiles(10);
+  const all = Promise.all([w.loader.ensureIds(['0/9/0']), w.loader.ensureIds(['0/8/0', '0/7/0', '0/9/0'])]);
+  for (let i = 0; i < 8; i++) w.loader.update(focus(50));
+  await all;
+  assert.deepEqual(w.log.slice(0, 3), ['0/9/0', '0/8/0', '0/7/0']);
+});

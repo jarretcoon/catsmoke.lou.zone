@@ -1,0 +1,16 @@
+{
+  "_license": "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
+  "_source": {"manifest":"data/osm/manifest.json","files":[{"file":"osm/2026-12-04/downtown/c7_r2.xml","sha256":"a0100887e15d90b3e0c4f6974aa5fff2c821c0c89d99d293686e56c6e99893bd"},{"file":"osm/2026-12-04/downtown/c7_r3.xml","sha256":"9ed6ac04b0dcb95a44efdda782c7f8f147aa306bc2154eab4256b2d45b9ea52f"}]},
+  "format": 1,
+  "cell": {"e":3,"n":4,"miles":1},
+  "frame": {"x0":-8,"z0":3644,"mile_m":1609.34,"quantum":0.01},
+  "bounds": [4824.78,-4242.17,4829.03,-4090.52],
+  "ways": [
+
+  ],
+  "nodes": [
+    {"id":13468796939,"x":4824.78,"z":-4090.52,"tags":{"highway":"traffic_signals","traffic_signals":"signal"}},
+    {"id":13620472338,"x":4827.82,"z":-4242.17,"tags":{"crossing":"unmarked","highway":"crossing"}},
+    {"id":13620472351,"x":4829.03,"z":-4090.55,"tags":{"crossing":"traffic_signals","highway":"crossing"}}
+  ]
+}

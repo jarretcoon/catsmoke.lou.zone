@@ -54,9 +54,13 @@ export function trace(alpha: ArrayLike<number>, w: number, h: number, eps = 0.45
     if (!where.has(id)) where.set(id, [x, y + (cut - at(x, y)) / (at(x, y + 1) - at(x, y))]);
     return id;
   };
+  // which texels are ink, with an empty border: most of a picture of words is nothing, and is walked past quickly
+  const ink = new Uint8Array(wide * (h + 2));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (alpha[y * w + x] > cut) ink[(y + 1) * wide + x + 1] = 1;
   for (let y = -1; y < h; y++) {
     for (let x = -1; x < w; x++) {
-      const k = (at(x, y) > cut ? 8 : 0) | (at(x + 1, y) > cut ? 4 : 0) | (at(x + 1, y + 1) > cut ? 2 : 0) | (at(x, y + 1) > cut ? 1 : 0);
+      const c = (y + 1) * wide + x + 1;
+      const k = (ink[c] << 3) | (ink[c + 1] << 2) | (ink[c + wide + 1] << 1) | ink[c + wide];
       if (k === 0 || k === 15) continue;
       const T = () => right(x, y);
       const B = () => right(x, y + 1);

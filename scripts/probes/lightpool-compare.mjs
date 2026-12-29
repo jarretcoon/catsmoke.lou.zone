@@ -122,7 +122,7 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(file).pipe(res);
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const url = `http://127.0.0.1:${server.address().port}/${size > 0 ? `?lightpool=${size}${arg('query') ?? ''}` : ''}`;
+const url = `http://127.0.0.1:${server.address().port}/?map=old${size > 0 ? `&lightpool=${size}${arg('query') ?? ''}` : ''}`;
 
 const { chromium } = await import('playwright');
 const gpuArgs = useGpu ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

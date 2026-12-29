@@ -134,7 +134,8 @@ function lounger(k: Kit, x: number, z: number, ry: number, len: number, col: num
 }
 
 // ---------------------------------------------------------------- build
-export function buildLinqWalkIn(b: WorldBuilder): void {
+/** `way`: the true-size map's floor goes on through the west wall (src/districts/moreFloor.ts): no slot row stands there then, and no plinth behind it. */
+export function buildLinqWalkIn(b: WorldBuilder, floor?: { map: THREE.Texture; metres: number }, way?: { side: 'north' | 'south' | 'east' | 'west'; at: number; width: number }): void {
   buildCasinoFloor(b, {
     id: 'linq-hotel',
     casinoName: 'The LINQ',
@@ -144,6 +145,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     maxZ: CZ1,
     height: CH,
     entrance: { side: 'south', at: DOOR_X, width: DOOR_W },
+    ...(way && { extraEntrances: [{ ...way, inner: true }] }),
     interior: {
       ceiling: 'tray',
       ceilingY: CY,
@@ -170,7 +172,11 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     ceiling: 0x120a22,
     ceilingGlow: 0x6a3ad8,
     light: 0xe8d8ff,
-    slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [] },
+    // down the west wall beside the way in, and a short row by Chayo's window
+    slots: { accent: '#e83aa8', topper: 0xe83aa8, rows: [
+        ...(way ? [] : [{ x: 28.9, z: -125.5, count: 7, along: 'z' as const, facing: Math.PI / 2 }]),
+        { x: 35.7, z: -119.3, count: 4, along: 'x', facing: Math.PI },
+      ] },
     slotLabel: 'LINQ Slots',
     tables: TABLES,
     felt: 0x3a1a6a,
@@ -181,7 +187,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     ],
     tourists: [
       { pts: [[30.7, -108.6], [30.7, -120], [36, -123], [46, -123]], prop: 'yard-drink' },
-      { pts: [[32, -109], [32, -119], [30, -126]], prop: 'camera' },
+      { pts: [[32, -109], [32, -119], [31.6, -126]], prop: 'camera' },
     ],
   });
   b.zone('The LINQ Casino', ix0, ix1, iz0, iz1);
@@ -239,11 +245,11 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     b.add(g);
     b.collider(27.5, WALK.x0, WALK.z0, WALK.z1, 0, 8, true);
     // plinth under the tower's west edge, between the old tower face and the casino wall (x 22..27.6)
-    b.collider(22, 27.5, CZ0, CZ1, 0, CH, true);
+    if (!way) b.collider(22, 27.5, CZ0, CZ1, 0, CH, true);
   }
 
   // the plinth's skin (x 22..27.5), so the lifted tower sits on a base, not on air
-  {
+  if (!way) {
     const k = new Kit();
     k.box(vcMat(0.7), 0x2a2a34, 24.75, CH / 2, (CZ0 + CZ1) / 2, 5.5, CH, CZ1 - CZ0);
     const g = new THREE.Group();
@@ -360,7 +366,7 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
       ctx.fillText(['DAL 24  •  PHI 27  Q4', 'BOS 101  •  DEN 98  Q4', 'MAIN EVENT  •  R3', 'LAD 4  •  SD 3  B8'][i], w / 2, h - 7);
     }),
   );
-  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'south', at: DOOR_X, width: DOOR_W }]);
+  const gate = gateOf(CX0, CX1, CZ0, CZ1, CH, [{ side: 'south', at: DOOR_X, width: DOOR_W }, ...(way ? [way] : [])]);
   lazyInterior(b, 'interior:linq-hotel-look', gate, (group) => {
     const k = new Kit();
     const ppl: PeopleLists = { seated: [], standing: [] };
@@ -371,10 +377,10 @@ export function buildLinqWalkIn(b: WorldBuilder): void {
     const shirt = () => GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)];
 
     // ---- the hexagon carpet over the whole floor
-    floorRect(k, mapLit(hexCarpet(), 0.5), ix0, ix1, iz0, iz1, 0.036, 3.2);
+    floorRect(k, mapLit(floor?.map ?? hexCarpet(), 0.5), ix0, ix1, iz0, iz1, 0.036, floor?.metres ?? 3.2);
 
     // ---- hex pendants along the aisle and the entry
-    for (const [x, z, c] of [[31, -126.5, 0xe83aa8], [37, -123.2, 0xb060ff], [43.6, -123.2, 0x3ad8e0], [50, -123.2, 0xe83aa8], [31, -121, 0xb060ff]] as Array<[number, number, number]>) hexLamp(k, x, CY - 0.9, z, 0.7, c, TOP);
+    for (const [x, z, c] of [[31, -126.5, 0xe83aa8], [37, -123.2, 0xb060ff], [43.6, -123.2, 0x3ad8e0], [50, -123.2, 0xe83aa8], [31, -121, 0xb060ff]] as Array<[number, number, number]>) if (!floor || z !== -123.2) hexLamp(k, x, CY - 0.9, z, 0.7, c, TOP);
 
     // ---- the front desk under the THE LINQ hex wall
     const dxm = (DESK[0] + DESK[1]) / 2;

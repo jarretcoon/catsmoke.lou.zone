@@ -1,8 +1,10 @@
 import * as THREE from 'three';
+import { bottle } from './barBottles';
 import type { WorldBuilder } from './builder';
 import type { CasinoSpec } from './casinos';
+import { moulding, papered } from './wallpaper';
 import { atmCatalog, cageCatalog, fixtureSpotLocal, pokerCatalog, sportsbookCatalog, wallBarCatalog } from './walkinFixtures';
-import { R, ceilingTileTexture, cobbleTexture, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
+import { R, ceilingTileTexture, cobbleTexture, interiorAtlasParts, latticeTexture, parisFacadeTexture, skyTexture, slateTexture, stoneTexture, tickerTexture, type Rect } from './interiorAtlas';
 import {
   GUEST_SHIRTS,
   Kit,
@@ -14,6 +16,7 @@ import {
   blackjack,
   buildFx,
   buildPeople,
+  peopleInGroups,
   buildSlots,
   slotBankSpots,
   cameraDome,
@@ -30,6 +33,7 @@ import {
   pokerTable,
   ropeLine,
   roulette,
+  rouletteWheels,
   sportsbook,
   texMat,
   tileUV,
@@ -51,8 +55,12 @@ export type CeilingStyle = 'coffer' | 'tray' | 'sky' | 'drop' | 'vault' | 'deco'
 /** Optional interior settings on a CasinoSpec (every field has a sensible default). */
 export interface InteriorOptions {
   ceiling?: CeilingStyle;
+  /** The room dresses its walls and its ceiling itself: no panelling, no light along the walls, no lamps in the ceiling. */
+  plain?: boolean;
   /** Underside of the decorative ceiling (default: height − 1.6). */
   ceilingY?: number;
+  /** Its colour (default: the theme's, or a dark one from the spec's). */
+  ceil?: number;
   trim?: number;
   cove?: number;
   columnWrap?: number;
@@ -63,6 +71,8 @@ export interface InteriorOptions {
   slotThemes?: number[];
   /** 0..1 how densely free floor gets slot banks (default 1). */
   fill?: number;
+  /** The guests in groups, the far ones with the light figure (interiorKit.ts `peopleInGroups`): for a floor with a great many. */
+  groups?: boolean;
   /** Floor rectangles [minX, maxX, minZ, maxZ] kept clear of auto-placed dressing. */
   keepOut?: Array<[number, number, number, number]>;
   cashier?: boolean;
@@ -84,6 +94,8 @@ export interface InteriorOptions {
   pokerRoom?: [number, number, number, number];
   /** Paris: cobblestone paths [minX, maxX, minZ, maxZ] (also kept clear). */
   paths?: Array<[number, number, number, number]>;
+  /** A painted sky of its own (the ceiling, and the upper walls of Paris). */
+  sky?: THREE.CanvasTexture;
   /** Paris: where the Eiffel Tower's legs come down inside the casino. */
   eiffelLegs?: Array<[number, number]>;
   /** Slots-A-Fun: the giant novelty slot machine (centre x, z, facing). */
@@ -144,12 +156,13 @@ function themeLook(s: CasinoSpec): Look {
               : th === 'circus'
                 ? { ceiling: 'tent', ceil: 0xffffff, trim: 0xffd23a, cove: 0xff4fa8, wainscot: 0x2a5ad8, upper: 0xff5fa2, columnWrap: 0xff4f98, seat: 0x2a5ad8, slotThemes: [5, 0, 6, 7, 1], slotAccents: [0xff4fa8, 0xffd23a, 0x3ad8ff] }
                 : th === 'mgm'
-                  ? { ceiling: 'tray', ceil: 0x0a1a12, trim: 0xd4a640, cove: 0x9affd0, wainscot: 0x0a2a1a, upper: 0x174a32, columnWrap: 0x0f4a30, seat: 0x1f5a3a, slotThemes: [1, 2, 6, 4, 0], slotAccents: [0x7dffb8, 0xffd27a], dealerVest: 0x0f4a2a, chandTint: 0xfff0c8 }
+                  ? { ceiling: 'tray', ceil: 0xa08a58, trim: 0xd4a640, cove: 0x9affd0, wainscot: 0x0f3a26, upper: 0x24684a, columnWrap: 0x0f4a30, seat: 0x1f5a3a, slotThemes: [1, 2, 6, 4, 0], slotAccents: [0x7dffb8, 0xffd27a], dealerVest: 0x0f4a2a, chandTint: 0xfff0c8 }
                   : th === 'nyny'
                     ? { ceiling: 'sky', ceil: 0x10143a, trim: 0xc8a050, cove: 0xffd9a0, wainscot: 0x3a2418, upper: 0x5a2a22, columnWrap: 0x3a2a20, seat: 0x8a1a1a, wood: 0x3a2214, slotThemes: [0, 7, 2, 4, 6, 1], slotAccents: [0xffd23a, 0xff3a3a, 0x3ab8ff], dealerVest: 0x1a2a5a, chandTint: 0xfff0d0 }
                     : {};
   const look = { ...base, ...over };
   if (io.ceiling) look.ceiling = io.ceiling;
+  if (io.ceil !== undefined) look.ceil = io.ceil;
   if (io.trim !== undefined) look.trim = io.trim;
   if (io.cove !== undefined) look.cove = io.cove;
   if (io.columnWrap !== undefined) look.columnWrap = io.columnWrap;
@@ -191,6 +204,12 @@ class Occ {
     const j1 = Math.min(this.nz - 1, Math.floor((bz - this.z0 - 1e-4) / this.res));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.cells[j * this.nx + i]) return false;
     return true;
+  }
+  /** How much of the floor nothing stands on (0..1). */
+  share(): number {
+    let n = 0;
+    for (const c of this.cells) if (!c) n++;
+    return Math.round((n / this.cells.length) * 100) / 100;
   }
   seg(ax: number, az: number, bx: number, bz: number, r: number): void {
     const len = Math.hypot(bx - ax, bz - az);
@@ -242,18 +261,22 @@ export function furnishCasino(b: WorldBuilder, s: CasinoSpec): void {
     ),
   };
   let anim: Array<(t: number, dt: number) => void> | null = null;
-  b.prebuild.push(() => {
-    anim ??= layout(b, s, group);
+  b.prebuild.push(function* () {
+    anim ??= yield* layout(b, s, group);
   });
   b.every((dt, t) => {
-    if (!anim && catDistance(gate) < 80) anim = layout(b, s, group);
+    if (!anim && catDistance(gate) < 80) {
+      const parts = layout(b, s, group);
+      for (let p = parts.next(); !anim; p = parts.next()) if (p.done) anim = p.value;
+    }
     const vis = !!anim && gateOpen(gate);
     group.visible = vis;
     if (vis) for (const f of anim!) f(t, dt);
   });
 }
 
-function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: number, dt: number) => void> {
+/** (It stops for breath between its parts: see WorldBuilder.prebuild.) */
+function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<string, Array<(t: number, dt: number) => void>> {
   const io = s.interior ?? {};
   const th = s.theme ?? 'classic';
   const look = themeLook(s);
@@ -333,7 +356,6 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       const [ax, az] = tr.pts[i];
       const [cx, cz] = tr.pts[(i + 1) % tr.pts.length];
       if (!inside(ax, az, 3) && !inside(cx, cz, 3)) continue;
-      both(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz));
       hard.seg(ax, az, cx, cz, 1.0);
       soft.seg(ax, az, cx, cz, 1.4);
     }
@@ -351,6 +373,9 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   if (io.pokerRoom) both(io.pokerRoom[0], io.pokerRoom[1], io.pokerRoom[2], io.pokerRoom[3]);
   for (const [lx, lz] of io.eiffelLegs ?? []) both(lx - 2.2, lx + 2.2, lz - 2.2, lz + 2.2);
   if (io.giantSlot) both(io.giantSlot[0] - 1.6, io.giantSlot[0] + 1.6, io.giantSlot[1] - 1.8, io.giantSlot[1] + 1.8);
+
+  yield 'taken';
+  yield* interiorAtlasParts();
 
   // ---------- walls (interior dressing)
   const frames: Frame[] = [
@@ -388,7 +413,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     return [f.fixed - depth, f.fixed, u0, u1];
   };
   const decorate = th !== 'excalibur' && th !== 'paris';
-  for (const f of frames) {
+  if (!s.interior?.plain) for (const f of frames) {
+    yield 'wall';
     for (const [a, c] of segsOf(f)) {
       const len = c - a;
       if (len < 0.3) continue;
@@ -397,7 +423,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
         if (decorate) {
           k.box(vcMat(0.6), look.wainscot, 0, 0.6, 0.04, len, 1.2, 0.08);
           k.box(vcMat(0.3, 0.8), look.trim, 0, 1.22, 0.06, len, 0.06, 0.1);
-          k.quad(vcMat(0.8), look.upper, 0, (1.25 + cy) / 2, 0.012, len, cy - 1.25);
+          papered(k, look.upper, len, 1.25, cy, 0.012);
           k.box(vcMat(0.3, 0.8), look.trim, 0, 0.04, 0.09, len, 0.08, 0.04);
         }
         // cove light along the top of the wall
@@ -411,10 +437,15 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
             k.box(glowMat(), look.cove, 0, 3.2, 0.24, 0.3, 0.5, 0.06);
             k.box(vcMat(0.3, 0.8), look.trim, 0, 3.2, 0.22, 0.4, 0.62, 0.04);
           });
+          // a moulded panel in the bay up to the next one
+          const tall = Math.min(cy - 0.7, 5.4) - 1.6;
+          if (u + 5 < c - 1.5 && tall > 1) onWall(f, u + 2.5, () => moulding(k, lerpHex(look.upper, look.trim, 0.45), 3.7, tall, 1.6 + tall / 2, 0.03));
         }
       }
     }
   }
+
+  yield 'walls';
 
   // ---------- spec slot rows
   const accentOf = (i: number) => look.slotAccents[i % look.slotAccents.length];
@@ -441,6 +472,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     ppl.seated.push({ x: px, z: pz, rot: rot + Math.PI, shirt: GUEST_SHIRTS[Math.floor(rnd() * GUEST_SHIRTS.length)] });
   }
 
+  yield 'rows';
+
   // ---------- spec tables
   const limits: Rect[] = [R.limit15, R.limit25, R.limit100];
   s.tables.forEach((tb, i) => {
@@ -456,6 +489,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       ropeLine(k, tb.x + r, tb.z + r, tb.x - r, tb.z + r, look.trim);
     }
   });
+
+  yield 'tables';
 
   // ---------- wall dressing (cashier, bar, sportsbook, ATMs, restrooms)
   const mainSide = s.entrance.side;
@@ -549,6 +584,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     })
   );
 
+  yield 'dressing';
+
   // ---------- themed set pieces (before the slot fill so they claim their floor)
   if (th === 'paris') parisSet(b, s, k, look, cy, ppl, hard, soft);
   else if (th === 'excalibur') excaliburSet(s, k, look, cy, frames, segsOf, onWall);
@@ -556,11 +593,13 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   else if (th === 'horseshoe') horseshoeRoom(b, s, k, look, ppl);
   else if (th === 'slotsafun') slotsAFunSet(b, s, k, look);
 
+  yield 'set';
+
   // ---------- high-limit room: a roped carousel with a glass partition, far from the main door
   const door = { x: s.entrance.side === 'east' ? s.maxX : s.entrance.side === 'west' ? s.minX : s.entrance.at, z: s.entrance.side === 'north' ? s.minZ : s.entrance.side === 'south' ? s.maxZ : s.entrance.at };
   const freeBoth = (ax: number, bx: number, az: number, bz: number) => hard.free(ax, bx, az, bz) && soft.free(ax, bx, az, bz);
   const limitSlots = new Set<SlotPlacement>(); // the high-limit carousel: a VIP-only spot, not part of the bank spots
-  const carousel = (cx: number, cz: number, theme: number, accent: number, style: 'video' | 'wheel', n = 8) => {
+  const carousel = (cx: number, cz: number, theme: number, accent: number, style: 'video' | 'wheel', vip: boolean, n = 8) => {
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const x = cx + Math.sin(a) * 1.3;
@@ -568,7 +607,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       const played = rnd() < 0.35;
       const p: SlotPlacement = { x, z, rot: a, theme, style, accent, played };
       slots.push(p);
-      limitSlots.add(p);
+      if (vip) limitSlots.add(p);
       if (played) seatPlayer(x, z, a);
     }
     k.cyl(vcMat(0.4, 0.5), 0x101014, cx, 1.4, cz, 0.85, 0.95, 2.8, 16);
@@ -598,7 +637,7 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     if (best) {
       const [hx, hz] = best;
       both(hx - R2, hx + R2, hz - R2, hz + R2);
-      carousel(hx, hz, 1, 0xffd27a, 'video', 8);
+      carousel(hx, hz, 1, 0xffd27a, 'video', true);
       b.gamblingSpots.push({ id: `${s.id}-high-limit`, casinoName: s.casinoName, gameType: 'slots', position: new THREE.Vector3(hx, 0, hz), label: `${s.casinoName} High-Limit Slots`, vipOnly: true });
       const r = R2 - 0.4;
       ropeLine(k, hx - r, hz - r, hx + r, hz - r, look.trim);
@@ -615,14 +654,15 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     }
   }
 
+  yield 'limit room';
+
   // ---------- auto-fill slot banks
   const fill = io.fill ?? 1;
   let blocks = 0;
   const maxBlocks = Math.floor(((W * D) / 30) * fill);
-  const tryBank = (x: number, z: number, alongX: boolean, n: number, wheel: boolean): boolean => {
+  const tryBank = (x: number, z: number, alongX: boolean, n: number, wheel: boolean, hd = 2.4): boolean => {
     const L = n * 0.95;
     const hl = L / 2 + 0.6;
-    const hd = 2.4;
     const [ax, bx, az, bz] = alongX ? [x - hl, x + hl, z - hd, z + hd] : [x - hd, x + hd, z - hl, z + hl];
     if (!freeBoth(ax, bx, az, bz)) return false;
     both(ax - 0.5, bx + 0.5, az, bz);
@@ -656,8 +696,11 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
         k.sign(bankRegion(theme), 0, 3.55, 0, Math.min(L - 0.4, 2.2), Math.min(L - 0.4, 2.2) * 0.42, 0, 0x0a0a0e);
       }
     });
-    if (alongX) b.collider(x - L / 2 - 0.15, x + L / 2 + 0.15, z - 0.72, z + 0.72, 0, 2.0, true);
-    else b.collider(x - 0.72, x + 0.72, z - L / 2 - 0.15, z + L / 2 + 0.15, 0, 2.0, true);
+    // the machines, and the plain panel at each end, which stays solid for the camera too
+    for (const [u0, u1] of [[-L / 2 - 0.15, -L / 2], [-L / 2, L / 2], [L / 2, L / 2 + 0.15]]) {
+      const c = alongX ? b.collider(x + u0, x + u1, z - 0.72, z + 0.72, 0, 2.0, true) : b.collider(x - 0.72, x + 0.72, z + u0, z + u1, 0, 2.0, true);
+      c.see = u1 - u0 > 0.2;
+    }
     blocks++;
     return true;
   };
@@ -665,11 +708,12 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     const r = 3.4;
     if (!freeBoth(x - r, x + r, z - r, z + r)) return false;
     both(x - r, x + r, z - r, z + r);
-    carousel(x, z, themeOf(blocks + 2), accentOf(blocks + 1), 'video', 8);
+    carousel(x, z, themeOf(blocks + 2), accentOf(blocks + 1), 'video', false);
     blocks++;
     return true;
   };
   for (let z = iz0 + 3; z < iz1 - 2.5 && blocks < maxBlocks; z += 0.5) {
+    yield 'banks';
     for (let x = ix0 + 3; x < ix1 - 2.5 && blocks < maxBlocks; x += 0.5) {
       const pick = (blocks + Math.floor(x / 7) + Math.floor(z / 9)) % 5;
       if (pick === 0 && tryCarousel(x + 3.4, z + 3.4)) continue;
@@ -677,6 +721,48 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
       tryBank(x + 2.4, z + 3, W < D, 3, false);
     }
   }
+  // what is still open: shorter islands, turned whichever way they fit, a walkway kept on every side (a stool's guest sits 1.5 m out)
+  for (let z = iz0 + 0.5; z < iz1 && blocks < maxBlocks; z += 0.5) {
+    yield 'islands';
+    for (let x = ix0 + 0.5; x < ix1 && blocks < maxBlocks; x += 0.5) {
+      if (!freeBoth(x, x + 0.5, z, z + 0.5)) continue;
+      for (const n of [4, 3, 2]) {
+        const hl = (n * 0.95) / 2 + 0.6;
+        const hd = 2.05;
+        if (tryBank(x + hl, z + hd, true, n, false, hd) || tryBank(x + hd, z + hl, false, n, false, hd)) break;
+      }
+    }
+  }
+  // and a row against each open stretch of wall. The guard's round passes 2.4 m out, so only the hard things count here.
+  const wallBank = (f: Frame, u: number, n: number): boolean => {
+    const L = n * 0.95;
+    const [ax, bx, az, bz] = wallRect(f, u - L / 2 - 0.4, u + L / 2 + 0.4, 1.8);
+    if (!hard.free(ax, bx, az, bz)) return false;
+    both(...wallRect(f, u - L / 2 - 1.4, u + L / 2 + 1.4, 1.8));
+    const theme = themeOf(blocks);
+    const accent = accentOf(blocks);
+    onWall(f, u, () => {
+      for (let i = 0; i < n; i++) {
+        const w = k.world((i - (n - 1) / 2) * 0.95, 0, 0.62);
+        const played = rnd() < 0.3;
+        slots.push({ x: w.x, z: w.z, rot: f.rot, theme, style: 'video', accent, played });
+        if (played) seatPlayer(w.x, w.z, f.rot);
+      }
+      for (const sx of [-1, 1]) k.box(vcMat(0.35, 0.6), 0x16161c, sx * (L / 2 + 0.08), 1.1, 0.55, 0.16, 2.2, 0.8);
+      k.box(glowMat(), accent, 0, 0.05, 0.62, L, 0.04, 0.78);
+      k.sign(bankRegion(theme), 0, 2.85, 0.45, Math.min(L - 0.4, 2.2), Math.min(L - 0.4, 2.2) * 0.42, 0, 0x0a0a0e);
+    });
+    const [cx0, cx1, cz0, cz1] = wallRect(f, u - L / 2 - 0.15, u + L / 2 + 0.15, 0.98);
+    b.collider(cx0, cx1, cz0, cz1, 0, 2.0, true);
+    blocks++;
+    return true;
+  };
+  for (const f of frames) {
+    yield 'wall banks';
+    for (const n of [6, 5, 4, 3]) for (let u = f.lo + n * 0.475 + 0.9; u < f.hi - n * 0.475 - 0.9 && blocks < maxBlocks; u += 0.5) wallBank(f, u, n);
+  }
+
+  yield 'filled';
 
   // ---------- columns on a loose grid
   if (dress(io.columns, th !== 'slotsafun' && th !== 'paris')) {
@@ -693,12 +779,15 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     }
   }
 
+  yield 'columns';
+
   // ---------- ceiling
   ceiling(k, s, look, cy, ix0, ix1, iz0, iz1, rnd);
   if (dress(io.chandeliers, th !== 'slotsafun' && th !== 'horseshoe' && th !== 'excalibur')) {
     for (const tb of s.tables) chandelier(k, tb.x, cy, tb.z, th === 'paris' ? 1.1 : 1.3, look, look.chandTint);
   }
   if (th === 'excalibur') for (const tb of s.tables) ironChandelier(k, tb.x, cy, tb.z);
+  yield 'ceiling';
   // security domes + wayfinding
   for (let x = ix0 + 6; x < ix1 - 3; x += 12) for (let z = iz0 + 6; z < iz1 - 3; z += 11) cameraDome(k, x + 1.3, cy - (th === 'excalibur' ? 0.75 : 0.02), z - 1.1);
   const ways: Rect[] = [R.lobby, R.pool, R.shows];
@@ -711,6 +800,8 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
   // ceiling collider slab keeps the camera under the decorative ceiling
   const low = look.ceiling === 'vault' ? cy - 0.9 : look.ceiling === 'deco' ? cy - 1.9 : look.ceiling === 'tray' ? cy - 0.9 : cy - 0.6;
   b.collider(s.minX, s.maxX, s.minZ, s.maxZ, low, low + 0.4);
+
+  yield 'signs';
 
   // ---------- life: cocktail servers + strolling guests on the guard loop
   const walkers: Array<Person & { speed: number; phase: number }> = [];
@@ -727,36 +818,26 @@ function layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Array<(t: n
     w2.update(t);
   });
 
+  yield 'servers';
+
   // ---------- emit
   const dbg = ((window as unknown as { __interiors?: Record<string, unknown> }).__interiors ??= {});
-  dbg[s.id] = { slots: slots.length, blocks, seated: ppl.seated.length, standing: ppl.standing.length };
-  k.flush(group);
+  dbg[s.id] = { slots: slots.length, blocks, maxBlocks, area: Math.round(W * D), open: soft.share(), size: [s.minX, s.maxX, s.minZ, s.maxZ], seated: ppl.seated.length, standing: ppl.standing.length };
+  yield* k.flushing(group);
   buildSlots(group, slots, look.seat);
+  yield 'machines';
   slotBankSpots(b.gamblingSpots, s.casinoName, s.slotLabel, s.id, slots.filter((p) => !limitSlots.has(p))); // F works at any cabinet
   buildFx(group, fx);
-  buildPeople(group, 'sit', ppl.seated);
-  buildPeople(group, 'stand', ppl.standing);
+  yield 'effects';
+  if (io.groups) anim.push(peopleInGroups(group, ppl, 14, 16));
+  else {
+    buildPeople(group, 'sit', ppl.seated);
+    buildPeople(group, 'stand', ppl.standing);
+  }
+  yield 'people';
   if (wheels.length) {
-    const g = new THREE.CircleGeometry(0.5, 32);
-    g.rotateX(-Math.PI / 2);
-    toRegion(g, R.wheel);
-    const kw = new Kit();
-    kw.add(g, atlasLit(), 0xffffff);
-    const geo = (kw.flush(new THREE.Group())[0] as THREE.Mesh).geometry;
-    const im = new THREE.InstancedMesh(geo, atlasLit(), wheels.length);
-    const m = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const p = new THREE.Vector3();
-    const sc = new THREE.Vector3(1, 1, 1);
-    group.add(im);
-    anim.push((t) => {
-      wheels.forEach((w, i) => {
-        q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), t * 1.6 + i);
-        m.compose(p.set(w.x, w.y, w.z), q, sc);
-        im.setMatrixAt(i, m);
-      });
-      im.instanceMatrix.needsUpdate = true;
-    });
+    const turn = rouletteWheels(group, wheels);
+    anim.push((t) => turn(t));
   }
   const ticker = tickerTexture();
   anim.push((_t, dt) => {
@@ -788,13 +869,14 @@ function ceiling(k: Kit, s: CasinoSpec, look: Look, cy: number, x0: number, x1: 
     case 'sky': {
       const g = new THREE.PlaneGeometry(W, D);
       g.rotateX(Math.PI / 2);
-      k.add(g, texMat(skyTexture(), 'glow'), 0xffffff, cx, cy, cz);
-      (texMat(skyTexture(), 'glow') as THREE.MeshBasicMaterial).color.setHex(0xa8b4c4);
+      const own = s.interior?.sky;
+      k.add(g, texMat(own ?? skyTexture(), 'glow'), 0xffffff, cx, cy, cz);
+      (texMat(own ?? skyTexture(), 'glow') as THREE.MeshBasicMaterial).color.setHex(own ? 0xffffff : 0xa8b4c4);
       break;
     }
     case 'drop': {
       plane(texMat(ceilingTileTexture(), 'lit', 0.95), 0xffffff, cy, [W / 1.2, D / 1.2]);
-      for (let x = x0 + 1.8; x < x1 - 0.6; x += 3.6) for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) k.box(glowMat(), rnd() < 0.08 ? 0x5a5a54 : 0xb4b8c0, x, cy - 0.02, z, 1.2, 0.03, 0.6);
+      if (!s.interior?.plain) for (let x = x0 + 1.8; x < x1 - 0.6; x += 3.6) for (let z = z0 + 1.5; z < z1 - 0.6; z += 3) k.box(glowMat(), rnd() < 0.08 ? 0x5a5a54 : 0xb4b8c0, x, cy - 0.02, z, 1.2, 0.03, 0.6);
       break;
     }
     case 'vault': {
@@ -867,6 +949,12 @@ function ceiling(k: Kit, s: CasinoSpec, look: Look, cy: number, x0: number, x1: 
     case 'tray': {
       plane(vcMat(0.7), lerpHex(look.ceil, 0x000000, 0.2), cy + 0.6);
       const band = Math.min(4.5, Math.min(W, D) * 0.18);
+      // beams across the raised part, so a wide floor does not lie under one bare sheet
+      const [bw, bd] = [W - band * 2, D - band * 2];
+      const beam = lerpHex(look.ceil, look.trim, 0.35);
+      const [nx, nz] = [Math.max(1, Math.round(bw / 6)), Math.max(1, Math.round(bd / 6))];
+      for (let i = 1; i < nx; i++) k.box(vcMat(0.5, 0.2), beam, cx - bw / 2 + (bw * i) / nx, cy + 0.46, cz, 0.3, 0.28, bd);
+      for (let i = 1; i < nz; i++) k.box(vcMat(0.5, 0.2), beam, cx, cy + 0.47, cz - bd / 2 + (bd * i) / nz, bw, 0.26, 0.3);
       for (const [ox, oz, w, d] of [
         [0, -(D / 2 - band / 2), W, band],
         [0, D / 2 - band / 2, W, band],
@@ -908,7 +996,7 @@ function parisSet(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, cy: number
   const iz0 = s.minZ + 0.6;
   const iz1 = s.maxZ - 0.6;
   // Sky painted down the upper walls to the rooflines
-  const skyM = texMat(skyTexture(), 'glow');
+  const skyM = texMat(io.sky ?? skyTexture(), 'glow');
   const roofTop = 9.6;
   for (const [x, z, w, ry] of [
     [(ix0 + ix1) / 2, iz0 + 0.01, ix1 - ix0, 0],
@@ -1222,7 +1310,7 @@ function flamingoBar(b: WorldBuilder, s: CasinoSpec, k: Kit, look: Look, ppl: Pe
     const y = 0.8 + t * 0.5;
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * Math.PI * 2;
-      k.cyl(glowMat(), [0xff6ac0, 0x3ae8d8, 0xffd27a, 0xff8a4a, 0x8a5aff][(i + t) % 5], x + Math.sin(a) * 1.18, y + 0.15, z + Math.cos(a) * 1.18, 0.025, 0.04, 0.28, 6);
+      bottle(k, [0xc83a8a, 0x2aa89a, 0xd8a83a, 0xc8622a, 0x6a3ac8][(i + t) % 5], x + Math.sin(a) * 1.18, y + 0.16, z + Math.cos(a) * 1.18, 0.31);
     }
     const ring = new THREE.TorusGeometry(1.2, 0.02, 4, 24);
     ring.rotateX(Math.PI / 2);

@@ -21,13 +21,15 @@ export interface CasinoTable {
 export interface CasinoSpec {
   id: string;
   casinoName: string;
+  /** What the place is called on the screen (default: its name with "Casino"). */
+  zone?: string;
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
   height: number;
-  /** Which wall faces the Strip / gets the doors, and where along it the doorway is centered. */
-  entrance: { side: 'east' | 'west' | 'north' | 'south'; at: number; width: number };
+  /** Which wall faces the Strip / gets the doors, and where along it the doorway is centered (`inner`: it opens on another room, as below). */
+  entrance: { side: 'east' | 'west' | 'north' | 'south'; at: number; width: number; inner?: boolean };
   /** The main entrance is drawn but something else stands across it: say what (the usable check counts it as scenery on purpose, not as a fake). */
   entranceBlocked?: string;
   /** Extra doorways (e.g. corner entrances). `inner` = an opening into a connected hall (no canopy, doors or runner). */
@@ -37,10 +39,14 @@ export interface CasinoSpec {
   /** It stands inside a true-size building (src/districts/inside*.district.ts): no marquee canopy over its doors, no signs to a lobby or pool that are not there. */
   indoors?: boolean;
   carpet: [string, string, string?];
+  /** A carpet of its own instead of the lattice in those three colors: its picture (one tile), and how many metres that tile covers. */
+  carpetMap?: { map: THREE.Texture; metres: number };
   wall: number;
   ceiling: number;
   ceilingGlow?: number;
   light: number;
+  /** How strongly it burns (default 26): less in a dark little bar. */
+  lamp?: number;
   slots: { accent: string; topper: number; rows: Array<{ x: number; z: number; count: number; along: 'x' | 'z'; facing: number }> };
   slotLabel: string;
   tables: CasinoTable[];
@@ -87,8 +93,9 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   const cx = (s.minX + s.maxX) / 2;
   const cz = (s.minZ + s.maxZ) / 2;
 
-  const carpet = new THREE.MeshStandardMaterial({ map: makeCarpetTexture(s.carpet[0], s.carpet[1], s.carpet[2]), roughness: 0.9 });
-  carpet.map!.repeat.set(w / 3.2, d / 3.2);
+  const carpet = new THREE.MeshStandardMaterial({ map: s.carpetMap?.map ?? makeCarpetTexture(s.carpet[0], s.carpet[1], s.carpet[2]), roughness: 0.9 });
+  const tile = s.carpetMap?.metres ?? 3.2;
+  carpet.map!.repeat.set(w / tile, d / tile);
   b.floor(cx, cz, w, d, carpet, 0.03);
 
   const wallMat = mat(s.wall, 0.75);
@@ -160,7 +167,7 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
         true
       );
       // An opening into a connected hall: just the lintel
-      const isInner = (s.extraEntrances ?? []).some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01);
+      const isInner = entrances.some((e) => e.inner && e.side === side && Math.abs(e.at - mid) < 0.01);
       // a real entrance (doors swung open, canopy, runner), or an opening on a side the street-front code dresses (the Strip door is
       // that module's arch): Lou stands in front of it and has to be able to walk in. (An opening between two halls is not a door.)
       if (!isInner || s.bare?.includes(side)) {
@@ -224,14 +231,15 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
   const ceilMat = mat(s.ceiling, 0.8, 0, s.ceilingGlow ? { emissive: s.ceilingGlow, emissiveIntensity: 0.35 } : {});
   b.box(cx, s.height, cz, w, 0.8, d, ceilMat, false, true);
 
-  b.light(s.light, 26, Math.max(w, d) * 0.9, cx, s.height - 1.4, cz, 0.85);
+  // (a lamp casts no shadow, so over a low ceiling it hangs above it: right over their heads it would make people glow)
+  b.light(s.light, s.lamp ?? 26, Math.max(w, d) * 0.9, cx, Math.max(4.2, s.height - 1.4), cz, 0.85);
 
   // Slot rows: the cabinets themselves are instanced by the interior kit; one collider per row here.
   let first: THREE.Vector3 | null = null;
   for (const row of s.slots.rows) {
     const half = ((row.count - 1) / 2) * 1.1 + 0.55;
-    if (row.along === 'x') b.collider(row.x - half, row.x + half, row.z - 0.5, row.z + 0.5, 0, 1.75, true);
-    else b.collider(row.x - 0.5, row.x + 0.5, row.z - half, row.z + half, 0, 1.75, true);
+    const solid = row.along === 'x' ? b.collider(row.x - half, row.x + half, row.z - 0.5, row.z + 0.5, 0, 1.75, true) : b.collider(row.x - 0.5, row.x + 0.5, row.z - half, row.z + half, 0, 1.75, true);
+    solid.see = true;
     if (!first && row.count > 0) {
       const off = (-(row.count - 1) / 2) * 1.1;
       const x = row.along === 'x' ? row.x + off : row.x;
@@ -263,7 +271,7 @@ export function buildCasinoFloor(b: WorldBuilder, s: CasinoSpec): void {
 
   for (const p of s.pickups) b.pickup(p.x, p.y ?? 0.45, p.z, p.amount, p.label, true);
 
-  b.zone(`${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
+  b.zone(s.zone ?? `${s.casinoName} Casino`, s.minX, s.maxX, s.minZ, s.maxZ);
   if (s.guard) {
     const m = 3;
     b.crowd.guards.push({

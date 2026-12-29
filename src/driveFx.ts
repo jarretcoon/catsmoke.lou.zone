@@ -3,6 +3,7 @@
  * and speed streaks at the screen's edge. Two draw calls (smoke, marks) while driving, none otherwise.
  */
 import * as THREE from 'three';
+import { speedLinesPicture } from './speedLines';
 import type { PlayerDriving } from './driving';
 import { DriveWheels } from './driveWheels';
 
@@ -73,7 +74,7 @@ export class DriveFx {
   private clock = 0;
   private fadeT = 0;
 
-  private readonly lines: HTMLDivElement | null;
+  private readonly lines: HTMLCanvasElement | null;
   private linesOn = 0;
   private pulseV = 0;
   private readonly reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,12 +120,10 @@ export class DriveFx {
     scene.add(this.marks);
 
     if (typeof document !== 'undefined' && !this.reduced) {
-      const el = document.createElement('div');
+      const el = speedLinesPicture();
       el.setAttribute('aria-hidden', 'true');
       el.style.cssText =
-        'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:none;' +
-        'background:repeating-conic-gradient(from 0deg at 50% 52%,rgba(255,255,255,0) 0deg 5.4deg,rgba(255,255,255,.34) 5.7deg 6.1deg,rgba(255,255,255,0) 6.4deg 11deg);' +
-        '-webkit-mask-image:radial-gradient(ellipse at 50% 52%,transparent 34%,#000 82%);mask-image:radial-gradient(ellipse at 50% 52%,transparent 34%,#000 82%);';
+        'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4;opacity:0;transition:none;';
       document.body.appendChild(el);
       this.lines = el;
     } else this.lines = null;

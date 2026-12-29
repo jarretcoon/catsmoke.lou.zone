@@ -101,6 +101,19 @@ export function withoutPolesIn(d: District, rect: Rect, origin: { x: number; z: 
   return { ...d, entities: d.entities.filter((e) => !gone.has(e.id as string)), parts: d.parts.filter((p) => !(p.entity && gone.has(p.entity))) };
 }
 
+/** Whether a district-local point lies within `reach` of a railroad track on the ground (its ballast is 2.3 m either side of the middle). */
+export function nearTracks(d: District, origin: { x: number; z: number }): (x: number, z: number, reach: number) => boolean {
+  const lines = d.entities.filter((e) => e.kind === 'rail' && !e.deck).map((e) => e.centre as Array<[number, number, number]>);
+  return (x, z, reach) =>
+    lines.some((line) => line.some((q, i) => {
+      if (!i) return false;
+      const [ax, az, bx, bz] = [line[i - 1][0] - origin.x, line[i - 1][2] - origin.z, q[0] - origin.x, q[2] - origin.z];
+      const [dx, dz] = [bx - ax, bz - az];
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      return Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.5 + reach;
+    }));
+}
+
 /** Parts a mapped tree must not stand on: the planted median (the road data plants its own palms there), the carriageways, shoulders and bridge decks. */
 const surfaceOf = (material: string): boolean => material === 'median' || material.startsWith('road/') || material === 'shoulder' || material === 'deck';
 
