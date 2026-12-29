@@ -14,7 +14,6 @@ import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { paint } from '../../districts/heroLinqKit.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
 import { picture } from '../../districts/heroParisKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Ctx, Paint } from '../../districts/placeKit.ts';
@@ -27,7 +26,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { SAMSTOWN as W } from './samsTownPlan.ts';
 import { beam, boulder, chance, counter, gableWall, lean, rocker, saddle } from './timberKit.ts';
-import { Works, archPane, cornice, deck, loungers, near, once, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, Works, archPane, cornice, deck, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 import '../../world/samsTownCatalogs';
 
@@ -870,21 +869,21 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   const { b, plain } = w;
   const [road, walk, brick, planks, soil, lawn, mark] = [new Faces(), new Faces(), new Faces(), new Faces(), new Faces(), new Faces(), new Faces()];
   // the drives: before the front from the gate to the west corner, and the lane along the highway
-  for (const r of [d(-44, 126, -2.2, 29.6), d(-76, 126, 36, 50.4), d(47, 108, 29.6, 36), d(-76, -44, 24, 36)]) road.flat(r, PAVED_Y, true, 0xffffff, 0.7);
-  road.mesh(b, forecourt(b, '#46464a', '#414145'), false);
+  for (const r of [d(-44, 126, -2.2, 29.6), d(-76, 126, 36, 50.4), d(47, 108, 29.6, 36), d(-76, -44, 24, 36)]) road.flat(r, LOT_Y - 0.004, true, 0xffffff, 0.7);
+  road.mesh(b, overLot(b, '#46464a', '#414145'), false);
   for (const r of [d(-45.4, 17, 0, 3.6), d(39.4, 100, -4.6, -2.4), d(39.4, 41.6, -13.9, -4.6), d(-45, 47, 29.6, 31), d(101, 144, -31, -25.6)]) walk.flat(r, 0.02, true, 0xffffff, 1.6);
   walk.flat([D.g(17, 0.6), D.g(39.4, -20.2), D.g(39.4, -13), D.g(24, 1.4), D.g(17, 3.6)], 0.02, true, 0xffffff, 1.6);
   { const { F, l } = sides(plan(W.casino))[5]; walk.flat([F.g(-l / 2, 0), F.g(l / 2, 0), F.g(l / 2, 4.2), F.g(-l / 2, 4.2)], 0.02, true, 0xffffff, 1.6); }
-  walk.mesh(b, forecourt(b, '#b8ab98', '#a09380'), false);
+  walk.mesh(b, overLot(b, '#b8ab98', '#a09380'), false);
   brick.flat(d(-14.8, 14.8, 3.6, 28.4), 0.012, true, 0xffffff, 1);
-  brick.mesh(b, forecourt(b, '#8c6450', '#74503f'), false);
+  brick.mesh(b, overLot(b, '#8c6450', '#74503f'), false);
   planks.flat(d(39.4, 91.9, -23.6, -13.9), 0.05, true, 0xffffff, 2.4);
-  planks.mesh(b, forecourt(b, '#7a5e48', '#5e4636'), false);
+  planks.mesh(b, overLot(b, '#7a5e48', '#5e4636'), false);
   // beds of gravel round the caboose, the island of the sign, the strip along the drive
   for (const r of [d(41.6, 100, -13.9, -4.6), d(48.4, 54.2, -1, 36.4), d(-44, 47, 31, 36)]) soil.flat(r, 0.016, true, 0xffffff, 3);
-  soil.mesh(b, forecourt(b, '#a8906f', '#9c8465'), false);
+  soil.mesh(b, overLot(b, '#a8906f', '#9c8465'), false);
   for (const r of [d(56, 90, 25.4, 33.4), d(112, 126, 4, 26)]) lawn.flat(r, 0.04, true, 0xffffff, 3);
-  lawn.mesh(b, forecourt(b, '#587f3b', '#507637'), false);
+  lawn.mesh(b, overLot(b, '#587f3b', '#507637'), false);
   // the kerb painted yellow, stones round the sign's island
   for (const [p, q] of [[39.4, 97]] as const) { box(plain, D, p, q, 0, 0.13, -2.4, -2.2, 0xd8a81e); solid(b, D, p, q, -2.4, -2.2, 0, 0.13, false); }
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; const [x, z] = D.g(51.3 + s * 2.8 + chance(i, 1, 3) * 0.4, 0.6 + i * 1.36); if (!blocked(x + O.x, z + O.z, 0.8)) boulder(null, plain, x, z, 0.35 + chance(i, 2, 3) * 0.3, 0.3 + chance(i, 3, 3) * 0.3, [0xb89a7c, 0xa8866a, 0xc4a88c][i % 3], i); }
@@ -893,7 +892,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   stalls(mark, cars, 20.6, 46.4, 5.6, 10.8, true, 5, blocked);
   stalls(mark, cars, -30, 46, 44.8, 50, true, 8, blocked);
   stalls(mark, cars, 57, 90, 19.8, 25, false, 9, blocked);
-  mark.mesh(b, forecourt(b, '#e8e6de', '#e8e6de'), false);
+  mark.mesh(b, overLot(b, '#e8e6de', '#e8e6de'), false);
   plantLotCars(b, cars);
   yield 'sams town paving';
   const rows: number[] = [];

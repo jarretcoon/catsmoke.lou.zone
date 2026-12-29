@@ -13,7 +13,7 @@ import type { Kit } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Ctx, Paint } from '../../districts/placeKit.ts';
@@ -25,7 +25,7 @@ import { plantLotCars } from '../../districts/s2LotCars.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { GOLD_COAST as W } from './goldCoastPlan.ts';
-import { Works, archPane, deck, hip, inside, loungers, near, once, paintedBrick, plantRoom, pool } from './valleyKit.ts';
+import { LOT_Y, Works, archPane, deck, hip, inside, loungers, near, once, overLot, paintedBrick, plantRoom, pool } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 import '../../world/goldCoastCatalogs';
 
@@ -887,17 +887,17 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   const s = (x0: number, x1: number, z0: number, z1: number): P2[] => [[X(x0), Z(z0)], [X(x1), Z(z0)], [X(x1), Z(z1)], [X(x0), Z(z1)]];
   const [road, walk, soil, mark] = [new Faces(), new Faces(), new Faces(), new Faces()];
   const kerb = w.plain;
-  for (const r of [s(-1978, -1682.6, -146.6, -88), s(-1964, -1907.7, -161.4, -146.6), s(-1978, -1964, -266, -146.6), s(-1721.4, -1682.6, -266, -146.6), s(-1964, -1721.4, -266, -253), s(-1684, -1592.5, -131.6, -88)]) road.flat(r, PAVED_Y, true, 0xffffff, 0.7);
-  road.mesh(b, forecourt(b, '#4b4b4e', '#464649'), false);
+  for (const r of [s(-1978, -1682.6, -146.6, -88), s(-1964, -1907.7, -161.4, -146.6), s(-1978, -1964, -266, -146.6), s(-1721.4, -1682.6, -266, -146.6), s(-1964, -1721.4, -266, -253), s(-1684, -1592.5, -131.6, -88)]) road.flat(r, LOT_Y - 0.004, true, 0xffffff, 0.7);
+  road.mesh(b, overLot(b, '#4b4b4e', '#464649'), false);
   // red pavers under the porches, a red kerb before them
   for (const r of [s(-1907.7, -1722.7, -152, -146.6), s(-1964, -1907.7, -166.6, -161.4), s(-1727.2, -1722, -170.3, -146.6), s(-1964, -1959.6, -228, -161.4)]) walk.flat(r, 0.02, true, 0xffffff, 1.2);
-  walk.mesh(b, forecourt(b, '#9c6a5c', '#7e5248'), false);
+  walk.mesh(b, overLot(b, '#9c6a5c', '#7e5248'), false);
   const edge = (x0: number, x1: number, z0: number, z1: number, c = 0xb8584a): void => { box(kerb, ROOF, X(x0), X(x1), 0, 0.1, Z(z0), Z(z1), c, false); };
   for (const [a, c] of [[-1906, -1800], [-1774, -1724]] as const) edge(a, c, -146.7, -146.45);
   edge(-1963, -1909, -161.5, -161.25);
   // arrows in the drive to the door
   for (const [x, z] of [[-1792.6, -120], [-1785.4, -132]] as const) { mark.flat([[X(x) - 0.12, Z(z)], [X(x) + 0.12, Z(z)], [X(x) + 0.12, Z(z) + 2.6], [X(x) - 0.12, Z(z) + 2.6]], 0.02, true, 0xe8e6de); mark.flat([[X(x) - 0.55, Z(z)], [X(x), Z(z) - 1.2], [X(x) + 0.55, Z(z)]], 0.02, true, 0xe8e6de); }
-  mark.mesh(b, forecourt(b, '#ffffff', '#ffffff'), false);
+  mark.mesh(b, overLot(b, '#ffffff', '#ffffff'), false);
   const rows: number[] = [];
   /** A bed between kerbs of white stone: earth, palms, shrubs. */
   const island = (x0: number, x1: number, z0: number, z1: number, h = 0.32): void => {
@@ -934,7 +934,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   for (let i = 0; i < 9; i++) rows.push(i % 3 ? SHRUB : LEAF, -1953.6 + i * 1.2, -249.8 + (i % 2), i % 3 ? 0.9 : 3.8);
   for (const [x, z] of [[-1902.4, -249.6], [-1926.6, -232], [-1949, -233], [-1951, -243]] as const) rows.push(FAN, x, z, 9.4);
   for (let i = 0; i < 10; i++) rows.push(HEDGE, -1904 - i * 2, -250.6, 0);
-  soil.mesh(b, forecourt(b, '#a58a68', '#9a8060'), false);
+  soil.mesh(b, overLot(b, '#a58a68', '#9a8060'), false);
   yield 'gold coast paving';
   yield* plant(b, rows, O, (x, z, r) => blocked(x, z, r) || !inside(x, z, [[W.site.x0, W.site.z0], [W.site.x1, W.site.z0], [W.site.x1, W.site.z1], [W.site.x0, W.site.z1]]));
   flagpole(k, south(-134), X(-1803), 0, 0, 13, 3.4);
