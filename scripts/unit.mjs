@@ -1082,6 +1082,9 @@ const FEEL_WINDOW = {
   // the chase vehicles: the Metro cruiser is a quick sedan, the Animal Control van an SUV
   cruiser: [[55, 135], [15, 26], [28, 72]],
   animal: [[65, 150], [17, 28], [32, 80]],
+  // the crews: the fire engine is a heavy truck, the ambulance a long van with a box on it
+  engine: [[90, 220], [22, 36], [50, 110]],
+  ambulance: [[70, 170], [22, 36], [38, 95]],
   truck: [[90, 220], [27, 40], [50, 110]],
   semi: [[100, 260], [37, 52], [60, 130]],
   bus: [[70, 200], [37, 52], [60, 130]],
