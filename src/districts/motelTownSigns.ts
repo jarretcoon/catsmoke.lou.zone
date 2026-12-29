@@ -135,7 +135,7 @@ function villaInn(t: Tools): void {
   [...'MOTEL'].forEach((c, i) => {
     const u = -1.76 + i * 0.88;
     tin(t, plate(0.82, 0.98), u, 6.68, 0.6, i % 2 ? RED : 0x2f8a55, { edge: 0xe8e4d8 });
-    neon(t, c, u, 6.68, 0.58, 0.7, 0.3, 0xfff6e4, { font: SLAB_FONT, r: 0.018 });
+    neon(t, c, 0, 6.68, 0.58, 0.7, 0.3, 0xfff6e4, { font: SLAB_FONT, r: 0.018, right: u });
   });
   tin(t, plate(3.4, 0.6), 0, 5.72, 0.46, RED);
   neon(t, 'VACANCY', 0, 5.72, 2.5, 0.38, 0.23, 0xfff0d0, { r: 0.016, inset: 0.014 });

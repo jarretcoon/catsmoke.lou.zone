@@ -30,8 +30,8 @@ function trailer(b: DistrictBuilder, k: Kit, m: Motel, x: number, z: number, l: 
   for (let i = 1; i < ribs.length; i++) for (let j = 1; j < loaf.length; j++) k.metal.quad(at(ribs[i], loaf[j - 1]), at(ribs[i - 1], loaf[j - 1]), at(ribs[i - 1], loaf[j]), at(ribs[i], loaf[j]), c, 0, 0, 0, 0);
   for (const e of [0, ribs.length - 1]) for (let j = 2; j < loaf.length; j++) {
     const t = [at(ribs[e], loaf[0]), at(ribs[e], loaf[j - 1]), at(ribs[e], loaf[j])];
-    if (e) k.metal.tri(t[0], t[2], t[1], c);
-    else k.metal.tri(t[0], t[1], t[2], c);
+    if (e) k.metal.tri(t[0], t[1], t[2], c);
+    else k.metal.tri(t[0], t[2], t[1], c);
   }
   box(k.plain, F, -l / 2 + 0.6, l / 2 - 0.6, 0.38, y0 + 0.06, -half * 0.8, half * 0.8, 0x3a3c3e);
   for (const u of [-0.42, 0.42]) for (const s of [-1, 1]) box(k.plain, F, u - 0.32, u + 0.32, 0, 0.64, s > 0 ? half - 0.3 : -half + 0.06, s > 0 ? half - 0.06 : -half + 0.3, 0x1b1c1e);

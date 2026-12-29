@@ -216,7 +216,7 @@ export const TOWN_MOTELS: readonly Motel[] = [
     door: DR.way(5.65, 0),
     sign: DR.way(5.65, 0.3),
     boards: [{ on: [0, 1, 9.1, 2.45], w: 0.9, h: 0.5, lines: ['117'], back: '#2a2a2e', ink: '#f4f0e4' }],
-    palms: [[...DR.at(8.6, 2), 3.6], [...DR.at(-3.4, 2.6), 6.5]],
+    palms: [[...DR.at(12.4, 2.4), 3.6], [...DR.at(-3.4, 2.6), 6.5]],
     shrubs: [[...DR.at(3, 0.9), 0.6], [...DR.at(8.4, 0.9), 0.6], [...DR.at(1.2, 0.9), 0.55]],
     folk: [[...DR.at(7.4, 1.4), DR.yaw - 0.6]],
   },
