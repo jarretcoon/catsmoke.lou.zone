@@ -18,7 +18,7 @@ import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
-import { DATE, FAN, HEDGE, LEAF, SHRUB, plant } from '../../districts/plantingKit.ts';
+import { DATE, FAN, HEDGE, LEAF, POTTED, SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
@@ -29,6 +29,8 @@ import { Works, archPane, cornice, deck, flutes, hip, lattice, loungers, near, p
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
+/** The two pots beside the doors. */
+const POTS = [-5.4, 5.4].map((u) => new Frame(DOOR.x - O.x, DOOR.z - O.z, yawOf(DOOR.out)).g(u, 1.6));
 const [YELLOW, FIELD, WHITE, BONE, BRICK, BAND, OCHRE, BROWN, TILE, PORCH] = [0xe6cd92, 0xe3bd78, 0xf1ecdf, 0xd9d0bd, 0x9c4c2c, 0x7d2b21, 0xb78644, 0x6f4a2c, 0x63463a, 0x9a5b3e];
 const [RED, WARM, GOLD] = [0x9e1526, 0xffe0a4, 0xffc45e];
 const U = W.up;
@@ -571,10 +573,9 @@ function* porch(w: Works, blocked: Blocked): Generator<string> {
     solid(b, F, u - 0.95, u + 0.95, 1.05, 1.75, 0, 0.5);
     b.seat({ kind: 'bench', x: F.g(u, 1.45)[0], y: 0, z: F.g(u, 1.45)[1], h: 0.5, yaw: F.yaw, furniture: true, reach: 1.5 });
   }
-  for (const u of [-5.4, 5.4]) {
-    const [x, z] = F.g(u, 1.6);
+  for (const [x, z] of POTS) {
     k.plain.post(x, z, 0.34, 0, 0.7, 0x9c4c2c, 14, 0.46);
-    for (let q = 0; q < 6; q++) { const [a, c] = [(q / 6) * Math.PI - Math.PI / 2, ((q + 1) / 6) * Math.PI - Math.PI / 2]; k.plain.post(x, z, Math.max(0.01, Math.cos(a) * 0.5), 1.2 + Math.sin(a) * 0.55, 1.2 + Math.sin(c) * 0.55, [0x3f7436, 0x4a8040, 0x447a3b][q % 3], 12, Math.max(0.01, Math.cos(c) * 0.5)); }
+    k.plain.post(x, z, 0.5, 0.6, 0.7, 0xa85632, 14);
     b.collider(x - 0.45, x + 0.45, z - 0.45, z + 0.45, 0, 1.6, true);
   }
   const talks = (u: number, v: number, yaw: number) => ({ x: F.g(u, v)[0], y: 0, z: F.g(u, v)[1], yaw: F.yaw + yaw, pose: 'talk' as const });
@@ -701,7 +702,7 @@ function* yard(w: Works, blocked: Blocked): Generator<string> {
   }
   yield* w.lay({ up: { glow: 0xffc97a, night: 0.4, y: 0, reach: 6 }, night: 0.22 });
   // what grows: date palms in the yard, palms and trees before the casino, a bed round the road sign
-  const rows: number[] = [];
+  const rows: number[] = POTS.flatMap(([x, z]) => [POTTED, x + O.x, z + O.z, 1.05]);
   for (const [px, pz, h] of [[-400, 11514, 7.4], [-385, 11513.4, 6.8], [-372, 11512.8, 7.6], [-356, 11512.4, 7], [-341, 11516.6, 6.2], [-347.6, 11523, 7.2], [-421, 11520, 7], [-421.4, 11534, 7.6], [-420.6, 11546, 6.6], [-399, 11545, 7.8], [-389, 11551.6, 7], [-358, 11550, 7.4], [-362, 11561, 6.8], [-403, 11566, 6.6]] as const) rows.push(DATE, px, pz, h);
   for (let i = 0; i < 24; i++) rows.push(SHRUB, -423, 11514.6 + i * 2.7, 0.7);
   for (let i = 0; i < 26; i++) rows.push(SHRUB, -409 + i * 2.9, 11510.7, 0.55);

@@ -16,7 +16,7 @@ import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Ctx, Paint } from '../../districts/placeKit.ts';
-import { BED, DATE, FAN, LEAF, PINE, SHRUB, plant } from '../../districts/plantingKit.ts';
+import { BED, DATE, FAN, LEAF, PINE, POTTED, SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
 import { COLORS, KIND_SHARE, STALL_W_M } from '../../districts/s2LotCarSelect.ts';
 import type { LotCar } from '../../districts/s2LotCarSelect.ts';
@@ -35,6 +35,8 @@ const Z = (z: number): number => z - O.z;
 const ROOF = new Frame(0, 0, 0);
 /** The slanted front: u from the middle of the gable over the door, v out of the wall. */
 const D = new Frame(X(W.front.x), Z(W.front.z), yawOf(W.front.out));
+/** The two trees in tubs beside the shop’s gable. */
+const TUBS = [18.2, 23.4].map((u) => D.g(u, 1.5));
 const [L, R] = [W.front.left, W.front.right];
 const [SAGE, COURT, TRIM, CREAM, SIDING, BOARDS] = [0x98a182, 0x7d9b8f, 0xe6dcc0, 0xdac9a4, 0x8a4c3a, 0x7c5434];
 const [LOG, HONEY, DARK, RUST, ORANGE] = [0xa8743e, 0xb98548, 0x5c3a28, 0x8c4526, 0xb4552c];
@@ -255,7 +257,7 @@ function* front(w: Works): Generator<string> {
   logGable(w, D, -26.6, { half: 6.9, eave: 4.7, apex: 12.2, ground: SIDING, log: HONEY, trim: TRIM, sign: board(k, 1), w: 4.5, h: 2.7, y: 5.7, frame: true, seed: 70 });
   logGable(w, D, 20.8, { half: 6.6, eave: 4.6, apex: 11.6, v: 0.8, ground: ORANGE, log: HONEY, trim: 0xb98a58, sign: bass(k), w: 4.3, h: 3.05, y: 5.4, seed: 80 });
   // trees in tubs by the shop's gable, flags on the two others
-  for (const u of [18.2, 23.4]) { const [x, z] = D.g(u, 1.5); plain.post(x, z, 0.36, 0, 0.72, 0x2c2a2a, 10, 0.5); for (let i = 0; i < 4; i++) k.plain.post(x, z, 0.62 - i * 0.12, 0.9 + i * 0.5, 1.5 + i * 0.5, [0x4f7038, 0x587a3e, 0x486832, 0x5f8244][i], 8, 0.3 - i * 0.07); b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 2.4, true); }
+  for (const [x, z] of TUBS) { plain.post(x, z, 0.36, 0, 0.7, 0x2c2a2a, 14, 0.5); b.collider(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 0, 2.4, true); }
   for (const u of [-41.5, -26.6]) flagpole(k, D, u, 1.6, 12.2, 3.6, 1.7);
   for (const u of [-34, -17.6, 12.4]) hangCell(k.art, lodgeWin(k, Math.round(Math.abs(u))), D, u, 1.5, 3.2, 1.92, 0.06);
   for (const u of [-48.6, -34, -17.6, 12.4]) lantern(k, D, u, 4.3, 0.45);
@@ -769,7 +771,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   mark.mesh(b, forecourt(b, '#e8e6de', '#e8e6de'), false);
   plantLotCars(b, cars);
   yield 'silverton paving';
-  const rows: number[] = [];
+  const rows: number[] = TUBS.flatMap(([x, z]) => [POTTED, x + O.x, z + O.z, 1.9]);
   const dry = (x: number, z: number): boolean => Math.hypot((x - W.lawn.x) / (W.lawn.rx + 0.8), (z - W.lawn.z) / (W.lawn.rz + 0.8)) > 1;
   // two rows of olive trees with a walk between them
   for (let i = 0; i < 8; i++) for (const z of [8224.4, 8231.6]) rows.push(LEAF, -1104 + i * 7.4, z, 3.9 + chance(i, z, 1) * 0.7);

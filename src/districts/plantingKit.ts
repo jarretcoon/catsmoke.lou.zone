@@ -24,6 +24,9 @@ export const PINE = 4;
 export const BED = 5;
 export const HEDGE = 6;
 export const SHRUB = 7;
+/** What grows in a pot or tub that the place itself draws, POT_RIM high: size = how high the leaves stand over the rim. Round up to 1.3 m, above that a small clipped tree. */
+export const POTTED = 8;
+export const POT_RIM = 0.7;
 
 /** How many plants go into one merge: keeps each build step short and each mesh local enough to be culled. */
 const BATCH = 90;
@@ -161,6 +164,19 @@ function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: n
   }
 }
 
+/** The leaves of a pot, and the bark they come out of: clumps that run into each other, so that nothing of it is a ball. */
+function pottedInto(mg: Merger, m: Mats, x: number, z: number, h: number, seed: number): void {
+  mg.add(new THREE.CircleGeometry(0.4, 12).rotateX(-Math.PI / 2).translate(x, POT_RIM + 0.012, z), m.soil);
+  const clumps: (readonly [out: number, turn: number, y: number, r: number])[] = h > 1.3
+    ? [0, 1, 2, 3, 4].map((i) => [i % 2 ? 0.05 : 0.02, i * 2.4, h * (0.16 + i * 0.175), h * 0.235 * (1 - i * 0.15)] as const)
+    : [[0, 0, h * 0.44, h * 0.44], [h * 0.27, 0.4, h * 0.36, h * 0.31], [h * 0.25, 2.5, h * 0.42, h * 0.33], [h * 0.28, 4.4, h * 0.3, h * 0.29], [h * 0.1, 1.7, h * 0.76, h * 0.25]];
+  for (const [i, [out, turn, y, r]] of clumps.entries()) {
+    const [cx, cy, cz] = [x + Math.cos(seed + turn) * out, POT_RIM + y, z + Math.sin(seed + turn) * out];
+    mg.add(leafBlob(seed + i).scale(r, r * 0.92, r).rotateY(seed + turn).translate(cx, cy, cz), m.hedge[(seed + i) % 2], true);
+    coat(m, cx, cy, cz, seed + turn, [r, r * 0.95, r], seed + i);
+  }
+}
+
 /** Whether what would be planted at (x, z) reaches a lane: a trunk, a clump, or either end of a bed or a hedge. */
 function inLane(kind: number, x: number, z: number, size: number, blocked: (x: number, z: number, radius: number) => boolean): boolean {
   if (kind === BED || kind === HEDGE) {
@@ -210,6 +226,8 @@ export function* plant(b: DistrictBuilder, plan: readonly number[], origin: { x:
       } else if (kind === SHRUB) {
         b.collider(x - size * 0.7, x + size * 0.7, z - size * 0.7, z + size * 0.7, 0, size * 0.9, false);
         shrubInto(mg, m, x, z, size, seed);
+      } else if (kind === POTTED) {
+        pottedInto(mg, m, x, z, size, seed); // (the pot is solid: the place's own)
       } else if (kind === LEAF) {
         trees.push({ x, z, palm: false, h: size, seed });
       } else if (kind === CYPRESS) {

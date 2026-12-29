@@ -17,7 +17,7 @@ import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
-import { BED, CYPRESS, DATE, HEDGE, LEAF, SHRUB, plant } from '../../districts/plantingKit.ts';
+import { BED, CYPRESS, DATE, HEDGE, LEAF, POTTED, SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
@@ -26,6 +26,8 @@ import { Works, archPane, ashlar, deck, driveway, hip, inside, loungers, near, o
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
+/** The two pots beside the casino's door. */
+const POTS = [-6.2, 6.2].map((u) => new Frame(DOOR.x - O.x, DOOR.z - O.z, yawOf(DOOR.out)).g(u, 1.2));
 const FL = W.floor;
 const [WALL, TAN, BONE, TILE, BEAM, WHITE] = [0xe3cd9e, 0xcdb084, 0xf1e8d2, 0x9a4f3c, 0x5c4532, 0xf4f1e8];
 const STONE = [0xa88a6a, 0x97795a, 0xb99c7b, 0x8b6f54, 0xa58669];
@@ -513,8 +515,9 @@ function* front(w: Works): Generator<string> {
     hangCell(k.art, once(k, 'side', 90, 110, sash('#5a3520', 3, 3, { lit: '#e8a85a' })), F, s * 3.95, 0.9, 1.5, 2.3, 0.08);
     box(lit, F, s * 3.95 - 0.85, s * 3.95 + 0.85, 0, 0.9, 0, 0.24, STONE[0], false);
     // pots, and a bench each for the smokers
-    const [x, z] = F.g(s * 6.2, 1.2);
-    k.plain.post(x, z, 0.42, 0, 0.7, 0xa8542e, 12, 0.54);
+    const [x, z] = POTS[s > 0 ? 1 : 0];
+    k.plain.post(x, z, 0.38, 0, 0.7, 0xa8542e, 14, 0.48);
+    k.plain.post(x, z, 0.52, 0.6, 0.7, 0xb8653e, 14);
     b.collider(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 0, 0.8);
     box(k.plain, F, s * 8.6 - 0.95, s * 8.6 + 0.95, 0.38, 0.48, 1, 1.55, 0x6a4630);
     for (const q of [-0.75, 0.75]) box(k.plain, F, s * 8.6 + q - 0.1, s * 8.6 + q + 0.1, 0, 0.38, 1.05, 1.5, STONE[1], false);
@@ -695,7 +698,7 @@ function* garden(w: Works, blocked: Blocked): Generator<string> {
   // ---- the lawn with clipped hedges in squares, laid out before the arcade
   const lawn = new Faces();
   const H = new Frame(7356 - O.x, 10356 - O.z, court - Math.PI / 2);
-  const rows: number[] = [];
+  const rows: number[] = POTS.flatMap(([x, z]) => [POTTED, x + O.x, z + O.z, 1.1]);
   const world = (u: number, v: number): P2 => { const [x, z] = H.g(u, v); return [x + O.x, z + O.z]; };
   for (const u of [-7.4, 7.4]) for (const v of [-14, -6.6, 0.8, 8.2]) {
     lawn.flat(([[u - 4.6, v - 3], [u + 4.6, v - 3], [u + 4.6, v + 3], [u - 4.6, v + 3]] as const).map(([p, q]) => H.g(p, q)), 0.05, true, 0x5d8a3c);
