@@ -132,7 +132,21 @@ function tidy(o: Ring): Ring {
 
 /** A house: a hipped tile roof with eaves (as steep all round, up to a short ridge), a garage door and a front door. */
 export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () => number): void {
-  const tile = lin(look.roof), p = part(parts, 'gear');
+  hipRoof(parts, o, H, look.roof);
+  // the garage takes the first wall wide enough, the front door the next one
+  const doors: [number, number, number, Rgb][] = [[4.7, 5.6, 2.25, lin(rnd() < 0.7 ? 0xe8e4da : 0xb9a78e)], [0.95, 2.4, 2.08, lin([0x5a3a28, 0x2f4a5c, 0x7a2a22, 0x3d4a38][Math.floor(rnd() * 4)])]];
+  for (let i = 0; i < o.length && doors.length; i++) {
+    const a = o[i], b = o[(i + 1) % o.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), [w, need, h, col] = doors[0];
+    if (len < need) continue;
+    const t = (0.5 * w + 0.35 + rnd() * Math.max(0, len - w - 0.7) * 0.4) / len, s = w / 2 / len;
+    addRail(parts, [a[0] + (b[0] - a[0]) * (t - s), a[1] + (b[1] - a[1]) * (t - s)], [a[0] + (b[0] - a[0]) * (t + s), a[1] + (b[1] - a[1]) * (t + s)], 0, h, 0.06, col, 0, true);
+    doors.shift();
+  }
+}
+
+/** A tiled roof hipped on every side, whatever the outline: a house's, and a block of flats'. */
+export function hipRoof(parts: Parts, o: Ring, H: number, color: number): void {
+  const tile = lin(color), p = part(parts, 'gear');
   const PITCH = 0.38, EAVE = 0.5, RISE = 2.6; // slope, overhang, and the highest a ridge stands over the walls
   // up the slope, all walls at once: a wall that has shrunk to nothing drops out, a wing that has closed is a ridge, and where a corner between two wings runs
   // into the wall across from it the roof goes on as two
@@ -164,15 +178,6 @@ export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () =
       const from = (i: number, j: number): Ring => Array.from({ length: ((j - i + N) % N) + 1 }, (_, k) => next[(i + k) % N]);
       rest.push([tidy(from(split.edge + 1, split.corner)), up], [tidy(from(split.corner, split.edge)), up]);
     }
-  }
-  // the garage takes the first wall wide enough, the front door the next one
-  const doors: [number, number, number, Rgb][] = [[4.7, 5.6, 2.25, lin(rnd() < 0.7 ? 0xe8e4da : 0xb9a78e)], [0.95, 2.4, 2.08, lin([0x5a3a28, 0x2f4a5c, 0x7a2a22, 0x3d4a38][Math.floor(rnd() * 4)])]];
-  for (let i = 0; i < o.length && doors.length; i++) {
-    const a = o[i], b = o[(i + 1) % o.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), [w, need, h, col] = doors[0];
-    if (len < need) continue;
-    const t = (0.5 * w + 0.35 + rnd() * Math.max(0, len - w - 0.7) * 0.4) / len, s = w / 2 / len;
-    addRail(parts, [a[0] + (b[0] - a[0]) * (t - s), a[1] + (b[1] - a[1]) * (t - s)], [a[0] + (b[0] - a[0]) * (t + s), a[1] + (b[1] - a[1]) * (t + s)], 0, h, 0.06, col, 0, true);
-    doors.shift();
   }
 }
 

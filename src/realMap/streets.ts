@@ -17,20 +17,20 @@ import { BAGGAGE_AT, TOUR_PAD } from './airportHallFacts.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
-import { addValley, valleyNight } from './valley.ts';
+import { addValley, valleyFrame } from './valley.ts';
 
 const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x1d1f24], ['sport', 0xc4161c], ['pickup', 0xf2f2f0], ['sedan', 0xe8e8ea]];
 
 export function buildRealStreets(b: WorldBuilder): StripResult {
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 80, 80), addValley(addGroundDetail(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 60 }), { kind: 'dirt' })));
-  floor.name = 'real-floor'; // (in 500 m squares: as two triangles 25 miles across its depth was so rough that it showed through the ground 9 cm over it)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000, 120, 120), addValley(addGroundDetail(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: 4, polygonOffsetUnits: 60 }), { kind: 'dirt' })));
+  floor.name = 'real-floor'; // (in 500 m squares: as two triangles 37 miles across its depth was so rough that it showed through the ground 9 cm over it)
   openFloor(floor.geometry, SIGN_X, SIGN_Z); // the ramps down into the airport tunnel
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(SIGN_X, -0.09, SIGN_Z); // just under the districts' sand (-0.08); Lou stands at 0, so any lower and he floats over it
   floor.renderOrder = -1; // (and before them, with room in depth: buildingKit's GROUND_FLOOR_UNITS)
   floor.receiveShadow = true;
   b.scene.add(floor);
-  b.every((_dt, _t, night) => valleyNight(night));
+  b.every((dt, _t, night) => valleyFrame(dt, night));
   buildMountains(b);
 
   // the plane over the Strip, once he comes to the terminal it leaves from (stripFlight.ts)

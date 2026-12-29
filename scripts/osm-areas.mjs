@@ -40,6 +40,8 @@ export function classifyArea(tags) {
   if (tags.golf) return { k: 'golf', cls: tags.golf };
   const leisure = tags.leisure && GROUND_LEISURE[tags.leisure];
   if (leisure) return { k: leisure, cls: tags.leisure };
+  // (a flood basin or a wash holds water a few days a year: the rest of it, it is dirt)
+  if (tags.natural === 'water' && (tags.intermittent === 'yes' || tags.basin === 'detention')) return { k: 'dirt', cls: 'basin' };
   const natural = tags.natural && GROUND_NATURAL[tags.natural];
   if (natural) return { k: natural, cls: tags.natural };
   const landuse = tags.landuse && GROUND_LANDUSE[tags.landuse];
