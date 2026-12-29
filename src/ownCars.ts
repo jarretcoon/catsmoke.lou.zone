@@ -1,3 +1,5 @@
+import { doorKeys } from './homes.ts';
+import { HOUSE } from './metro/places/louHousePlan.ts';
 import * as THREE from 'three';
 import { dentCar } from './carDamage';
 import { modelOf, type OwnedCar } from './garage.ts';
@@ -81,13 +83,20 @@ export class OwnCars {
     }
   }
 
-  /** The valet brings it: to the curb near him, or beside him where there is none. Returns the spot, or null while he sits in it. */
-  bring(id: string, cat: THREE.Vector3, yaw: number, driven: TrafficCar | null): { x: number; z: number } | null {
+  /** The valet brings it: to the curb near him, or beside him where there is none; at his own house under the carport. Returns the spot, or null while he sits in it. */
+  bring(id: string, cat: THREE.Vector3, yaw: number, driven: TrafficCar | null): { x: number; z: number; home?: boolean } | null {
     const c = this.cars().find((q) => q.id === id);
     if (!c || (driven && driven.owned === id)) return null;
     const clear = (x: number, z: number): boolean => !this.traffic.some((v) => v.owned !== id && Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 3);
-    let at: { x: number; z: number; yaw: number } | null = null;
-    for (const [dx, dz] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 0], [-24, 0], [0, 24], [0, -24]]) {
+    let at: { x: number; z: number; yaw: number; home?: boolean } | null = null;
+    // at his own house it goes under the carport
+    if (doorKeys.has('home-paradise-palms')) for (const [u, v] of HOUSE.bays) {
+      const [x, z] = [HOUSE.origin.x + u, HOUSE.origin.z + v];
+      // (the bays are side by side: only what stands in one keeps a car out of it)
+      const free = !this.traffic.some((v) => v.owned !== id && Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < 2.6);
+      if (!at && free && Math.hypot(x - cat.x, z - cat.z) < 60) at = { x, z, yaw: 0, home: true };
+    }
+    if (!at) for (const [dx, dz] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 0], [-24, 0], [0, 24], [0, -24]]) {
       const q = trafficCalls.hire?.curb(cat.x + dx, cat.z + dz) ?? null;
       if (q && Math.hypot(q.x - cat.x, q.z - cat.z) < 90 && clear(q.x, q.z)) {
         at = q;

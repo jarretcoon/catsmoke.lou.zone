@@ -67,6 +67,8 @@ import type { Lanes } from './laneClear.ts';
 import { netOf } from '../world/roadgen/build.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
+import { guideSigns } from './exitSignPlan.ts';
+import { hangGuides } from './exitSigns.ts';
 
 /** Only the six one-mile cells S1 reads; vite makes one lazy chunk of each, so the other 83 are not deployed with the game. */
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01,+00}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
@@ -114,7 +116,7 @@ function planOf(index: number, sets: Chunk[]): District {
   const z1 = S1_Z[index + 1];
   const cx = (S1_X[0] + S1_X[1]) / 2;
   const cz = (z0 + z1) / 2;
-  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
+  return buildDistrict({ id: S1_IDS[index], sets: [{ id: 'south', chunks: withWalks(sets) }], cut: [S1_X[0], z0, S1_X[1], z1], ground: { y: R.y }, origin: { x: cx, z: cz }, signs: false });
 }
 
 /** The walkways and lanes of one S1 district (no three.js): the same chunks and the same cut as `roadsOf`, so the people stand on the sidewalks it draws and the cars drive in its lanes. */
@@ -156,7 +158,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const cx0 = (S1_X[0] + S1_X[1]) / 2;
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;
   const signHere = WELCOME_SIGN_AT.z >= S1_Z[index] && WELCOME_SIGN_AT.z < S1_Z[index + 1];
-  netOf([{ id: 'south', chunks: withWalks(data.roads) }]); // (kept: the plan and the lanes both start from it)
+  const net = netOf([{ id: 'south', chunks: withWalks(data.roads) }]); // (kept: the plan and the lanes both start from it)
   yield 'road network';
   const plan = planOf(index, data.roads);
   yield 'road plan';
@@ -261,6 +263,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   for (const m of sg.meshes) b.add(m);
   for (const g of sg.glowing) b.nightGlow(g.material, 0, g.glow);
   yield 'frontage meshes';
+  const guides = guideSigns(net, { ...tile, id: S1_IDS[index] }, (x, z, room) => !road.blocks(x, z, 0.1) && !paved(x - cx0, z - cz0, room));
+  if (guides.length) yield* hangGuides(b, guides);
   for (const c of front.colliders) b.collider(c.box[0], c.box[1], c.box[2], c.box[3], c.from ?? 0, c.top, true);
   yield 'frontage colliders';
 

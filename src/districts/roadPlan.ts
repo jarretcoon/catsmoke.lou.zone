@@ -45,6 +45,8 @@ import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
 import { hydrantSpots, inWall, junctionsOf } from './hydrantPlan.ts';
 import type { HydrantSpot } from '../world/hydrants.ts';
+import { guideSigns } from './exitSignPlan.ts';
+import type { GuideSign } from './exitSignPlan.ts';
 import { inCourt, nearCourt } from './openCourts.ts';
 import { onOwnGround } from './ownGround.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
@@ -75,6 +77,8 @@ export interface RoadPlan {
   shrubs: Shrub[];
   posted: Lamp[];
   hydrants: HydrantSpot[];
+  /** The green signs over the freeway. */
+  guides: GuideSign[];
   traffic: TileGraph | undefined;
   walkways: MetaWalkwayInput[];
   gates: Gate[];
@@ -94,7 +98,7 @@ const PALM_ROOM = 0.75;
 
 export function roadsOf(tile: StripTile, sets: Chunk[]): District {
   const origin = { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 };
-  return buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin });
+  return buildDistrict({ id: tile.id, sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y }, origin, signs: false });
 }
 
 export const bridgesOn = (tile: StripTile): BridgeSet[] =>
@@ -141,7 +145,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   const cz = (tile.z0 + tile.z1) / 2;
   const bridges = bridgesOn(tile);
   const keepOut = bridges.flatMap((set) => bridgeKeepOut(set, cx, cz));
-  netOf([{ id: 'south', chunks: localChunks(tile, sets) }]); // (kept: the lanes, the plan and the paving all start from it)
+  const net = netOf([{ id: 'south', chunks: localChunks(tile, sets) }]); // (kept: the lanes, the plan and the paving all start from it)
   yield 'road network';
   // out there every street is next to a tile nobody has built yet, so what they share is worked out here and not in the middle of another step
   if (valley) yield* shared.ready(tile.x0, tile.x1, tile.z0, tile.z1);
@@ -218,6 +222,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
     const [x, y, z, bw, bh, bd] = c.box;
     return [[x - bw / 2, x + bw / 2, z - bd / 2, z + bd / 2, y, y + bh]];
   });
+  const guides = guideSigns(net, tile, (x, z, room) => !blocked(x, z) && !paved(x - cx, z - cz, room) && !nearDeck(x, z));
   yield 'solids';
 
   // palms down the planted medians, one every 16 m, as on the Boulevard further south; only where the finished street still has its median (they stood in the
@@ -261,7 +266,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   yield 'hydrants';
   const closed = party ? closeBoulevard(traffic) : [];
   return {
-    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, hydrants, traffic,
+    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, hydrants, guides, traffic,
     walkways: [...walkways, ...rounds, ...closed], gates: closed.length ? partyGates(traffic) : [],
   };
 }

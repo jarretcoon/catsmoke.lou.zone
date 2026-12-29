@@ -128,8 +128,9 @@ test('the doors on the map stand at insides that exist, and the place text leads
   assert.equal(doorHint(...placeFor('?at=cosmopolitan').lou), 'Planet Hollywood door 40 yd northeast');
   assert.equal(doorHint(-255, 323), '', 'he is there');
   assert.equal(doorHint(-7, 3664), '', 'nothing near');
-  assert.equal(doorMarkers([]).length, DOORS.length);
-  assert.equal(doorMarkers([{ x: 24, z: 636, color: '#5ab4ff', glyph: 'ABC' }]).length, DOORS.length - 1, 'a loaded store has its own marker');
+  const marked = DOORS.filter((d) => !d.unmarked).length; // (a home has a pin of its own: src/homes.ts)
+  assert.equal(doorMarkers([]).length, marked);
+  assert.equal(doorMarkers([{ x: 24, z: 636, color: '#5ab4ff', glyph: 'ABC' }]).length, marked - 1, 'a loaded store has its own marker');
 });
 
 test('the map drawing covers every starting place and is drawn from built ground', () => {

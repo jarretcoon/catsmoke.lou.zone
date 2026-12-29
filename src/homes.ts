@@ -12,7 +12,11 @@ export interface Home extends HotelRoom {
   feet: number;
   /** The label of the desk in the tower's own lobby that sells it; without one a machine by the door does (`kiosk`). */
   front?: string;
+  /** A house with a door in the street: no elevator, he walks in. */
+  walkIn?: boolean;
 }
+/** Whose door it is, for the doors in the map that open to him alone (main.ts says who owns what). */
+export const doorKeys = { has: (_id: string): boolean => false };
 
 export const HOMES: readonly Home[] = [
   {
@@ -39,8 +43,26 @@ export const HOMES: readonly Home[] = [
     id: 'home-waldorf', hotel: 'Waldorf Astoria', name: 'Residence, 45th floor', say: 'Somebody carries the bags. Somebody else carries Lou.', price: 0, buy: 1650000, feet: 1980, kiosk: [-103.85, 985.5, Math.PI / 2], out: [-102.4, 987.2, Math.PI / 2],
     at: [-103.1, 988.8], looks: 1, floor: 150.5, w: 8.4, d: 13, look: { accent: 0x1e3040, wall: 0xf0ece2, carpet: '#b8ac98', weave: '#8a7a5c', runner: 0x2c4a60, wood: 0x3a2a20, metal: 0xc9a86a },
   },
+  {
+    id: 'home-paradise-palms', hotel: 'Paradise Palms', name: 'The house on Ottawa Drive', say: 'Built in 1962, two miles from the Strip and a wall away from the golf course. Beams, a fireplace, a pool like a kidney bean.', price: 0, buy: 485000, feet: 1560, front: 'Paradise Palms Open House', walkIn: true, out: [3930, -913.6, 0],
+    at: [3934.3, -916], looks: 0, floor: 0.08, w: 13, d: 11.4, look: { accent: 0x19a39a, wall: 0xf2eee4, carpet: '#c8b89a', weave: '#e07b39', runner: 0xe07b39, wood: 0x7a4c2c, metal: 0xc9a14a },
+  },
 ];
 export const homeOf = (id: string): Home | undefined => HOMES.find((h) => h.id === id);
+
+/** On the map of his phone: a house where he lives, a key where one is for sale. */
+export const homePins = (own: readonly string[]): { x: number; z: number; color: string; shape: 'square'; size: number; glyph: string }[] =>
+  HOMES.map((h) => ({ x: h.at[0], z: h.at[1], color: own.includes(h.id) ? '#ffd36a' : '#9fe0a8', shape: 'square', size: 2.6, glyph: own.includes(h.id) ? '🏠' : '🔑' }));
+
+const WAYS = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'];
+/** The way to a home, or to the nearest one that is not his: "Paradise Palms, 2.3 miles east". Empty when all of them are his. */
+export function homeWay(x: number, z: number, own: readonly string[], id?: string): string {
+  const far = (h: Home): number => Math.hypot(h.at[0] - x, h.at[1] - z);
+  const h = id ? homeOf(id) : HOMES.filter((q) => !own.includes(q.id)).sort((a, b) => far(a) - far(b))[0];
+  if (!h) return '';
+  const miles = far(h) / 1609.34, way = WAYS[(Math.round(Math.atan2(h.at[0] - x, z - h.at[1]) / (Math.PI / 4)) + 8) % 8];
+  return `${id ? '' : `${h.hotel}, `}${miles < 0.1 ? `${Math.round(far(h) * 1.0936)} yards` : `${miles.toFixed(1)} miles`} ${way}`;
+}
 /** The homes a spot sells, by its label or its catalog. */
 export const homesAt = (label: string, catalog = ''): Home[] => HOMES.filter((h) => (h.front ? h.front === label : `kiosk-${h.id}` === catalog));
 

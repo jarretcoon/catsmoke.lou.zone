@@ -113,4 +113,6 @@ export interface BuildInput {
   /** District origin in world metres (doubles); geometry is stored relative to it. Defaults to the cut's centre or the first point. */
   origin?: { x: number; z: number };
   seed?: number;
+  /** False: without the freeways' exit signs, where the caller stands its own (src/districts/exitSignPlan.ts). */
+  signs?: boolean;
 }

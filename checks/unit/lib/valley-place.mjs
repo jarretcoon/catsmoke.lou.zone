@@ -15,10 +15,10 @@ export const squareAt = (x, z) => {
 /** The outlines a landmark has for its own, as the map gives them. */
 export const outlinesOf = (file) => new Map(areasOf(file).map((a) => [a.id, a]));
 
-/** `place`: its file in src/metro/places; `room`: the inside district's file; x, z: a point of its square. */
-export async function valleyPlace({ place, room, x, z }) {
+/** `place`: its file in src/metro/places; `room`: the inside district's file; x, z: a point of its square; `more`: other files of the game to ask things of. */
+export async function valleyPlace({ place, room, x, z, more = [] }) {
   const { name, file } = squareAt(x, z);
-  const built = await solidsOf([room[0]], '?district=strip&map=real', [`metro/places/${place}.ts`, 'metro/landmarks.ts', 'districts/laneClear.ts', 'shopCatalogs.ts']);
+  const built = await solidsOf([room[0]], '?district=strip&map=real', [`metro/places/${place}.ts`, 'metro/landmarks.ts', 'districts/laneClear.ts', 'shopCatalogs.ts', ...more]);
   const { game, THREE } = built;
   const road = game.lanesOf([streetsOf(file)]);
   const [def] = game.landmarkRows([{ site: game.site }], road);

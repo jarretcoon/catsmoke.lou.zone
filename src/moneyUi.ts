@@ -29,6 +29,8 @@ export interface MoneyHooks {
   bring(id: string): string;
   /** Where the nearest branch or dealer is, in words; empty where there is none. */
   way(bank: boolean): string;
+  /** The way to a home of his, or (no id) to the nearest one for sale. */
+  homeWay(id?: string): string;
   /** A car he just bought is handed over: what to say, and whether there is something to see outside. */
   deliver(id: string): { say: string; show: boolean };
   /** As new again. */
@@ -83,7 +85,7 @@ function page(s: Look, h: MoneyHooks): string {
   if (s.view === 'home') return house(s, h) + say;
   const cash = h.cash();
   if (!b.open)
-    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? doors(h) + stays(h) + near(h) : ''}${say}`;
+    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}${say}`;
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
@@ -128,11 +130,11 @@ function hotel(s: Look, h: MoneyHooks): string {
 function house(s: Look, h: MoneyHooks): string {
   const b = h.bank(), have = purse(b, h.cash());
   return `<p class="mn-have">He can spend ${usd(have)}${b.open ? '' : '. With a bank account he could pay the most of it by the month.'}</p>${(s.desk?.homes ?? []).map((q) => {
-    const look = `<div class="mn-view" aria-hidden="true"></div><h3>${esc(q.name)}</h3><p>${esc(q.say)}</p><p class="mn-terms"><b>${usd(q.buy)}</b> ${q.feet.toLocaleString('en-US')} square feet, a tree by the window, one cat</p>`;
+    const look = `<div class="mn-view" aria-hidden="true"></div><h3>${esc(q.name)}</h3><p>${esc(q.say)}</p><p class="mn-terms"><b>${usd(q.buy)}</b> ${q.feet.toLocaleString('en-US')} square feet, ${q.walkIn ? 'a pool, a roof for two cars' : 'a tree by the window'}, one cat</p>`;
     const card = (more: string): string => `<section class="mn-card mn-room" style="--a:${hex(q.look.accent)};--b:${hex(q.look.runner)}">${look}${more}</section>`;
     if (h.homes().includes(q.id)) {
       const owed = owedOn(b, q.id);
-      return card(`<p><b>It is his.</b>${owed ? ` ${usd(owed)} of it still the bank’s.` : ' All of it.'}</p>${btn(`up:${q.id}`, 'Up home', ' data-pad-first')}${btn(`unhome:${q.id}`, `Sell it for ${usd(homeWorth(q))}`)}`);
+      return card(`<p><b>It is his.</b>${owed ? ` ${usd(owed)} of it still the bank’s.` : ' All of it.'}</p>${q.walkIn ? '<p>The door is open. It knows him.</p>' : btn(`up:${q.id}`, 'Up home', ' data-pad-first')}${btn(`unhome:${q.id}`, `Sell it for ${usd(homeWorth(q))}`)}`);
     }
     const o = offer(b, 'home', q.buy, Math.ceil(q.buy * Math.max(0.2, s.down)), Math.max(120, s.months));
     const terms = !b.open
@@ -147,7 +149,7 @@ function house(s: Look, h: MoneyHooks): string {
 /** His homes, in his wallet. */
 function doors(h: MoneyHooks): string {
   const own = h.homes().map((id) => homeOf(id)!), b = h.bank();
-  return own.length ? `<section class="mn-card"><h3>Lou’s homes</h3><ul>${own.map((q) => `<li><span><b>${esc(q.hotel)}</b><small>${esc(q.name)}${owedOn(b, q.id) ? `, ${usd(owedOn(b, q.id))} still owed` : ', paid for'}</small></span></li>`).join('')}</ul></section>` : '';
+  return own.length ? `<section class="mn-card"><h3>Lou’s homes</h3><ul>${own.map((q) => `<li><span><b>${esc(q.hotel)}</b><small>${esc(q.name)}${owedOn(b, q.id) ? `, ${usd(owedOn(b, q.id))} still owed` : ', paid for'}${h.homeWay(q.id) ? `<br>${esc(h.homeWay(q.id))}` : ''}</small></span></li>`).join('')}</ul></section>` : '';
 }
 
 /** The keys in his wallet. */
@@ -158,8 +160,8 @@ function stays(h: MoneyHooks): string {
 
 /** Where to go for more. */
 function near(h: MoneyHooks): string {
-  const [bank, cars] = [h.way(true), h.way(false)];
-  return bank ? `<section class="mn-card"><h3>Nearest</h3><p><b>Bank:</b> ${esc(bank)}<br><b>Cars:</b> ${esc(cars)}</p></section>` : '';
+  const [bank, cars, sale] = [h.way(true), h.way(false), h.homeWay()];
+  return bank ? `<section class="mn-card"><h3>Nearest</h3><p><b>Bank:</b> ${esc(bank)}<br><b>Cars:</b> ${esc(cars)}${sale ? `<br><b>A home for sale:</b> ${esc(sale)}` : ''}</p></section>` : '';
 }
 
 /** His cars, on the phone. */
@@ -329,7 +331,7 @@ export function openMoney(view: MoneyView, title: string, h: MoneyHooks, desk?: 
       if (e.target === d) d!.close();
     });
   }
-  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : view === 'home' ? 'A home up there, for sale' : 'Cars to own, not to steal';
+  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : view === 'home' ? (desk?.homes?.some((q) => q.walkIn) ? 'A house of his own' : 'A home up there, for sale') : 'Cars to own, not to steal';
   d.innerHTML = `<div class="casino-header"><div><h1 id="money-title">${esc(title)}</h1><p class="casino-sub">${sub}</p></div></div><div class="mn-body"></div><form method="dialog" class="casino-footer"><button type="submit" class="action-btn">${view === 'dealer' ? 'Just looking' : 'Done'}</button></form>`;
   mountMoney(d.querySelector<HTMLElement>('.mn-body')!, view, title, h, desk);
   if (!d.open) d.showModal();

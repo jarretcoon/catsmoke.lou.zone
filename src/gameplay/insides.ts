@@ -37,6 +37,7 @@ import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
+import { HOUSE as LOUS } from '../metro/places/louHousePlan.ts';
 import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT } from '../realMap/vetFacts.ts';
 import * as RRK from '../realMap/redRockFacts.ts';
 import * as GVR from '../realMap/greenValleyFacts.ts';
@@ -979,6 +980,9 @@ export const PET_HOSPITAL = row('inside-pet-hospital', makeTurn({ from: [0, 0], 
   [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 1.6, 0.02, VET_DOOR.h, 'solids'],
 ]);
 
+/** Lou's house in Paradise Palms: its rooms under the roof, in metres from the middle of its front (metro/places/louHousePlan.ts). */
+export const LOU_HOUSE = row('inside-lou-house', makeTurn({ from: [0, 0], to: [LOUS.origin.x, LOUS.origin.z] }), [[LOUS.u0 + 0.2, LOUS.u1 - 0.2, LOUS.back + 0.2, -0.2, 0.09, 2.2]]);
+
 /** South Point: the lobby behind the big porch, the floor under its vault, the race and sports book (southPointFacts.ts). */
 export const SOUTH_POINT = row('inside-south-point', HERE, [inFull(SPT.LOBBY, 0.1, 0.4), inFull(SPT.CASINO, 0.7, 0.4), inFull(SPT.BOOK, 0.1, 0.4), ...leaning(SPT.DOOR, SPT.LOBBY.x1)]);
 
@@ -1088,6 +1092,7 @@ export const INSIDES: readonly InsideRow[] = [
   CABANA,
   SOUTH_POINT,
   PET_HOSPITAL,
+  LOU_HOUSE,
   RED_ROCK,
   GREEN_VALLEY,
   ORLEANS,

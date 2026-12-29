@@ -19,21 +19,23 @@ export interface MapMarker {
   pin?: boolean;
 }
 
-import { boulevardX, roomPlans, spread, valleySquares, type MapBase, type MapName } from './realMap/mapDrawing.ts';
+import { boulevardX, roomPlans, spread, valley, valleySquares, type MapBase, type MapName, type MapView } from './realMap/mapDrawing.ts';
 import { RadarZoom } from './radarSpan';
 
 const RADAR_PX = 200;
 /** How much ground the big map round Lou shows from top to bottom: about a mile. */
 const NEAR_SPAN_M = 1600;
+/** What the page of the whole valley shows: from Centennial Hills to Anthem, from Red Rock to Henderson. */
+export const VALLEY: MapView = { minX: -18600, maxX: 20200, minZ: -21600, maxZ: 17600 };
 
 /**
  * North-up radar. World +x = east, +z = south, so screen x = world x and screen y = world z.
- * M cycles: local radar → whole-Strip map → hidden. With `?map=real`: radar → a big map of the streets round Lou → a big map of the whole Strip → hidden.
+ * M cycles: local radar → whole-Strip map → hidden. With `?map=real`: radar → a big map of the streets round Lou → a big map of the whole Strip → one of the whole valley → hidden.
  */
 export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
-  private mode: 'local' | 'near' | 'full' | 'off' = 'local';
+  private mode: 'local' | 'near' | 'full' | 'valley' | 'off' = 'local';
   private staticLayer: HTMLCanvasElement | null = null;
   private bounds = { minX: -100, maxX: 100, minZ: -100, maxZ: 100 };
   /** `?map=real`: a drawing painted fresh each time, in place of the pre-rendered features. */
@@ -61,10 +63,10 @@ export class Minimap {
   }
 
   cycle(): string {
-    const order: (typeof this.mode)[] = this.base ? ['local', 'near', 'full', 'off'] : ['local', 'full', 'off'];
+    const order: (typeof this.mode)[] = this.base ? ['local', 'near', 'full', 'valley', 'off'] : ['local', 'full', 'off'];
     this.mode = order[(order.indexOf(this.mode) + 1) % order.length];
     this.canvas.hidden = this.mode === 'off';
-    const big = !!this.base && (this.mode === 'near' || this.mode === 'full');
+    const big = !!this.base && (this.mode === 'near' || this.mode === 'full' || this.mode === 'valley');
     this.canvas.classList.toggle('minimap--big', big);
     this.canvas.classList.toggle('minimap--full', !big && this.mode === 'full');
     if (!big) {
@@ -74,7 +76,7 @@ export class Minimap {
     }
     if (this.mode === 'local') return 'Radar';
     if (this.mode === 'off') return 'Map hidden';
-    return !big ? 'Strip map' : this.mode === 'near' ? 'Map around Lou. M again for the whole Strip' : 'The whole Strip. M again to close';
+    return !big ? 'Strip map' : this.mode === 'near' ? 'Map around Lou. M again for the whole Strip' : this.mode === 'full' ? 'The whole Strip. M again for the whole valley' : 'The whole valley. M again to close';
   }
 
   /** The big maps, at the size they have on the screen. */
@@ -86,17 +88,18 @@ export class Minimap {
     const pw = Math.round(w * this.dpr);
     const ph = Math.round(h * this.dpr);
     if (this.canvas.width !== pw || this.canvas.height !== ph) [this.canvas.width, this.canvas.height] = [pw, ph];
-    const whole = this.mode === 'full';
-    const b = whole ? base.frame : base.bounds;
-    const k = whole ? (h - 24) / (b.maxZ - b.minZ) : h / NEAR_SPAN_M; // CSS px per metre
-    const cx = whole ? (b.minX + b.maxX) / 2 : catX;
-    const cz = whole ? (b.minZ + b.maxZ) / 2 : catZ;
+    const [whole, wide] = [this.mode === 'full', this.mode === 'valley'];
+    const page = whole || wide;
+    const b = wide ? VALLEY : whole ? base.frame : base.bounds;
+    const k = wide ? Math.min(h / (b.maxZ - b.minZ), w / (b.maxX - b.minX)) : whole ? (h - 24) / (b.maxZ - b.minZ) : h / NEAR_SPAN_M; // CSS px per metre
+    const cx = page ? (b.minX + b.maxX) / 2 : catX;
+    const cz = page ? (b.minZ + b.maxZ) / 2 : catZ;
     const at = (x: number, z: number): [number, number] => [(x - cx) * k + w / 2, (z - cz) * k + h / 2];
 
-    const margin = whole ? 0 : 60;
+    const margin = page ? 0 : 60;
     const step = margin / k;
-    const [sx, sz] = whole ? [cx, cz] : [Math.round(cx / step) * step, Math.round(cz / step) * step];
-    const key = `${this.mode} ${pw} ${ph} ${sx} ${sz} ${roomPlans.size} ${valleySquares.size}`;
+    const [sx, sz] = page ? [cx, cz] : [Math.round(cx / step) * step, Math.round(cz / step) * step];
+    const key = `${this.mode} ${pw} ${ph} ${sx} ${sz} ${roomPlans.size} ${valleySquares.size} ${valley.map ? 1 : 0}`;
     if (this.sheet?.key !== key) {
       const canvas = this.sheet?.canvas ?? document.createElement('canvas');
       canvas.width = Math.round((w + margin * 2) * this.dpr);
@@ -126,8 +129,10 @@ export class Minimap {
       ctx.stroke();
     }
 
-    // marks: up close every one with its sign; over the whole Strip only what he is after, or what is after him
-    const marks = markers.filter((m) => !whole || m.pin || m.shape === 'diamond' || m.glyph === '!' || m.glyph === '◆');
+    // marks: up close every one with its sign; over the whole Strip only what he is after, what is after him, and homes; over the valley his own home before those for sale
+    const HOME = /^(🏠|🔑)$/u;
+    const marks = markers.filter((m) => !page || m.pin || m.shape === 'diamond' || m.glyph === '◆' || (whole && m.glyph === '!') || HOME.test(m.glyph ?? ''));
+    if (wide) marks.sort((p, q) => Number(q.glyph === '🏠') - Number(p.glyph === '🏠'));
     const taken: [number, number, number, number][] = [];
     const free = (x0: number, y0: number, x1: number, y1: number): boolean => !taken.some((t) => x0 < t[2] && x1 > t[0] && y0 < t[3] && y1 > t[1]);
     for (const m of marks) {
@@ -139,7 +144,8 @@ export class Minimap {
         this.drawPin(px, py, out > 1 ? Math.atan2(dy, dx) : null);
       }
       if (px < -8 || py < -8 || px > w + 8 || py > h + 8) continue;
-      this.mark(m, px, py, whole ? 1.3 : 1.6);
+      if (page && HOME.test(m.glyph ?? '') && !free(px - 10, py - 10, px + 10, py + 10)) continue;
+      this.mark(m, px, py, wide ? 1.4 : whole ? 1.3 : 1.6);
       if (m.glyph) taken.push([px - 10, py - 10, px + 10, py + 10]);
     }
 
@@ -154,7 +160,8 @@ export class Minimap {
     };
     const NAME = 'bold 12px system-ui, sans-serif';
     const STREET = 'italic 11px system-ui, sans-serif';
-    if (whole) {
+    if (wide) this.valleyNames(at, free, taken, w, h);
+    else if (whole) {
       for (const side of ['w', 'e'] as const) {
         const row = base.labels.filter((n) => n.side === side).sort((a, c) => a.z - c.z);
         const ys = spread(row.map((n) => at(0, n.z)[1]), 14);
@@ -212,7 +219,43 @@ export class Minimap {
     }
 
     this.arrow(...at(whole ? Math.min(catX, cx + (w / 2 - 10) / k) : catX, catZ), heading, 1.25); // (out at the far end of the airport: at the edge)
-    write({ x: 0, z: 0, label: whole ? 'N ↑   The Strip' : 'N ↑' }, 10, 16, 'left', 'bold 13px system-ui, sans-serif', 'rgba(255,255,255,0.85)');
+    write({ x: 0, z: 0, label: wide ? 'N ↑   Las Vegas Valley' : whole ? 'N ↑   The Strip' : 'N ↑' }, 10, 16, 'left', 'bold 13px system-ui, sans-serif', 'rgba(255,255,255,0.85)');
+  }
+
+  /** The freeways' numbers on their shields, the places, and the parts of the valley in wide grey letters; none on top of another. */
+  private valleyNames(at: (x: number, z: number) => [number, number], free: (x0: number, y0: number, x1: number, y1: number) => boolean, taken: [number, number, number, number][], w: number, h: number): void {
+    const ctx = this.ctx;
+    ctx.textAlign = 'center';
+    for (const n of valley.map?.names ?? []) {
+      const [x, y] = at(n.x, n.z);
+      ctx.font = n.kind === 'town' ? '600 11px system-ui, sans-serif' : n.kind === 'road' ? 'bold 10px system-ui, sans-serif' : 'bold 12px system-ui, sans-serif';
+      ctx.letterSpacing = n.kind === 'town' ? '1.5px' : '0px';
+      const text = n.kind === 'town' ? n.label.toUpperCase() : n.label;
+      const half = ctx.measureText(text).width / 2 + (n.kind === 'road' ? 5 : 3);
+      const px = Math.min(w - half - 2, Math.max(half + 2, x));
+      const py = n.kind === 'road' ? y : [0, -14, 14, -28, 28].map((dy) => y + dy).find((q) => free(px - half, q - 7, px + half, q + 7));
+      if (py === undefined || py < 28 || py > h - 8 || !free(px - half, py - 7, px + half, py + 7)) continue;
+      taken.push([px - half, py - 7, px + half, py + 7]);
+      if (n.kind === 'road') {
+        const inter = /^(I-|215)/.test(n.label);
+        ctx.fillStyle = inter ? '#24478f' : '#f2efe6';
+        ctx.strokeStyle = inter ? '#f2efe6' : '#15130f';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(px - half, py - 7, half * 2, 14, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = inter ? '#ffffff' : '#15130f';
+        ctx.fillText(text, px, py + 0.5);
+        continue;
+      }
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+      ctx.strokeText(text, px, py);
+      ctx.fillStyle = n.kind === 'town' ? '#b5aa93' : '#fff4d6';
+      ctx.fillText(text, px, py);
+    }
+    ctx.letterSpacing = '0px';
   }
 
   private mark(m: MapMarker, px: number, py: number, grow: number): void {
@@ -339,7 +382,7 @@ export class Minimap {
   /** `height`: how far up he flies, 0 for everybody on the ground. */
   draw(catX: number, catZ: number, heading: number, markers: MapMarker[], height = 0): void {
     const near = this.zoom.see(catX, catZ, height, performance.now() / 1000);
-    if (this.base && (this.mode === 'near' || this.mode === 'full') && this.canvas.offsetWidth) return this.drawBig(this.base, catX, catZ, heading, markers);
+    if (this.base && (this.mode === 'near' || this.mode === 'full' || this.mode === 'valley') && this.canvas.offsetWidth) return this.drawBig(this.base, catX, catZ, heading, markers);
     // (hidden by CSS on phone screens, where the map lives in Lou's phone: nothing to draw)
     if (this.mode === 'off' || !this.staticLayer || !this.canvas.offsetWidth) return;
     const ctx = this.ctx;

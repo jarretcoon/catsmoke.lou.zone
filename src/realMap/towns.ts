@@ -1,6 +1,6 @@
 // What the ground is called round the Strip where no street is near: the cities and the big neighbourhoods of the valley, each by a point in its middle and how far it goes.
 // Metres in the frame of src/realScale.ts (x east of the Welcome sign's meridian, z south).
-const TOWNS: readonly (readonly [name: string, x: number, z: number, r: number])[] = [
+export const TOWNS: readonly (readonly [name: string, x: number, z: number, r: number])[] = [
   ['Summerlin', -14200, -7300, 5200],
   ['Red Rock', -14500, -4600, 1500],
   ['Spring Valley', -6500, 760, 4300],

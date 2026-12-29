@@ -8824,6 +8824,23 @@
       "dead": 0,
       "vertices": 176927
     },
+    "inside-lou-house": {
+      "shops": 7,
+      "games": 0,
+      "seats": 10,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 21721
+    },
     "inside-lululemon-blvd": {
       "shops": 1,
       "games": 0,

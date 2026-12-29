@@ -1,3 +1,4 @@
+import { homeWay } from './homes.ts';
 import type * as THREE from 'three';
 import { MONTH, pay, purse, tick } from './bank.ts';
 import { modelOf, repairPrice, type OwnedCar, type Vend } from './garage.ts';
@@ -65,6 +66,7 @@ export class Money {
       homes: () => g.state().homes,
       roomKeys: () => g.roomKeys(),
       way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
+      homeWay: (id) => (this.wayTo ? homeWay(g.cat().x, g.cat().z, g.state().homes, id) : ''),
       mend: (id) => {
         const c = g.state().cars.find((q) => q.id === id);
         if (c) c.damage = 0;
@@ -99,6 +101,7 @@ export class Money {
     const cat = this.g.cat(), at = this.own?.bring(id, cat, this.g.yaw(), this.g.driven());
     if (!at) return 'He is sitting in it.';
     const yards = Math.round(Math.hypot(at.x - cat.x, at.z - cat.z) * 1.0936);
+    if (at.home) return 'The valet left it under his own carport.';
     return yards < 12 ? 'It is right next to him.' : `The valet left it at the curb, ${yards} yards away.`;
   }
 
