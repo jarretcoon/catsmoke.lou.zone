@@ -5,7 +5,7 @@ import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
 import { waterMaterial, driftWater } from '../../world/poolWater.ts';
 import { clad, slope } from '../../districts/civicKit.ts';
 import type { Cladding } from '../../districts/civicKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import { Frame, Kit, box, grown, wall } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
@@ -328,8 +328,15 @@ export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = 
   }, true), roughness: 0.95, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
 }
 
+/** The level of a landmark's own paving where the map has a car park: over that, under the map's streets. */
+export const LOT_Y = -0.012;
+/** That paving's material: a forecourt that wins from the car park under it from far off too, or the stripes of its stalls run through under the roof before the door. */
+export function overLot(b: DistrictBuilder, color?: string, joint?: string): THREE.MeshStandardMaterial {
+  return Object.assign(forecourt(b, color, joint), { polygonOffsetFactor: 0.8, polygonOffsetUnits: 0.8 });
+}
+
 /** A private drive: asphalt along a line, a light kerb on both edges, flush with the ground. */
-export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, y = PAVED_Y): void {
+export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, y = LOT_Y): void {
   const edge = (d: number): P2[] => line.map((p, i) => {
     const [a, c] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
@@ -339,8 +346,8 @@ export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, 
   const strip = (f: Faces, d0: number, d1: number, c: number): void => { const [p, q] = [edge(d0), edge(d1)]; for (let i = 1; i < line.length; i++) f.flat([p[i - 1], p[i], q[i], q[i - 1]], y, true, c, 0.7); };
   strip(road, -wide / 2, wide / 2, 0xffffff);
   for (const s of [-1, 1]) strip(kerb, (s * wide) / 2, s * (wide / 2 + 0.28), 0xffffff);
-  road.mesh(b, forecourt(b, '#4a4a4c', '#444446'), false);
-  kerb.mesh(b, forecourt(b, '#b9b2a6', '#9c9589'), false);
+  road.mesh(b, overLot(b, '#4a4a4c', '#444446'), false);
+  kerb.mesh(b, overLot(b, '#b9b2a6', '#9c9589'), false);
 }
 
 /** Loungers in pairs under a square of canvas, each one his to lie on. `at`: the middle of a pair and the way their feet point. */

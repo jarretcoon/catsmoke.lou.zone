@@ -403,3 +403,63 @@ export function wayBoard(f: Fitout, x: number, y: number, z: number, rot: number
     for (const s of [-1, 1]) k.cyl(vcMat(0.4, 0.6), 0x2a241c, s * (w / 2 - 0.2), (h / 2 + cy - y) / 2, 0, 0.02, 0.02, cy - y - h / 2, 5);
   }));
 }
+
+/** A shop open along its whole front: shelves of goods up the wall, a keeper before them, a counter with a glass case; it answers F all along. `goods`: the colours of what it sells. */
+export function store(f: Fitout, x: number, z: number, rot: number, w: number, h: number, look: { wood: number; back: number; top: number; trim: number; glow: number; shirt: number; vest: number; goods: readonly number[] }, sign: { text: string; sub?: string; fg: string; bg: string; family?: string }, spot: { catalog: string; label: string; hint: string }): void {
+  const [sx, sz] = [Math.round(Math.sin(rot)), Math.round(Math.cos(rot))];
+  const at = (u: number, n: number): [number, number] => [x + sx * n + sz * u, z + sz * n - sx * u];
+  const [[ax, az], [cx, cz]] = [at(-w / 2, 0), at(w / 2, 1.75)];
+  f.b.collider(Math.min(ax, cx), Math.max(ax, cx), Math.min(az, cz), Math.max(az, cz), 0, 2.4, true);
+  const [[px0, pz0], [px1, pz1]] = [at(-w / 2 + 0.9, 2.4), at(w / 2 - 0.9, 2.4)];
+  fixtureSpot(f.b, { ...spot, x: px0, z: pz0, ex: px1, ez: pz1, radius: 1.5 });
+  const px = f.sheet.text(440, 66, sign.text, sign.fg, sign.bg, sign.family, sign.sub);
+  /** One thing on a shelf, `s` high at most: a mug, a box, a cap, a bottle, a cat of plush, folded shirts, a ball of glass. */
+  const thing = (k: Kit, i: number, u: number, y: number, n: number): void => {
+    const c = look.goods[(i * 5 + (i >> 2)) % look.goods.length];
+    const d = look.goods[(i * 3 + 1) % look.goods.length];
+    switch ((i * 7 + (i >> 3)) % 7) {
+      case 0: k.cyl(vcMat(0.35), c, u, y + 0.07, n, 0.055, 0.05, 0.14, 10); k.add(new THREE.TorusGeometry(0.04, 0.011, 5, 10), vcMat(0.35), c, u + 0.07, y + 0.07, n); break;
+      case 1: k.box(vcMat(0.7), c, u, y + 0.11, n, 0.2, 0.22, 0.12, 0.12); k.box(vcMat(0.7), 0xf0e8d6, u + 0.008, y + 0.12, n + 0.056, 0.13, 0.09, 0.02, 0.12); break;
+      case 2: k.cyl(vcMat(0.9), c, u, y + 0.07, n, 0.085, 0.1, 0.12, 12); k.box(vcMat(0.9), c, u, y + 0.03, n + 0.12, 0.15, 0.02, 0.12); break;
+      case 3: k.cyl(vcMat(0.2, 0.2), c, u, y + 0.09, n, 0.042, 0.046, 0.18, 10); k.cyl(vcMat(0.2, 0.2), c, u, y + 0.22, n, 0.016, 0.024, 0.1, 8); k.cyl(vcMat(0.6), 0xf0e8d6, u, y + 0.09, n, 0.047, 0.047, 0.07, 10); break;
+      case 4: k.add(new THREE.SphereGeometry(0.085, 10, 8), vcMat(0.95), d, u, y + 0.08, n); k.add(new THREE.SphereGeometry(0.06, 10, 8), vcMat(0.95), d, u, y + 0.2, n + 0.02); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.022, 0.05, 4), vcMat(0.95), d, u + s * 0.032, y + 0.265, n + 0.02); break;
+      case 5: for (let q = 0; q < 4; q++) k.box(vcMat(0.95), q % 2 ? c : d, u, y + 0.025 + q * 0.048, n, 0.26, 0.044, 0.2); break;
+      default: k.add(new THREE.SphereGeometry(0.075, 12, 8), vcMat(0.12, 0.2), c, u, y + 0.12, n); k.cyl(vcMat(0.6), look.wood, u, y + 0.025, n, 0.06, 0.07, 0.05, 10);
+    }
+  };
+  f.draw((k, ppl, sheet) => k.at(x, 0, z, rot, () => {
+    k.box(vcMat(0.85), look.back, 0, h / 2, 0.06, w, h, 0.1);
+    // the shelves between their cheeks, a lamp under each board
+    const bays = Math.max(2, Math.round(w / 2));
+    for (let i = 0; i <= bays; i++) k.box(vcMat(0.55), look.wood, -w / 2 + (i * w) / bays, (h - 0.7) / 2, 0.26, 0.1, h - 0.7, 0.36);
+    for (const [r, y] of [1.02, 1.5, 1.98, 2.44].entries()) {
+      if (y > h - 0.95) continue;
+      k.box(vcMat(0.55), look.wood, 0, y, 0.26, w, 0.04, 0.36);
+      k.box(glowMat(), look.glow, 0, y - 0.03, 0.4, w - 0.2, 0.015, 0.02);
+      const n = Math.round(w / 0.36);
+      for (let i = 0; i < n; i++) { const u = -w / 2 + ((i + 0.5) * w) / n; if (Math.abs(((u + w / 2) % (w / bays)) - w / bays / 2) < w / bays / 2 - 0.16) thing(k, i + r * 17, u, y + 0.02, 0.27); }
+    }
+    // the counter: a case of glass on two thirds of it, wood and the till on the rest
+    const cut = w / 6;
+    k.box(vcMat(0.5), look.wood, 0, 0.14, 1.45, w, 0.28, 0.58);
+    k.box(vcMat(0.5), look.wood, (cut + w / 2) / 2, 0.6, 1.45, w / 2 - cut, 0.76, 0.58);
+    for (const y of [0.3, 0.64]) k.box(vcMat(0.7), 0xe8dcc4, (cut - w / 2) / 2, y, 1.42, cut + w / 2, 0.03, 0.5);
+    k.box(glowMat(), look.glow, (cut - w / 2) / 2, 0.94, 1.68, cut + w / 2 - 0.1, 0.02, 0.03);
+    k.box(vcMat(0.5), look.wood, (cut - w / 2) / 2, 0.6, 1.17, cut + w / 2, 0.76, 0.03);
+    for (const [r, y] of [0.32, 0.66].entries()) { const n = Math.round((cut + w / 2) / 0.42); for (let i = 0; i < n; i++) thing(k, i * 2 + r * 11 + 5, -w / 2 + ((i + 0.5) * (cut + w / 2)) / n, y, 1.44); }
+    k.box(glassMat(), 0xffffff, (cut - w / 2) / 2, 0.62, 1.735, cut + w / 2, 0.68, 0.015);
+    k.box(vcMat(0.25, 0.1), look.top, 0, 1, 1.46, w + 0.06, 0.05, 0.66);
+    for (const u of [-w / 2 + 0.03, cut, w / 2 - 0.03]) k.box(vcMat(0.35, 0.7), look.trim, u, 0.6, 1.74, 0.05, 0.8, 0.04);
+    k.box(vcMat(0.4), 0x1c1a1c, w * 0.3, 1.12, 1.4, 0.36, 0.18, 0.3); k.box(glowMat(), 0x9ad0c0, w * 0.3, 1.3, 1.32, 0.3, 0.18, 0.03, Math.PI);
+    // a rack that turns, with cards
+    k.cyl(vcMat(0.35, 0.7), look.trim, -w * 0.36, 1.3, 1.46, 0.012, 0.012, 0.56, 6);
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) { const a = (q * Math.PI) / 2 + 0.4; k.box(vcMat(0.7), look.goods[(r * 4 + q) % look.goods.length], -w * 0.36 + Math.sin(a) * 0.09, 1.14 + r * 0.17, 1.46 + Math.cos(a) * 0.09, 0.12, 0.13, 0.012, a); }
+    // the name over it
+    k.box(vcMat(0.5), look.wood, 0, h - 0.4, 0.5, w + 0.1, 0.8, 0.9);
+    for (const y of [h - 0.8, h]) k.box(vcMat(0.35, 0.7), look.trim, 0, y, 0.52, w + 0.16, 0.06, 0.98);
+    sheet.quad(k, px, 0, h - 0.4, 0.96, Math.min(w - 0.5, 4.6), Math.min(0.69, Math.min(w - 0.5, 4.6) * 0.15));
+    k.box(glowMat(), look.glow, 0, h - 0.84, 0.7, w - 0.4, 0.02, 0.12);
+    const [qx, qz] = at(w * 0.12, 0.84);
+    ppl.standing.push({ x: qx, z: qz, rot, shirt: look.shirt, vest: look.vest });
+  }));
+}
