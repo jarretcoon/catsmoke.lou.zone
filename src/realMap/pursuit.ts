@@ -357,6 +357,7 @@ export class Pursuit implements Squad {
         u.keep = FAR_M;
         this.g.officer(m.position.x + Math.cos(m.rotation.y) * 1.7, m.position.z - Math.sin(m.rotation.y) * 1.7);
       }
+      if (u.state === 'parked' && Math.hypot(m.position.x - q.x, m.position.z - q.z) > u.keep) this.drop(u);
       if (u.state === 'taken' || u.state === 'parked') continue;
       // what a crash did to it since
       const [px, pz] = [m.position.x - d.x, m.position.z - d.z];
