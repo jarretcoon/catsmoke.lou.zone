@@ -28,6 +28,11 @@ const MOST = 55;
  * the roads and no footway through any; the aerial photo shows bare asphalt and stop lines.
  */
 const GONE = [[-24, 1556, 45]];
+/**
+ * The two diagonals of the all-way crossing at Fremont Street and the Boulevard, a point on each half of the street: as bars they ran through each other,
+ * through the crosswalks on the four sides and through the stop lines, and nothing could be read any more. The four sides are painted.
+ */
+const DIAGONAL = new Set([13009309823, 13009309824, 13009309825, 13009309826, 13009309827]);
 
 const cache = process.argv[process.argv.indexOf('--cache') + 1];
 if (!process.argv.includes('--cache') || !fs.existsSync(cache)) throw new Error('--cache <raw map folder> is needed');
@@ -174,6 +179,6 @@ for (const first of list) {
   });
 }
 const move = Object.fromEntries([...shift].sort((a, b) => a[0] - b[0]).filter(([, by]) => Math.hypot(...by) > 0.25).map(([id, by]) => [id, by.map((v) => Math.round(v * 10))]));
-const gone = [...nodes.values()].filter((n) => !runs.has(n.id) && GONE.some(([x, z, r]) => Math.hypot(n.x - x, n.z - z) < r)).map((n) => n.id).sort((a, b) => a - b);
+const gone = [...nodes.values()].filter((n) => DIAGONAL.has(n.id) || (!runs.has(n.id) && GONE.some(([x, z, r]) => Math.hypot(n.x - x, n.z - z) < r))).map((n) => n.id).sort((a, b) => a - b);
 fs.writeFileSync(FILE, `${JSON.stringify({ about: 'OpenStreetMap data (ODbL): the way each crosswalk runs over its road, whole degrees from east toward south, by the point where it crosses; move: tenths of a metre (x, z) it stands further along its road, clear of the street beside it; gone: marked there and not painted. scripts/crossing-axes.mjs', deg, move, gone })}\n`);
 console.log(`${Object.keys(deg).length} run at a slant, ${square} square, ${along} along the road (left square), ${Object.keys(move).length} moved clear of a street, ${gone.length} gone`);

@@ -129,20 +129,25 @@ function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [n
 const SAME_WAY = 0.8;
 const ONE_ROW_M = 3.2;
 
-/** Whether the paint of crossing `a` at a point is another crossing's to do: the nearer half's in one row, the wider road's where two rows run into each other. */
+/** Whether the paint of crossing `a` at a point is another crossing's to do: the nearer half's in one row, the wider road's where two rows run into each other, and past it. */
 function othersPaint(a: Marked, all: readonly Marked[], x: number, z: number): boolean {
   const mine = Math.abs(seenFrom(a, x, z)[0]);
   return all.some((b) => {
     if (b === a) return false;
     const [across, on] = seenFrom(b, x, z);
     const along = Math.abs(on);
-    if (across < -b.left - 0.3 || across > b.right + 0.3) return false;
-    if (Math.abs(a.ux * b.ux + a.uz * b.uz) > SAME_WAY) {
-      const step = Math.abs(seenFrom(a, b.x, b.z)[1]);
-      return step < ONE_ROW_M && (Math.abs(across) < mine - 0.01 || (Math.abs(Math.abs(across) - mine) <= 0.01 && b.id < a.id));
-    }
     const [wa, wb] = [a.left + a.right, b.left + b.right];
-    return along < 1.9 && (wb > wa || (wb === wa && b.id < a.id));
+    const alongside = Math.abs(a.ux * b.ux + a.uz * b.uz) > SAME_WAY;
+    const step = Math.abs(seenFrom(a, b.x, b.z)[1]);
+    if (alongside && step < ONE_ROW_M) return across > -b.left - 0.3 && across < b.right + 0.3 && (Math.abs(across) < mine - 0.01 || (Math.abs(Math.abs(across) - mine) <= 0.01 && b.id < a.id));
+    if (wb < wa || (wb === wa && b.id > a.id)) return false;
+    // (the row over a slip lane went on past the row it ends at, out into the lanes of the big street)
+    const [across0, on0] = seenFrom(b, a.x, a.z);
+    if (Math.abs(on0) > 1.9 && on0 * on < 0) {
+      const met = across0 + ((across - across0) * on0) / (on0 - on);
+      if (met > -b.left - 0.3 && met < b.right + 0.3) return true;
+    }
+    return along < 1.9 && across > -b.left - 0.3 && across < b.right + 0.3;
   });
 }
 
@@ -517,7 +522,7 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
   const onCar = roadGrid(d, carriageway);
   const levels = roadLevels(d, (x, z) => R.y(x + ox, z + oz));
   const lay = laid(levels);
-  const out: Stripe[] = [];
+  const rows: { level: number; bars: Stripe[] }[] = [];
   const done = new Set<string>();
   for (const route of routes) {
     const p = route.points;
@@ -546,16 +551,40 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
         if (started && run.length >= 5 && run.length <= 100 && [0.2, 0.5, 0.8].every((f) => across(run[Math.floor(run.length * f)]))) {
           const row = run.filter((_, k) => k % 2 === 0).map((s) => ({ ...s, w: Math.min(3.6, Math.max(2.4, route.width)) }));
           const left = row.filter((s) => !hasCrosswalk(marked, s));
-          for (const s of left.length * 2 > row.length ? left : []) {
+          const bars = (left.length * 2 > row.length ? left : []).filter((s) => {
             const key = `${Math.round(s.x)},${Math.round(s.z)}`;
-            if (!done.has(key)) out.push(lay(s, level));
-            done.add(key);
-          }
+            return !done.has(key) && done.add(key);
+          });
+          if (bars.length) rows.push({ level, bars });
         }
         run = [];
       }
       carry = s - len;
     }
   }
-  return out;
+  return apartAtCorners(rows).flatMap((r) => r.bars.map((s) => lay(s, r.level)));
+}
+
+/**
+ * Rows of bars that do not run through each other. Two streets' sidewalks meet at a corner, and where that corner is cut off round, both crosswalks began
+ * on the same piece of asphalt: every plain crossing of two small streets had a tangle of bars at all four corners. There each row begins past the other.
+ */
+function apartAtCorners(rows: readonly { level: number; bars: Stripe[] }[]): { level: number; bars: Stripe[] }[] {
+  const middle = rows.map(({ bars }) => bars[bars.length >> 1]);
+  return rows.map((row, i) => {
+    const others = rows.filter((o, j) => j !== i && Math.abs(o.level - row.level) < 1 && Math.hypot(middle[i].x - middle[j].x, middle[i].z - middle[j].z) < 45 && Math.abs(Math.sin(o.bars[0].yaw - row.bars[0].yaw)) > 0.35);
+    const tangled = (a: Stripe): boolean => others.some((o) => o.bars.some((b) => {
+      const [dx, dz] = [a.x - b.x, a.z - b.z];
+      const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+      return Math.abs(dx * s + dz * c) < b.w / 2 + 0.3 && Math.abs(dx * c - dz * s) < a.w / 2 + 0.3;
+    }));
+    // (the last bar or two stood out past the other row, on the curb's side of it)
+    let [from, to] = [0, row.bars.length];
+    row.bars.forEach((b, k) => {
+      if (!tangled(b)) return;
+      if (k * 2 < row.bars.length) from = k + 1;
+      else to = Math.min(to, k);
+    });
+    return { ...row, bars: to - from >= 3 ? row.bars.slice(from, to) : [] };
+  });
 }
