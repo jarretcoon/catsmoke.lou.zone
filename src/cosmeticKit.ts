@@ -106,7 +106,7 @@ function stones(count: number, r: number, y: number, size: number, sz = 1, from 
 // ---------------------------------------------------------------- hats
 
 /** Where a hat sits: its origin is the middle of the hatband line on the crown of the head. */
-const HAT_Y = 0.6;
+const HAT_Y = 0.59;
 const HAT_Z = 0.275;
 
 const HAT_LONG = 1.1;
@@ -424,7 +424,7 @@ export function aviators(gold: THREE.Material, lens: THREE.Material): THREE.Grou
   for (const s of [-1, 1]) {
     const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outline(), true), 28, 0.0026, 5, true);
     tube.rotateZ(s * 0.18);
-    tube.translate(s * 0.056, 0.558, 0.377);
+    tube.translate(s * 0.056, 0.555, 0.377);
     frame.push(tube);
     const shape = new THREE.Shape(outline(0.96).map((p) => new THREE.Vector2(p.x, p.y)));
     const lensGeo = new THREE.ShapeGeometry(shape, 1);
@@ -439,7 +439,7 @@ export function aviators(gold: THREE.Material, lens: THREE.Material): THREE.Grou
       col[i * 3 + 2] = c.b;
     }
     lensGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    lensGeo.translate(s * 0.056, 0.558, 0.3775);
+    lensGeo.translate(s * 0.056, 0.555, 0.3775);
     glass.push(lensGeo);
     const temple = new THREE.BoxGeometry(0.0035, 0.0035, 0.11);
     temple.rotateY(s * 0.28);
