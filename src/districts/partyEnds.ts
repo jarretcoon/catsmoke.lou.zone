@@ -39,18 +39,20 @@ export function plantGates(b: DistrictBuilder, gates: readonly Gate[], cx: numbe
       geo.push(barrier((k + i) % 2 ? 0xf2f2ee : 0xff6a1a).rotateY(yaw).translate(x, g.y, z));
       if ((k + i) % 2) lamps.push(new THREE.SphereGeometry(0.085, 8, 6).translate(x - ax * 0.45, g.y + TALL + 0.09, z - az * 0.45));
       const hx = (Math.abs(ax) * LONG + Math.abs(g.dx) * 0.46) / 2, hz = (Math.abs(az) * LONG + Math.abs(g.dz) * 0.46) / 2;
-      b.collider(x - hx, x + hx, z - hz, z + hz, g.y, g.y + TALL, true);
+      b.collider(x - hx, x + hx, z - hz, z + hz, g.y, g.y + TALL, true).inLane = true;
     }
     if (i % 2 === 0) signs.push({ art: 'text:ff7a1e:14100a:ROAD/CLOSED', x: g.x - cx - g.dx * 0.86, y: g.y + 0.62, z: g.z - cz - g.dz * 0.86, nx: g.dx, nz: g.dz, w: 1.1, h: 0.62, sides: 1, glow: 0.3 } as Sign);
   });
   const mesh = new THREE.Mesh(b.res.geometry(mergeGeometries(geo, false)!), b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })));
   mesh.name = 'party barriers';
+  mesh.userData.road = true; // (they stand in the lanes on purpose: laneOpenings.ts)
   mesh.castShadow = true;
   b.add(mesh);
   if (lamps.length) {
     const amber = b.res.material(new THREE.MeshBasicMaterial({ color: 0xffa21f }));
     const l = new THREE.Mesh(b.res.geometry(mergeGeometries(lamps, false)!), amber);
     l.name = 'party barrier lamps';
+    l.userData.road = true;
     b.add(l);
     b.every((_dt, t) => (l.visible = t % 1.2 < 0.7));
   }
