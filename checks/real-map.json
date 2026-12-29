@@ -8448,7 +8448,7 @@
       "props": 0,
       "usable": 221,
       "dead": 0,
-      "vertices": 125806
+      "vertices": 145626
     },
     "inside-excalibur": {
       "shops": 4,
@@ -8482,7 +8482,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 178992
+      "vertices": 241686
     },
     "inside-flamingo": {
       "shops": 6,
@@ -8941,7 +8941,7 @@
       "props": 0,
       "usable": 214,
       "dead": 0,
-      "vertices": 239394
+      "vertices": 247735
     },
     "inside-mardi-gras": {
       "shops": 4,
@@ -9111,7 +9111,7 @@
       "props": 0,
       "usable": 145,
       "dead": 0,
-      "vertices": 132438
+      "vertices": 130746
     },
     "inside-pandora-blvd": {
       "shops": 1,
@@ -9689,7 +9689,7 @@
       "props": 0,
       "usable": 240,
       "dead": 0,
-      "vertices": 188310
+      "vertices": 187182
     },
     "inside-wynn-lake": {
       "shops": 2,
