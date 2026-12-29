@@ -194,6 +194,24 @@ Object.assign(CATALOGS, {
       keep('els-program', 'Concert Program', 'From the hall across the park. Second movement, he slept.', 6),
     ],
   },
+  renaissance: {
+    title: 'Renaissance Las Vegas', sub: '3400 Paradise Road • next to the convention center', greeting: 'Badge? Keynote? Coffee?', bye: 'Hall C is that way. So is everybody',
+    items: [
+      keep('rnl-badge', 'Exhibitor Badge', 'It says LOU, and under that, CAT. Every door opens.', 45, [20, 'Keynote Speaker']),
+      drink('rnl-coffee', 'Convention Coffee', 'Gallons of it, since five. 🍹 for 45 s.', 6, 45, {}, 'LOU’S PICK'),
+      food('rnl-box', 'Boxed Lunch', 'Turkey, an apple, a cookie. He leaves the apple. Tips ×1.4 for 2 min.', 15, 1.4, 1, 120, '🥪'),
+      keep('rnl-tote', 'Free Tote Bag', 'Free at the booth. Here it costs money.', 5),
+    ],
+  },
+  'blair-house': {
+    title: 'Blair House Suites', sub: '344 East Desert Inn Road', greeting: 'Weekly, monthly, or until it blows over?', bye: 'The ice machine is on two',
+    items: [
+      keep('blh-month', 'A Month, Paid Up', 'A sofa, a stove, a balcony with one chair. His chair.', 120, [28, 'Monthly Resident']),
+      keep('blh-pan', 'Pan From the Kitchenette', 'It has seen eggs. Only eggs.', 7),
+      food('blh-eggs', 'Eggs at Midnight', 'He cooked them himself. Do not ask how. Tips ×1.4 for 2 min.', 4, 1.4, 1, 120, '🍳', 'LOU’S PICK'),
+      item('blh-porch', 'An Hour on the', 'Balcony', '+16 smokes. The towers light up one by one.', 8, { smokes: 16 }),
+    ],
+  },
   'grand-desert': {
     title: 'Wyndham Grand Desert', sub: 'East Harmon Avenue • two pools, one waterfall', greeting: 'Checking in, or just wet?', bye: 'Towels go in the bin by the gate',
     items: [

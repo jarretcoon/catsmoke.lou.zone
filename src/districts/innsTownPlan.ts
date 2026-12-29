@@ -4,6 +4,7 @@
 import type { Inn, Mass } from './innPlan.ts';
 import type { P } from './motelRowPlan.ts';
 import { front } from './motelTownPlan.ts';
+import { SANS, SERIF } from './placeKit.ts';
 
 const wash = 'rgba(255,214,150,0.24)';
 const long = (a: P, c: P): number => Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -28,6 +29,17 @@ const [SLATE, CHALK, COAL, WOOD] = ['5c6670', 'e6e6e8', '3a424a', 0xb07a42];
 const DARK = `P1/${SLATE} [W1.8/${SLATE} P1.1/${COAL} P1.1/${SLATE}] P0.4/${SLATE}`;
 const PALE = `P0.9/${CHALK} [W1.7/${CHALK} P1.1/${COAL} P1.5/${CHALK}] P0.2/${CHALK}`;
 const eaves = [[0, 0.5, 1.9, WOOD], [0.5, 0.75, 1.95, 0xe8e6e0]] as const;
+
+/** The Renaissance: the wall to the north, the cut corner its drum of glass stands in; what it holds on: from, to, how far it bulges, its foot and its top. */
+export const RN = front([1701.81, -1412.69], [1641.81, -1413.75]);
+export const RC = front([1641.81, -1413.75], [1628.1, -1399.83]);
+export const DRUM = [0.5, 19, 4.2, 7.4, 44.8] as const;
+const [MILK, CLAYEY] = ['e2e0dc', 'a5775c'];
+const PAIRS = `P1/${MILK} [W2/${CLAYEY} P1/${CLAYEY} W2/${CLAYEY} P1/${MILK}]`;
+/** Blair House's middle, where its red awning is. */
+export const BH = front([1033, -1663.58], [1052.91, -1664.26]);
+const PORCHES = 'P0.6/e9e8e6 [B3.5/d3d2d0 P0.55/e9e8e6]';
+const PEACH = 0xd8a27c;
 
 /** The Grand Desert's outer corner, cut off, with the drive before it. */
 export const GD = front([1019.89, 802.1], [990.41, 830.97]);
@@ -114,7 +126,7 @@ export const TOWN_PLACES: readonly Inn[] = [
     door: ES.way(8.9, 0.1),
     wide: 1.3,
     ownDoor: true,
-    leafy: [[...ES.at(1.4, 3.2), 5], [...ES.at(15.2, 3.2), 5.4]],
+    leafy: [[...ES.at(-3.4, 3), 5], [...ES.at(20.6, 3), 5.4]],
     folk: [[...ES.at(6.6, 2.6), ES.yaw + 2.8], [...ES.at(12.4, 2.2), ES.yaw - 0.4]],
     menu: 'eleventh-street-records',
     hint: 'records, new and scratched',
@@ -147,6 +159,72 @@ export const TOWN_PLACES: readonly Inn[] = [
     folk: [[...EL.at(12, 3), EL.yaw - 0.5], [...EL.at(21, 2.6), EL.yaw + 0.8]],
     menu: 'element-symphony-park',
     hint: 'one house, two hotels, one bar',
+    size: 34,
+  },
+  {
+    key: 'renaissance',
+    ids: ['relation/19484714'],
+    name: 'Renaissance Las Vegas Hotel',
+    zone: 'Paradise Road',
+    at: { x: 1665, z: -1378 },
+    paint: { wall: '#ffffff', glass: [46, 54, 70], frame: '#3a3e46' },
+    pier: 0xe2e0dc,
+    skins: [{ wall: ['#b09a80', '#40352a'], wash: 'rgba(255,212,140,0.34)', brick: true, door: ['#2a2826', '#0f0e0d'], frame: '#3a3632' }],
+    blocks: [
+      {
+        ring: [[1701.81, -1412.69], [1641.81, -1413.75], [1628.1, -1399.83], [1628.13, -1341.52], [1647.7, -1341.5], [1647.8, -1392.1], [1649.67, -1394.06], [1696.07, -1393.91], [1696.15, -1402.28], [1701.7, -1402.27]],
+        foot: 7.4, floor: 3.05, top: 44, low: 'lllw.w.w..', walls: [PAIRS, 'P1/e2e0dc', PAIRS, PAIRS, PAIRS, 'P1/e2e0dc', PAIRS, 'P1/e2e0dc', 'P1/e2e0dc', 'P1/a5775c'], caps: [[-0.5, 1, 0.34, 0xe2e0dc]], roof: 0xe2e0da,
+      },
+      { ring: [[1662.7, -1338.9], [1696.28, -1338.9], [1696.07, -1393.9], [1662.71, -1393.9]], foot: 8, floor: 1, top: 8, low: 'w.xw', walls: 'P1', caps: [[-0.4, 0.6, 0.3, 0xe2e0dc]], roof: 0xd9cfbc },
+      { ring: [[1634.07, -1338.9], [1662.7, -1338.9], [1662.74, -1353.7], [1647.75, -1353.64], [1647.7, -1341.5], [1634.07, -1341.5]], foot: 7.4, floor: 1, top: 7.4, low: 'wxwxx.', walls: 'P1', caps: [[-0.4, 0.5, 0.3, 0xe2e0dc]], roof: 0xd9cfbc, clean: true },
+    ],
+    // white belts between every two floors, a white roof that runs round the foot of it
+    bands: [...[0, 2, 3, 4, 6].flatMap((side) => [13.2, 19.3, 25.4, 31.5, 37.6].map((y) => [0, side, y, y + 0.66, 0.36, 0xe2e0dc] as const)), ...[0, 1, 2].map((side) => [0, side, 5.9, 6.7, 2.4, 0xe9e7e2] as const)],
+    bays: [{ on: [0, 1, DRUM[0], DRUM[1]], y: [DRUM[3], DRUM[4]], out: DRUM[2], c: 0xb9bcc2, drum: 3.05 }],
+    letters: [{ on: [0, 0, 46.6, 6.3], text: 'RENAISSANCE', w: 5, h: 0.5, c: 0xf6f4ee, out: 2.44 }],
+    door: RN.way(47, 0),
+    wide: 4.4,
+    dates: [[1690, -1420, 9.4], [1678, -1420.4, 10], [1666, -1420, 9.6], [1645.4, -1421, 10.4], [1636, -1416, 9.8], [1623, -1396, 9.6], [1622.6, -1384, 10], [1622.8, -1372, 9.4], [1622.6, -1360, 9.8]],
+    shrubs: [[1684, -1418.6, 0.8], [1672, -1418.8, 0.7], [1625, -1390, 0.8], [1625, -1378, 0.7], [1625, -1366, 0.8]],
+    folk: [[...RN.at(43.4, 2.8), RN.yaw + 0.5]],
+    menu: 'renaissance',
+    hint: 'convention badges and strong coffee',
+    size: 26,
+  },
+  {
+    key: 'blair-house',
+    ids: ['relation/4649048'],
+    name: 'Blair House Suites',
+    zone: 'East Desert Inn Road',
+    at: { x: 1042, z: -1692 },
+    paint: { wall: '#ffffff', glass: [62, 72, 80], frame: '#4a4d50' },
+    pier: 0xe9e8e6,
+    slab: 0xf0efec,
+    rail: 0x55585c,
+    deep: 1.3,
+    skins: [{ wall: ['#dddcda', '#48484c'], wash, base: [0.5, '#a9a29a', '#3a3632'], door: ['#54585c', '#1c1e20'], frame: '#f0efec' }],
+    blocks: [
+      { ring: [[996.56, -1663.63], [1017.15, -1664.34], [1014.98, -1717.64], [1014.71, -1725.38], [994.44, -1724.68]], foot: 2.95, floor: 2.9, top: 8.75, low: 'ww..w', walls: PORCHES, caps: [[-0.1, 0.16, 0.5, 0xf0efec]], hip: [7, 2.9, PEACH], roof: 0xcfccc6 },
+      { ring: [[1068.47, -1663.52], [1088.67, -1664.22], [1086.55, -1725.47], [1065.38, -1724.75], [1068.22, -1670.73]], foot: 2.95, floor: 2.9, top: 8.75, low: 'ww.w.', walls: PORCHES, caps: [[-0.1, 0.16, 0.5, 0xf0efec]], hip: [7, 2.9, PEACH], roof: 0xcfccc6 },
+      { ring: [[1016.97, -1669.61], [1068.22, -1670.73], [1067.4, -1690.4], [1016, -1688]], foot: 2.95, floor: 2.9, top: 8.75, low: 'wxwx', walls: PORCHES, caps: [[-0.1, 0.16, 0.5, 0xf0efec]], hip: [6.6, 2.7, PEACH], roof: 0xcfccc6 },
+      { ring: [[1016, -1697.4], [1067, -1699.9], [1065.56, -1719.37], [1014.98, -1717.64]], foot: 2.95, floor: 2.9, top: 8.75, low: 'wxwx', walls: PORCHES, caps: [[-0.1, 0.16, 0.5, 0xf0efec]], hip: [6.6, 2.7, PEACH], roof: 0xcfccc6 },
+      { ring: [[1033, -1663.58], [1052.91, -1664.26], [1052.5, -1676], [1032.6, -1675.6]], foot: 3.3, floor: 2.9, top: 9.1, low: 'lwxw', walls: ['P1 W2 P1.2 W1.6 P1.6 [W2.4 P1.6] W1.6 P1.2 W2 P0.9', 'P1.4 W1.6 P1', 'P1', 'P1.4 W1.6 P1'], caps: [[-0.2, 0.2, 0.55, 0xf0efec]], hip: [5.4, 2.6, PEACH], roof: 0xcfccc6, clean: true },
+      { ring: [[1039.4, -1665.2], [1046.4, -1665.4], [1046.2, -1672.4], [1039.2, -1672.2]], from: 9.1, foot: 9.1, floor: 3, top: 12.1, walls: ['P1.2 W1.6 P1.2 W1.6 P1.2', 'P1', 'P1', 'P1'], caps: [[-0.1, 0.16, 0.5, 0xf0efec]], hip: [3.2, 2.2, PEACH], clean: true },
+    ],
+    door: BH.way(9.96, 0),
+    wide: 3.6,
+    cars: [[1000.4, -1658.4, 2.9, 0, 12, Math.PI], [1050, -1658.6, 2.9, 0, 12, Math.PI]],
+    dates: [[1022, -1666.4, 9], [1028.6, -1667, 8.6], [1057.4, -1667, 9.2], [1063.6, -1667.4, 8.4]],
+    palms: [[999, -1649.6, 9.6], [1011, -1649.4, 10.4], [1033.4, -1649.6, 9.2], [1049.4, -1649.6, 10.6], [1062, -1650.4, 9.8], [1076, -1651, 10.2], [1031, -1693.4, 9], [1044, -1693.8, 9.6], [1056, -1694.6, 9.2]],
+    shrubs: [[1020, -1667.6, 0.8], [1025.4, -1667.8, 0.7], [1060.4, -1668.4, 0.8], [1065, -1668.4, 0.7], [1036, -1694, 0.8], [1050, -1694, 0.8]],
+    pylons: [{ at: [1024.6, -1649.4, Math.PI / 2], posts: [[0, 0.9, 5, 0xd8d3c4]], boards: [
+      [0, 7.1, 4.4, 2.9, '#eef0ea', '#f4fff2', [['BLAIR', 0.26, 0.27, '#1f8a62', SERIF], ['HOUSE', 0.55, 0.27, '#1f8a62', SERIF], ['SUITES', 0.84, 0.27, '#1f8a62', SERIF]]],
+      [0, 8.75, 3, 0.5, '#eef0ea', '#f4fff2', []], [0, 9.2, 1.6, 0.5, '#eef0ea', '#f4fff2', [['B', 0.5, 1, '#b0643c', SERIF]]],
+      [0, 5.05, 3.2, 0.9, '#f4f4ee', '#ffffff', [['WEEKLY • MONTHLY', 0.52, 0.52, '#c02c30', SANS]]],
+    ], light: 0xc8ffd8 }],
+    folk: [[...BH.at(13.6, 2), BH.yaw - 0.5]],
+    menu: 'blair-house',
+    hint: 'a kitchen, a sofa, a month',
     size: 34,
   },
   {

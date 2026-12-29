@@ -6,7 +6,7 @@ import type { Kit } from './heroChapelKit.ts';
 import type { P2, P3 } from './heroFaces.ts';
 import type { InnExtra } from './innKit.ts';
 import type { Inn } from './innPlan.ts';
-import { CB, CBW, DBF, EA, EL, ES, FIELD, GD, ROOF, VN, VS } from './innsTownPlan.ts';
+import { BH, CB, CBW, DBF, DRUM, EA, EL, ES, FIELD, GD, RC, ROOF, VN, VS } from './innsTownPlan.ts';
 import type { Front } from './motelTownPlan.ts';
 import { HEAVY, SANS, SCRIPT, SERIF, disc, fill, type } from './placeKit.ts';
 import type { Ctx, Paint } from './placeKit.ts';
@@ -128,6 +128,7 @@ const side: Paint = (g, w, h, dark) => {
 };
 const middle: Paint = (g, w, h, dark) => {
   g.clearRect(0, 0, w, h);
+  g.save();
   metres(g, w, h, 8.8, 14.2);
   const stone = dark ? '#a99a7e' : '#ebe3d2';
   fill(g, stone, 0, 4.9, 8.8, 7);
@@ -144,7 +145,8 @@ const middle: Paint = (g, w, h, dark) => {
   // the V and the name
   const gold = dark ? '#ffcf6a' : '#a8843a';
   for (const [s, c] of [[-1, gold], [1, dark ? '#d8a040' : '#7c5e26']] as const) { g.fillStyle = c; g.beginPath(); g.moveTo(4.4, 10.5); g.lineTo(4.4 + s * 0.98, 12.5); g.lineTo(4.4 + s * 0.42, 12.5); g.lineTo(4.4, 11.6); g.fill(); }
-  g.save(); g.translate(4.4, 9.85); g.scale(1, -1); type(g, 'THE VENUE', 0, 0, 5.4, 0.62, { font: HEAVY, color: dark ? '#fff2d2' : '#2f2a25' }); g.restore();
+  g.restore();
+  type(g, 'THE VENUE', w / 2, h * (1 - 9.75 / 14.2), w * 0.62, h * 0.05, { font: HEAVY, color: dark ? '#fff2d2' : '#2f2a25' });
 };
 const lantern: Paint = (g, w, h, dark) => { metres(g, w, h, 4.2, 3.8); bands(g, 4.2, 3.8, dark); arched(g, 2.1, 0.5, 1.5, 2.4, dark, true, 0); };
 /** Paws in all colours along the alley. */
@@ -213,7 +215,7 @@ function venue(b: DistrictBuilder, k: Kit, m: Inn): void {
     for (const v of [-0.8, -4.6]) box(k.metal, F, u0, u1, y - 0.14, y, v - 0.06, v + 0.06, IRON, false);
     for (let u = u0; u <= u1 + 0.01; u += (u1 - u0) / 4) box(k.metal, F, u - 0.05, u + 0.05, y, y + 0.12, -4.8, -0.6, IRON, false);
   }
-  b.light(0xffc060, 9, 14, ...M.p(0, 3.2, 3), 0);
+  b.light(0xffc060, 6, 14, ...M.p(0, 3.2, 3.4), 0);
   b.light(0xffc878, 5, 14, ...F.p(7, 3, 2.4), 0);
   b.light(0xffc878, 5, 14, ...S.p(14, 3, 2.4), 0);
 }
@@ -237,8 +239,8 @@ const shopfront: Paint = (g, w, h, dark) => {
   });
 };
 const recordDoor: Paint = (g, w, h, dark) => {
-  fill(g, '#eceae6', 0, 0, w, h);
-  fill(g, dark ? '#ffd58e' : '#3c4850', w * 0.12, h * 0.2, w * 0.76, h * 0.6);
+  fill(g, dark ? '#8f8a80' : '#eceae6', 0, 0, w, h);
+  fill(g, dark ? '#e0a95c' : '#3c4850', w * 0.12, h * 0.2, w * 0.76, h * 0.6);
   type(g, '1023', w / 2, h * 0.11, w * 0.7, h * 0.12, { font: HEAVY, color: '#3a3d44' });
   disc(g, '#f2f0ea', w / 2, h * 0.42, w * 0.2);
   type(g, '11TH ST', w / 2, h * 0.42, w * 0.3, h * 0.05, { font: HEAVY, color: '#26282d' });
@@ -279,7 +281,7 @@ function records(b: DistrictBuilder, k: Kit, m: Inn): void {
   const A = F.at(11.2, 2.2);
   for (const q of [0, 2] as const) { const T = A.turn(0, 0, q); const c = k.art.cell(90, 150, easel); k.art.quad(c, T.p(-0.32, 1.02, 0.05), T.p(0.32, 1.02, 0.05), T.p(0.32, 0, 0.3), T.p(-0.32, 0, 0.3)); }
   solid(b, A, -0.32, 0.32, -0.3, 0.3, 0, 1);
-  b.light(0xffd8a0, 7, 12, ...F.p(9, 2.6, 1.8), 0);
+  b.light(0xffd8a0, 4, 12, ...F.p(6, 2.6, 2.4), 0);
 }
 
 // ---------------------------------------------------------------- the Element and the AC Hotel
@@ -357,6 +359,60 @@ function element(b: DistrictBuilder, k: Kit, m: Inn): void {
   b.light(0xff8a5a, 7, 26, ...F.p(8, 12, 9), 0);
 }
 
+// ---------------------------------------------------------------- the Renaissance and Blair House
+
+/** The crown on the drum: thin ribs, a lit wall behind them, the name bent round it a slice at a time. */
+const slice = (from: number, to: number): Paint => (g, w, h, dark) => {
+  const s = g.createLinearGradient(0, 0, 0, h);
+  s.addColorStop(0, dark ? '#6a3ad0' : '#6e737c');
+  s.addColorStop(1, dark ? '#a86aff' : '#8d929a');
+  g.fillStyle = s;
+  g.fillRect(0, 0, w, h);
+  const full = w / (to - from);
+  type(g, 'RENAISSANCE', full * (0.5 - from), h * 0.52, full * 0.9, h * 0.56, { font: SERIF, color: dark ? '#ffffff' : '#f4f3ee' });
+};
+function renaissance(b: DistrictBuilder, k: Kit, m: Inn): void {
+  const F = framed(RC, m);
+  const [u0, u1, out, , top] = DRUM;
+  const round = (t: number, s: number): P2 => { const a = Math.PI * (1 - t); return [(u0 + u1) / 2 + ((u1 - u0) / 2 + s) * Math.cos(a), (out + s) * Math.sin(a) + 0.02]; };
+  const [N, y0, y1] = [10, top + 0.1, top + 3.9];
+  for (let i = 0; i < N; i++) {
+    const [p, q] = [round(i / N, 0.3), round((i + 1) / N, 0.3)];
+    const lit = i > 0 && i < N - 1;
+    if (lit) { const c = k.art.cell(130, 220, slice((i - 1) / (N - 2), i / (N - 2))); k.art.quad(c, F.p(p[0], y1, p[1]), F.p(q[0], y1, q[1]), F.p(q[0], y0, q[1]), F.p(p[0], y0, p[1])); }
+    else sheetOf(k.plain, F, [p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], 0x8d929a);
+    k.plain.tri(F.p(p[0], y1, p[1]), F.p(q[0], y1, q[1]), F.p((u0 + u1) / 2, y1, 0), 0x9a9ea6);
+    for (const t of [0, 0.5]) { const r = round((i + t) / N, 0.62); box(k.metal, F, r[0] - 0.05, r[0] + 0.05, y0 - 0.4, y1 + 0.5, r[1] - 0.05, r[1] + 0.05, 0xc8ccd2, false); }
+  }
+  sheetOf(k.plain, F, [u1, y0, 0], [u0, y0, 0], [u0, y1, 0], [u1, y1, 0], 0x8d929a);
+  // three flags on the corner
+  for (const [i, c] of [[0, 0xb8323a], [1, 0x2c4a9a], [2, 0xf0efe9]] as const) {
+    const G = F.at(7.6 + i * 2.2, 9.6);
+    box(k.metal, G, -0.05, 0.05, 0, 10.5, -0.05, 0.05, 0xd8dade, false);
+    solid(b, G, -0.12, 0.12, -0.12, 0.12, 0, 10);
+    for (const s of [1, -1]) sheetOf(k.plain, s > 0 ? G : G.turn(0, 0, 2), s > 0 ? [0.06, 8.9, 0.01] : [-1.9, 8.7, 0.01], s > 0 ? [1.9, 8.7, 0.01] : [-0.06, 8.9, 0.01], s > 0 ? [1.9, 10, 0.01] : [-0.06, 10.2, 0.01], s > 0 ? [0.06, 10.2, 0.01] : [-1.9, 10, 0.01], c);
+  }
+  b.light(0x9a5aff, 9, 34, ...F.p(9.7, top + 3, 10), 0);
+  b.light(0xffd08a, 8, 20, ...F.p(9.7, 4.6, 7), 0);
+}
+const blairName: Paint = (g, w, h, dark) => { fill(g, dark ? '#8a1c26' : '#b8242e', 0, 0, w, h); type(g, 'Blair House', w / 2, h * 0.52, w * 0.8, h * 0.8, { font: SCRIPT, color: '#fff6ea' }); };
+function blairHouse(b: DistrictBuilder, k: Kit, m: Inn): void {
+  // the red awning, round like a shell, on two thin posts
+  const F = framed(BH, m).at(BH.l / 2, 0);
+  const RED = 0xb8242e;
+  const at = (a: number, t: number): P3 => F.p(Math.cos(a) * 2.5, 2.95 + Math.sin(a) * 1.25 * (1 - t * 0.55), 0.05 + t * 2.6);
+  for (let i = 0; i < 10; i++) for (let j = 0; j < 3; j++) {
+    const [a, c, t, s] = [(i * Math.PI) / 10, ((i + 1) * Math.PI) / 10, j / 3, (j + 1) / 3];
+    k.plain.quad(at(a, s), at(a, t), at(c, t), at(c, s), i % 2 ? RED : 0xa61f29, 0, 0, 1, 0);
+    k.plain.quad(at(c, s), at(c, t), at(a, t), at(a, s), 0x7a1820, 0, 0, 1, 0);
+  }
+  plate(k.plain, F, [[-2.5, 2.95], ...arc(0, 2.95, 2.5, 0.56, 0, Math.PI, 10).reverse(), [2.5, 2.95]].reverse() as P2[], 2.66, RED, 0.05);
+  hangCell(k.art, k.art.cell(360, 60, blairName), F, 0, 2.62, 5, 0.5, 2.7);
+  box(k.plain, F, -2.5, 2.5, 2.6, 2.97, 2.58, 2.68, RED);
+  for (const u of [-2.4, 2.4]) { box(k.metal, F, u - 0.05, u + 0.05, 0, 2.7, 2.5, 2.6, 0xd8b45a, false); solid(b, F, u - 0.08, u + 0.08, 2.46, 2.64, 0, 2.7); }
+  b.light(0xffd8a0, 6, 12, ...F.p(0, 2.5, 1.6), 0);
+}
+
 // ---------------------------------------------------------------- the two towers
 
 const fan: Paint = (g, w, h, dark) => {
@@ -414,4 +470,4 @@ function desertBlue(b: DistrictBuilder, k: Kit, m: Inn): void {
   b.light(0xffd8a0, 9, 18, ...F.p(13.3, 4.2, -7), 0);
 }
 
-export const TOWN_PLACE_EXTRA: Readonly<Record<string, InnExtra>> = { 'cabana-suites': cabanas, 'the-venue': venue, 'eleventh-street-records': records, 'element-symphony-park': element, 'grand-desert': grandDesert, 'desert-blue': desertBlue };
+export const TOWN_PLACE_EXTRA: Readonly<Record<string, InnExtra>> = { 'cabana-suites': cabanas, 'the-venue': venue, 'eleventh-street-records': records, 'element-symphony-park': element, renaissance, 'blair-house': blairHouse, 'grand-desert': grandDesert, 'desert-blue': desertBlue };
