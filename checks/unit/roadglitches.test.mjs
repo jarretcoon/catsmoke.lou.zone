@@ -173,13 +173,15 @@ function roadAt(parts) {
       }
     }
   }
-  return (x, y, z) => (cells.get(Math.floor(x / S) * 100003 + Math.floor(z / S)) ?? []).some(([p, n]) => {
+  // the height of each surface at a point
+  const heights = (x, z) => (cells.get(Math.floor(x / S) * 100003 + Math.floor(z / S)) ?? []).flatMap(([p, n]) => {
     const hit = under([{ positions: p.positions, indices: p.indices.slice(n, n + 3) }], x, z);
-    return hit && Math.abs([0, 1, 2].reduce((s, e) => s + hit[2][e] * p.positions[p.indices[n + e] * 3 + 1], 0) - y) < 0.2;
+    return hit ? [[0, 1, 2].reduce((s, e) => s + hit[2][e] * p.positions[p.indices[n + e] * 3 + 1], 0)] : [];
   });
+  return { on: (x, y, z) => heights(x, z).some((h) => Math.abs(h - y) < 0.2), covered: (x, y, z) => heights(x, z).some((h) => h > y + 0.03 && h < y + 1.8) };
 }
 
-const found = { street: 0, speared: [], tangled: [], through: [], plane: [], shards: [], crumbs: [], asked: 0, notThere: 0, striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { street: 0, speared: [], hidden: [], tangled: [], through: [], plane: [], shards: [], crumbs: [], asked: 0, notThere: 0, ownLines: 0, ownAsked: 0, striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -264,7 +266,8 @@ test('every tile of the map is drawn once, and looked over', () => {
     for (const s of [...marked, ...mouths]) {
       found.paint++;
       if (s.y) found.raised++;
-      if (!roadBy(s.x, R.y(s.x + cx, s.z + cz) + (s.y ?? 0), s.z)) found.off.push(at(s.x + cx, s.z + cz));
+      const y = R.y(s.x + cx, s.z + cz) + (s.y ?? 0);
+      if (!roadBy.on(s.x, y, s.z)) found.off.push(at(s.x + cx, s.z + cz));
     }
     // the rows of bars and the stop lines
     const bars = marked.filter((s) => !s.len);
@@ -326,6 +329,8 @@ test('every tile of the map is drawn once, and looked over', () => {
     const run = openJunctions(cut, streetLines(args.sets, [t.box[0] - 26, t.box[1] - 26, t.box[2] + 26, t.box[3] + 26]), [...marked, ...mouths], cx, cz);
     let step = run.next();
     while (!step.done) step = run.next();
+    const seen = roadAt(step.value.parts);
+    for (const s of [...marked, ...mouths]) if (seen.covered(s.x, R.y(s.x + cx, s.z + cz) + (s.y ?? 0), s.z)) found.hidden.push(at(s.x + cx, s.z + cz));
     for (const p of roads.parts) {
       const k = parseRoadKey(p.material);
       if (k?.kind !== 'one' || k.lanes < 2 || k.prim === 'P13') continue;
@@ -371,12 +376,15 @@ test('every tile of the map is drawn once, and looked over', () => {
     for (const [x, z, piece] of shards(step.value.parts, 'median', /^(road|corner)/)) if (Math.max(Math.abs(x) - (t.box[2] - t.box[0]) / 2, Math.abs(z) - (t.box[3] - t.box[1]) / 2) < -8 && piece.reduce((s, k) => s + (brick.get(k) ?? 0), 0) > 1.2) found.crumbs.push(at(x + cx, z + cz));
     // near a border the game asks the lines of the map where asphalt lies, and cuts the brick and the curbs there: where a road ends, they end
     const map = createPavement();
-    map.add(pavedLines(args.sets, t.box));
+    map.add(pavedLines(args.sets, t.box), t.id);
+    const brickAt = roadGrid(step.value, (m) => m === 'median');
     const laid = roadGrid(roads, (m) => /^(road|corner|shoulder|deck)/.test(m));
     for (let x = t.box[0] + 0.5; x < t.box[2]; x++) for (let z = t.box[1] + 0.5; z < t.box[3]; z++) {
       if (Math.min(x - t.box[0], t.box[2] - x, z - t.box[1], t.box[3] - z) > 26 || !map.near(x, z, -0.25)) continue;
       found.asked++;
       if (!laid(x - cx, z - cz)) found.notThere++;
+      if (brickAt(x - cx, z - cz)) found.ownLines++;
+      if (map.near(x, z, -0.25, t.id)) found.ownAsked++;
     }
     const near = pavedNear(roads.parts);
     const bricks = roadGrid(step.value, (m) => m === 'median');
@@ -426,6 +434,7 @@ test('at a corner the crosswalks of two streets end where they meet: no tangle o
 test('crosswalks and stop lines lie on the road, at its height: none on the ground under a bridge or on the walk over a tunnel', () => {
   assert.ok(found.paint > 40000 && found.raised > 500, `${found.paint} pieces of paint, ${found.raised} of them on raised roads`);
   assert.ok(found.off.length < found.paint * 0.002, say(found.off)); // (the last bar of a row can reach over the curb)
+  assert.ok(found.hidden.length < 5, `under the asphalt: ${say(found.hidden)}`); // (where a street starts to climb in its junction, two surfaces lie one over the other)
 });
 
 test('where a ramp joins a freeway its shoulder does not lie across the lanes, and on a bridge the two roads are not in one plane (they flickered)', () => {
@@ -458,6 +467,12 @@ test('no small island of brick is left standing on the asphalt where two streets
 test('the map of the pavement ends where a road ends: past it the median was cut away and bare sand lay in the junction', () => {
   assert.ok(found.asked > 1e6, `${found.asked} m2 asked`);
   assert.ok(found.notThere < found.asked * 0.006, `${found.notThere} m2 of ${found.asked} have no asphalt`);
+});
+
+test('a piece of the map asks its neighbours alone where to cut its medians: its own lines there are wider than its streets in places, and left strips of sand', () => {
+  assert.ok(found.ownLines > 50, `${found.ownLines} m2 of median lie under the lines of their own streets`);
+  assert.equal(found.ownAsked, 0);
+  for (const f of ['stripRoads', 's1Boulevard']) assert.ok(!/paved\([^()]*-0\.25\)/.test(fs.readFileSync(new URL(`../../src/districts/${f}.district.ts`, import.meta.url), 'utf8')), `${f} asks its own lines too`);
 });
 
 test('two floors that lie over each other are not in one plane: the paving of Town Square over the sand of the Boulevard showed it through in stripes', () => {

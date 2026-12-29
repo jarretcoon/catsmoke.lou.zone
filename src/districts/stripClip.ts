@@ -17,12 +17,21 @@ type OnRoad = (x: number, z: number) => boolean;
 
 /** Paint and people keep to one road where two lie over each other: the next one up or down is further off than this. */
 const LEVEL_M = 1;
+/** Metres: nobody passes between two surfaces nearer to each other than this, so only the top one is seen. */
+const HEAD_M = 1.9;
 /**
  * How high over the ground the carriageway is at a point: the one nearest `want` metres, undefined where none is within a step of it; or, by its number, that
  * of one way alone, whatever its height. A junction up on its ramps had its crosswalks on the sand underneath, and the sidewalk over the airport's tunnel was
  * painted for the road below it (12-28).
  */
-export function roadLevels(d: District, ground: (x: number, z: number) => number): { near(x: number, z: number, want: number): number | undefined; of(x: number, z: number, way: number): number | undefined } {
+export function roadLevels(d: District, ground: (x: number, z: number) => number): {
+  near(x: number, z: number, want: number): number | undefined;
+  of(x: number, z: number, way: number): number | undefined;
+  /** The top of what is paved at about `want` metres: where a street starts to climb in its junction, two surfaces lie one over the other. */
+  top(x: number, z: number, want: number): number | undefined;
+  /** Whether any carriageway is over or under the point. */
+  any(x: number, z: number): boolean;
+} {
   const grid = gridOf(d, carriageway);
   const wayOf = new Map(d.entities.map((e) => [e.id, e.way]));
   return {
@@ -38,6 +47,15 @@ export function roadLevels(d: District, ground: (x: number, z: number) => number
       const own = grid.through(x, z).filter(([, e]) => wayOf.get(e) === way);
       return own.length ? Math.max(...own.map(([y]) => y)) - ground(x, z) : undefined;
     },
+    top(x, z, want) {
+      let best: number | undefined;
+      for (const [y] of grid.through(x, z)) {
+        const h = y - ground(x, z);
+        if (h > want - LEVEL_M && h < want + HEAD_M && (best === undefined || h > best)) best = h;
+      }
+      return best;
+    },
+    any: (x, z) => grid.through(x, z).length > 0,
   };
 }
 

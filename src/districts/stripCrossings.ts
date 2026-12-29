@@ -19,13 +19,24 @@ export interface Stripe {
   rise?: number;
 }
 
-/** Lays paint on the road that is `want` metres over the ground there, up its slope. On the ground it stays as it is. */
-function laid(levels: ReturnType<typeof roadLevels>): (s: Stripe, want: number) => Stripe {
+/** A road climbs no faster than this (metres for each one along): what is higher at the end of a bar is another road. */
+const STEEP = 0.12;
+
+/** Lays paint on top of the road that is `want` metres over the ground there, up its slope. On the ground it stays as it is; beside a bridge there is nothing to paint. */
+function laid(levels: ReturnType<typeof roadLevels>): (s: Stripe, want: number) => Stripe[] {
   return (s, want) => {
-    const at = levels.near(s.x, s.z, want) ?? want; // (a road next door has its own tile's height; it goes on at this one's)
+    const here = levels.top(s.x, s.z, want);
+    if (here === undefined && Math.abs(want) > 0.3 && levels.any(s.x, s.z)) return [];
+    const at = here ?? want; // (a road next door has its own tile's height; it goes on at this one's)
     const [ex, ez] = [(Math.cos(s.yaw) * s.w) / 2, (-Math.sin(s.yaw) * s.w) / 2];
-    const [a, b] = [levels.near(s.x - ex, s.z - ez, at) ?? at, levels.near(s.x + ex, s.z + ez, at) ?? at];
-    return Math.max(Math.abs(a), Math.abs(b), Math.abs(at)) < 0.06 ? s : { ...s, y: (a + b) / 2, rise: (b - a) / s.w };
+    const end = (x: number, z: number): number | undefined => {
+      const h = levels.top(x, z, at);
+      return h !== undefined && Math.abs(h - at) < (STEEP * s.w) / 2 + 0.03 ? h : undefined;
+    };
+    const [from, to] = [end(s.x - ex, s.z - ez), end(s.x + ex, s.z + ez)];
+    // (an end that reaches past the road's edge goes on up the slope of the other)
+    const [a, b] = [from ?? 2 * at - (to ?? at), to ?? 2 * at - (from ?? at)];
+    return Math.max(Math.abs(a), Math.abs(b), Math.abs(at)) < 0.06 ? [s] : [{ ...s, y: (a + b) / 2, rise: (b - a) / s.w }];
   };
 }
 
@@ -284,7 +295,7 @@ function lightLines(d: District, chunks: readonly Chunk[], { about, arms, faces 
     if (oneway) while (from > -16 && mine(from - 0.4)) from -= 0.4;
     if (to - from < 2) continue;
     const mid = (from + to) / 2;
-    out.push(lay({ x: lx + nx * mid, z: lz + nz * mid, yaw: Math.atan2(ux, uz), w: to - from, len: 0.45 }, levels.of(lx + nx * mid, lz + nz * mid, on[0].id) ?? 0));
+    out.push(...lay({ x: lx + nx * mid, z: lz + nz * mid, yaw: Math.atan2(ux, uz), w: to - from, len: 0.45 }, levels.of(lx + nx * mid, lz + nz * mid, on[0].id) ?? 0));
   }
   return out;
 }
@@ -317,7 +328,7 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
     // where the rows of the two halves of a street meet, the last bar of the one stood on the first of the other
     const onOther = (b: Stripe): boolean => rows.some(([m, other]) => m.id < mark.id && Math.abs(m.x - x) < 60 && Math.abs(m.z - z) < 60
       && other.some((o) => Math.abs(Math.cos(o.yaw - b.yaw)) > 0.8 && Math.hypot(o.x - b.x, o.z - b.z) < BAR_APART_M));
-    out.push(...row.filter((b) => !onOther(b)).map((b) => lay(b, mark.level)));
+    out.push(...row.filter((b) => !onOther(b)).flatMap((b) => lay(b, mark.level)));
     // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
     const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
     for (const dir of oneway ? [1] : [1, -1]) {
@@ -339,7 +350,7 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
       if (to - from < 1.5) continue;
       if (hi - to < 0.5) to = hi;
       const mid = (from + to) / 2;
-      out.push(lay({ x: x + cx * mid - ux * dir * LINE_M, z: z + cz * mid - uz * dir * LINE_M, yaw: Math.atan2(cz, -cx), w: to - from - 0.3, len: 0.45 }, mark.level));
+      out.push(...lay({ x: x + cx * mid - ux * dir * LINE_M, z: z + cz * mid - uz * dir * LINE_M, yaw: Math.atan2(cz, -cx), w: to - from - 0.3, len: 0.45 }, mark.level));
     }
   }
   const lines = out.filter((s) => s.len);
@@ -562,7 +573,7 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
       carry = s - len;
     }
   }
-  return apartAtCorners(rows).flatMap((r) => r.bars.map((s) => lay(s, r.level)));
+  return apartAtCorners(rows).flatMap((r) => r.bars.flatMap((s) => lay(s, r.level)));
 }
 
 /**
