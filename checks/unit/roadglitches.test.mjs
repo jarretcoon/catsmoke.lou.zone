@@ -7,6 +7,7 @@ import test from 'node:test';
 import { ROAD_TILES } from '../../src/districts/downtownPlan.ts';
 import { innerWays } from '../../src/districts/edgePlan.ts';
 import { openJunctions } from '../../src/districts/openJunctions.ts';
+import { createPavement } from '../../src/districts/pavement.ts';
 import { medianPalms } from '../../src/districts/s1Median.ts';
 import { clipAcross, roadGrid, roadLevels } from '../../src/districts/stripClip.ts';
 import { crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
@@ -14,7 +15,7 @@ import { localChunks, oneOwner } from '../../src/districts/stripTiles.ts';
 import { crossingAxis, crossingMove, goneCrossing, paintedCrossing } from '../../src/world/crossingAxes.ts';
 import * as R from '../../src/world/realScale.ts';
 import { buildDistrict } from '../../src/world/roadGen.ts';
-import { drawnLines, goesOnTo, netOf, streetLines } from '../../src/world/roadgen/build.ts';
+import { drawnLines, goesOnTo, netOf, pavedLines, streetLines } from '../../src/world/roadgen/build.ts';
 import { heightsOf } from '../../src/world/roadgen/network.ts';
 import { MEDIAN_MAX_M } from '../../src/world/roadgen/consts.ts';
 import { primOf } from '../../src/world/roadgen/network.ts';
@@ -116,6 +117,44 @@ function holes(parts) {
   }
   return out.size * S * S;
 }
+/** The shards of sidewalk (or of median) in a junction: pieces no longer than 5 m with asphalt, or for a walk a median, round four fifths of them. Squares of 0.8 m. */
+function shards(parts, what = 'sidewalk', beside = /^(road|corner|median)/) {
+  const S = 0.8;
+  const K = 100003;
+  const squares = (kind) => {
+    const out = new Set();
+    for (const p of parts) {
+      if (!kind(p)) continue;
+      const v = p.positions;
+      for (let n = 0; n < p.indices.length; n += 3) {
+        const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
+        const many = Math.ceil(Math.max(Math.hypot(v[b] - v[a], v[b + 2] - v[a + 2]), Math.hypot(v[c] - v[a], v[c + 2] - v[a + 2]), Math.hypot(v[c] - v[b], v[c + 2] - v[b + 2])) / 0.6);
+        for (let i = 0; i <= many; i++) for (let j = 0; j <= many - i; j++) out.add(Math.floor((v[a] + ((v[b] - v[a]) * i + (v[c] - v[a]) * j) / many) / S) * K + Math.floor((v[a + 2] + ((v[b + 2] - v[a + 2]) * i + (v[c + 2] - v[a + 2]) * j) / many) / S));
+      }
+    }
+    return out;
+  };
+  const walk = squares((p) => p.material === what);
+  const round = squares((p) => beside.test(p.material));
+  const out = [];
+  const seen = new Set();
+  const step = [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => i * K + j)).filter(Boolean);
+  for (const first of walk) {
+    if (seen.has(first)) continue;
+    seen.add(first);
+    const piece = [first];
+    const rim = new Set();
+    for (let n = 0; n < piece.length; n++) for (const d of step) {
+      const k = piece[n] + d;
+      if (!walk.has(k)) rim.add(k);
+      else if (!seen.has(k)) seen.add(k), piece.push(k);
+    }
+    const [i, j] = [piece.map((k) => Math.round(k / K)), piece.map((k) => k - Math.round(k / K) * K)];
+    if ((Math.max(...i.slice(0, 200)) - Math.min(...i.slice(0, 200)) + 1) * S > 5 || (Math.max(...j.slice(0, 200)) - Math.min(...j.slice(0, 200)) + 1) * S > 5) continue;
+    if ([...rim].filter((k) => round.has(k)).length >= rim.size * 0.85) out.push([i[0] * S, j[0] * S, piece]);
+  }
+  return out;
+}
 const wayOf = (id) => Number.parseInt(id.split('/')[1], 10);
 /** For points: whether a carriageway goes by there at a height, 0.2 m up or down. */
 function roadAt(parts) {
@@ -140,7 +179,7 @@ function roadAt(parts) {
   });
 }
 
-const found = { striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { street: 0, tangled: [], through: [], plane: [], shards: [], crumbs: [], asked: 0, notThere: 0, striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -197,6 +236,28 @@ test('every tile of the map is drawn once, and looked over', () => {
     for (const [top, ...under] of stacks(roads.parts).values()) {
       if (top[2] === 'shoulder' && under.some((q) => q[2].startsWith('road/') && top[0] - q[0] < 0.4)) found.grey++;
       else if (top[0] > 1 && under.length && top[0] - under[0][0] < 1e-4 && wayOf(top[1]) !== wayOf(under[0][1]) && top[2] !== under[0][2]) found.one++;
+    }
+    // rows of bars end where they meet: not through each other, not past each other, and no stop line runs through them
+    const rowsOf = new Map();
+    const spot = (x, z, i = 0, j = 0) => (Math.floor(x / 6) + i) * 100003 + Math.floor(z / 6) + j;
+    const crosswalk = [...marked, ...mouths].filter((b) => !b.len);
+    for (const b of crosswalk) rowsOf.set(spot(b.x, b.z), [...(rowsOf.get(spot(b.x, b.z)) ?? []), b]);
+    const round = (x, z) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].flatMap((j) => rowsOf.get(spot(x, z, i, j)) ?? []));
+    for (const b of crosswalk) {
+      const [s, c] = [Math.sin(b.yaw), Math.cos(b.yaw)];
+      const others = round(b.x, b.z).filter((q) => Math.abs(Math.sin(q.yaw - b.yaw)) > 0.35).map((q) => [(q.x - b.x) * s + (q.z - b.z) * c, (q.x - b.x) * c - (q.z - b.z) * s, q.yaw]);
+      if (others.some(([f, a]) => Math.hypot(f, a) < 1.3)) found.tangled.push(at(b.x + cx, b.z + cz));
+      if (others.some(([f, a, y]) => f > 1.8 && f < 5 && others.some(([g, d, w]) => g < -1.8 && g > -5 && Math.abs(Math.sin(y - w)) < 0.02 && Math.abs(a + ((d - a) * f) / (f - g)) < 0.7))) found.through.push(at(b.x + cx, b.z + cz));
+    }
+    for (const l of marked.filter((q) => q.len)) {
+      const [s, c] = [Math.sin(l.yaw), Math.cos(l.yaw)];
+      for (let w = 1 - l.w / 2; w < l.w / 2 - 1; w += 2) {
+        const [x, z] = [l.x + c * w, l.z - s * w];
+        if (round(x, z).some((b) => Math.abs((x - b.x) * Math.sin(b.yaw) + (z - b.z) * Math.cos(b.yaw)) < 1.4 && Math.abs((x - b.x) * Math.cos(b.yaw) - (z - b.z) * Math.sin(b.yaw)) < 0.3)) {
+          found.through.push(`stop line ${at(l.x + cx, l.z + cz)}`);
+          break;
+        }
+      }
     }
     // the paint lies on a road, up on its ramps too
     const roadBy = roadAt(roads.parts);
@@ -272,25 +333,50 @@ test('every tile of the map is drawn once, and looked over', () => {
       if (linesOf(k).filter((l) => l.dashed).length !== k.lanes - 1) found.unlined.add(p.material);
     }
     // a ramp ends at the edge of the freeway's lanes: its own lines do not run on across them
-    const [ramps, freeway] = [/^road\/P[4-8]\//, /^road\/P[12]\//].map((m) => ({ ...step.value, parts: step.value.parts.filter((p) => m.test(p.material)) }));
-    const onFreeway = ramps.parts.length && freeway.parts.length ? roadLevels(freeway, () => 0) : null;
-    for (const p of onFreeway ? ramps.parts : []) {
-      const v = p.positions;
-      for (let n = 0; n < p.indices.length; n += 3) {
-        const [a, b, c] = [0, 1, 2].map((k) => p.indices[n + k] * 3);
-        const area = Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[b + 2] - v[a + 2]) * (v[c] - v[a])) / 2;
-        const many = Math.ceil(Math.sqrt(area)) + 1;
-        let on = 0;
-        for (let i = 0; i < many; i++) for (let j = 0; j < many - i; j++) {
-          const [f, g] = [(i + 1 / 3) / many, (j + 1 / 3) / many];
-          const [x, y, z] = [0, 1, 2].map((k) => v[a + k] + (v[b + k] - v[a + k]) * f + (v[c + k] - v[a + k]) * g);
-          const lane = onFreeway.near(x, z, y);
-          if (lane !== undefined && Math.abs(lane - y) < 0.3) on++;
+    // (and what joins a big street ends at the street's lanes, shoulders too)
+    for (const [top, joining, level, sum] of [[/^road\/P[12]\//, /^road\/P[4-8]\//, 0.3, 'across'], [/^road\/P(3|9|10|12)\//, /^(road\/P[4-8]\/|shoulder)/, 0.012, 'street']]) {
+      const [ramps, freeway] = [joining, top].map((m) => ({ ...step.value, parts: step.value.parts.filter((p) => m.test(p.material)) }));
+      const onFreeway = ramps.parts.length && freeway.parts.length ? roadLevels(freeway, () => 0) : null;
+      for (const p of onFreeway ? ramps.parts : []) {
+        const v = p.positions;
+        for (let n = 0; n < p.indices.length; n += 3) {
+          const [a, b, c] = [0, 1, 2].map((k) => p.indices[n + k] * 3);
+          const area = Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[b + 2] - v[a + 2]) * (v[c] - v[a])) / 2;
+          const many = Math.ceil(Math.sqrt(area)) + 1;
+          let on = 0;
+          for (let i = 0; i < many; i++) for (let j = 0; j < many - i; j++) {
+            const [f, g] = [(i + 1 / 3) / many, (j + 1 / 3) / many];
+            const [x, y, z] = [0, 1, 2].map((k) => v[a + k] + (v[b + k] - v[a + k]) * f + (v[c + k] - v[a + k]) * g);
+            const lane = onFreeway.near(x, z, y);
+            if (lane !== undefined && Math.abs(lane - y) < level) on++;
+          }
+          const m2 = (area * on) / ((many * (many + 1)) / 2);
+          found[sum] += m2;
+          if (m2 > 5) found.ramps.push(`${sum} ${at(v[a] + cx, v[a + 2] + cz)}`);
         }
-        const m2 = (area * on) / ((many * (many + 1)) / 2);
-        found.across += m2;
-        if (m2 > 5) found.ramps.push(at(v[a] + cx, v[a + 2] + cz));
-      }
+    }
+    }
+    // light concrete and asphalt in one plane, and shards of a walk against a median's nose
+    for (const l of stacks(step.value.parts).values()) {
+      const kinds = l.filter((q) => q[2] !== 'shoulder' && l[0][0] - q[0] < 0.012).map((q) => q[2].endsWith('/concrete'));
+      if (kinds.includes(true) && kinds.includes(false)) found.plane.push(1);
+    }
+    for (const [x, z] of shards(step.value.parts)) if (Math.max(Math.abs(x) - (t.box[2] - t.box[0]) / 2, Math.abs(z) - (t.box[3] - t.box[1]) / 2) < -8) found.shards.push(at(x + cx, z + cz));
+    const brick = new Map(); // (square metres of it by square: slivers between the two curbs of a narrow divider are no island)
+    for (const p of step.value.parts) if (p.material === 'median') for (let n = 0, v = p.positions; n < p.indices.length; n += 3) {
+      const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
+      const k = Math.floor((v[a] + v[b] + v[c]) / 2.4) * 100003 + Math.floor((v[a + 2] + v[b + 2] + v[c + 2]) / 2.4);
+      brick.set(k, (brick.get(k) ?? 0) + Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[c] - v[a]) * (v[b + 2] - v[a + 2])) / 2);
+    }
+    for (const [x, z, piece] of shards(step.value.parts, 'median', /^(road|corner)/)) if (Math.max(Math.abs(x) - (t.box[2] - t.box[0]) / 2, Math.abs(z) - (t.box[3] - t.box[1]) / 2) < -8 && piece.reduce((s, k) => s + (brick.get(k) ?? 0), 0) > 1.2) found.crumbs.push(at(x + cx, z + cz));
+    // near a border the game asks the lines of the map where asphalt lies, and cuts the brick and the curbs there: where a road ends, they end
+    const map = createPavement();
+    map.add(pavedLines(args.sets, t.box));
+    const laid = roadGrid(roads, (m) => /^(road|corner|shoulder|deck)/.test(m));
+    for (let x = t.box[0] + 0.5; x < t.box[2]; x++) for (let z = t.box[1] + 0.5; z < t.box[3]; z++) {
+      if (Math.min(x - t.box[0], t.box[2] - x, z - t.box[1], t.box[3] - z) > 26 || !map.near(x, z, -0.25)) continue;
+      found.asked++;
+      if (!laid(x - cx, z - cz)) found.notThere++;
     }
     const near = pavedNear(roads.parts);
     const bricks = roadGrid(step.value, (m) => m === 'median');
@@ -330,6 +416,11 @@ test('one row of bars over a road at a time, a stop line only where a junction i
   assert.ok(found.fills > 1000 && found.slits.length < found.fills * 0.01, `slits of sand round it: ${say(found.slits)} of ${found.fills}`);
 });
 
+test('at a corner the crosswalks of two streets end where they meet: no tangle of bars, no row that goes on past the other, no stop line through one', () => {
+  assert.ok(found.tangled.length < found.bars * 0.004, `${say(found.tangled)} of ${found.bars}`);
+  assert.ok(found.through.length < 8, say(found.through));
+});
+
 test('crosswalks and stop lines lie on the road, at its height: none on the ground under a bridge or on the walk over a tunnel', () => {
   assert.ok(found.paint > 40000 && found.raised > 500, `${found.paint} pieces of paint, ${found.raised} of them on raised roads`);
   assert.ok(found.off.length < found.paint * 0.002, say(found.off)); // (the last bar of a row can reach over the curb)
@@ -345,8 +436,35 @@ test('where two lanes or more run the same way there are lines between them, pas
   assert.deepEqual([...found.unlined], []);
 });
 
-test('a ramp ends at the edge of the freeway it joins, and its lines do not run on across the lanes', () => {
+test('a ramp ends at the edge of the freeway or the big street it joins, and its lines do not run on across the lanes', () => {
   assert.ok(found.across < 400, `${found.across.toFixed(0)} m2 of ramps lie on the lanes of a freeway: ${say(found.ramps)}`);
+  assert.ok(found.street < 400, `${found.street.toFixed(0)} m2 of ramps, turn lanes and shoulders lie on the lanes of a street: ${say(found.ramps)}`);
+});
+
+test('the concrete of a bridge and the asphalt of the next road do not lie in one plane (from the air they flickered)', () => {
+  assert.ok(found.plane.length < 40, `${found.plane.length} m2`);
+});
+
+test('no shard of sidewalk lies in a junction, against the nose of a median either', () => {
+  assert.ok(found.shards.length < 40, say(found.shards));
+});
+
+test('no small island of brick is left standing on the asphalt where two streets cut through a median', () => {
+  assert.equal(found.crumbs.length, 0, say(found.crumbs));
+});
+
+test('the map of the pavement ends where a road ends: past it the median was cut away and bare sand lay in the junction', () => {
+  assert.ok(found.asked > 1e6, `${found.asked} m2 asked`);
+  assert.ok(found.notThere < found.asked * 0.006, `${found.notThere} m2 of ${found.asked} have no asphalt`);
+});
+
+test('two floors that lie over each other are not in one plane: the paving of Town Square over the sand of the Boulevard showed it through in stripes', () => {
+  const floorOf = (file, sign) => {
+    const line = fs.readFileSync(`src/districts/${file}`, 'utf8').split('\n').find((l) => l.includes('b.floor(') && l.includes(sign));
+    return { y: Number(/, (-[\d.]+)\);/.exec(line)[1]), units: Number(/GROUND_FLOOR_UNITS(?: - (\d+))?/.exec(line)[1] ?? 0) };
+  };
+  const [sand, paving] = [floorOf('s1Boulevard.district.ts', 'map: ground'), floorOf('s2TownSquare.district.ts', '0x77746f')];
+  assert.ok(paving.y - sand.y > 0.004 && paving.units - sand.units >= 5, JSON.stringify([sand, paving]));
 });
 
 test('a median is no wider than a median, both halves of the street draw theirs, and no ground shows between them', () => {
