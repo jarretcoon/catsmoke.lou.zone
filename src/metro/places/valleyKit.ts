@@ -5,7 +5,7 @@ import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
 import { waterMaterial, driftWater } from '../../world/poolWater.ts';
 import { clad, slope } from '../../districts/civicKit.ts';
 import type { Cladding } from '../../districts/civicKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import { Frame, Kit, box, grown, wall } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
@@ -40,12 +40,12 @@ export const inside = (x: number, z: number, r: readonly P2[]): boolean => {
 };
 
 /** Where lamps stand and how far up a wall they carry: the wall is brightest at `y` and down to a third at `y + reach`; nothing of it below `y`. */
-export interface Uplight { glow: number; night: number; y: number; reach: number }
+export interface Uplight { glow: number; night: number; y: number; reach: number; map?: THREE.Texture }
 
 /** Walls that lamps at their foot (or on a ledge) light after dark. One program for all of the valley's places: what differs is a number. */
 export function uplit(b: DistrictBuilder, f: Faces, o: Uplight, rough = 0.9): void {
   if (!f.corners) return;
-  const m = paint(b, { roughness: rough, emissive: o.glow }, 0, o.night, 1);
+  const m = paint(b, { roughness: rough, emissive: o.glow, ...(o.map ? { map: o.map } : {}) }, 0, o.night, 1);
   const was = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r);
@@ -58,6 +58,20 @@ export function uplit(b: DistrictBuilder, f: Faces, o: Uplight, rough = 0.9): vo
   m.customProgramCacheKey = () => 'valley-uplit';
   f.mesh(b, m);
 }
+
+/** Brick or split block under many coats of white paint: 0.4 by 0.2 m each, for `Uplight.map` (the walls' pictures lie in metres). */
+export const paintedBrick = (b: DistrictBuilder): THREE.Texture => {
+  const map = picture(b, 256, 256, (g) => {
+    fill(g, '#d3cfc8', 0, 0, 256, 256);
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      const v = 236 + ((i * 7 + j * 11 + ((i * j) & 3) * 5 + 40) % 5) * 4;
+      fill(g, `rgb(${v},${v},${v - 2})`, i * 64 + (j % 2) * 32 + 1.5, j * 32 + 1.5, 61, 29);
+      fill(g, 'rgba(120,112,100,0.14)', i * 64 + (j % 2) * 32 + 1.5, j * 32 + 27, 61, 3.5);
+    }
+  }, true);
+  map.repeat.set(1 / 1.6, 1 / 1.6);
+  return map;
+};
 
 /** Everything one place is made of, gathered while it is built and laid down once at the end of each piece. */
 export class Works {
@@ -76,7 +90,8 @@ export class Works {
     if (this.lit.corners) uplit(this.b, this.lit, o.up ?? { glow: 0xffd9a0, night: 0.4, y: 0, reach: 9 });
     yield 'walls';
     clad(this.b, this.roof, o.roof ?? 'tiles', 0xffe2bd, 0.08);
-    [this.plain, this.lit, this.roof] = [new Faces(), new Faces(), new Faces()];
+    // (the same lists, emptied: whoever holds one goes on filling it)
+    for (const f of [this.plain, this.lit, this.roof]) f.clear();
     yield 'roofs';
   }
 }
@@ -313,8 +328,15 @@ export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = 
   }, true), roughness: 0.95, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
 }
 
+/** The level of a landmark's own paving where the map has a car park: over that, under the map's streets. */
+export const LOT_Y = -0.012;
+/** That paving's material: a forecourt that wins from the car park under it from far off too, or the stripes of its stalls run through under the roof before the door. */
+export function overLot(b: DistrictBuilder, color?: string, joint?: string): THREE.MeshStandardMaterial {
+  return Object.assign(forecourt(b, color, joint), { polygonOffsetFactor: 0.8, polygonOffsetUnits: 0.8 });
+}
+
 /** A private drive: asphalt along a line, a light kerb on both edges, flush with the ground. */
-export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, y = PAVED_Y): void {
+export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, y = LOT_Y): void {
   const edge = (d: number): P2[] => line.map((p, i) => {
     const [a, c] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
@@ -324,8 +346,8 @@ export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, 
   const strip = (f: Faces, d0: number, d1: number, c: number): void => { const [p, q] = [edge(d0), edge(d1)]; for (let i = 1; i < line.length; i++) f.flat([p[i - 1], p[i], q[i], q[i - 1]], y, true, c, 0.7); };
   strip(road, -wide / 2, wide / 2, 0xffffff);
   for (const s of [-1, 1]) strip(kerb, (s * wide) / 2, s * (wide / 2 + 0.28), 0xffffff);
-  road.mesh(b, forecourt(b, '#4a4a4c', '#444446'), false);
-  kerb.mesh(b, forecourt(b, '#b9b2a6', '#9c9589'), false);
+  road.mesh(b, overLot(b, '#4a4a4c', '#444446'), false);
+  kerb.mesh(b, overLot(b, '#b9b2a6', '#9c9589'), false);
 }
 
 /** Loungers in pairs under a square of canvas, each one his to lie on. `at`: the middle of a pair and the way their feet point. */

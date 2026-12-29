@@ -101,9 +101,15 @@ function balcony(f: Faces, p: P2, q: P2, y: number, o: Flats): void {
   f.quad(...(up(y + 0.07).reverse() as [P3, P3, P3, P3]), 0xb9b1a4);
 }
 
+/** Which of the picture's columns and floors a stretch of wall starts at, by where it stands: taken in turn, the same two or three columns of lit rooms went along a whole front. */
+const roomsAt = ([x, z]: P2): [col: number, floor: number] => {
+  let h = (Math.imul(Math.round(x * 10), 0x9e3779b1) ^ Math.imul(Math.round(z * 10), 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  return [((h >>> 8) % 4) * 8, (h >>> 12) % 16];
+};
+
 /** Every wall of the flats, from `foot` to `top` (or as far up as `reach` says for that wall); `hue` paints each wall its own colour, over a sheet of white. */
 export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: number) => number = () => o.top, hue?: (wall: number) => number): Generator<string> {
-  let n = 0;
   for (const [i, [p, looks]] of o.walls.entries()) {
     const q = o.walls[(i + 1) % o.walls.length][0];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -116,11 +122,11 @@ export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: numbe
     for (const [kind, m, tint] of parts) {
       const [a, c] = [d, d + m * k];
       d = c;
-      n++;
       if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, tint ?? o.pier, o.foot > 0.5); continue; }
       const [from, wide] = COLS[kind as 'G' | 'B' | 'W'];
       const [r, l] = [at(a), at(c)];
-      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], tint ?? 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);
+      const [col, up] = roomsAt(r);
+      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], tint ?? 0xffffff, col + from, col + from + wide, up, up + (top - o.foot) / o.floor);
       if (kind === 'B') for (let y = o.foot + o.floor; y < top - 1; y += o.floor) balcony(plain, at(a), at(c), y, o);
     }
     yield 'flats';

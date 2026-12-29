@@ -883,7 +883,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 25668
+      "vertices": 25722
     },
     "airport-fence-4_7": {
       "shops": 0,
@@ -1444,7 +1444,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 76
+      "vertices": 99
     },
     "airport-signs-5_7": {
       "shops": 0,
@@ -1495,7 +1495,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 199045
+      "vertices": 205321
     },
     "airport-t3": {
       "shops": 0,
@@ -1512,7 +1512,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 201391
+      "vertices": 202046
     },
     "airport-town--1_11": {
       "shops": 0,
@@ -8144,6 +8144,23 @@
       "dead": 0,
       "vertices": 39311
     },
+    "inside-boulderstation": {
+      "shops": 9,
+      "games": 47,
+      "seats": 65,
+      "stools": 131,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 301,
+      "dead": 0,
+      "vertices": 301404
+    },
     "inside-brooklyn-bowl": {
       "shops": 2,
       "games": 0,
@@ -8568,6 +8585,23 @@
       "usable": 263,
       "dead": 0,
       "vertices": 191732
+    },
+    "inside-gold-coast": {
+      "shops": 13,
+      "games": 59,
+      "seats": 65,
+      "stools": 188,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 402,
+      "dead": 0,
+      "vertices": 311329
     },
     "inside-gold-spike": {
       "shops": 6,
@@ -9283,6 +9317,23 @@
       "dead": 0,
       "vertices": 126730
     },
+    "inside-samstown": {
+      "shops": 13,
+      "games": 29,
+      "seats": 62,
+      "stools": 96,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 211,
+      "dead": 0,
+      "vertices": 471539
+    },
     "inside-shark-reef": {
       "shops": 2,
       "games": 0,
@@ -9316,6 +9367,23 @@
       "usable": 174,
       "dead": 0,
       "vertices": 117582
+    },
+    "inside-silverton": {
+      "shops": 15,
+      "games": 35,
+      "seats": 46,
+      "stools": 134,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 259,
+      "dead": 0,
+      "vertices": 314146
     },
     "inside-slots": {
       "shops": 1,

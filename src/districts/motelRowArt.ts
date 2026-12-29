@@ -53,12 +53,15 @@ function pane(g: Ctx, dark: boolean, s: Skin, m: number, x: number, foot: number
   for (let q = 0; q < 6; q++) fill(g, 'rgba(0,0,0,0.28)', x + (ww / 2 - 0.45) * m, foot - (0.64 - q * 0.07) * m, 0.9 * m, 1.5);
 }
 
-/** Two bays of glass from the floor to the ceiling: tables, lamps, people's heads behind it. */
+/** What the people behind a lobby's glass wear, by day (behind a dark pane) and by night. */
+const WORN = [['#46535a', '#6a3a3a'], ['#59605c', '#2f4a5c'], ['#3a4238', '#5a5c34'], ['#6b6660', '#8a6a4a'], ['#4d4450', '#54304a']] as const;
+/** Bays of glass from the floor to the ceiling: tables, lamps, people behind it, sitting and standing. */
 function parlour(g: Ctx, w: number, h: number, m: number, dark: boolean, s: Skin, y0: number, y1: number): void {
   fill(g, dark ? '#24221f' : s.frame, 0, h - y1 * m, w, (y1 - y0) * m);
   const r = run(677);
-  for (let i = 0; i < 6; i++) {
-    const [x, pw] = [(i * w) / 6 + 0.05 * m, w / 6 - 0.1 * m];
+  const n = 6 * Math.round(w / (m * BAY * 2));
+  for (let i = 0; i < n; i++) {
+    const [x, pw] = [(i * w) / n + 0.05 * m, w / n - 0.1 * m];
     const [top, tall] = [h - (y1 - 0.08) * m, (y1 - y0 - 0.14) * m];
     const sky = g.createLinearGradient(0, top, 0, top + tall);
     sky.addColorStop(0, dark ? '#ffd9a0' : '#7d929c');
@@ -67,9 +70,18 @@ function parlour(g: Ctx, w: number, h: number, m: number, dark: boolean, s: Skin
     g.fillRect(x, top, pw, tall);
     fill(g, dark ? '#4a2f1a' : '#262f33', x + pw * 0.12, h - (y0 + 0.75) * m, pw * 0.76, 0.07 * m);
     fill(g, dark ? '#4a2f1a' : '#262f33', x + pw * 0.46, h - (y0 + 0.72) * m, pw * 0.08, 0.6 * m);
-    if (r() < 0.6) {
-      disc(g, dark ? '#5a3a24' : '#3a4549', x + pw * 0.28, h - (y0 + 1.22) * m, 0.12 * m);
-      fill(g, dark ? '#6a3a3a' : '#46535a', x + pw * 0.28 - 0.17 * m, h - (y0 + 1.1) * m, 0.34 * m, 0.5 * m);
+    if (r() < 0.45) {
+      const [at, up, worn] = [x + pw * (0.24 + r() * 0.5), r() < 0.4 ? 0.42 : r() * 0.08, WORN[Math.floor(r() * WORN.length)][dark ? 1 : 0]];
+      const foot = h - (y0 + (up > 0.3 ? 0.1 : 0.6)) * m, neck = h - (y0 + 1.08 + up) * m;
+      disc(g, dark ? ['#5a3a24', '#8a5a3c', '#3c2618'][i % 3] : '#3a4549', at, neck - 0.13 * m, 0.105 * m);
+      g.fillStyle = worn;
+      g.beginPath();
+      g.moveTo(at - 0.2 * m, foot);
+      g.lineTo(at - 0.19 * m, neck + 0.09 * m);
+      g.quadraticCurveTo(at - 0.17 * m, neck, at, neck);
+      g.quadraticCurveTo(at + 0.17 * m, neck, at + 0.19 * m, neck + 0.09 * m);
+      g.lineTo(at + 0.2 * m, foot);
+      g.fill();
     }
     disc(g, dark ? '#fff4d4' : '#a9b8be', x + pw * 0.6, h - (y1 - 0.42) * m, 0.09 * m);
     if (!dark) fill(g, 'rgba(214,232,240,0.20)', x, top, pw * 0.4, tall);
@@ -96,16 +108,16 @@ const screen = (s: Skin): Paint => (g, w, h, dark) => {
   if (dark) for (const x of [0, BAY]) lampGlow(g, x * m, h - 1.9 * m, 1.6 * m);
 };
 /** A lobby all glass at the ground, windows on the floors over it. */
-const lobby = (s: Skin, floors: readonly number[]): Paint => (g, w, h, dark) => {
-  const m = w / (BAY * 2);
+const lobby = (s: Skin, floors: readonly number[], long: number): Paint => (g, w, h, dark) => {
+  const m = w / (BAY * 2 * long);
   ground(g, w, h, dark, s, m);
   parlour(g, w, h, m, dark, s, 0.45, 2.7);
   const r = run(419);
-  for (const y0 of floors.slice(1)) for (let i = 0; i < 2; i++) pane(g, dark, s, m, (i * BAY + 1.05) * m, h - y0 * m, 1.9, 1.3, r() < 0.4, false);
+  for (const y0 of floors.slice(1)) for (let i = 0; i < 2 * long; i++) pane(g, dark, s, m, (i * BAY + 1.05) * m, h - y0 * m, 1.9, 1.3, r() < 0.4, false);
 };
 /** Tall glass from the floor nearly to the ceiling: the hall of a big hotel. */
-const hall = (s: Skin): Paint => (g, w, h, dark) => {
-  const m = w / (BAY * 2);
+const hall = (s: Skin, long: number): Paint => (g, w, h, dark) => {
+  const m = w / (BAY * 2 * long);
   ground(g, w, h, dark, s, m);
   parlour(g, w, h, m, dark, s, 0.12, h / m - 0.7);
 };
@@ -247,13 +259,13 @@ const shop = (s: Skin, floors: readonly number[]): Paint => (g, w, h, dark) => {
   }
 };
 
-/** The picture of two bays of a side. `first`: the number on its first door. */
-export function wallOf(b: DistrictBuilder, key: string, s: Skin, face: Face, floors: readonly number[], eaves: number, first = 1): THREE.MeshStandardMaterial {
+/** The picture of two bays of a side. `first`: the number on its first door. `long`: so many times two bays of a lobby or a hall, that a big hotel's front does not show the same guest in every one. */
+export function wallOf(b: DistrictBuilder, key: string, s: Skin, face: Face, floors: readonly number[], eaves: number, first = 1, long = 1): THREE.MeshStandardMaterial {
   const paint: Record<Face, () => Paint> = {
     rooms: () => rooms(s, floors, first), windows: () => windows(s, floors), arches: () => arches(s, floors), office: () => office(s), glass: () => black(s, floors), shop: () => shop(s, floors),
-    screen: () => screen(s), hall: () => hall(s), lobby: () => lobby(s, floors), cafe: () => cafe(s, floors, first),
+    screen: () => screen(s), hall: () => hall(s, long), lobby: () => lobby(s, floors, long), cafe: () => cafe(s, floors, first),
   };
-  return look(b, `motel ${key} ${face} ${floors.length} ${eaves} ${first}`, 512, Math.round((512 / (BAY * 2)) * eaves), paint[face](), { night: 0.8, rough: face === 'glass' ? 0.25 : 0.85 });
+  return look(b, `motel ${key} ${face} ${floors.length} ${eaves} ${first} ${long}`, 512 * long, Math.round((512 / (BAY * 2)) * eaves), paint[face](), { night: 0.8, rough: face === 'glass' ? 0.25 : 0.85 });
 }
 
 /** A bare wall, 8 metres by 8. */

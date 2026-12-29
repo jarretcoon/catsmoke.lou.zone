@@ -13,7 +13,6 @@ import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { belt } from '../../districts/heroNorthKit.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
@@ -24,7 +23,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { RED_ROCK as W } from './redRockPlan.ts';
-import { Walk, Works, ashlar, deck, inside, loungers, near, once, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
+import { LOT_Y, Walk, Works, ashlar, deck, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
@@ -173,7 +172,7 @@ function* tower(w: Works): Generator<string> {
   yield 'red rock pool front';
   // ---- the south end
   const S = near([W.tower[18], W.tower[19]], O);
-  const Sf = new Walk(S, -1).seg(0, Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1]));
+  const Sf = new Walk(S, 1).seg(0, Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1]));
   ashlar(w.lit, Sf.F, -Sf.half, Sf.half, 0, CROWN + 2.6, 0.1, SPLIT, { h: 1.25, w: 2.4, seed: 9 });
   for (const y of FLOORS.slice(0, -1)) hangCell(k.art, small(k), Sf.F, 0, y + 0.7, 1.5, 1.7, 0.14);
   // ---- the block at the north end, taller than the rest; the name on both of its long sides
@@ -181,14 +180,20 @@ function* tower(w: Works): Generator<string> {
   footprintColliders(b, P, 0, U.top);
   for (let i = 0; i < 4; i++) {
     const [p, q] = [P[i], P[(i + 1) % 4]];
-    const { F, half } = new Walk([p, q], -1).seg(0, Math.hypot(q[0] - p[0], q[1] - p[1]));
+    const { F, half } = new Walk([p, q], 1).seg(0, Math.hypot(q[0] - p[0], q[1] - p[1]));
     const out = i === 3 ? 0.9 : 0.35;
     ashlar(w.lit, F, -half - 0.35, half + 0.35, i === 3 ? CROWN - 2 : 0, U.top, out, SPLIT, { h: 1.2, w: 2.3, seed: i * 3 });
     box(w.lit, F, -half - 0.5, half + 0.5, U.top - 0.2, U.top + 0.25, -0.4, out + 0.15, CREAM);
     if (i === 0) name(k, F, 0, 54.6, 10.4);
     if (i === 2) name(k, F, 0, 54.6, 11.4);
-    if (i === 1) for (const y of FLOORS.slice(1, -1)) hangCell(k.art, small(k), F, 7.6, y + 0.8, 1.3, 1.6, out + 0.04);
+    if (i === 1) for (const y of FLOORS.slice(1, -1)) hangCell(k.art, small(k), F, -7.6, y + 0.8, 1.3, 1.6, out + 0.04);
   }
+  // the hotel's own end wall, where it looks out on both sides of that block
+  for (const line of [[near(W.east, O)[0], P[3]], [P[0], near(W.west, O)[0]]]) {
+    const { F, half } = new Walk(line, -1).seg(0, Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]));
+    ashlar(w.lit, F, -half, half, 0, CROWN, 0.02, SPLIT, { h: 1.25, w: 2.2, seed: 5 });
+  }
+  post(0, 1.52, 0.6, CROWN, false);
   w.plain.prism(P, U.top - 1, U.top - 0.6, 0xb8b1a2);
   // ---- the terrace on top, set back, its glass, and the white plates of the roof over it
   const mid = Array.from({ length: 15 }, (_, i) => { const t = 0.03 + (i / 14) * 0.95; const [p, q] = [east.point(t * L), west.point(t * M)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as P2; });
@@ -406,8 +411,8 @@ function* fronts(w: Works): Generator<string> {
   hangCell(k.art, plate, F, 8.4, 2.2, 2.6, 0.8, 17.48);
   yield* w.lay({ up: { glow: 0xffe4c8, night: 0.28, y: 0, reach: 8 }, night: 0.2 });
   const paved = new Faces();
-  paved.flat(([[-10.4, 0.1], [12.8, 0.1], [12.8, 26], [-10.4, 26]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#c4a487', '#9a7a5e'), false);
+  paved.flat(([[-10.4, 0.1], [12.8, 0.1], [12.8, 26], [-10.4, 26]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#c4a487', '#9a7a5e'), false);
   // two benches, two stone bowls, the smokers
   for (const s of [-1, 1]) {
     box(k.plain, F, s * 5.2 - 0.95, s * 5.2 + 0.95, 0.38, 0.48, 12, 12.55, WOOD);
@@ -444,8 +449,8 @@ function* drive(w: Works, blocked: Blocked): Generator<string> {
     solid(b, F, u - 1.7, u + 1.7, v - 1.7, v + 1.7, 0, y);
   }
   const paved = new Faces();
-  paved.flat(([[p.u0 - 2, 0.1], [p.u1 + 2, 0.1], [p.u1 + 2, p.v1 + 12], [p.u0 - 2, p.v1 + 12]] as const).map(([u, v]) => F.g(u, v)), PAVED_Y, true, 0xffffff, 0.7);
-  paved.mesh(b, forecourt(b, '#c4a487', '#9a7a5e'), false);
+  paved.flat(([[p.u0 - 2, 0.1], [p.u1 + 2, 0.1], [p.u1 + 2, p.v1 + 12], [p.u0 - 2, p.v1 + 12]] as const).map(([u, v]) => F.g(u, v)), LOT_Y, true, 0xffffff, 0.7);
+  paved.mesh(b, overLot(b, '#c4a487', '#9a7a5e'), false);
   // a bell stand and a trolley, and the sign that says where the door is
   box(k.plain, F, 5.4, 7.2, 0, 1.1, 2.4, 3, WOOD); box(k.plain, F, 5.3, 7.3, 1.1, 1.17, 2.3, 3.1, DARK); solid(b, F, 5.3, 7.3, 2.3, 3.1, 0, 1.17);
   const [gx, gz] = [-5.4, 3.4];

@@ -6,11 +6,11 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { createLaneIndex } from '../world/laneBoxes.ts';
+import { createLaneIndex, levelPieces } from '../world/laneBoxes.ts';
 import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
-import { pavedLines } from '../world/roadgen/build.ts';
+import { netOfSteps, pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { createPavement } from './pavement.ts';
@@ -76,6 +76,7 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
     done.add(area.id);
     const paths = pathsOf({ sets: [{ id: 'south', chunks: near(area, over) }], cut: [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over], ground: { y: R.y } });
     index.add(paths.lanes);
+    index.add(paths.gaps.flatMap(levelPieces)); // (the sloping ones: trees and posts could stand in them)
     return true;
   };
   const onTile = (x: number, z: number): boolean => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1);
@@ -119,8 +120,11 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
   return {
     *ready(x0, x1, z0, z1) {
       for (const [area, over] of under(x0, x1, z0, z1)) {
-        near(area, over); // (the first square of a block sorts out the whole block's streets)
+        if (done.has(area.id) && laid.has(area.id)) continue;
+        const chunks = near(area, over); // (the first square of a block sorts out the whole block's streets)
         yield 'streets round it';
+        yield* netOfSteps([{ id: 'south', chunks }]); // (kept: the lanes and the pavement both start from it)
+        yield 'network round it';
         if (work(area, over)) yield 'lanes round it';
         if (lay(area, over)) yield 'pavement round it';
       }

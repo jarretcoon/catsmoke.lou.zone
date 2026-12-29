@@ -56,6 +56,24 @@ test('R2 the edges of the bridge and of the climb stop a car, from both sides, a
   assert.ok(r.push(side + 0.5, -40, 0.6, 1.4, 0.95, out) && out.x > 0, 'beside it on the ground: back out');
 });
 
+test('R2b a raised freeway whose two sides lie side by side has one wall between them, and a ramp that joins it has none', () => {
+  // (each side is 3 lanes and its shoulders wide: this far apart their inner shoulders touch)
+  const lanes = { oneway: 'yes', lanes: '3' }, apart = 3 * C.LANE_M + 2 * C.SHOULDER_IN_M - 0.3;
+  const sides = (ramp) => [
+    way(1, [[0, 400], [0, 0]], { ...lanes, ...bridge }, 'motorway', 'road', [10, 11]),
+    way(2, [[-apart, 0], [-apart, 400]], { ...lanes, ...bridge, ...(ramp ? { oneway: 'yes' } : {}) }, ramp ? 'motorway_link' : 'motorway', 'road', [20, 21]),
+  ];
+  const walls = (d) => {
+    let along = 0;
+    const w = d.raised.walls;
+    for (let i = 0; i < w.length; i += 9) if (w[i + 4] > 0.1 && Math.abs((w[i] + w[i + 2]) / 2 + apart / 2) < 1 && w[i + 5] > 1) along += Math.abs(w[i + 3] - w[i + 1]);
+    return along;
+  };
+  const both = walls(synth(sides(false)));
+  assert.ok(both > 380 && both < 420, `${both.toFixed(0)} m of wall between the two sides of 400 m`);
+  assert.ok(walls(synth(sides(true))) < 1, 'none before a ramp');
+});
+
 test('R3 what holds the bridge up is out of the lanes below', () => {
   const d = synth(crossing());
   const r = answer(d);

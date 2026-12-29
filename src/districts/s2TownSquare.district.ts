@@ -24,6 +24,8 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import * as R from '../world/realScale.ts';
 import { buildDistrict } from '../world/roadGen.ts';
+import { districtSteps } from '../world/roadgen/build.ts';
+import type { BuildInput } from '../world/roadgen/types.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
 import { createFurniture, createRoadKit, roadMeshes } from '../world/roadKit.ts';
 import { plantLife } from '../world/districtLife.ts';
@@ -99,15 +101,23 @@ function chunks(): Promise<S2Data> {
  * The roads of the strip west of S1 (district 1 only): every road but the freeway, its ramps and the bridges. I-15 and the Sunset Road viaduct over it are the freeway slice's (S6): a
  * viaduct cut at the district edge would end in the air, and the new bridge rule (roadgen/network.ts) lowers a bridge with nothing beneath it, so none is drawn here.
  */
-export function roadsOf(sets: Chunk[]): District {
+export const roadsOf = (sets: Chunk[]): District => buildDistrict(planOf(sets));
+
+function planOf(sets: Chunk[]): BuildInput {
   const t = tileOf(0);
   const kept = streetsOf(sets);
   const cx = (t.x0 + t.x1) / 2;
   const cz = (t.z0 + t.z1) / 2;
-  return buildDistrict({ id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y }, origin: { x: cx, z: cz } });
+  return { id: S2_IDS[0], sets: [{ id: 'south', chunks: kept }], cut: [t.x0, t.z0, S2_WEST_EDGE, t.z1], ground: { y: R.y }, origin: { x: cx, z: cz } };
 }
 
-const streetsOf = (sets: Chunk[]): Chunk[] => sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+/** (The same list each time: the network made of it is kept by it.) */
+const streetsMade = new WeakMap<Chunk[], Chunk[]>();
+function streetsOf(sets: Chunk[]): Chunk[] {
+  const made = streetsMade.get(sets) ?? sets.map((c) => ({ ...c, ways: c.ways.filter((w) => !w.cls.startsWith('motorway') && !w.tags.bridge) }));
+  streetsMade.set(sets, made);
+  return made;
+}
 
 /** The walkways and lanes of the strip west of S1 (district 1 only): the same ways and the same cut as `roadsOf`. */
 export function lifeOf(sets: Chunk[]): LifePaths {
@@ -142,8 +152,10 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const fw = S2_WEST_EDGE - t.x0;
     b.floor(fx, 0, fw, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' }), -0.04);
     yield 'ground';
+    yield* road.ready(t.x0, S2_WEST_EDGE, t.z0, t.z1); // (the roads round it first, an area a step, as in s1Boulevard.district.ts)
 
-    const generated = roadsOf(data.roads);
+    const generated = yield* districtSteps(planOf(data.roads));
+    yield 'road plan';
     // no lamp post or signal mast standing in a driving lane, or on the pavement
     const paved = pavedNear(generated.parts);
     const stands = (x: number, z: number): boolean => !road.blocks(x + cx, z + cz, 0) && !paved(x, z, 0.3);

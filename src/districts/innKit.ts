@@ -29,6 +29,8 @@ import { mansard } from './roadsideKit.ts';
 
 const FACE: Readonly<Record<string, Face>> = { w: 'windows', l: 'lobby', h: 'hall', s: 'shop', o: 'office', k: 'glass', a: 'arches', d: 'rooms', q: 'screen' };
 const BAY = 4;
+/** How many times two bays the picture of a lobby's glass is long. */
+const longOf = (kind: Face | 'bare'): number => (kind === 'lobby' || kind === 'hall' ? 3 : 1);
 
 export type InnExtra = (b: DistrictBuilder, k: Kit, m: Inn) => void;
 
@@ -49,7 +51,7 @@ function* houses(b: DistrictBuilder, m: Inn): Generator<string> {
   const wall = (kind: Face | 'bare', s: number, eaves: number): Faces => {
     const key = kind === 'bare' ? `bare|${s}` : `${kind}|${s}|${eaves}`;
     let hit = looks.get(key);
-    if (!hit) looks.set(key, (hit = { f: new Faces(O), mat: () => (kind === 'bare' ? bare(b, `${m.key}|inn ${key}`, m.skins[s]) : wallOf(b, `${m.key}|inn ${key}`, m.skins[s], kind, [0], eaves)) }));
+    if (!hit) looks.set(key, (hit = { f: new Faces(O), mat: () => (kind === 'bare' ? bare(b, `${m.key}|inn ${key}`, m.skins[s]) : wallOf(b, `${m.key}|inn ${key}`, m.skins[s], kind, [0], eaves, 1, longOf(kind))) }));
     return hit.f;
   };
   const tiles = new Map<number, Faces>();
@@ -65,7 +67,7 @@ function* houses(b: DistrictBuilder, m: Inn): Generator<string> {
       const kind = q.low ? q.low[i] : 'w';
       if (kind === 'x') continue;
       const look = FACE[kind];
-      if (look) wall(look, q.skin ?? 0, q.foot - y0).band([a, c], y0, q.foot, BAY * 2, q.foot - y0, { whole: 2 });
+      if (look) wall(look, q.skin ?? 0, q.foot - y0).band([a, c], y0, q.foot, BAY * 2 * longOf(look), q.foot - y0, { whole: 2 * longOf(look) });
       else wall('bare', q.skin ?? 0, 8).band([a, c], y0, q.foot, 8, 8);
     }
     // the floors over it (their kit walks an outline the other way round)

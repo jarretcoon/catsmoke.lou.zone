@@ -7,6 +7,7 @@ import { ORLEANS as P } from '../../src/metro/places/orleansPlan.ts';
 import { CASINO, DOOR, HALL, TABLE, TO_CASINO, TO_TABLE } from '../../src/realMap/orleansFacts.ts';
 import { reach } from './lib/reach.mjs';
 import { smallCasino } from './lib/small-casino.mjs';
+import { gaps } from './lib/walls-stand.mjs';
 
 const box = [-2790, -2480, 1040, 1550];
 const { hero, room, open, there } = await smallCasino(test, {
@@ -36,6 +37,8 @@ test('6 two towers in an L, twenty-two floors under the slate, and the casino lo
   for (const [x, z] of [[-2650, 1270], [-2515, 1270], [-2575, 1200]]) assert.ok(topAt(x, z) > P.base + 22 * storey && topAt(x, z) < 72, `${x}, ${z}: ${topAt(x, z)}`);
   assert.equal(topAt(-2660, 1380), P.wall);
   assert.equal(there.name, 'c-1_0');
+  assert.deepEqual(gaps(there.built, hero, P.arena, { deep: 7 }), []);
+  for (const { x0, x1, z0, z1 } of [P.cross, P.stem]) assert.deepEqual(gaps(there.built, hero, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], { heights: [20, 45] }), [], 'a wall all the way round');
 });
 
 test('7 he can walk up the street of houses between the tables, and round all three bars', () => {

@@ -9,17 +9,37 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/341326765', 'way/341326766', 'way/341326770', 'relation/23150239', 'way/341326772', 'way/341343465',
   // The Orleans: the hotel and casino in one, its towers, the covered way by the garage and its bridge, the arena, the small houses by the pools
   'relation/7651719', 'way/532572299', 'way/532600879', 'way/1524454141', 'way/1524454142', 'way/27504103', 'way/532552145', 'way/532552146', 'way/532552147',
+  'way/27523549', 'way/27523551', // Gold Coast: the hotel and casino in one, the low car park by Flamingo
+  'way/196508099', 'way/196508094', 'way/1420110079', // Silverton: the casino and hotel in one, the Bass Pro Shops, the roof over the drive
+  'way/1165210719', 'way/248977618', 'way/89471737', // Sam's Town: the casino, hotel and depot in one, the cinema, the bridge to the car park
+  'way/88930441', 'way/744194783', 'way/319325693', 'way/88952511', // Boulder Station: the casino and hotel in one, the cinema, the roof over the drive, the car park
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
  *  stands no lamps and trees on it. */
 export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [
   // The Orleans: the street along its houses, the drive from Tropicana with its two strips of green, the drive under the roof on the east side, the walk on the west side, the sign, the garden
-  [-2794, -2488, 1420, 1451.5], [-2614.5, -2587.5, 1451.5, 1546], [-2530, -2502, 1288, 1420], [-2752, -2743, 1270, 1420], [-2645, -2623, 1525, 1542], [-2662, -2586, 1100, 1262],
+  [-2794, -2488, 1420, 1451.5], [-2614.5, -2587.5, 1451.5, 1546], [-2531, -2502, 1288, 1420], [-2752, -2743, 1270, 1420], [-2645, -2623, 1525, 1542], [-2662, -2586, 1100, 1262],
+  // Green Valley Ranch: the plaza before the casino's door, the hotel's drive with its roof, its loop and the wood beside it
+  [7562, 7586, 10390, 10429], [7584, 7592, 10474, 10484], [7328, 7384, 10410, 10425.1], [7290, 7384, 10425, 10558],
+  // Gold Coast: all of its own ground from Wynn Road to the big garage (its own cars stand in its lots), the pool behind the hotel
+  [-1980, -1682, -266, -86],
+  // Silverton: the plaza, the olive trees and the rows of stalls before the front, the walk and the bridge south of the shop, the hotel's court
+  [-1120, -1064, 8160, 8236], [-1064, -946, 8160, 8292], [-946, -780, 8160, 8316], [-938, -880, 8099, 8146],
+  // Sam's Town: the drives, the sign and the gate before the front, the street of old fronts and the bridge on the northwest side, the pool behind the cinema
+  [9812, 9992, 236, 368], [9992, 10034, 330, 372], [9790, 9836, 108, 246], [9836, 9886, 92, 140], [10052, 10092, 268, 304],
+  // Boulder Station: the drives and the strip of gravel before the front, the drive before the drum, the pool behind the hotel, the foot of the sign, the posts of the porches
+  [7862, 7966, -1979, -1932], [7812, 7862, -2030, -1968], [7846, 7902, -2180, -2143], [7794, 7820, -1988, -1967],
+  [7864, 7871, -1994, -1987], [7904, 7913, -2180, -2173], [7810, 7817, -2053, -2047], [7797, 7806, -2132, -2125], [7955, 7968, -2094, -2046],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // The lot of Lou's house on Ottawa Drive: the town builds no house of its own there
   [3921.8, 3946.2, -945.6, -905.4],
+];
+/** Roofs over drives (x0, x1, z0, z1, world metres): the street under one gets no lamp post, it would go through the roof (src/districts/roadPlan.ts). */
+export const VALLEY_ROOFS: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [
+  [-1013, -973, 8184, 8222], // Silverton
+  [7880, 7929, -1980, -1949], // Boulder Station
 ];
 /** Whether a landmark keeps the ground at x, z for itself. */
 export const keptGround = (x: number, z: number): boolean => VALLEY_KEPT.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);

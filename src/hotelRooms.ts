@@ -93,6 +93,14 @@ export const ROOM_ROWS: readonly (Inside & { turn: Turn; bounds: { minX: number;
   // (under the open sky, as far as the light and the view go: a wall of glass is what the room is for)
   return { id: r.id, rooms: [s], outdoors: true, turn: turnOf(r), bounds: { minX: s.x0, maxX: s.x1, minZ: s.z0, maxZ: s.z1 } };
 });
+/**
+ * The check-in machines that stand by themselves. They are in the list of insides, with no room of their own, because some stand in a hotel's hall: its rooms are taken out of
+ * whatever else is there (gameplay/openings.ts), and they took the machine along.
+ */
+export const KIOSK_ROWS: readonly (Inside & { of: HotelRoom; turn: Turn; bounds: { minX: number; maxX: number; minZ: number; maxZ: number } })[] = ALL_ROOMS.filter((r) => r.kiosk).map((r) => {
+  const [x, z, yaw] = r.kiosk!, quarter = ((Math.round(yaw / (Math.PI / 2)) + 4) % 4) as 0 | 1 | 2 | 3;
+  return { id: `checkin-${r.id}`, of: r, rooms: [], turn: makeTurn({ from: [0, 0], to: [x, z], quarter }), bounds: { minX: x - 0.6, maxX: x + 0.6, minZ: z - 0.6, maxZ: z + 0.6 } };
+});
 /** The room somebody at this place is in. */
 export function roomHolding(x: number, y: number, z: number): HotelRoom | undefined {
   return ALL_ROOMS.find((r) => {

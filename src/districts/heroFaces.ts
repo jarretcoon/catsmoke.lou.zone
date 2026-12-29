@@ -159,6 +159,11 @@ export class Faces {
     }
   }
 
+  /** Empty again: a mesh made of it keeps its own copy. */
+  clear(): void {
+    for (const list of [this.pos, this.uv, this.col, this.index]) list.length = 0;
+  }
+
   mesh(b: DistrictBuilder, m: THREE.Material, cast = true): THREE.Mesh | null {
     if (!this.pos.length) return null;
     const g = new THREE.BufferGeometry();

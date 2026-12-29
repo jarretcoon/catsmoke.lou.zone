@@ -56,6 +56,7 @@ const ROADS: readonly (readonly [string, ...(readonly [number, number])[]])[] = 
 const PLACES: readonly (readonly [string, number, number])[] = [
   ['Downtown', 2520, -6180], ['The Strip', 0, 700], ['Harry Reid Airport', 2100, 3900], ['South Point', -164, 11491], ['Red Rock Casino', -14472, -4685], ['Green Valley Ranch', 7540, 10414],
   ['The Orleans', -2600, 1431], ['Summerlin Pkwy', -11200, -7700], ['Premium Outlets South', 280, 6656],
+  ['Boulder Station', 7905, -1978], ['Sam’s Town', 9893, 266], ['Silverton', -982, 8193], ['Gold Coast', -1787, -151],
 ];
 export const NAMES: readonly ValleyName[] = [
   ...ROADS.flatMap(([label, ...at]) => at.map(([x, z]): ValleyName => ({ x, z, label, kind: 'road' }))),

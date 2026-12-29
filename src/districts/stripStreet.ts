@@ -17,6 +17,8 @@ import type { Stripe } from './stripCrossings.ts';
 
 /** The bollards are the county's, along its part of the Strip: north of Sahara Avenue, in the city, the curbs are bare. */
 const BOLLARDS_END_Z = -3010;
+/** Where a cross street goes up over the freeway or the Boulevard it has a guard wall along its edge (roadgen/raised.ts), and none of them. */
+const BOLLARDS_UP_TO = 1;
 
 /** The medians' planting: shrubs, agaves and bunch grass, all in one mesh. */
 export function plantBeds(b: DistrictBuilder, shrubs: readonly Shrub[]): void {
@@ -80,7 +82,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
       else for (const f of [0.25, 0.75]) b.collider(s.x + dx * f - 0.3, s.x + dx * f + 0.3, s.z + dz * f - 0.3, s.z + dz * f + 0.3, s.y, s.y + 1.1, true);
       return;
     }
-    if (s.k % 2 || s.z + oz < BOLLARDS_END_Z) return;
+    if (s.k % 2 || s.z + oz < BOLLARDS_END_Z || s.y > BOLLARDS_UP_TO) return;
     const body = new THREE.CylinderGeometry(0.11, 0.125, 1.0, 6);
     mg.at(post, body, s.x, s.y + 0.5, s.z);
     for (const h of [0.72, 0.86]) mg.at(band, new THREE.CylinderGeometry(0.119, 0.119, 0.06, 6, 1, true), s.x, s.y + h, s.z);

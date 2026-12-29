@@ -13,7 +13,7 @@ import type { Kit } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
 import { footprintColliders } from '../../districts/heroNynyKit.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import type { Lanes } from '../../districts/laneClear.ts';
 import { fill, type } from '../../districts/placeKit.ts';
 import { BED, DATE, FAN, HEDGE, LEAF, SHRUB, plant } from '../../districts/plantingKit.ts';
@@ -22,7 +22,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { C, ball, brick, gallery, lantern, layHouses, loggia, mansard, mask, nameOf, pediment, pictures, plasterHouse, railing, temple, valance } from './orleansFronts.ts';
 import { ORLEANS as W } from './orleansPlan.ts';
-import { Works, archPane, deck, driveway, inside, near, once, plantRoom, pool, sides } from './valleyKit.ts';
+import { LOT_Y, Works, archPane, deck, driveway, inside, near, once, overLot, plantRoom, pool, sides } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -604,7 +604,7 @@ function* garden(w: Works, blocked: Blocked): Generator<string> {
   // the lawn, an oval with a low hedge round it
   const lawn = new Faces();
   lawn.flat(Array.from({ length: 28 }, (_, i): P2 => { const a = (i / 28) * Math.PI * 2; return [X(LAWN.x) + Math.cos(a) * LAWN.rx, Z(LAWN.z) + Math.sin(a) * LAWN.rz]; }), 0.05, true, 0x5f9240);
-  lawn.mesh(b, forecourt(b, '#ffffff', '#f4f4f4'), false);
+  lawn.mesh(b, forecourt(b, '#5f9240', '#578839'), false);
   // ---- orange sails on white posts: two slopes of slats that meet in a valley, each bent like a wing
   const sail = (x: number, z: number, yaw: number): void => {
     if (blocked(x, z, 1)) return;
@@ -767,14 +767,14 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
   driveway(b, [[X(W.drive), Z(1450.6)], [X(W.drive), Z(1500)], [X(W.drive), Z(1544)]], 13.4, 0.034);
   driveway(b, [[X(-2517), Z(1436.4)], [X(-2517), Z(1360)], [X(-2517), Z(1290)]], 17, 0.032);
   const [walk, green] = [new Faces(), new Faces()];
-  walk.flat(s(-2747.6, -2526, 1431, 1435.6), PAVED_Y, true, 0xffffff, 0.7);
-  walk.flat(s(-2611.4, -2590.4, 1424.5, 1431), PAVED_Y, true, 0xffffff, 0.7);
-  walk.flat(s(-2680, -2668.3, 1423.6, 1431), PAVED_Y, true, 0xffffff, 0.7);
-  walk.flat(s(-2530, -2526, 1293, 1431), PAVED_Y, true, 0xffffff, 0.7);
-  walk.flat(s(-2751, -2744, 1271, 1435.6), PAVED_Y, true, 0xffffff, 0.7);
+  walk.flat(s(-2747.6, -2526, 1431, 1435.6), LOT_Y, true, 0xffffff, 0.7);
+  walk.flat(s(-2611.4, -2590.4, 1424.5, 1431), LOT_Y, true, 0xffffff, 0.7);
+  walk.flat(s(-2680, -2668.3, 1423.6, 1431), LOT_Y, true, 0xffffff, 0.7);
+  walk.flat(s(-2530, -2526, 1293, 1431), LOT_Y, true, 0xffffff, 0.7);
+  walk.flat(s(-2751, -2744, 1271, 1435.6), LOT_Y, true, 0xffffff, 0.7);
   for (const q of [-10.2, 10.2]) green.flat(s(W.drive + q - 2.6, W.drive + q + 2.6, 1452.4, 1541), 0.04, true, 0xb09a78);
-  walk.mesh(b, forecourt(b, '#c9bfae', '#a89d8a'), false);
-  green.mesh(b, forecourt(b, '#ffffff', '#f0f0f0'), false);
+  walk.mesh(b, overLot(b, '#c9bfae', '#a89d8a'), false);
+  green.mesh(b, overLot(b, '#b09a78', '#a8926f'), false);
   // lamps of iron with three globes along the houses and the drive
   const post = (x: number, z: number): void => {
     if (blocked(x, z, 0.4)) return;

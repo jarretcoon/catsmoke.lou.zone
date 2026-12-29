@@ -171,10 +171,17 @@ test('A5 ground comes from R.y: every vertex is the ground function plus its aut
   let worst = 0;
   let worstBox = 0;
   let n = 0;
+  const walls = [];
   flat.parts.forEach((p, k) => {
     const q = hill.parts[k];
     assert.equal(p.id, q.id);
     assert.ok(!/ground|terrain/i.test(p.material), `${p.id}: the generator adds no ground plane`);
+    // A guard wall starts where the road beside it is 0.85 m lower: on a slope that can be two yards sooner or later, and then the two walls cannot be laid side by side.
+    if (p.material === 'parapet' && p.positions.length !== q.positions.length) {
+      walls.push(p.id);
+      return;
+    }
+    assert.equal(p.positions.length, q.positions.length, p.id);
     for (let i = 0; i < p.positions.length; i += 3) {
       const x = p.positions[i] + flat.origin.x;
       const dy = q.positions[i + 1] - p.positions[i + 1];
@@ -185,6 +192,7 @@ test('A5 ground comes from R.y: every vertex is the ground function plus its aut
     }
   });
   // Surfaces take the ground at the vertex (float32 only); a box (pole, pier, gantry beam) takes it at its centre, up to 12 m from a corner.
+  assert.ok(walls.length <= 2, `guard walls that are not the same on a slope: ${walls.join(', ')}`);
   assert.ok(worst < 1e-3, `a surface vertex is ${worst} m off the ground function plus its offset`);
   assert.ok(worstBox < 2e-2, `a box vertex is ${worstBox} m off`);
   assert.ok(n > 50000);

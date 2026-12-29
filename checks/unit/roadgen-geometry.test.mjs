@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { C, SIGN_PLACEMENT_IDS, SIGN_ROWS, bendDeg, buildNet, cellRect, cellUV, lanesOf, miter, primOf, rowsOf, specsOf, straightRoad } from '../../src/world/roadGen.ts';
+import { STEEPER } from '../../src/world/roadgen/levels.ts';
 import { splitsApart } from '../../src/world/roadgen/splits.ts';
 import { FLAT, ROOT, budgetOf, buildDistrict, crossings, fixtureChunks, fixtureDistrict, heightAt, sha, synth, vertices, way } from './lib/roadgen-lib.mjs';
 
@@ -251,7 +252,8 @@ test('C4 clearances and grades: 16.5 ft under every deck, ramps at most 6 percen
     assert.equal(d.entities.find((e) => e.id === 'way/2').prim, railOver ? 'P20' : 'P3');
   }
   // Grades along every centre line, and what the limit is for each primitive.
-  const limit = (e) => (e.prim === 'P20' ? C.RAIL_APPROACH_GRADE : /^P[4-8]$/.test(e.prim) ? C.MAX_RAMP_GRADE : C.MAX_APPROACH_GRADE);
+  // (a road that has to keep level with the one beside it may climb one percent faster: levels.ts)
+  const limit = (e) => (e.prim === 'P20' ? C.RAIL_APPROACH_GRADE : (/^P[4-8]$/.test(e.prim) ? C.MAX_RAMP_GRADE : C.MAX_APPROACH_GRADE) + STEEPER);
   let segments = 0;
   const scene = [fixture, synth(overRoad(false)), synth(overRoad(true)), synth(dyadicScene())];
   for (const d of scene) {
@@ -540,10 +542,11 @@ test('C11 a bridge: a slab that reaches out past its girder, round columns with 
 // its ceiling fails the test; raising a ceiling is a decision that goes in the PR text (prod's budget table decides the numbers).
 // P20 lowered 12-27: a railroad's ties are in the picture of its ballast, not a face each.
 // P2 raised 12-27: a bridge is a slab over a girder with leaning sides, on round columns with a beam across them, not one flat box on square posts.
+// P2 raised 12-29: a freeway's bridge that comes level with the ramp beside it changes its height between the map's points too (levels.ts).
 // P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts).
 // P3, P9 and P12 raised 12-27: a road that climbs or bends into a wider one spreads to meet it, a row of points every 5 m (curve.ts).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 4830, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
+const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 5170, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
 const CEILING_TOTAL_VERTS = 141000;
 
