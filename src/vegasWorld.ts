@@ -40,6 +40,7 @@ import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
 import type { DistrictOpenings } from './streaming/districtHost.ts';
+import { BuildPace } from './streaming/buildPace';
 import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
@@ -122,6 +123,8 @@ export interface VegasWorldContext {
   lightPool: LightPool | null;
   /** Streamed districts (src/streaming/streaming.ts): the registry, the loader and the host. Nothing is registered unless `?district=test`. */
   streaming: Streaming;
+  /** Milliseconds the last frame worked: what is left of it is time to build in. */
+  worked: (ms: number) => void;
   /** Settles when the `?district=` files have registered their districts (resolved at once without the flag; rejects if the chunk would not load). `?loader=core` asks which are near the start only after this. */
   heroesLoaded: Promise<unknown>;
 }
@@ -193,9 +196,8 @@ const DISTRICTS: ReadonlyArray<readonly [name: string, build: (b: WorldBuilder) 
 // before the first building, and he stood in bare sand for 8 to 11 seconds after every jump
 const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 };
 /**
- * How much of a frame goes into building, and the least milliseconds. A slow machine draws few frames, and 4 ms of building in each would leave
- * a resort missing for minutes, so it is a share of the time the last frame took. Once all within half a mile stands the rest is only the
- * skyline: it gets less, which took New York-New York from 38 to 46 frames a second while it came up, and the last of it about 15 seconds more.
+ * How much of a frame goes into building at least (streaming/buildPace.ts: more when the frame has time to spare). Once all within half a mile stands
+ * the rest is only the skyline: it gets less, which took New York-New York from 38 to 46 frames a second while it came up.
  */
 const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
 const BUILD_FAR = { share: 0.1, leastMs: 2 };
@@ -225,6 +227,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // streamed districts: with none registered (every normal visit) the controller's update returns at once. `?district=test` registers four small test districts far out in the desert.
   // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
   const real = isRealMap(location.search);
+  const buildPace = new BuildPace();
+  let [frameWork, builtFor] = [0, 0]; // milliseconds the last frame worked, and built
   let streamedAt = performance.now(); // (`?map=real`) when the last frame handed the loader its turn
   // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
   const desktop = !window.matchMedia('(pointer: coarse)').matches;
@@ -535,11 +539,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     if (real) {
       const now = performance.now(); // (the time the last frame really took: `dt` is capped)
       const pace = streaming.loader.waitingWithin(BUILD_NEAR.withinM) ? BUILD_NEAR : BUILD_FAR;
-      streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(pace.leastMs, (now - streamedAt) * pace.share)) });
+      streaming.loader.setBudget({ budgetMs: buildPace.budget(now - streamedAt, frameWork, builtFor, pace) });
       streamedAt = now;
     }
     metro?.update(focus.x, focus.z);
+    const from = performance.now();
     streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it
+    builtFor = performance.now() - from;
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
 
@@ -620,6 +626,9 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     },
     lightPool,
     streaming,
+    worked: (ms) => {
+      frameWork = ms;
+    },
     heroesLoaded,
   };
 }

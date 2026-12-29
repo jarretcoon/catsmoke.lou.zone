@@ -3393,7 +3393,9 @@ function tick(now: number): void {
   if (isPaused || frozen) return;
   rafId = requestAnimationFrame(tick);
   try {
+    const from = performance.now();
     step(now);
+    world.worked(performance.now() - from);
     frameErrors = 0;
   } catch (e) {
     if (frameErrors++ === 0) {
