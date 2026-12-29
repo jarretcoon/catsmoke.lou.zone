@@ -23,6 +23,7 @@ export interface Door {
 
 export const DOORS: readonly Door[] = [
   { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
+  { inside: 'inside-pet-hospital', x: 2860.03, z: -9.9, glyph: '🐾', color: '#b9e08a', name: 'Paradise Pet Hospital', tells: 160 },
   { inside: 'inside-metro-station', x: -96, z: 3374.5, glyph: '🚓', color: '#7fa8ff', name: 'Metro station door', tells: 200 },
   { inside: 'hero-shelby', x: -633.3, z: 4726, glyph: '🏁', color: '#6f9bff', name: 'Shelby museum door', landmark: true },
   { inside: 'hero-west-air', x: 175.5, z: 3465.6, glyph: '🛩️', color: '#c9b48a', name: 'NetJets lobby door', tells: 260, landmark: true },

@@ -17,6 +17,9 @@ export interface GameStats {
   steals: number;
   casinoSteals: number;
   busted: number;
+  /** How many of his nine lives are gone, and what he owes the vet (vetCare.ts). */
+  lives: number;
+  vetOwed: number;
   escapes: number;
   deuceRides: number;
   highRollerRides: number;
@@ -134,6 +137,8 @@ export function defaultState(): GameState {
       steals: 0,
       casinoSteals: 0,
       busted: 0,
+      lives: 0,
+      vetOwed: 0,
       escapes: 0,
       deuceRides: 0,
       highRollerRides: 0,

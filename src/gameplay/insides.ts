@@ -37,6 +37,7 @@ import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
+import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT, VET_ID } from '../realMap/vetFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -967,6 +968,13 @@ const leaning = (d: { x: number; z: number; out: readonly [number, number]; half
   return [[...span(0.4, 0.1), d.z - d.half, d.z + d.half, 0.02, d.h], [...span(1.8, 0.6), d.z - d.half, d.z + d.half, 0.02, d.h, 'solids']];
 };
 
+/** The Paradise Pet Hospital on Flamingo Road, where Lou comes to when he has been hurt too badly: its rooms in metres from their own middle (vetFacts.ts). */
+export const PET_HOSPITAL = row(VET_ID, makeTurn({ from: [0, 0], to: VET_AT }), [
+  [VET_HALL.x0 - 0.3, VET_HALL.x1 + 0.3, VET_HALL.z0 - 0.3, VET_HALL.z1 + 0.2, -0.3, VET_HALL.h + 0.3],
+  [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 0.4, 0.02, VET_DOOR.h],
+  [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 1.6, 0.02, VET_DOOR.h, 'solids'],
+]);
+
 /** South Point: the lobby behind the big porch, the floor under its vault, the race and sports book (southPointFacts.ts). */
 export const SOUTH_POINT = row('inside-south-point', HERE, [inFull(SPT.LOBBY, 0.1, 0.4), inFull(SPT.CASINO, 0.7, 0.4), inFull(SPT.BOOK, 0.1, 0.4), ...leaning(SPT.DOOR, SPT.LOBBY.x1)]);
 
@@ -1066,4 +1074,5 @@ export const INSIDES: readonly InsideRow[] = [
   WYNN_POOLS,
   CABANA,
   SOUTH_POINT,
+  PET_HOSPITAL,
 ];

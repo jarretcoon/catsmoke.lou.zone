@@ -651,3 +651,32 @@ export function louCollar(brass: THREE.Material, leatherHex = 0x6b0f1a): THREE.G
   brassMesh.name = 'LouCollarBrass';
   return g;
 }
+
+/** The vet's cone: a clear plastic collar that opens towards what he looks at, with its seam of snaps, a blue band at the neck and a white rim. In the model's space, round the neck. */
+export function coneOfShame(): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'ConeOfShame';
+  const [N, R0, R1, LONG] = [40, 0.084, 0.192, 0.165];
+  const plastic = new THREE.MeshStandardMaterial({ color: 0xe6f3f8, roughness: 0.22, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+  const cone = new THREE.CylinderGeometry(R1, R0, LONG, N, 3, true);
+  g.add(new THREE.Mesh(cone, plastic));
+  const parts: THREE.BufferGeometry[] = [];
+  const ring = (r: number, y: number, t: number, c: number): void => void parts.push(tint(new THREE.TorusGeometry(r, t, 6, N).rotateX(Math.PI / 2).translate(0, y, 0).toNonIndexed(), c));
+  ring(R1, LONG / 2, 0.0034, 0xf4f8fa);
+  ring(R0 + 0.001, -LONG / 2, 0.0062, 0x2f6fd0);
+  ring((R0 + R1) / 2, 0, 0.0011, 0xcfe2ea);
+  const lean = Math.atan2(R1 - R0, LONG);
+  // the lap where the two ends are snapped together, under the chin
+  for (let i = 0; i < 4; i++) {
+    const v = -0.36 + i * 0.24;
+    const r = (R0 + R1) / 2 + (R1 - R0) * v;
+    parts.push(tint(new THREE.CylinderGeometry(0.0052, 0.0052, 0.0034, 10).rotateX(Math.PI / 2 - lean).translate(0, LONG * v, r + 0.0015).toNonIndexed(), 0xf4f8fa));
+  }
+  for (const s of [-1, 1]) parts.push(tint(new THREE.BoxGeometry(0.0016, Math.hypot(LONG, R1 - R0), 0.0016).rotateX(lean).translate(s * 0.012, 0, (R0 + R1) / 2 + 0.0008).toNonIndexed(), 0xcfe2ea));
+  g.add(new THREE.Mesh(mergeGeometries(parts)!, solid));
+  // the neck runs forward and up: the cone opens along it, round the head
+  g.rotation.x = 0.4;
+  g.position.set(0, 0.504, 0.25);
+  return g;
+}

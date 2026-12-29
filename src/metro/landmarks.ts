@@ -14,6 +14,7 @@ export interface Landmark {
 /** By the square their middle is in (cells.ts). */
 export const PLACES: Readonly<Record<string, readonly (() => Promise<Landmark>)[]>> = {
   'c-1_3': [() => import('./places/southPoint.ts')],
+  'c0_-1': [() => import('./places/petHospital.ts')],
 };
 
 export const landmarksOf = (name: string): Promise<Landmark[]> => Promise.all((PLACES[name] ?? []).map((get) => get()));

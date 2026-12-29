@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SoundFX } from './audio';
 import type { CosmeticId } from './state';
-import { aviators, bandana, bowTie, cowboyHat, diamondCollar, fedora, goldChain, lei, louCollar, topHat, truckerHat } from './cosmeticKit';
+import { aviators, bandana, bowTie, coneOfShame, cowboyHat, diamondCollar, fedora, goldChain, lei, louCollar, topHat, truckerHat } from './cosmeticKit';
 import { mat } from './world/props';
 
 type Slot = 'eyes' | 'head' | 'neck' | 'chest' | 'collar';
@@ -96,6 +96,9 @@ export class CatWardrobe {
   private readonly items = new Map<CosmeticId, THREE.Group>();
   /** Lou's own collar, rebuilt to go all the way round (the model's band sank into the fur at the nape), and its tag (the model's own): put away while he wears anything at the neck, so the two never overlap. */
   private readonly ownCollar: THREE.Object3D[] = [];
+  /** The vet's plastic cone: over everything he wears, and what is on his chest stays off as long. */
+  private readonly shame = coneOfShame();
+  private worn: CosmeticId[] = [];
 
   constructor(model: THREE.Object3D) {
     model.updateMatrixWorld(true);
@@ -127,15 +130,28 @@ export class CatWardrobe {
       if (bone) bone.attach(obj);
       this.items.set(def.id, obj);
     }
+    this.shame.visible = false;
+    model.add(this.shame);
+    model.updateMatrixWorld(true);
+    (head ?? neck)?.attach(this.shame);
+  }
+
+  /** The cone goes on, or comes off. */
+  cone(on: boolean): void {
+    this.shame.visible = on;
+    this.apply(this.worn);
   }
 
   apply(equipped: CosmeticId[]): void {
-    for (const [id, obj] of this.items) obj.visible = equipped.includes(id);
+    this.worn = equipped;
+    const cone = this.shame.visible;
+    const inWay = (id: CosmeticId): boolean => cone && ['neck', 'chest', 'collar'].includes(cosmeticById(id)?.slot);
+    for (const [id, obj] of this.items) obj.visible = equipped.includes(id) && !inWay(id);
     const atNeck = equipped.some((id) => {
       const slot = cosmeticById(id)?.slot;
       return slot === 'neck' || slot === 'chest' || slot === 'collar';
     });
-    for (const o of this.ownCollar) o.visible = !atNeck;
+    for (const o of this.ownCollar) o.visible = !atNeck || cone;
   }
 }
 
