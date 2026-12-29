@@ -61,12 +61,39 @@ export interface Porch {
   readonly post: number;
   /** How thick its posts are; how many pairs. */
   readonly posts?: readonly [number, number];
+  /** How far behind its edge the outer pair stands (a lane runs under the rest). */
+  readonly inset?: number;
   readonly gable?: readonly [number, number];
   readonly hip?: readonly [number, number, number];
   /** A round roof on it: how high, its colour. */
   readonly vault?: readonly [number, number];
   /** Metres to the side of the door. */
   readonly u?: number;
+}
+/** Where its posts stand, in the door's own front: metres to the right, metres out. */
+export function postsOf(q: Porch): (readonly [number, number])[] {
+  const [t, pairs] = q.posts ?? [0.5, 1];
+  const [v0, v1] = q.v;
+  return Array.from({ length: pairs }, (_, i) => [-1, 1].map((s) => [s * (q.w / 2 - t), v1 - t - (q.inset ?? 0) - (i * (v1 - v0 - t * 2 - (q.inset ?? 0))) / Math.max(1, pairs - 1)] as const)).flat();
+}
+const within = (r: readonly P[], x: number, z: number): boolean => {
+  let hit = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit;
+  return hit;
+};
+/** Where machines stand on a flat roof: up to six spots in rows along its first side, each with roof round it on every side. */
+export function machines(q: Mass): readonly P[] {
+  const [a, c] = q.ring;
+  const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+  const [dx, dz] = [(c[0] - a[0]) / l, (c[1] - a[1]) / l];
+  const spots: P[] = [];
+  for (let i = -24; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+    const [u, v] = [l / 2 + i * 6.5, 5 + j * 6.5];
+    const at = (s: number, t: number): P => [a[0] + dx * (u + s) + dz * (v + t), a[1] + dz * (u + s) - dx * (v + t)];
+    if ([-2.6, 2.6].every((s) => [-2.6, 2.6].every((t) => within(q.ring, ...at(s, t))))) spots.push(at(0, 0));
+  }
+  const step = Math.max(1, Math.ceil(spots.length / 6));
+  return spots.filter((_, i) => i % step === 0);
 }
 /** A line on a board: text, how high (of the board), how tall, its colour, its type. */
 export type Line = readonly [string, number, number, string, string?];
@@ -97,6 +124,8 @@ export interface Inn extends Grounds {
   readonly glow?: readonly (readonly [number, number, number, number])[];
   readonly door: readonly [number, number, number];
   readonly wide?: number;
+  /** Its door stands on a landing this high over the pavement; the steps up to it are in what only this house has. */
+  readonly up?: number;
   /** Its door is made with what only this house has (innExtras.ts). */
   readonly ownDoor?: boolean;
   readonly porch?: Porch;

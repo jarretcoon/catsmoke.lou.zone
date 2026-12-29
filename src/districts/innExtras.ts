@@ -7,6 +7,7 @@ import type { Kit } from './heroChapelKit.ts';
 import type { InnExtra } from './innKit.ts';
 import type { Inn } from './innPlan.ts';
 import type { Front } from './motelTownPlan.ts';
+import { JUSTICE_EXTRA } from './justiceExtras.ts';
 import { HEAVY, SERIF, SLAB, fill } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
 import { BK } from './townHousesPlan.ts';
@@ -17,7 +18,7 @@ const framed = (q: Front, m: Inn): Frame => {
   return new Frame(x - m.at.x, z - m.at.z, q.yaw);
 };
 const text = (g: CanvasRenderingContext2D, s: string, x: number, y: number, px: number, font: string, c: string, wide = Infinity): void => {
-  g.font = font.includes('#px') ? font.replace('#px', `${px}px`) : `${font.includes('bold') ? '' : 'bold '}${px}px ${font}`;
+  g.font = font.replace('100px', `${Math.round(px)}px`);
   g.fillStyle = c;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -126,7 +127,7 @@ function bunkhouse(b: DistrictBuilder, k: Kit, m: Inn): void {
   box(k.plain, F, 2.3, 6.1, 4.1, 5.5, 0.46, 0.6, 0x7a3a1c);
   for (const u of [2.8, 5.6]) k.metal.bar(F.p(u, 4.2, 0.5), F.p(u, 4.7, -0.5), 0.06, 0x2a2622);
   for (const u of [3, 4.2, 5.4]) box(k.lamp, F, u - 0.1, u + 0.1, 3.84, 3.92, 0.9, 1.05, 0xffe6b0, false);
-  b.light(0xffd9a0, 6, 11, ...F.p(4.2, 3.7, 2), 0);
+  b.light(0xffd9a0, 2.6, 9, ...F.p(4.2, 3.7, 2.4), 0);
   // the porch: a boarded floor, log posts with braces, a roof of split logs that falls to the street
   const [u0, u1, v1] = [1.6, 8.4, 2.1];
   for (const u of [u0 + 0.2, 5.9, u1 - 0.2]) {
@@ -139,7 +140,7 @@ function bunkhouse(b: DistrictBuilder, k: Kit, m: Inn): void {
   solid(b, F, u0 - 0.3, u1 + 0.3, 0, v1 + 0.2, 2.72, 3.3);
   box(k.plain, F, u0 - 0.1, u1 + 0.1, 0, 0.05, 0, v1, 0x9a8468, false);
   box(k.lamp, F, 4.8, 5.1, 2.5, 2.62, 0.9, 1.2, 0xffd9a0);
-  b.light(0xffcf90, 5, 8, ...F.p(4.9, 2.4, 1.3), 0);
+  b.light(0xffcf90, 3, 8, ...F.p(4.9, 2.4, 1.3), 0);
   // the red doors, a poster box beside them, an OPEN tube
   hangCell(k.art, k.art.cell(260, 300, swing), F, 4.1, 0.06, 2, 2.35, 0.06);
   for (const [a, c] of [[3, 3.1], [5.1, 5.2]] as const) box(k.plain, F, a, c, 0, 2.5, 0, 0.12, 0x5a3a24);
@@ -217,4 +218,4 @@ function text0(k: Kit, F: Frame, u: number): void {
   for (const [i, n] of ['1', '2', '4'].entries()) hangCell(k.art, k.art.cell(40, 60, (g, w, h) => { g.clearRect(0, 0, w, h); text(g, n, w / 2, h / 2, 54, SLAB, '#d8d2c4'); }), F, u - 0.5 + i * 0.5, 3.02, 0.28, 0.4, 0.05);
 }
 
-export const INN_EXTRA: Readonly<Record<string, InnExtra>> = { bunkhouse };
+export const INN_EXTRA: Readonly<Record<string, InnExtra>> = { bunkhouse, ...JUSTICE_EXTRA };

@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { HERO_IDS, ownsGround } from '../../src/districts/heroIds.ts';
 import { ALL_INNS, innId } from '../../src/districts/innIds.ts';
-import { shown } from '../../src/districts/innPlan.ts';
+import { machines, postsOf, shown } from '../../src/districts/innPlan.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const got = solidsOf(['heroInns'], '?map=real', ['shopCatalogs.ts']);
-/** What a round body of his size (catPhysics.ts) on the ground runs into. */
-const hits = (solids, x, z, r = 0.27) => solids.filter((s) => Math.hypot(x - Math.max(s.minX, Math.min(s.maxX, x)), z - Math.max(s.minZ, Math.min(s.maxZ, z))) < r && s.topY > 0.56 && s.minY < 0.9);
+/** What a round body of his size (catPhysics.ts) runs into on the ground, or on a landing `up` over it. */
+const hits = (solids, x, z, r = 0.27, up = 0) => solids.filter((s) => Math.hypot(x - Math.max(s.minX, Math.min(s.maxX, x)), z - Math.max(s.minZ, Math.min(s.maxZ, z))) < r && s.topY > up + 0.56 && s.minY < up + 0.9);
 const length = (ring, i) => { const [a, c] = [ring[i], ring[(i + 1) % ring.length]]; return Math.hypot(c[0] - a[0], c[1] - a[1]); };
 const inside = (r, x, z) => r.reduce((s, [ax, az], i) => { const [bx, bz] = r[(i + 1) % r.length]; return (az > z) !== (bz > z) && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !s : s; }, false);
 
@@ -42,6 +42,20 @@ test('IN2 its letters, bays and gables are on the walls they are written down fo
   }
 });
 
+test('IN4 every roof over a drive stands on its posts: none was cut out of a traffic lane', { timeout: 120_000 }, async () => {
+  const built = await got;
+  for (const m of ALL_INNS) if (m.porch) {
+    const [x0, z0, yaw] = m.door;
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    for (const [n, v] of postsOf(m.porch)) {
+      const u = n + (m.porch.u ?? 0);
+      const [x, z] = [x0 + u * cos + v * sin, z0 - u * sin + v * cos];
+      const post = built.get(innId(m)).filter((s) => x > s.minX - 0.1 && x < s.maxX + 0.1 && z > s.minZ - 0.1 && z < s.maxZ + 0.1 && s.minY < 0.5 && s.topY > 4);
+      assert.ok(post.length > 0, `${m.key}: no post at ${x.toFixed(1)}, ${z.toFixed(1)} (${u.toFixed(1)} along, ${v.toFixed(1)} out)`);
+    }
+  }
+});
+
 test('IN3 every door sells, before its wall and not inside it; no sign or tree stands in a house', { timeout: 120_000 }, async () => {
   const built = await got;
   for (const m of ALL_INNS) {
@@ -50,8 +64,46 @@ test('IN3 every door sells, before its wall and not inside it; no sign or tree s
     assert.ok(solids?.length > 5, `${id} is not built`);
     const [spot] = b.shopSpots;
     assert.ok(built.game.CATALOGS[spot.catalog]?.items.length >= 4, `${id} has no menu: ${spot.catalog}`);
-    assert.deepEqual(hits(solids, spot.position.x, spot.position.z), [], `${id}: something stands at its door`);
-    assert.ok(hits(solids, m.door[0], m.door[1], 1).length > 0, `${id}: its door is on no wall`);
+    assert.deepEqual(hits(solids, spot.position.x, spot.position.z, 0.27, m.up), [], `${id}: something stands at its door`);
+    assert.ok(hits(solids, m.door[0], m.door[1], 1, m.up).length > 0, `${id}: its door is on no wall`);
     for (const [x, z] of [...(m.palms ?? []), ...(m.dates ?? []), ...(m.leafy ?? []), ...(m.folk ?? [])]) assert.ok(!m.blocks.some((q) => inside(q.ring, x, z)), `${id}: ${x.toFixed(1)}, ${z.toFixed(1)} is in the house`);
   }
+});
+
+/** How far the wall comes out behind a stretch of a side: its piers stand 0.3 m proud of the glass. */
+function wallOut(m, [n, i], u0, u1, y0, y1) {
+  const b = m.blocks[n];
+  if (y1 <= b.foot || y0 >= b.top) return 0;
+  const [a, c] = [b.ring[i], b.ring[(i + 1) % b.ring.length]];
+  const parts = shown(b, i).split(' ').map((s) => [s[0], Number(s.slice(1).split('/')[0])]);
+  const k = Math.hypot(c[0] - a[0], c[1] - a[1]) / parts.reduce((sum, p) => sum + p[1], 0);
+  let [d, out] = [0, 0];
+  for (const [kind, w] of parts) {
+    if (kind === 'P' && u0 < d + w * k - 0.02 && u1 > d + 0.02) out = 0.3;
+    d += w * k;
+  }
+  return out;
+}
+
+test('IN5 no sign and no bay is sunk in the wall it hangs on', () => {
+  const over = (a0, a1, b0, b1) => a0 < b1 - 0.02 && a1 > b0 + 0.02;
+  for (const m of ALL_INNS) {
+    for (const q of m.bays ?? []) assert.ok(q.out > wallOut(m, q.on, q.on[2], q.on[3], ...q.y), `${m.key}: the bay at ${q.on.join()} is ${q.out} m out, behind its wall`);
+    for (const q of m.letters ?? []) {
+      const [n, i, u, y] = q.on;
+      const [u0, u1, y0, y1] = [u - q.w / 2, u + q.w / 2, y - q.h / 2, y + q.h / 2];
+      const outs = [wallOut(m, q.on, u0, u1, y0, y1), ...(m.bays ?? []).filter((b) => b.on[0] === n && b.on[1] === i && over(u0, u1, b.on[2], b.on[3]) && over(y0, y1, ...b.y)).map((b) => b.out)];
+      assert.ok((q.out ?? 0) >= Math.max(...outs), `${m.key}: "${q.text}" is ${q.out} m out, its wall ${Math.max(...outs)}`);
+    }
+  }
+});
+
+test('IN6 the machines on a flat roof have roof under all four corners, never a courtyard', () => {
+  const inside = (r, x, z) => { let hit = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit; return hit; };
+  let n = 0;
+  for (const m of ALL_INNS) for (const q of m.blocks) if (!q.hip && !q.clean) for (const [x, z] of machines(q)) {
+    n++;
+    for (const s of [-2.2, 2.2]) for (const t of [-2.2, 2.2]) assert.ok(inside(q.ring, x + s, z + t) || inside(q.ring, x + s * 0.7, z + t * 0.7), `${m.key}: a machine at ${x.toFixed(1)}, ${z.toFixed(1)} hangs over the edge`);
+  }
+  assert.ok(n >= ALL_INNS.length, `only ${n} machines in all`);
 });

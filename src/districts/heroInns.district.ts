@@ -1,4 +1,4 @@
-// The hotels, inns and old houses of a few to a dozen floors, each a district of its own: where and how big in townHousesPlan.ts, built by innKit.ts, what only one
+// The hotels, inns and old houses of a few to a dozen floors, each a district of its own: where and how big in townHousesPlan.ts and innsPlan.ts, built by innKit.ts, what only one
 // of them has in innExtras.ts.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';

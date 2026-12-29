@@ -13,7 +13,7 @@ import { Faces as Plain } from './heroFaces.ts';
 import type { P2 } from './heroFaces.ts';
 import { washed } from './heroLinqKit.ts';
 import { footprintColliders } from './heroNynyKit.ts';
-import { shown } from './innPlan.ts';
+import { machines, postsOf, shown } from './innPlan.ts';
 import type { Bay, Inn, Pylon } from './innPlan.ts';
 import type { Lanes } from './laneClear.ts';
 import { bare, clay, wallOf } from './motelRowArt.ts';
@@ -85,10 +85,8 @@ function* houses(b: DistrictBuilder, m: Inn): Generator<string> {
       plain.flat(ring, q.top + 0.2, true, q.roof ?? 0xcfccc2);
       for (const [f0, t0, out, col] of q.caps ?? [[-0.3, 0.9, 0.18, m.pier]] as const) rim(plain, m, q.ring, q.top + f0, q.top + t0, out, col);
       if (!q.clean) {
-        const [cx, cz] = [ring.reduce((s, p) => s + p[0] / n, 0), ring.reduce((s, p) => s + p[1] / n, 0)];
         const { F } = sideOf(q, 0, O);
-        const G = new Frame(cx, cz, F.yaw);
-        for (let i = 0; i < 3; i++) { const [u, w] = [(i - 1) * 5.5 + R() * 2, 1.2 + R()]; box(plain, G, u - w, u + w, q.top + 0.2, q.top + 1.5 + R() * 0.6, -1.2, 0.8 + R(), 0xb9bab4); }
+        for (const [x, z] of machines(q)) { const w = 1.1 + R() * 1.1; box(plain, new Frame(x - O.x, z - O.z, F.yaw), -w, w, q.top + 0.2, q.top + 1.5 + R() * 0.6, -1.2, 0.8 + R(), 0xb9bab4); }
       }
     }
     yield 'inn house';
@@ -170,9 +168,10 @@ function* arrival(b: DistrictBuilder, m: Inn, extra?: InnExtra): Generator<strin
   const O = m.at;
   const D = new Frame(m.door[0] - O.x, m.door[1] - O.z, m.door[2]);
   const w = m.wide ?? 4.4;
-  if (!m.ownDoor) hangCell(k.art, k.art.cell(Math.round(w * 60), 150, doors(Math.max(2, Math.round(w / 1.1)), '#d9dcdd')), D, 0, 0, w, 2.7, 0.1);
-  if (!m.ownDoor) box(k.plain, D, -w / 2 - 0.16, w / 2 + 0.16, 2.7, 2.9, 0, 0.18, 0xd9dcdd);
-  if (!m.ownDoor) for (const s of [-1, 1]) box(k.plain, D, s * (w / 2 + 0.08) - 0.08, s * (w / 2 + 0.08) + 0.08, 0, 2.8, 0, 0.18, 0xd9dcdd);
+  const up = m.up ?? 0;
+  if (!m.ownDoor) hangCell(k.art, k.art.cell(Math.round(w * 60), 150, doors(Math.max(2, Math.round(w / 1.1)), '#d9dcdd')), D, 0, up, w, 2.7, 0.1);
+  if (!m.ownDoor) box(k.plain, D, -w / 2 - 0.16, w / 2 + 0.16, up + 2.7, up + 2.9, 0, 0.18, 0xd9dcdd);
+  if (!m.ownDoor) for (const s of [-1, 1]) box(k.plain, D, s * (w / 2 + 0.08) - 0.08, s * (w / 2 + 0.08) + 0.08, up, up + 2.8, 0, 0.18, 0xd9dcdd);
   if (m.porch) {
     const q = m.porch;
     const E = D.at(q.u ?? 0, 0);
@@ -181,9 +180,8 @@ function* arrival(b: DistrictBuilder, m: Inn, extra?: InnExtra): Generator<strin
     box(k.plain, E, -h, h, q.y, q.y + q.thick, v0, v1, q.c);
     solid(b, E, -h, h, v0, v1, q.y, q.y + q.thick);
     for (const u of [-0.5, 0, 0.5]) for (const v of [0.3, 0.7]) box(k.lamp, E, u * h * 1.3 - 0.3, u * h * 1.3 + 0.3, q.y - 0.04, q.y, v0 + (v1 - v0) * v - 0.3, v0 + (v1 - v0) * v + 0.3, 0xffecc8, false);
-    const [t, pairs] = q.posts ?? [0.5, 1];
-    for (let i = 0; i < pairs; i++) for (const s of [-1, 1]) {
-      const [u, v] = [s * (h - t), v1 - t - (i * (v1 - v0 - t * 2)) / Math.max(1, pairs - 1)];
+    const t = q.posts?.[0] ?? 0.5;
+    for (const [u, v] of postsOf(q)) {
       box(k.plain, E, u - t / 2, u + t / 2, 0, q.y, v - t / 2, v + t / 2, q.post);
       box(k.plain, E, u - t / 2 - 0.12, u + t / 2 + 0.12, 0, 0.9, v - t / 2 - 0.12, v + t / 2 + 0.12, q.post);
       solid(b, E, u - t / 2 - 0.12, u + t / 2 + 0.12, v - t / 2 - 0.12, v + t / 2 + 0.12, 0, q.y);
@@ -203,10 +201,10 @@ function* arrival(b: DistrictBuilder, m: Inn, extra?: InnExtra): Generator<strin
       plate(k.plain, E, [...line].reverse(), v1 + 0.1, q.c, 0.4, q.c);
     }
     b.light(0xffe6c0, 9, 16, ...E.p(0, q.y - 0.5, (v0 + v1) / 2), 0);
-  } else b.light(0xffe0b4, 5, 10, ...D.p(0, 2.9, 1.6), 0);
+  } else b.light(0xffe0b4, 2.6, 9, ...D.p(0, up + 2.4, 2.2), 0);
   const [x, z] = D.g(0, 1.5);
   const sells = m.menu ? { kind: 'store' as const, catalog: m.menu, hint: m.hint ?? '' } : mallStore(m.sells ?? 'front', `${m.name}`);
-  if (sells) b.shopSpots.push({ ...sells, position: b.toWorld(x, 0, z), radius: 2.4, label: m.name });
+  if (sells) b.shopSpots.push({ ...sells, position: b.toWorld(x, up, z), radius: 2.4, label: m.name });
   yield 'inn door';
   if (m.pool) {
     const [water, deck] = m.pool;
