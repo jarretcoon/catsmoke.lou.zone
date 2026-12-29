@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
-import { addNights, holds, inRoom, roomHolding, roomOf, roomsAt, type HotelRoom, type RoomKey } from './gameplay/hotelRooms.ts';
-import { homeOf, homesAt, type Home } from './gameplay/homes.ts';
+import { addNights, holds, inRoom, roomHolding, roomOf, roomsAt, type HotelRoom, type RoomKey } from './hotelRooms.ts';
+import { homeOf, homesAt, type Home } from './homes.ts';
 import { pay } from './bank.ts';
 import type { GameState } from './state';
 

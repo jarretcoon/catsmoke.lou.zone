@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { Home } from '../gameplay/homes.ts';
-import { ROOM_H } from '../gameplay/hotelRooms.ts';
+import type { Home } from '../homes.ts';
+import { ROOM_H } from '../hotelRooms.ts';
 import { CATALOGS } from '../shopCatalogs';
 import type { WorldBuilder } from './builder';
 import { vcMat } from './interiorKit';

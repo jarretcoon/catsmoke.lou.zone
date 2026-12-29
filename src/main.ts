@@ -90,7 +90,7 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
-import { roomOf } from './gameplay/hotelRooms.ts';
+import { roomOf } from './hotelRooms.ts';
 import { Stay } from './stay';
 import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';

@@ -2,7 +2,7 @@
 // the same space taken out of the tower, the same elevator, stay.ts), but the door is his for good, and the bank will lend him the most of it (bank.ts). The furniture is world/condo.ts.
 //
 // Pure data and rules (node reads it in checks/unit/homes.test.mjs).
-import { borrow, offer, owedOn, pay, purse, settle, type Bank, type Offer } from '../bank.ts';
+import { borrow, offer, owedOn, pay, purse, settle, type Bank, type Offer } from './bank.ts';
 import type { HotelRoom } from './hotelRooms.ts';
 
 export interface Home extends HotelRoom {

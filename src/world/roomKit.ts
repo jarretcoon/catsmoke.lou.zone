@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { HotelRoom } from '../gameplay/hotelRooms.ts';
+import type { HotelRoom } from '../hotelRooms.ts';
 import type { WorldBuilder } from './builder';
 import { glowMat, Kit, vcMat } from './interiorKit';
 import { carpet } from './newFloorKit';

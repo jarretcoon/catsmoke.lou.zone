@@ -239,7 +239,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       import('./gameplay/insides'),
       import('./districts/bridgeOpenings'),
       import('./realMap/railLines'),
-      import('./gameplay/hotelRooms'),
+      import('./hotelRooms'),
     ]).then(async ([m, o, i, w, r, h]) => {
       openings = o.createOpenings([...i.INSIDES, ...w.BRIDGE_OPENINGS, ...r.RAIL_OPENINGS, ...h.ROOM_ROWS]);
       const heroes = m.createHeroes(streaming.registry);

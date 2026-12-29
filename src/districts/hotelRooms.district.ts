@@ -1,8 +1,8 @@
 // The hotel rooms Lou can rent on the true-size map (gameplay/hotelRooms.ts) and the homes he can buy (gameplay/homes.ts), and the machines by the doors of the towers that have no
 // front desk of their own.
 // A room is not built because somebody walks by under it: the front desk asks for it by name (stay.ts), and it stays while he is up there.
-import { homeOf } from '../gameplay/homes.ts';
-import { ALL_ROOMS, ROOM_ROWS } from '../gameplay/hotelRooms.ts';
+import { homeOf } from '../homes.ts';
+import { ALL_ROOMS, ROOM_ROWS } from '../hotelRooms.ts';
 import { insideDistrict } from '../gameplay/insideDistrict.ts';
 import { makeTurn } from '../gameplay/turn.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';

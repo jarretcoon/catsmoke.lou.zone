@@ -4,8 +4,8 @@
 //
 // Pure data and rules (node reads it in checks/unit/hotelrooms.test.mjs).
 
-import type { Space } from './carve.ts';
-import type { Inside } from './openings.ts';
+import type { Space } from './gameplay/carve.ts';
+import type { Inside } from './gameplay/openings.ts';
 import { HOMES } from './homes.ts';
 import { makeTurn, type Quarter, type Turn } from './turn.ts';
 

@@ -1,6 +1,6 @@
 import './money.css';
 import { ATM_FEE, cardOffer, CARD_APR, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
-import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './gameplay/homes.ts';
+import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './homes.ts';
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
 
 /** The windows money goes through: a cash machine, a branch, a dealer, and the wallet on his phone. The rules are bank.ts and garage.ts; this only shows them and passes on what he presses. */
