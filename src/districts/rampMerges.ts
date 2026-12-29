@@ -15,6 +15,8 @@ const CELL = 24;
 const LEVEL_M = 0.3;
 /** Concrete and asphalt with less than this between them are in one plane, metres (roadgen/section.ts lays one road a few millimetres over the next). */
 const PLANE_M = 0.02;
+/** A shoulder so far over or under the lanes of the road beside it ends where they begin, metres: nobody drives on grey concrete in his own lane. */
+const EDGE_M = 0.12;
 /** Less than this is not worth a triangle, square metres. */
 const SCRAP_M2 = 0.004;
 /** After so many triangles the game may draw a picture. */
@@ -39,6 +41,7 @@ const kindOf = (material: string): Kind => {
 const takes = (over: Kind, under: Kind): number => {
   if (over.fill || under.fill) return over.fill && under.fill && over.fill < under.fill ? 0.001 : 0;
   if (over.rank === 3 && under.rank === 1) return LEVEL_M;
+  if (over.rank >= 1 && under.rank === 0.5) return EDGE_M;
   if (over.big && under.rank < 2) return PLANE_M;
   return over.concrete !== under.concrete && (over.rank > under.rank || (over.rank === under.rank && over.concrete)) ? PLANE_M : 0;
 };
@@ -91,7 +94,7 @@ export function* endAtFreeway(d: District): Generator<string, District, void> {
   };
   let asked = 0;
   // (a square with no concrete in it and nothing that joins a road needs no look)
-  const [byConcrete, joins] = [new Set<number>(), new Set<number>()];
+  const [byConcrete, joins, edges] = [new Set<number>(), new Set<number>(), new Set<number>()];
   for (const { p, kind } of roads) {
     if (!kind.concrete && (!kind.rank || kind.rank > 1)) continue;
     for (let n = 0; n < p.indices.length; n += 3) {
@@ -102,6 +105,7 @@ export function* endAtFreeway(d: District): Generator<string, District, void> {
       for (const k of squares(boundsOf(p, n))) {
         if (kind.concrete) byConcrete.add(k);
         if (kind.rank < 2) joins.add(k);
+        if (kind.rank === 0.5) edges.add(k);
       }
     }
   }
@@ -114,7 +118,7 @@ export function* endAtFreeway(d: District): Generator<string, District, void> {
       }
       const box = boundsOf(p, n);
       const at = squares(box);
-      if (!kind.fill && !at.some((k) => byConcrete.has(k) || (kind.big && joins.has(k)))) continue;
+      if (!kind.fill && !at.some((k) => byConcrete.has(k) || (kind.big && joins.has(k)) || (kind.rank >= 1 && edges.has(k)))) continue;
       const q = [corner(p, p.indices[n]), corner(p, p.indices[n + 1]), corner(p, p.indices[n + 2])] as [Corner, Corner, Corner];
       const area = areaOf(q);
       if (Math.abs(area) < SCRAP_M2) continue;
