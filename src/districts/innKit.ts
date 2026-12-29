@@ -218,7 +218,7 @@ function* arrival(b: DistrictBuilder, m: Inn, extra?: InnExtra): Generator<strin
   yield 'inn extras';
   if (!m.pylons?.length) return;
   const y = new Yard(b, true);
-  const art = new Sheet(b, 512, true);
+  const art = new Sheet(b, m.pylons.some((q) => q.boards.some((r) => r[2] > 6)) ? 1024 : 512, true);
   for (const q of m.pylons) {
     raisePylon({ y, art, F: new Frame(q.at[0] - O.x, q.at[1] - O.z, q.at[2]), wide: 2.2 }, q);
     b.light(q.light ?? 0xffffff, 1.4, 12, ...new Frame(q.at[0] - O.x, q.at[1] - O.z, q.at[2]).p(0, 4, 2.4), 0);

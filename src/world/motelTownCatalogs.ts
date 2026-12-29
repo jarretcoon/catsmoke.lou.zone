@@ -150,4 +150,22 @@ Object.assign(CATALOGS, {
       smokes('mni-pack', 'Pack for the Terrace', 'Two chairs, one cat.'),
     ],
   },
+  'motel-diplomat': {
+    title: 'The Diplomat', sub: '3478 Paradise Road • rooms on the garden', greeting: 'Diplomatic plates, or just whiskers?', bye: 'Keep off the olive trees',
+    items: [
+      keep('mdi-pass', 'Garden Pass', 'It says NO PETS. Somebody crossed it out for him.', 14, [16, 'Immunity']),
+      keep('mdi-olive', 'Olive From the Old Tree', 'He carried it the whole way and then did not want it.', 4),
+      drink('mdi-tea', 'Iced Tea on the Lawn', 'With ice, a straw and a wasp. 🍹 for 40 s.', 4, 40, {}, 'LOU’S PICK'),
+      smokes('mdi-pack', 'Pack From the Gardener', 'He was going to quit.'),
+    ],
+  },
+  'motel-paradise-royale': {
+    title: 'Paradise Royale', sub: '4505 Paradise Road • studios and townhomes', greeting: 'Studio, one bedroom, or the top arch?', bye: 'First month is on the wall',
+    items: [
+      keep('mpr-lease', 'Lease With a Paw on It', 'Twelve months. He read none of it.', 30, [18, 'Tenant']),
+      keep('mpr-unit', 'Key to a Storage Unit', 'Empty. It echoes. He tested it.', 12),
+      drink('mpr-soda', 'Cold Can by the Pool', 'Out of the red machine. 🍹 for 40 s.', 3, 40, {}, 'LOU’S PICK'),
+      smokes('mpr-pack', 'Pack From the Third Floor', 'Lowered on a string.'),
+    ],
+  },
 });

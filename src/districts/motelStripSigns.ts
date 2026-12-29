@@ -138,9 +138,28 @@ function nirvana(t: Tools): void {
   paper(t, 4.5, 1.9, 0, 4.1, 0.18, grill);
 }
 
+/** White on black, low by the sidewalk. */
+function diplomat(t: Tools): void {
+  planter(t, 3.4, 0.8, 0.5, 0xe9e6dc);
+  for (const u of [-1.3, 1.3]) column(t, u, 0.16, 0.5, 1.1, 0x232427, 0.16);
+  tin(t, plate(3, 1.5), 0, 1.8, 0.26, 0x232427, { edge: 0xe9e6dc });
+  paper(t, 2.8, 1.3, 0, 1.8, 0.14, face('#1d1e20', '#1d1e20', [['The Diplomat', 0.4, 0.42, '#f6f2e6', SCRIPT], ['GARDEN APARTMENTS', 0.78, 0.17, '#f6f2e6', SANS]]));
+}
+
+/** A grey board between two white posts, a green belt under it, a small red one below. */
+function royale(t: Tools): void {
+  for (const u of [-1.75, 1.75]) column(t, u, 0.18, 0, 5.8, 0xe9e7e0, 0.2);
+  tin(t, plate(3.7, 3.3), 0, 4.1, 0.24, 0xe9e7e0);
+  paper(t, 3.5, 0.75, 0, 5.3, 0.13, face('#3f5a50', '#3f6a5c', [['NOW RENTING', 0.53, 0.66, '#f4f1e6', SANS]]));
+  paper(t, 3.5, 1.7, 0, 4.05, 0.13, face('#d8dcd8', '#e8e2d2', [['PARADISE', 0.3, 0.38, '#3f5a50', HEAVY], ['Royale', 0.66, 0.42, '#c0384a', SCRIPT], ['APARTMENTS', 0.92, 0.1, '#3f5a50', SANS]]));
+  paper(t, 3.5, 0.66, 0, 2.83, 0.13, face('#3f5a50', '#3f6a5c', [['STUDIOS • 1 BEDROOM', 0.32, 0.36, '#f4f1e6', SANS], ['TOWNHOMES', 0.74, 0.36, '#f4f1e6', SANS]]));
+  tin(t, plate(2.3, 1.2), 0, 1.75, 0.16, 0x8a2438);
+  paper(t, 2.2, 1.1, 0, 1.75, 0.09, face('#8a2438', '#a02c44', [['STORAGE UNITS', 0.36, 0.3, '#f6e4b8', SANS], ['ASK INSIDE', 0.72, 0.2, '#f6e4b8', SANS]]));
+}
+
 export const RAISE_STRIP: Readonly<Record<string, readonly [(t: Tools) => void, number]>> = {
   'travelodge-strip': [travelodge, 0xb8d0ff], 'motel-6-tropicana': [motelSix, 0xb8ccff], 'red-roof-paradise': [redRoof, 0xff9a80],
-  'el-mirador': [elMirador, 0xffb088], nirvana: [nirvana, 0xffd8e8],
+  'el-mirador': [elMirador, 0xffb088], nirvana: [nirvana, 0xffd8e8], diplomat: [diplomat, 0xfff0d8], 'paradise-royale': [royale, 0xffe8c8],
 };
 
 function motelSixDrive(b: DistrictBuilder, k: Kit, m: Motel): void {

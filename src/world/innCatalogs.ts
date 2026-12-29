@@ -77,6 +77,33 @@ Object.assign(CATALOGS, {
       food('cu-mints', 'Tin of Mints', 'Tips ×1.2 for 60 s.', 3, 1.2, 1, 60, '🍬', 'LOU’S PICK'),
     ],
   },
+  'siegel-convention': {
+    title: 'Siegel Select', sub: '220 Convention Center Drive • extended stay', greeting: 'By the week or by the nap?', bye: 'Same time next week',
+    items: [
+      keep('sgl-key', 'Weekly Key', 'Good for seven days. He plans to sleep six.', 24, [14, 'Extended Stay']),
+      drink('sgl-pop', 'Can From the Lobby Machine', 'Orange, like the pillar. 🍹 for 40 s.', 3, 40, {}),
+      food('sgl-noodle', 'Cup of Noodles', 'Ready in three minutes. He gave it one. Tips ×1.25 for 90 s.', 3, 1.25, 1, 90, '🍜', 'LOU’S PICK'),
+      keep('sgl-map', 'Map to the Convention Center', 'Four hundred steps for a person. Nine hundred for him.', 2),
+    ],
+  },
+  'alexis-park': {
+    title: 'Alexis Park Resort', sub: '375 East Harmon Avenue • all suites, no casino', greeting: 'No slot machines. Is that all right?', bye: 'Mind the peacocks. There are none',
+    items: [
+      keep('alx-key', 'Villa Key', 'Two floors, one fireplace, three pools outside.', 45, [18, 'Villa Life']),
+      food('alx-club', 'Club Sandwich by the Pool', 'He takes the bacon and leaves the club. Tips ×1.5 for 2 min.', 16, 1.5, 1, 120, '🥪', 'LOU’S PICK'),
+      drink('alx-wine', 'House White, Six Dollars', 'Happy hour, every night. 🍹 for 75 s.', 6, 75, {}),
+      keep('alx-fan', 'Paper Fan', 'The shape from the sign. It moves; he hunts it.', 8),
+    ],
+  },
+  elysian: {
+    title: 'Elysian', sub: 'Hughes Center • lobby coffee bar', greeting: 'Are you a resident, or a resident’s cat?', bye: 'The gym is on two',
+    items: [
+      drink('ely-latte', 'Lobby Latte', 'A leaf on top, like the sign. Sprint feels easy. 🍹 for 45 s.', 5, 45, {}, 'LOU’S PICK'),
+      food('ely-bar', 'Granola Bar', 'From the bowl by the gym. Tips ×1.2 for 80 s.', 3, 1.2, 1, 80, '🥣'),
+      keep('ely-fob', 'Key Fob', 'Opens the pool, the gym and one very surprised neighbour.', 25, [16, 'Resident']),
+      keep('ely-ball', 'Tennis Ball', 'Bright green. There is no court. Nobody can explain it.', 4),
+    ],
+  },
   marriage: {
     title: 'Marriage License Bureau', sub: '201 East Clark • open till midnight', greeting: 'Both of you here? Good. Names, please', bye: 'Congratulations! The chapels are that way',
     items: [

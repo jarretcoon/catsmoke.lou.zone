@@ -1,5 +1,5 @@
-// Five motels on the Strip or a block or two off it, in numbers, after the map's outlines (OpenStreetMap), aerial photographs and photographs from the street: the Travelodge
-// on the Boulevard, the Motel 6 on Tropicana Avenue, the Red Roof Inn on Paradise Road, the El Mirador on the Boulevard and the Nirvana across from Mandalay Bay. The same kind of numbers as the Boulevard's (motelRowPlan.ts);
+// Seven motels and garden apartments on the Strip or a block or two off it, in numbers, after the map's outlines (OpenStreetMap), aerial photographs and photographs from the street: the Travelodge
+// on the Boulevard, the Motel 6 on Tropicana Avenue, the Red Roof Inn on Paradise Road, the El Mirador on the Boulevard the Nirvana across from Mandalay Bay, the Diplomat's white wings round a garden and the arches of the Paradise Royale. The same kind of numbers as the Boulevard's (motelRowPlan.ts);
 // motelRow.district.ts builds them, motelStripSigns.ts makes their signs and what only they have.
 import type { Motel } from './motelRowPlan.ts';
 import { front } from './motelTownPlan.ts';
@@ -24,6 +24,10 @@ export const EY = front([1403.12, -3320.6], [1363.78, -3324.2]);
 export const NR = front([42.33, 2568.44], [89.9, 2568.31]);
 export const NO = front([23.57, 2576.5], [42.33, 2576.5]);
 export const NW = front([23.55, 2558.73], [23.57, 2576.5]);
+/** The Diplomat: its office on Paradise Road. */
+export const DP = front([1622.45, -1272.4], [1622.65, -1263.28]);
+/** The Paradise Royale: its lobby, seen from Paradise Road; the arches on the garden. */
+export const PR = front([1840.74, 950.64], [1841.25, 916.27]);
 
 const [NAVY, SKY] = [0x24467c, 0x3a86b8];
 
@@ -144,5 +148,59 @@ export const STRIP_MOTELS: readonly Motel[] = [
     palms: [[93, 2563, 9], [20, 2549, 8.6]],
     shrubs: [[...NW.at(3, 1), 0.6], [...NW.at(14, 1), 0.6], [92.6, 2568, 0.8]],
     folk: [[...NO.at(8, 1.8), NO.yaw + 0.4], [...NR.at(30, 1.9), NR.yaw]],
+  },
+  {
+    key: 'diplomat',
+    ids: ['relation/4646933', 'way/331241971', 'way/331241965'],
+    name: 'The Diplomat',
+    hint: 'a white room on a garden',
+    at: { x: 1687, z: -1268 },
+    skins: [{ wall: ['#f3f1ea', '#4c4a45'], wash: 'rgba(255,216,160,0.3)', door: ['#e8e4d8', '#4a463c'], frame: '#26272a' }],
+    // four wings bent inwards round the garden; a way through beside the office, as the seam in the roof has it
+    blocks: [
+      { ring: [[1687.35, -1297.98], [1619.59, -1309.19], [1626.3, -1275], [1638.7, -1275], [1638.05, -1278.71], [1634.8, -1294.33], [1686.44, -1285.73]], sides: 'ww..ggx', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.6, stairs: [[5, 34]] },
+      { ring: [[1626.5, -1272.4], [1622.45, -1272.4], [1622.65, -1263.28], [1625.71, -1264.22], [1619.98, -1225.97], [1687.65, -1238.54], [1685.09, -1250.46], [1649.79, -1242.75], [1634.54, -1239.42], [1638.06, -1256.38], [1639.6, -1269], [1639.2, -1272.4]], sides: '.o.wwxggggg.', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.6, stairs: [[6, 12]] },
+      { ring: [[1687.65, -1238.54], [1742.42, -1229.66], [1753.5, -1231.19], [1748.53, -1261.83], [1737.54, -1266.89], [1739.71, -1241.05], [1685.09, -1250.46]], sides: 'wwwxggx', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.6, stairs: [[5, 30]] },
+      { ring: [[1748.53, -1261.83], [1755.22, -1299.32], [1752.73, -1311.13], [1687.35, -1297.98], [1686.44, -1285.73], [1744.29, -1297.31], [1737.54, -1266.89]], sides: 'wwwxggx', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.6, stairs: [[4, 20]] },
+      { ring: [[1645.56, -1257.83], [1673.28, -1258.6], [1672.7, -1279.16], [1644.98, -1278.39]], sides: 'dwdw', floors: [0], eaves: 2.9, skin: 0, over: 0.9 },
+      { ring: [[1707.91, -1258.79], [1730.35, -1258.79], [1730.35, -1278.99], [1707.91, -1278.98]], sides: 'dwdw', floors: [0], eaves: 2.9, skin: 0, over: 0.9 },
+    ],
+    slab: 0x232427, post: 0x2a2b2e, rail: 'lines', iron: '#1d1e20', roof: 0xc4c4be,
+    door: DP.way(4.6, 0),
+    sign: [1621.2, -1280.4, DP.yaw + QUARTER],
+    boards: [{ on: [1, 1, 4.6, 2.95], w: 3.2, h: 0.6, lines: ['THE DIPLOMAT'], back: '#1d1e20', ink: '#f6f2e6' }],
+    lawns: [[[1642, -1290], [1684, -1283.2], [1730, -1292.4], [1734, -1268], [1734.6, -1244.6], [1685, -1253.6], [1642, -1244.4], [1643.4, -1268]]],
+    hedges: [[DP.at(-0.4, 0.9), DP.at(2.6, 0.9)], [DP.at(6.8, 0.9), DP.at(9, 0.9)]],
+    palms: [[1678, -1284, 11], [1700, -1284.4, 10.4], [1690, -1255, 11.4], [1731, -1286, 10]],
+    shrubs: [[1652, -1283, 0.8], [1664, -1282.6, 0.9], [1714, -1284, 0.8], [1722, -1283.6, 0.9], [1652, -1253.4, 0.8], [1716, -1253.6, 0.9], [1702, -1262, 0.8], [1702, -1275, 0.8]],
+    folk: [[...DP.at(7, 2), DP.yaw - 0.5], [1694, -1279, 0.6], [1668, -1254.4, 2.4]],
+  },
+  {
+    key: 'paradise-royale',
+    ids: ['way/1243659006', 'way/1243659007', 'way/1243659009'],
+    name: 'Paradise Royale',
+    hint: 'a studio under the arches',
+    at: { x: 1768, z: 936 },
+    skins: [
+      { wall: ['#d9cdb4', '#48402f'], wash: 'rgba(255,206,150,0.32)', door: ['#55606a', '#1c2228'], frame: '#4a525a' },
+      { wall: ['#33363b', '#141518'], wash: 'rgba(255,206,150,0.2)', door: ['#c9b48a', '#4a3e2a'], frame: '#c9bda2' },
+    ],
+    blocks: [
+      { ring: [[1840.74, 950.64], [1841.25, 916.27], [1792.47, 915.55], [1792.21, 933.82], [1816.83, 934.18], [1817.08, 950.29]], sides: 'o..xx.', floors: [0], eaves: 8.4, skin: 1, over: 0.2 },
+      { ring: [[1686.85, 937.56], [1686.63, 952.71], [1739.27, 953.47], [1739.32, 949.63], [1768.54, 950.06], [1768.44, 956.79], [1816.97, 957.51], [1816.78, 937.9], [1766.55, 937.17], [1766.54, 938.73]], sides: '.g.g.gxg.g', floors: [0, 2.8, 5.6], eaves: 8.4, skin: 0, over: 0.5, arched: [2], stairs: [[1, 24.5], [9, 34], [7, 20], [5, 20.5]] },
+      { ring: [[1699.59, 908], [1699.39, 921.1], [1788.01, 922.48], [1788.21, 909.38]], sides: '.g.g', floors: [0, 2.8, 5.6], eaves: 8.4, skin: 0, over: 0.5, arched: [2], stairs: [[1, 40.5], [3, 40.5]] },
+      { ring: [[1810.28, 963.69], [1810.12, 971.26], [1880.13, 972.63], [1880.35, 961.81], [1827.37, 960.78], [1827.29, 964.02]], sides: '.w.g.w', floors: [0, 2.8, 5.6], eaves: 8.4, skin: 0, over: 0.5, arched: [2], stairs: [[3, 24.5]] },
+    ],
+    slab: 0x4c5a66, post: 0xd9cdb4, rail: 'bars', iron: '#4c5a66', roof: 0xcfcbc0,
+    door: PR.way(21.4, 0),
+    sign: [1877, 926, PR.yaw + 0.5],
+    piers: [[0, 0, 1, 2.3, 8, 0.7, 0, 8.4, 0.36, 0xe4d9c0], [0, 0, 25.4, 2.3, 4, 0.7, 0, 8.4, 0.36, 0xe4d9c0], [0, 0, 18.7, 2.3, 3, 0.7, 4.6, 8.4, 0.36, 0xe4d9c0], [0, 1, 1.2, 2.6, 18, 0.7, 0, 8.4, 0.36, 0xe4d9c0], [0, 5, 1, 2.6, 9, 0.7, 0, 8.4, 0.36, 0xe4d9c0]],
+    canopies: [{ on: [0, 0, 17.6, 25.2], y: 4.7, thick: 0.5, out: 7.4, c: 0x6a5a4c, posts: 2 }],
+    boards: [{ on: [0, 0, 21.4, 3.2], w: 3.4, h: 0.6, lines: ['LEASING'], back: '#3f5a50', ink: '#f6f2e6' }],
+    lawns: [[[1702, 924.6], [1737, 925.2], [1737, 935.4], [1702, 934.8]], [[1758, 925.4], [1787, 925.8], [1787, 935], [1758, 934.8]]],
+    palms: [[1868, 918, 12], [1872.4, 922, 13], [1866, 926, 11.6], [1871, 931, 12.4], [1864.6, 934, 11], [1712, 930, 11], [1764, 930, 11.6], [1782, 930.6, 10.8]],
+    cacti: [[1874, 934, 2.2], [1862, 929.6, 1.8]],
+    shrubs: [[1870, 926.6, 0.7], [1868, 938, 0.8], [1874.4, 929, 0.7], [1863, 922, 0.6], [1720, 926.6, 0.8], [1730, 933.4, 0.8], [1772, 927.4, 0.8]],
+    folk: [[...PR.at(16, 2.4), PR.yaw - 0.4], [1744, 936, 0.2]],
   },
 ];

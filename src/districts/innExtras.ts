@@ -11,6 +11,7 @@ import { STRIP_EXTRA } from './innStripExtras.ts';
 import { JUSTICE_EXTRA } from './justiceExtras.ts';
 import { HEAVY, SERIF, SLAB, fill } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
+import { PARK_EXTRA } from './innParkExtras.ts';
 import { SMALL_EXTRA } from './smallStripExtras.ts';
 import { BK } from './townHousesPlan.ts';
 
@@ -220,4 +221,4 @@ function text0(k: Kit, F: Frame, u: number): void {
   for (const [i, n] of ['1', '2', '4'].entries()) hangCell(k.art, k.art.cell(40, 60, (g, w, h) => { g.clearRect(0, 0, w, h); text(g, n, w / 2, h / 2, 54, SLAB, '#d8d2c4'); }), F, u - 0.5 + i * 0.5, 3.02, 0.28, 0.4, 0.05);
 }
 
-export const INN_EXTRA: Readonly<Record<string, InnExtra>> = { bunkhouse, ...JUSTICE_EXTRA, ...STRIP_EXTRA, ...SMALL_EXTRA };
+export const INN_EXTRA: Readonly<Record<string, InnExtra>> = { bunkhouse, ...JUSTICE_EXTRA, ...STRIP_EXTRA, ...SMALL_EXTRA, ...PARK_EXTRA };

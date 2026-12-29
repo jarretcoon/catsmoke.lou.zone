@@ -46,10 +46,12 @@ const bolt = (flip: boolean): Paint => (g, w, h, dark) => {
   g.fill();
   g.restore();
 };
-/** Ribbed metal on a wall, with holes in it for the windows left to the pictures that hang there. */
+/** Where the wall over a ground floor stands: what hangs on it hangs before this. */
+const OUT = 0.34;
+/** Ribbed metal on a wall; the windows hang before it. */
 function ribs(k: Kit, F: Frame, u0: number, u1: number, y1: number, c: number): void {
-  box(k.plain, F, u0, u1, 0, y1, 0, 0.3, c);
-  for (let y = 0.2; y < y1 - 0.05; y += 0.3) box(k.plain, F, u0, u1, y, y + 0.1, 0.3, 0.335, 0xc6ced6, false);
+  box(k.plain, F, u0, u1, 0, y1, 0, OUT + 0.04, c);
+  for (let y = 0.2; y < y1 - 0.05; y += 0.3) box(k.plain, F, u0, u1, y, y + 0.1, OUT + 0.04, OUT + 0.075, 0xc6ced6, false);
 }
 function pancakes(b: DistrictBuilder, k: Kit, m: Inn): void {
   const [A, B] = [framed(IA, m), framed(IB, m)];
@@ -57,8 +59,8 @@ function pancakes(b: DistrictBuilder, k: Kit, m: Inn): void {
   ribs(k, A, 0.8, 13.3, 4.15, GREY);
   ribs(k, B, 4.8, 28.8, 4.15, GREY);
   const glass = window(6, '#e8ecee');
-  hangCell(k.art, k.art.cell(500, 110, glass), A, 7.2, 0.9, 10.4, 2.3, 0.35);
-  hangCell(k.art, k.art.cell(500, 110, glass), B, 14.6, 0.9, 10.4, 2.3, 0.35);
+  hangCell(k.art, k.art.cell(500, 110, glass), A, 7.2, 0.9, 10.4, 2.3, OUT + 0.09);
+  hangCell(k.art, k.art.cell(500, 110, glass), B, 14.6, 0.9, 10.4, 2.3, OUT + 0.09);
   box(k.plain, A, 1.8, 12.6, 3.2, 3.42, 0.3, 0.75, RED);
   box(k.plain, B, 9.2, 20.6, 3.2, 3.42, 0.3, 0.85, RED);
   box(k.plain, B, 20, 20.6, 0, 3.2, 0.3, 0.85, RED);
@@ -127,8 +129,8 @@ function ocha(b: DistrictBuilder, k: Kit, m: Inn): void {
   const F = framed(OC, m);
   const pic = k.art.cell(240, 210, window(2, '#26262a', ['THAI FOOD', '#c8332c', '#ffffff']));
   for (const [u, w] of [[4.4, 3.4], [16.2, 3.2], [20.4, 2.4]] as const) { hangCell(k.art, pic, F, u, 0.8, w, 2.7, 0.04); box(k.plain, F, u - w / 2 - 0.1, u + w / 2 + 0.1, 0.66, 0.8, 0, 0.14, 0xa87e46); }
-  box(k.plain, F, 9.5, 12.9, 4, 4.5, 0, 0.14, 0x1f5a5a);
-  hangCell(k.art, k.art.cell(300, 44, (g, w, h) => { fill(g, '#1f5a5a', 0, 0, w, h); type(g, 'THAI CUISINE', w / 2, h / 2, w * 0.9, h * 0.8, { font: SANS, color: '#dff0e4' }); }), F, 11.2, 4.02, 3.3, 0.46, 0.16);
+  box(k.plain, F, 9.5, 12.9, 4, 4.5, 0, OUT + 0.08, 0x1f5a5a);
+  hangCell(k.art, k.art.cell(300, 44, (g, w, h) => { fill(g, '#1f5a5a', 0, 0, w, h); type(g, 'THAI CUISINE', w / 2, h / 2, w * 0.9, h * 0.8, { font: SANS, color: '#dff0e4' }); }), F, 11.2, 4.02, 3.3, 0.46, OUT + 0.1);
   box(k.lamp, F, 7.9, 8.1, 3.1, 3.4, 0, 0.16, 0xffe0a8);
   b.light(0xff9ab0, 3, 9, ...F.p(11.2, 4.6, 2.2), 0);
 }
@@ -141,9 +143,9 @@ const oak: Paint = (g, w, h, dark) => {
 function chapel(b: DistrictBuilder, k: Kit, m: Inn): void {
   const F = framed(VV, m);
   // the tower's front comes down to the ground
-  box(k.plain, F, 1, 6.2, 1.5, 9.8, -0.1, 0.1, 0xcba468, false);
-  box(k.plain, F, 2.7, 4.5, 7.4, 8.4, 0.1, 0.13, 0x2a1e14, false);
-  for (let i = 0; i < 6; i++) { const [a, c] = [(i / 6) * Math.PI, ((i + 1) / 6) * Math.PI]; k.plain.tri(F.p(3.6, 8.4, 0.13), F.p(3.6 + Math.cos(a) * 0.9, 8.4 + Math.sin(a) * 0.8, 0.13), F.p(3.6 + Math.cos(c) * 0.9, 8.4 + Math.sin(c) * 0.8, 0.13), 0x2a1e14); }
+  for (const [u0, u1, y] of [[1, 2.4, 1.5], [2.4, 4.8, 2.7], [4.8, 6.2, 1.5]] as const) box(k.plain, F, u0, u1, y, 3.8, 0, 0.3, 0xcba468, false);
+  box(k.plain, F, 2.7, 4.5, 7.4, 8.4, 0.3, OUT, 0x2a1e14, false);
+  for (let i = 0; i < 6; i++) { const [a, c] = [(i / 6) * Math.PI, ((i + 1) / 6) * Math.PI]; k.plain.tri(F.p(3.6, 8.4, OUT), F.p(3.6 + Math.cos(a) * 0.9, 8.4 + Math.sin(a) * 0.8, OUT), F.p(3.6 + Math.cos(c) * 0.9, 8.4 + Math.sin(c) * 0.8, OUT), 0x2a1e14); }
   const wood = k.art.cell(150, 200, oak);
   for (const u of [3.6, 11]) {
     hangCell(k.art, wood, F, u, 0.02, 1.9, 2.5, 0.14);
@@ -223,7 +225,7 @@ function corner(b: DistrictBuilder, k: Kit, m: Inn): void {
   box(k.plain, S, 25.7, 28.3, 0, 4.9, 0, 0.42, WALL);
   box(k.plain, S, 24.8, 29.2, 3.1, 3.4, 0, 1.5, TRIM);
   solid(b, S, 24.8, 29.2, 0.6, 1.5, 3.1, 3.4);
-  box(k.plain, S, 13.9, 56.6, 3.9, 4.15, 0, 0.3, TRIM);
+  box(k.plain, S, 13.9, 56.6, 3.9, 4.15, 0, OUT + 0.06, TRIM);
   for (const u of [36, 41.6, 47.2, 52.8]) hangCell(k.art, k.art.cell(150, 130, milky(3)), S, u, 1, 2.8, 2.1, 0.04);
   b.light(0x8a6aff, 9, 14, ...S.p(-0.6, 2.4, 2.4), 0);
   b.light(0xffe2c0, 3, 10, ...S.p(27, 2.8, 2.6), 0);
@@ -264,7 +266,7 @@ function tacos(b: DistrictBuilder, k: Kit, m: Inn): void {
     const line = Array.from({ length: 6 }, (_, i): P2 => { const a = (i / 5) * (Math.PI / 2); return [2.95 + Math.sin(a) * 0.95, Math.cos(a) * 0.95]; });
     for (let i = 1; i < line.length; i++) sheetOf(k.plain, F, [-0.6, line[i - 1][0], line[i - 1][1]], [l + 0.6, line[i - 1][0], line[i - 1][1]], [l + 0.6, line[i][0], line[i][1]], [-0.6, line[i][0], line[i][1]], CREAM);
     sheetOf(k.plain, F, [l + 0.6, 2.95, 0.95], [-0.6, 2.95, 0.95], [-0.6, 2.95, 0], [l + 0.6, 2.95, 0], 0xcfd2cc);
-    box(k.plain, F, -0.6, l + 0.6, 3.86, 4.12, -0.1, 0.12, TEAL);
+    box(k.plain, F, -0.6, l + 0.6, 3.86, 4.12, -0.1, OUT + 0.04, TEAL);
     solid(b, F, 0, l, 0, 0.9, 2.95, 3.9);
     for (let u = 2; u < l; u += 3.6) box(k.lamp, F, u - 0.3, u + 0.3, 2.9, 2.94, 0.35, 0.55, 0xfff0d0);
   }
