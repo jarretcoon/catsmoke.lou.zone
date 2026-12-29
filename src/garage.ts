@@ -61,6 +61,8 @@ export interface Vend {
   color: number;
   /** Somebody is doing it. */
   taken?: boolean;
+  /** Or, without a show: the place before the door where his new car stands ready. */
+  spot?: { x: number; z: number; yaw: number };
   done: (x: number, z: number, yaw: number) => void;
 }
 export function buy(b: Bank, cars: OwnedCar[], cash: number, m: Model, color: number): Deal {
