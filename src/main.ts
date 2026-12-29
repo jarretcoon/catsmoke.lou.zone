@@ -17,7 +17,7 @@ import type { NewYear } from './realMap/newYear.ts';
 import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
-import { standingCarBoxes } from './realMap/standingCars.ts';
+import { standingCarBoxes, standingTraffic } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -61,6 +61,8 @@ import { PlayerDriving } from './driving';
 import { sky } from './realMap/airSpace.ts';
 import { RoadsterFx } from './world/roadsterFx';
 import { CabFares } from './cabFares';
+import { Deliveries } from './deliveries';
+import { fareStops, type FareStop } from './realMap/fares.ts';
 import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
@@ -1049,7 +1051,45 @@ const cab = onRealMap
       leaves: (x, z, toX, toZ, line) => void crowd.spawnBystander(x, z, toX, toZ, line),
     })
   : null;
-if (cab) void import('./realMap/boulevard').then((m) => cab.onto(m.kerbLane));
+/** The hotels' front doors on the Boulevard, once its lanes are here: people there order in too. */
+let hotelDoors: readonly FareStop[] = [];
+if (cab)
+  void import('./realMap/boulevard').then((m) => {
+    cab.onto(m.kerbLane);
+    hotelDoors = fareStops(m.kerbLane);
+  });
+/** The hit of this frame on the car he drives (0: none): whatever is in the bag feels it too. */
+let jolt = 0;
+/** DoorCat: dinner for the whole valley, brought by a cat. True-size map only. */
+const doorCat = onRealMap
+  ? new Deliveries({
+      scene,
+      camera,
+      stats: () => S.stats,
+      lou: () => {
+        if (!started || jail.shut || viewer.indoors || (riding && !riding.fly)) return null;
+        const at = driving.active ? driving.car!.mesh.position : catHolder.position;
+        return { at, car: driving.active || !!riding };
+      },
+      ground: (x, z, y) => playerGround(x, z, y)?.(x, z) ?? 0,
+      hotels: () => hotelDoors,
+      toast: (m, ms) => showToast(m, ms),
+      sound: (k) => (k === 'eat' ? sfx.playMeow() : k === 'no' ? sfx.playBusted() : k === 'got' ? sfx.playCarDoor() : sfx.playPhone('text')),
+      text: (m) => phone.receive('doorcat', m),
+      paid: (cash) => {
+        if (cash) {
+          S.cash += cash;
+          sfx.playCash();
+        }
+        updateHUD();
+        goals.check(S);
+        save();
+      },
+      points: (n, label) => degen.add(n, label),
+      leaves: (x, z, toX, toZ, line) => void crowd.spawnBystander(x, z, toX, toZ, line),
+      starts: () => cab?.rest(),
+    })
+  : null;
 function missionCtx(): MissionCtx {
   return { state: S, catPos: catHolder.position, driving: driving.active, stars: wanted.stars, cigLit: S.deviceMode === 'cig' && S.isLit };
 }
@@ -3015,7 +3055,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
@@ -3034,6 +3074,7 @@ const phone = new Phone({
   },
   party: { start: () => startParty(false), left: () => party?.left ?? null },
   wallet: (el) => money.wallet(el),
+  work: (el) => doorCat?.open(el),
   scene,
   photo: {
     canvas,
@@ -3099,7 +3140,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const { x: beltX, z: beltZ } = viewer.belt;
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
-  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const cars = onRealMap ? standingCarBoxes([...world.trafficVehicles, ...standingTraffic(farCars, pos)], pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
   const around = cars.length ? solids.concat(cars) : solids;
   const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z, pos.y + CAT_STEP));
@@ -3638,6 +3679,8 @@ function step(now: number, render = true): void {
   for (const t of crowd.guards) if (t.mesh.visible && hiddenIndoors(t.mesh.position.x, t.mesh.position.z)) t.mesh.visible = false;
 
   const seatAt = restaurants.update(dt, elapsed, catHolder.position);
+  doorCat?.update(dt, jolt);
+  jolt = 0;
   carryProps.update(dt, !started || !!seatAt || restaurants.burger.visible || driving.active || anyDialogOpen());
   if (seatAt && started) {
     const moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some((k) => keys.has(k));
@@ -3697,7 +3740,8 @@ function step(now: number, render = true): void {
       }
       degen.add(Math.round(15 + res.nearMiss), 'Close Call');
     }
-    cab?.update(dt, res);
+    if (!doorCat?.on) cab?.update(dt, res);
+    jolt = res.impact;
     driving.seat(catHolder.position);
     catYaw = driving.heading;
     catVelocity.copy(driving.velocity);
@@ -3904,7 +3948,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
@@ -4151,8 +4195,9 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     crashes: () => crashes,
     care,
     cone: (on: boolean) => wardrobe?.cone(on),
-    /** Check and dev builds: the cab game (null on the old map). */
+    /** Check and dev builds: the cab game and the delivery job (null on the old map). */
     cab,
+    doorCat,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),

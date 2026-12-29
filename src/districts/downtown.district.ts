@@ -14,6 +14,7 @@ import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontage
 import { TALL_M, addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_NIGHT, lampLit } from '../world/groundGlow.ts';
 import { YARD_TILE_M, deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps, yardTexture } from '../world/stripGround.ts';
 import { desertLeaves } from './desertLeaves.ts';
@@ -130,7 +131,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const dz = box.z1 - box.z0;
   paving.repeat.set(w / YARD_TILE_M, dz / YARD_TILE_M);
   paving.offset.set(box.x0 / YARD_TILE_M, -box.z1 / YARD_TILE_M);
-  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_UNITS - 5 }))), 0, GROUND_NIGHT), -0.035);
+  if (box.id !== STRIP_PAVED) b.floor((box.x0 + box.x1) / 2 - ox, (box.z0 + box.z1) / 2 - oz, w, dz, b.nightGlow(b.res.material(lampLit(addGroundDetail(new THREE.MeshStandardMaterial({ map: paving, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_UNITS - 5 }), { kind: 'asphalt', wear: 0.45 }))), 0, GROUND_NIGHT), -0.035);
   b.zone('Downtown Las Vegas', box.x0 - ox, box.x1 - ox, box.z0 - oz, box.z1 - oz);
   yield 'ground';
 

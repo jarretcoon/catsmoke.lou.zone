@@ -6,6 +6,7 @@ import type { MapMarker } from './minimap';
 import { buildHuman, type Rig } from './npcs';
 import type { kerbLane } from './realMap/boulevard';
 import { type FareStop, farePay, fareSeconds, fareStops, hailSpots, pickStop, roadMetres } from './realMap/fares';
+import { awayText, GUIDE, WayGuide } from './wayGuide';
 
 export interface CabHooks {
   scene: THREE.Scene;
@@ -37,12 +38,6 @@ const CLOSE = 9;
 const DROP = 13;
 const STOPPED = 2.2;
 
-// lit by nothing and drawn bright, they would glow white at night: these sit under the bloom
-const GO = 0x35b862;
-const HAIL = 0xd9a520;
-const SOON = 0xd07a10;
-const HURRY = 0xd02c20;
-
 export class CabFares {
   private state: 'off' | 'looking' | 'boarding' | 'riding' = 'off';
   /** The Boulevard's kerbs and the places along them; the old map never loads that file, so they come when it is there (`onto`). */
@@ -66,38 +61,13 @@ export class CabFares {
   private seed = Math.floor(Math.random() * 500);
   private spawnIn = 0;
   private readonly last = new THREE.Vector3();
-  /** The arrow over the roof: a plate leaned toward the camera behind the car, so that ahead reads up, back reads down. The arrow turns on it. */
-  private readonly plate = new THREE.Group();
-  private readonly arrow: THREE.Mesh;
+  private readonly guide: WayGuide;
   /** A ring at the feet and a pointer over the head of whoever waves. */
   private readonly marks: THREE.Group[] = [];
-  private readonly zone: THREE.Group;
-  private readonly hud: HTMLElement;
-  private readonly parts: Record<'clock' | 'to' | 'pay', HTMLElement>;
 
   constructor(private readonly h: CabHooks) {
-    const s = new THREE.Shape();
-    for (const [i, [x, y]] of ([[0, 1.15], [0.78, 0.2], [0.32, 0.2], [0.32, -0.85], [-0.32, -0.85], [-0.32, 0.2], [-0.78, 0.2]] as const).entries()) i ? s.lineTo(x, y) : s.moveTo(x, y);
-    // drawn standing, laid down so that its tip looks along +z
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: false }).rotateX(Math.PI / 2);
-    this.arrow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: GO }));
-    const edge = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelSize: 0.11, bevelThickness: 0.02, bevelSegments: 1 }).rotateX(Math.PI / 2).translate(0, -0.1, 0), new THREE.MeshBasicMaterial({ color: 0x0c140e }));
-    this.arrow.add(edge);
-    this.arrow.scale.setScalar(0.6);
-    this.plate.add(this.arrow);
-    this.plate.visible = false;
-    this.plate.rotation.order = 'YXZ';
-    this.zone = new THREE.Group();
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(6.5, 0.13, 6, 48).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: GO }));
-    ring.position.y = 0.2;
-    this.zone.add(ring);
-    for (let i = 0; i < 8; i++) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.4, 6), ring.material);
-      post.position.set(Math.cos((i * Math.PI) / 4) * 6.5, 1.2, Math.sin((i * Math.PI) / 4) * 6.5);
-      this.zone.add(post);
-    }
-    this.zone.visible = false;
-    const hail = new THREE.MeshBasicMaterial({ color: HAIL });
+    this.guide = new WayGuide(h.scene);
+    const hail = new THREE.MeshBasicMaterial({ color: GUIDE.hail });
     for (let i = 0; i < 2; i++) {
       const m = new THREE.Group();
       const feet = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 6, 28).rotateX(Math.PI / 2), hail);
@@ -108,14 +78,7 @@ export class CabFares {
       m.visible = false;
       this.marks.push(m);
     }
-    h.scene.add(this.plate, this.zone, ...this.marks);
-    this.hud = document.createElement('div');
-    this.hud.className = 'cab-hud';
-    this.hud.hidden = true;
-    this.hud.setAttribute('aria-hidden', 'true'); // the toasts say it all aloud; a clock read out every second would drown them
-    const part = (tag: string, c: string) => this.hud.appendChild(Object.assign(document.createElement(tag), { className: c }));
-    this.parts = { clock: part('b', 'cab-clock'), to: part('span', 'cab-to'), pay: part('span', 'cab-pay') };
-    document.getElementById('game-root')!.append(this.hud);
+    h.scene.add(...this.marks);
   }
 
   /** The road is there: from now on people wave. */
@@ -152,7 +115,7 @@ export class CabFares {
       this.hello = 3.2; // after the line about the stolen car
       this.streak = 0;
       this.look = 0;
-      this.hud.hidden = false;
+      this.guide.panel(true);
     }
     if (this.hello > 0 && (this.hello -= dt) <= 0 && this.state === 'looking') this.h.toast('It’s a cab: people wave for it. Stop by one and get them there before the clock runs out.', 5200);
     const speed = Math.abs(driving.speed);
@@ -161,6 +124,11 @@ export class CabFares {
     else this.ride(dt, at, speed, hit);
     this.point(at);
     this.show(at);
+  }
+
+  /** He took another job: nobody waves, and whoever sat in the back gets out. */
+  rest(): void {
+    if (this.state !== 'off') this.stop();
   }
 
   private stop(): void {
@@ -173,9 +141,8 @@ export class CabFares {
     this.streak = 0;
     for (const w of this.waiting) this.h.scene.remove(w.rig.group);
     this.waiting = [];
-    this.plate.visible = this.zone.visible = false;
     for (const m of this.marks) m.visible = false;
-    this.hud.hidden = true;
+    this.guide.panel(false);
   }
 
   // ---- looking for one
@@ -253,8 +220,7 @@ export class CabFares {
     const h = this.h.driving.heading;
     this.limit = this.left = fareSeconds(this.metres, this.streak, Math.sin(h) * (goal.x - at.x) + Math.cos(h) * (goal.z - at.z) < 0);
     this.tips = this.drift = this.fast = this.saidT = 0;
-    this.zone.position.set(goal.x, 0, goal.z);
-    this.zone.visible = true;
+    this.guide.ring(goal);
   }
 
   // ---- on the way
@@ -298,7 +264,7 @@ export class CabFares {
     this.h.leaves(at.x + x * 2.2, at.z + z * 2.2, at.x + x * 9, at.z + z * 9, line);
     this.state = 'looking';
     this.goal = null;
-    this.zone.visible = false;
+    this.guide.ring(null);
     this.spawnIn = 1.6;
     this.look = 0;
   }
@@ -319,31 +285,19 @@ export class CabFares {
       if (w) m.position.set(w.x, Math.max(0, Math.sin(this.clock * 4)) * 0.1, w.z);
     });
     const to = this.aim(at);
-    this.plate.visible = !!to && Math.hypot(to.x - at.x, to.z - at.z) > 12;
-    if (!to) return;
-    const heading = this.h.driving.heading;
-    this.plate.position.set(at.x, at.y + 2.75 + Math.sin(this.clock * 4) * 0.08, at.z);
-    this.plate.rotation.set(-0.95, heading, 0);
-    this.arrow.rotation.y = Math.atan2(to.x - at.x, to.z - at.z) - heading;
-    // reversing or against a wall the camera comes over the roof: never look through the arrow
-    if (this.plate.position.distanceTo(this.h.camera.position) < 3.6) this.plate.visible = false;
-    const m = this.arrow.material as THREE.MeshBasicMaterial;
-    m.color.setHex(this.state !== 'riding' ? HAIL : this.left > this.limit * 0.35 ? GO : this.left > 10 ? SOON : HURRY);
+    this.guide.point(at, 2.75 + Math.sin(this.clock * 4) * 0.08, this.h.driving.heading, to, this.h.camera, this.state !== 'riding' ? GUIDE.hail : this.left > this.limit * 0.35 ? GUIDE.go : this.left > 10 ? GUIDE.soon : GUIDE.hurry);
   }
 
   private show(at: THREE.Vector3): void {
     const to = this.aim(at);
     const far = to ? Math.hypot(to.x - at.x, to.z - at.z) : 0;
-    const miles = far / 1609.344;
-    const away = miles > 0.19 ? `${miles.toFixed(1)} mi` : `${Math.round((far * 1.09361) / 10) * 10} yd`;
+    const away = awayText(far);
     const riding = this.state === 'riding';
-    this.put('clock', riding ? String(Math.max(0, Math.ceil(this.left))) : 'TAXI');
-    this.put('to', riding ? `${this.goal!.name} • ${away}` : this.state === 'boarding' ? `${this.goal!.name}` : to ? `Fare waving • ${away}` : 'For hire');
-    this.put('pay', riding ? (this.saidT > 0 ? this.said : `Tips $${this.tips}${this.streak ? ` • ${this.streak} in a row` : ''}`) : this.state === 'boarding' ? 'Getting in' : this.streak ? `${this.streak} in a row` : to ? 'Stop by them to pick up' : 'Drive on: someone will wave');
-    this.hud.classList.toggle('is-late', riding && this.left < 10);
-  }
-
-  private put(part: 'clock' | 'to' | 'pay', text: string): void {
-    if (this.parts[part].textContent !== text) this.parts[part].textContent = text;
+    this.guide.say(
+      riding ? String(Math.max(0, Math.ceil(this.left))) : 'TAXI',
+      riding ? `${this.goal!.name} • ${away}` : this.state === 'boarding' ? `${this.goal!.name}` : to ? `Fare waving • ${away}` : 'For hire',
+      riding ? (this.saidT > 0 ? this.said : `Tips $${this.tips}${this.streak ? ` • ${this.streak} in a row` : ''}`) : this.state === 'boarding' ? 'Getting in' : this.streak ? `${this.streak} in a row` : to ? 'Stop by them to pick up' : 'Drive on: someone will wave',
+      riding && this.left < 10
+    );
   }
 }

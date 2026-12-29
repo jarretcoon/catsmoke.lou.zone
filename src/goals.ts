@@ -29,6 +29,7 @@ export const GOALS: GoalDef[] = [
   { id: 'drip', title: 'Dripped Out', hint: 'Reach 4 Swag at the Forum Shops boutique', reward: 50, done: (s) => swagFor(s.cosmetics.equipped) >= 4 },
   { id: 'sit', title: 'Take a Load Off', hint: 'Sit on 5 different benches, loungers or pool edges [G]', reward: 25, done: (s) => s.stats.seatsVisited.length >= 5 },
   { id: 'cab', title: 'Kitty Cab', hint: 'Steal a taxi [G] and get a fare there on time', reward: 40, done: (s) => s.stats.cabFares >= 1 },
+  { id: 'delivery', title: 'Dinner Is Served', hint: 'Sign on to DoorCat on his phone [P] and bring somebody an order', reward: 40, done: (s) => s.stats.deliveries > s.stats.ordersEaten },
   { id: 'tourist', title: 'Seen It All', hint: 'Visit 12 different spots on the Strip', reward: 60, done: (s) => s.stats.zonesVisited.length >= 12 },
   { id: 'neon', title: 'Neon Trail', hint: `Read all ${NEON_SIGNS} old neon signs in the middle of the Boulevard, from the Strat to past Fremont Street [F]`, reward: 150, done: (s) => s.stats.signsFound.length >= NEON_SIGNS },
   { id: 'vip', title: 'Behind the Velvet Rope', hint: 'Get into the Cosmopolitan VIP lounge', reward: 100, done: (s) => s.vip },
