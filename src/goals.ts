@@ -1,6 +1,7 @@
 import type { GameState } from './state';
 import { swagFor } from './cosmetics';
 import { NEON_SIGNS } from './neonTrail.ts';
+import { STRAY_CATS } from './strayTrail.ts';
 import { goalPossible, isRealMap } from './realMap/places.ts';
 import { claimLegend, legacyMult, legendGoals, legendUnlocked, nextLegendGoal, unlockLegend, type LegendGoal } from './legend';
 
@@ -32,6 +33,7 @@ export const GOALS: GoalDef[] = [
   { id: 'delivery', title: 'Dinner Is Served', hint: 'Sign on to DoorCat on his phone [P] and bring somebody an order', reward: 40, done: (s) => s.stats.deliveries > s.stats.ordersEaten },
   { id: 'tourist', title: 'Seen It All', hint: 'Visit 12 different spots on the Strip', reward: 60, done: (s) => s.stats.zonesVisited.length >= 12 },
   { id: 'neon', title: 'Neon Trail', hint: `Read all ${NEON_SIGNS} old neon signs in the middle of the Boulevard, from the Strat to past Fremont Street [F]`, reward: 150, done: (s) => s.stats.signsFound.length >= NEON_SIGNS },
+  { id: 'strays', title: 'Street Family', hint: `Say hello to all ${STRAY_CATS} street cats [F]. The first one sits by the Welcome sign, and each knows where the next one is`, reward: 200, done: (s) => s.stats.straysMet.length >= STRAY_CATS },
   { id: 'vip', title: 'Behind the Velvet Rope', hint: 'Get into the Cosmopolitan VIP lounge', reward: 100, done: (s) => s.vip },
   { id: 'bankroll', title: 'Whale', hint: 'Hold $2,000 cash at once', reward: 250, done: (s) => s.cash >= 2000 },
 ];

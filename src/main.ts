@@ -2784,6 +2784,56 @@ function turnRadio(): void {
   statsNote('feat', 'radio');
   radio.turn();
 }
+/** The other cats in town, and Duke (gameplay/strays.ts), on the real map: fetched once he is out and about. */
+let strays: import('./gameplay/strays').Strays | null = null;
+let straysAsked = false;
+let straysIn = 5;
+function tickStrays(dt: number): void {
+  if (!onRealMap || !started) return;
+  // (not in the first seconds of a game: the street itself is still filling in then)
+  if (!straysAsked && !viewer.indoors && (straysIn -= dt) < 0) {
+    straysAsked = true;
+    void import('./gameplay/strays').then((m) => {
+      const going = { vx: 0, vz: 0, car: false };
+      strays = new m.Strays({
+        scene, camera, lou: catHolder.position,
+        going: () => {
+          if (viewer.indoors || jail.shut || driving.craft || (riding && !riding.fly) || catHolder.position.y > 9) return null;
+          going.car = driving.active || !!riding;
+          going.vx = driving.active ? Math.sin(catYaw) * driving.speed : catVelocity.x;
+          going.vz = driving.active ? Math.cos(catYaw) * driving.speed : catVelocity.z;
+          return going;
+        },
+        // (a player who has left the keyboard is not robbed all night)
+        easy: () => motion.idleTime < 25 && !riding && !driving.active && !rag.active && wanted.stars === 0 && !crowd.anyChasing() && !missions.isActive() && !doorCat?.on && !menuOpen() && !phone.isOpen() && restaurants.cat.state === 'idle',
+        solid: onFoot.solid,
+        ground: onFoot.ground,
+        water: world.waterZones,
+        spots: world.shopSpots,
+        stats: () => S.stats,
+        cash: () => S.cash,
+        give: (what, n) => {
+          if (what === 'cash') S.cash = Math.max(0, S.cash + n);
+          else S.cigStash += n;
+          if (n > 0) sfx.playCash();
+          updateHUD();
+        },
+        toast: showToast,
+        sound: (k) => (k === 'meow' ? sfx.playMeow() : k === 'cash' ? sfx.playCash() : sfx.playWhoosh(1)),
+        points: (n, why) => degen.add(n, why),
+        model: () => catModel,
+        load: loadLou,
+        ready: (o) => renderer.compileAsync(o, camera, scene),
+        night: () => world.atmosphere.night,
+        save: () => {
+          goals.check(S);
+          save();
+        },
+      });
+    });
+  }
+  strays?.update(dt);
+}
 /** The news helicopter (newsHeli.ts), on the real map; its code comes the first time there is something for it to film. */
 let newsHeli: NewsHeli | null = null;
 let newsAsked = false;
@@ -3185,7 +3235,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...(strays?.markers() ?? []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
@@ -3979,6 +4029,7 @@ function step(now: number, render = true): void {
   sfx.setSiren(wail > 0.02, wail);
   if (onRealMap && driving.active && !squadAsked) callSquad();
   tickNews(dt);
+  tickStrays(dt);
   radio?.frame(started ? dt : 0, driving.active ? driving.car : null, !!money.ofCar(driving.car), newsDesk);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
@@ -4091,7 +4142,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...(strays?.markers() ?? []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     for (const u of wanted.squad?.units ?? []) if (u.state === 'drive') markers.push({ x: u.group.position.x, z: u.group.position.z, color: performance.now() % 440 < 220 ? '#ff3a30' : '#4a86ff', size: 3 });
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
@@ -4343,6 +4394,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check and dev builds: the cab game and the delivery job (null on the old map). */
     cab,
     doorCat,
+    strays: () => strays,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),

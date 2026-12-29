@@ -59,6 +59,9 @@ export interface GameStats {
   seatsVisited: string[];
   /** The old neon signs on the Boulevard he has read (src/neonTrail.ts). */
   signsFound: string[];
+  /** The other cats in town he has met (src/strayTrail.ts), and how often he caught Duke with his money. */
+  straysMet: string[];
+  dukeCaught: number;
   /** Degen Points spent on Legend perks (src/legend.ts). The rank is the total earned; what he can spend is earned − spent. */
   degenSpent: number;
 }
@@ -182,6 +185,8 @@ export function defaultState(): GameState {
       seatsTaken: 0,
       seatsVisited: [],
       signsFound: [],
+      straysMet: [],
+      dukeCaught: 0,
       degenSpent: 0,
     },
     perks: [],
