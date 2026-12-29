@@ -2515,7 +2515,7 @@ html[data-contrast="high"] .car-radio {
 .news-strap {
   position: absolute;
   left: max(1rem, env(safe-area-inset-left));
-  bottom: 4.6rem;
+  bottom: 7.6rem;
   display: flex;
   align-items: stretch;
   max-width: min(44rem, 74vw);

@@ -265,7 +265,7 @@ export class Pursuit implements Squad {
       if (net) d.step(dt, q, d.calm ? null : this.goal, this.streets);
       this.put(u);
       const far = Math.hypot(d.x - q.x, d.z - q.z);
-      if (u.state === 'leave' ? far > FAR_M || (u.t > 6 && d.lost > 2) : far > 620 || d.lost > 7) {
+      if (u.state === 'leave' ? far > FAR_M || (u.t > 6 && d.lost > 2) : far > 620 || d.lost > 7 || (d.held > 5 && far > 90)) {
         // (away in plain sight only when it is a long way off)
         if (far > 130 || !this.visible(d.x, d.y, d.z)) this.drop(u);
         continue;

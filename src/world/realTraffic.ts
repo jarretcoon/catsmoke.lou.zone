@@ -334,6 +334,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       q.hw = 1;
     }
     // Metro, after him with the siren on
+    sim.sirens = trafficCalls.sirens;
     for (const c of trafficCalls.sirens) {
       if (n >= list.length) break;
       const q = list[n++];

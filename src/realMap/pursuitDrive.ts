@@ -125,6 +125,8 @@ export class Cruiser {
   sees = false;
   /** Seconds it has not known where to go. */
   lost = 0;
+  /** Seconds it has stood in a line of cars with no way round. */
+  held = 0;
   /** They let go of him: it drives like anybody. */
   calm = false;
   private back = 0;
@@ -214,6 +216,7 @@ export class Cruiser {
     go = Math.min(go, this.bends(goal));
     go = Math.min(go, this.dodge(w));
     this.v += clamp(go - this.v, -9.5 * dt, 7 * dt);
+    this.held = this.v < 1.2 ? this.held + dt : Math.max(0, this.held - dt * 2);
     const rate = clamp((this.want - this.off) * 2.2, -1, 1) * Math.min(4.6, Math.abs(this.v) * 0.32);
     this.off += rate * dt;
     this.s += this.v * dt;
@@ -319,7 +322,7 @@ export class Cruiser {
       const gap = ahead - HL - o.hl * c - o.hw * s;
       if (this.v - same < 0.4 && gap > 5) continue;
       const lat = this.off + (ox * -dz + oz * dx);
-      const half = HW + o.hw * c + o.hl * s + 0.3;
+      const half = HW + o.hw * c + o.hl * s + (this.held > 1.5 ? 0.06 : 0.3); // (tired of waiting, it squeezes by)
       block.push({ lo: lat - half, hi: lat + half, gap, v: same });
     }
     const hits = (at: number): (typeof block)[number][] => block.filter((b) => at > b.lo && at < b.hi);

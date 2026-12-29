@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { along } from '../../src/streaming/laneGraph.ts';
 import { comeFrom, Cruiser, hunt, project } from '../../src/realMap/pursuitDrive.ts';
-import { netRound } from './lib/traffic-run.mjs';
+import { makeSim, netRound } from './lib/traffic-run.mjs';
 
 const DT = 1 / 30;
 const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -125,4 +125,33 @@ test('PU4 a line of standing cars: round it, not through it', () => {
   }
   assert.ok(worst > 1.75, `${worst.toFixed(2)} m between the middles as it goes by`);
   assert.ok(c.s > 62 || c.seg !== seg, `it got ${c.s.toFixed(0)} m down the lane`);
+});
+
+test('PU5 a siren behind them: they move over and slow down, and drive on when it is past', () => {
+  const net = netRound(0, 900, 700);
+  const sim = makeSim(net, { cap: 300 });
+  sim.busy = 1;
+  for (let i = 0; i < 60 * 12; i++) sim.step(0, 900);
+  const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+  // somebody who drives along with room in front of him
+  let c = -1;
+  for (let i = 0; i < 300 && c < 0; i++) if (sim.segOf(i) && !sim.segOf(i).inner && !sim.segOf(i).link && sim.v[i] > 9 && sim.segOf(i).len - sim.sOf(i) > 60) c = i;
+  assert.ok(c >= 0, 'nobody drives');
+  const g = sim.segOf(c);
+  const s0 = sim.v[c];
+  sim.pose(c, 0, p);
+  const siren = { x: p.x - Math.sin(p.yaw) * 25, y: 0, z: p.z - Math.cos(p.yaw) * 25, yaw: p.yaw, v: 20 };
+  sim.sirens = [siren];
+  const off = () => { sim.pose(c, 0, p); return Math.abs(project(g, p.x, p.z).lat); };
+  for (let i = 0; i < 90; i++) {
+    sim.pose(c, 0, p);
+    Object.assign(siren, { x: p.x - Math.sin(p.yaw) * 20, z: p.z - Math.cos(p.yaw) * 20, yaw: p.yaw });
+    sim.step(0, 900);
+  }
+  assert.equal(sim.segOf(c), g, 'it is on another road already');
+  assert.ok(off() > 0.8, `it moved over ${off().toFixed(2)} m`);
+  assert.ok(sim.v[c] < s0 * 0.85, `${s0.toFixed(1)} m/s before, ${sim.v[c].toFixed(1)} with the siren behind it`);
+  sim.sirens = [];
+  for (let i = 0; i < 90 && sim.segOf(c) === g; i++) sim.step(0, 900);
+  if (sim.segOf(c) === g) assert.ok(off() < 0.35, `and stays ${off().toFixed(2)} m off its lane`);
 });

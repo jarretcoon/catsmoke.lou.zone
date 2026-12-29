@@ -117,6 +117,8 @@ export interface TrafficSim {
   readonly born: Float64Array;
   readonly obstacles: Obstacle[];
   obstacleCount: number;
+  /** Those who come with a siren on: whoever has one behind him moves over and slows down. */
+  sirens: ReadonlyArray<{ x: number; y: number; z: number; yaw: number; v: number }>;
   busy: number;
   now: number;
   count: number;
@@ -194,6 +196,8 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
   const offT = new Float64Array(CAP).fill(1); // how far through the move, 0 to 1
   const dodge = new Float64Array(CAP);
   const shove = new Float64Array(CAP);
+  const lean = new Float64Array(CAP); // metres to the side for a siren behind it: now, and where it wants to be
+  const leanTo = new Float64Array(CAP);
   const wait = new Float64Array(CAP);
   const stuck = new Float64Array(CAP);
   const laneT = new Float64Array(CAP);
@@ -850,9 +854,34 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     const f = w / Math.max(1, pull.top);
     pull.a = Math.min(pull.a, pull.k * (1 - f * f * f * f - r * r));
   };
+  /** Is somebody coming up behind with a siren on? To the side then, out of his way. */
+  const hearSiren = (c: number): void => {
+    const was = leanTo[c];
+    leanTo[c] = 0;
+    if (!sim.sirens.length || c >= BUS0) return;
+    const g = seg0(c);
+    if (g.inner) return;
+    along(g.pts, g.cum, S[c], spot);
+    for (const s of sim.sirens) {
+      const sn = Math.sin(s.yaw);
+      const cs = Math.cos(s.yaw);
+      const dx = spot.x - s.x;
+      const dz = spot.z - s.z;
+      const to = dx * sn + dz * cs;
+      const lat = dz * sn - dx * cs; // how far to the right of him it is
+      if (to < -3 || to > 55 || Math.abs(lat) > 4.5 || spot.dx * sn + spot.dz * cs < 0.75 || s.v < 5) continue;
+      leanTo[c] = was || (lat > -0.6 ? 1 : -1); // (and stays on the side it chose)
+      return;
+    }
+  };
   const drive = (c: number): void => {
     const dt = STEP;
     let cur = seg0(c);
+    if ((tick + c) % 8 === 0) hearSiren(c);
+    if (lean[c] !== leanTo[c]) {
+      const most = Math.min(1.5, v[c] * 0.3) * dt; // (nobody slides sideways where he stands)
+      lean[c] += Math.max(-most, Math.min(most, leanTo[c] - lean[c]));
+    }
     const hl = half[c];
     const w = v[c];
     const far = 14 + w * 1.6 + (w * w) / 3.6;
@@ -861,7 +890,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     look(c);
     const push = sim.now < bumpT[c];
     const k0 = eager[c];
-    const top = (S[c] - hl > cur.eased ? cur.ease : cur.speed) * k0;
+    const top = (S[c] - hl > cur.eased ? cur.ease : cur.speed) * k0 * (leanTo[c] ? 0.55 : 1);
     // IDM: free road and what is ahead
     pull.w = w;
     pull.top = top;
@@ -1558,7 +1587,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     end[c] = 1;
     route[c * RING] = g;
     flags[c * RING] = 0;
-    off[c] = offFrom[c] = dodge[c] = shove[c] = wait[c] = stuck[c] = tootT[c] = acc[c] = 0;
+    off[c] = offFrom[c] = dodge[c] = shove[c] = lean[c] = leanTo[c] = wait[c] = stuck[c] = tootT[c] = acc[c] = 0;
     offT[c] = 1;
     brake[c] = goes[c] = 0;
     blink[c] = 0;
@@ -1736,6 +1765,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     cap: CAP, bus0: BUS0, hire0: HIRE0, atStop, ridden, wanted: 0, state, v, acc, brake, blink, shove, half, born,
     obstacles: Array.from({ length: 24 }, () => ({ x: 0, y: 0, z: 0, vx: 0, vz: 0, yaw: 0, hl: 0, hw: 0, foot: false })),
     obstacleCount: 0,
+    sirens: [],
     busy: 1,
     now: 0,
     count: 0,
@@ -1816,7 +1846,7 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       const dz = fz - P.z;
       const l = Math.hypot(dx, dz) || 1;
       let yaw = Math.atan2(dx, dz);
-      const side = off[c] + shove[c];
+      const side = off[c] + shove[c] + lean[c];
       out.x = (fx + P.x) / 2 + (-dz / l) * side;
       out.z = (fz + P.z) / 2 + (dx / l) * side;
       out.y = (fy + py) / 2;
