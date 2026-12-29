@@ -161,9 +161,22 @@ function sunken(w: Way): Way {
 }
 
 /**
- * The road chunks as the airport's road tiles read them. The map carries no drivable decks or cuttings yet (a deck is drawn but not solid, and
- * ground lies over a cutting), so every bridge and short underpass is laid flat at grade, where a car can use it. The Airport Connector is the
- * one road that goes under: it is laid at its depth.
+ * The bridges that are bridges here too: south of the airfield, where Gilespie Street, Pilot Road, Grier Drive and the railway go over the Beltway and the
+ * Airport Connector, and the interchange between the terminals. Laid flat they ran across the freeway's own lanes (12-28). The terminals' decks stay at
+ * grade, for their doors and curbs are; so do Sunset Road over the connector's tunnel (it goes under by itself), and the ramp to the Beltway that ends in
+ * the tiles past the edge (edgePlan.ts, atGrade).
+ */
+export const isOverpass = (w: Way): boolean => {
+  if (!w.tags.bridge || w.id === BELTWAY_RAMP) return false;
+  const [x, z] = w.pts[w.pts.length >> 1];
+  return z > 4900 || (x > 2400 && x < 2720 && z > 2800 && z < 3560);
+};
+const BELTWAY_RAMP = 549264013;
+
+/**
+ * The road chunks as the airport's road tiles read them. The ground lies over a cutting, and the terminals' doors are at grade, so every short
+ * underpass and every bridge but the overpasses (isOverpass) is laid flat, where a car can use it. The Airport Connector is the one road that
+ * goes under: it is laid at its depth.
  */
 export function flatRoads(sets: readonly Chunk[], boundary: readonly Pt[]): Chunk[] {
   return sets.map((c) => ({
@@ -173,6 +186,7 @@ export function flatRoads(sets: readonly Chunk[], boundary: readonly Pt[]): Chun
       .filter((w) => !(w.k === 'road' && (isAirside(w, boundary) || isLoopTube(w) || (w.tags.tunnel === 'yes' && w.tags.service === 'emergency_access'))))
       .map((way) => {
         const w = sunken(way);
+        if (isOverpass(w)) return w;
         if (!('tunnel' in w.tags) && !('cutting' in w.tags) && !('bridge' in w.tags) && !('layer' in w.tags)) return w;
         const { tunnel: _t, cutting: _c, bridge: _b, layer: _l, ...tags } = w.tags;
         return { ...w, tags };
