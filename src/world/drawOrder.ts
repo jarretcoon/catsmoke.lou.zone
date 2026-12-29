@@ -6,6 +6,14 @@ import * as THREE from 'three';
 export const POOL_ORDER = 8;
 export const ABOVE_POOLS = 9;
 
+/** A car that is a body of its own: it stands over the glow, so that its sills and wheels are not washed out by it. */
+export function overPools(car: THREE.Object3D): void {
+  car.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && m.renderOrder === 0 && !(Array.isArray(m.material) ? m.material[0] : m.material).transparent) m.renderOrder = ABOVE_POOLS;
+  });
+}
+
 /** Flatter than this lies on the ground: paving, paint, ground cover. Metres. */
 const FLAT_M = 0.2;
 const box = new THREE.Box3();

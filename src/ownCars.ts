@@ -5,7 +5,8 @@ import { dentCar } from './carDamage';
 import { modelOf, type OwnedCar } from './garage.ts';
 import type { TrafficCar } from './world/strip';
 import { trafficCalls } from './world/trafficCalls';
-import { buildCar } from './world/vehicles';
+import { overPools } from './world/drawOrder.ts';
+import { buildCar, wearLou } from './world/vehicles';
 
 /** Lou's own cars in the street: each stands where he left it, near him as a real car he can get into, and the valet brings one when he asks. The rules are garage.ts. */
 const NEAR = 280;
@@ -41,6 +42,8 @@ export class OwnCars {
       const s = i & 1 ? 1 : -1, end = i < 2 ? 1 : -1;
       dentCar(made.group, { x: s * 0.7, y: 0.6, z: (end * made.length) / 2.1, dx: -s * 0.4, dz: -end * 0.917, s: 0.35 + c.damage / 200 });
     }
+    wearLou(made.group);
+    overPools(made.group);
     this.scene.add(made.group);
     const car: TrafficCar = { mesh: made.group, laneX: x, dir: 1, speed: 0, cruise: 0, halfLen: made.length / 2 + 0.3, axis: 'z', parked: true, empty: true, kind, color: c.color, dmg: c.damage / 100, owned: c.id };
     this.bodies.set(c.id, car);

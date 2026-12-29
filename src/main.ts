@@ -1016,6 +1016,8 @@ const degen = new DegenScore(
     showToast(`New Degen rank: ${rank}!`, 3600);
   }
 );
+/** For the officers who run after him: walls, and bridges to run over. */
+const onFoot = { solid: (x: number, y: number, z: number): boolean => viewer.solid(x, y, z), ground: (x: number, z: number, y: number): number => playerGround(x, z, y + 0.6)?.(x, z) ?? 0 };
 const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   onBusted: (by) => impound(by.kind),
   onEscaped: (stars) => {
@@ -3965,6 +3967,7 @@ function step(now: number, render = true): void {
     money.tick(dt);
     stay.tick(dt);
   }
+  crowd.footing = viewer.indoors ? null : onFoot;
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active || !!riding?.fly,

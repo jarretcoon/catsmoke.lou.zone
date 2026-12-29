@@ -46,6 +46,8 @@ interface Unit extends ChaseSource {
   full: TrafficCar[];
   lookIn: number;
   t: number;
+  /** Where in its flashing it is. */
+  beat: number;
 }
 
 /** How many come, by the stars he has: after a car, and after somebody on foot (Animal Control does most of that). */
@@ -153,7 +155,7 @@ export class Pursuit implements Squad {
   private into(drive: Cruiser): Unit {
     const body = this.spare.shift()!;
     const { group } = body;
-    const u = { ...body, kind: 'cop', state: 'drive', block: false, drive, far: [], full: [], lookIn: 0, t: 0 } as unknown as Unit;
+    const u = { ...body, kind: 'cop', state: 'drive', block: false, drive, far: [], full: [], lookIn: 0, t: 0, beat: Math.random() * 0.44 } as unknown as Unit;
     u.car = {
       mesh: group, laneX: 0, dir: 1, speed: drive.v, cruise: 19, halfLen: 2.75, halfWidth: 0.95, axis: 'z', scripted: true, spec: 'cruiser', label: 'Metro cruiser', seatAt: chaseSeat('cop'), homeLane: NaN,
       openUp: () => {
@@ -245,7 +247,6 @@ export class Pursuit implements Squad {
       q.vx = q.vz = 0;
       q.indoors = true;
     } else Object.assign(q, lou);
-    const [red, blue] = this.clock % 0.44 < 0.22 ? [0xff3428, 0x0a1448] : [0x4a0a0a, 0x4a7cff];
     const tone = 1 - this.g.night();
     if (net && stars > 0) {
       this.streets.net = net;
@@ -276,13 +277,14 @@ export class Pursuit implements Squad {
         c.scripted = false;
       } else if (own && c.parked) this.stop(u, true); // something ran into it so hard that it stays where it is
       const on = u.state === 'drive' || u.block || (u.state === 'taken' && !!c.hijacked && !c.burnt);
-      u.lights[0].color.setHex(on ? red : 0x330505);
-      u.lights[1].color.setHex(on ? blue : 0x0a1233);
+      const first = (this.clock + u.beat) % 0.44 < 0.22; // (no two of them flash together)
+      u.lights[0].color.setHex(on ? (first ? 0xff3428 : 0x4a0a0a) : 0x330505);
+      u.lights[1].color.setHex(on ? (first ? 0x0a1448 : 0x4a7cff) : 0x0a1233);
       u.flash.visible = on;
       if (on) {
         const pool = u.flash.material as THREE.MeshBasicMaterial;
-        pool.color.setHex(this.clock % 0.44 < 0.22 ? 0xff2a1e : 0x2a56ff);
-        pool.opacity = 0.05 + 0.27 * (1 - tone);
+        pool.color.setHex(first ? 0xff2a1e : 0x2a56ff);
+        pool.opacity = 0.04 + 0.13 * (1 - tone);
       }
       if (u.block && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 60) {
         // he is there: the officer comes out from behind it

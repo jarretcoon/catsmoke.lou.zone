@@ -35,8 +35,8 @@ export interface Streets {
 /** How near he must be, with nothing between, for a cruiser to leave its lane for him; and for its officer to see him at all (m). */
 export const FREE_M = 46;
 export const SEE_M = 80;
-/** 128 mph. */
-const TOP = 57;
+/** 116 mph: a fast car gets away from them on an open road. */
+const TOP = 52;
 const HL = 2.45;
 const HW = 0.95;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -411,7 +411,9 @@ export class Cruiser {
     const [fx, fz] = [Math.sin(q.yaw), Math.cos(q.yaw)];
     let [tx, tz, go] = [q.x, q.z, 0];
     if (q.car) {
-      const [a, b] = quick > 6 ? ([[-(q.hl + 4), 0], [-0.5, -3.1], [-0.5, 3.1], [-(q.hl + 10), 1.6]] as const)[this.slot % 4] : ([[-(q.hl + 3.6), 0.4], [q.hl + 3.6, -0.6], [0.4, -3.5], [-0.4, 3.5]] as const)[this.slot % 4];
+      // (the faster he goes the more room they leave: beside him only at the pace of a street)
+      const gap = 4 + quick * 0.36;
+      const [a, b] = quick > 6 ? ([[-(q.hl + gap), 0], [quick > 17 ? -(q.hl + gap * 0.8) : -0.5, -3.1], [quick > 17 ? -(q.hl + gap * 1.1) : -0.5, 3.1], [-(q.hl + 6 + gap * 1.5), 1.6]] as const)[this.slot % 4] : ([[-(q.hl + 3.6), 0.4], [q.hl + 3.6, -0.6], [0.4, -3.5], [-0.4, 3.5]] as const)[this.slot % 4];
       tx += fx * a - fz * b + q.vx * 0.25;
       tz += fz * a + fx * b + q.vz * 0.25;
       const [ex, ez] = [tx - this.x, tz - this.z];

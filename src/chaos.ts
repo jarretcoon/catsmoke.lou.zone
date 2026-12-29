@@ -285,8 +285,10 @@ export class WantedSystem {
     this.spawnTimer -= dt;
     if (this.crowd.pursuers.length < wantFoot && this.spawnTimer <= 0) {
       this.spawnTimer = 2.2;
-      const a = Math.random() * Math.PI * 2;
+      let a = Math.random() * Math.PI * 2;
       const r = 34 + Math.random() * 10;
+      // (nobody starts inside a wall)
+      for (let i = 0; i < 8 && this.crowd.footing?.solid(cat.x + Math.cos(a) * r, 0, cat.z + Math.sin(a) * r); i++) a += 0.8;
       this.crowd.spawnPursuer(stars >= 4 && this.crowd.pursuers.length % 2 === 1 ? 'cop' : 'ac', cat.x + Math.cos(a) * r, cat.z + Math.sin(a) * r);
     }
     // Drop far-away stragglers so the chase stays local

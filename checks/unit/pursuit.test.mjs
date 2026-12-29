@@ -86,7 +86,7 @@ test('PU2 down the interstate at 85 mph they keep up, and none is faster than it
   const lou = getaway(net, -720, -600, 38, () => 0, [0, 1]);
   const r = chase(net, lou, 2, 60, { ...open, net }, rand);
   assert.ok(r.met < 40, `${r.met.toFixed(0)} m`);
-  assert.ok(r.fastest < 58);
+  assert.ok(r.fastest < 52.5);
 });
 
 test('PU3 he stops: they stop round him, and do not drive into him', () => {
