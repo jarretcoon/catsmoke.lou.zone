@@ -597,7 +597,7 @@ const dimmed = (c: number, by: number): number => [16, 8, 0].reduce((out, s) => 
 const WINDOW_LOOKS: readonly (readonly [number, number])[] = [[0x8a2438, 0x2a2430], [0x2c4a78, 0xc8b898], [0xd0a040, 0x3a2a24], [0x2f6a58, 0x1c1c22], [0xc86a7a, 0xc86a7a], [0x46403e, 0x8a2438], [0x6a4a86, 0x24222c], [0xe0d2b8, 0x5a3c2a]];
 /** A dressed figure in a window a hand deep: on a low block, in trousers or a skirt, one hand on its hip. */
 function figure(k: Kit, x: number, y: number, z: number, i: number, top?: number): void {
-  const [coat, below] = WINDOW_LOOKS[i % WINDOW_LOOKS.length], skin = 0xa89484, up = top ?? coat, flat = 0.55, side = i % 2 ? 1 : -1;
+  const [coat, below] = WINDOW_LOOKS[i % WINDOW_LOOKS.length], skin = 0xa89484, up = top ?? coat, flat = 0.42, side = i % 2 ? 1 : -1;
   const round = (r0: number, r1: number, h: number, cx: number, cy: number, c: number, tilt = 0): void => {
     const g = new THREE.CylinderGeometry(r0, r1, h, 10);
     g.scale(1, 1, flat);
@@ -617,11 +617,149 @@ function figure(k: Kit, x: number, y: number, z: number, i: number, top?: number
   k.add(head, vcMat(0.6), skin, x, y + 1.52, z);
 }
 
+/** What a shop sells, by its name and the line under it: its windows show that. Nothing here: a dress shop. */
+export type Wares = 'jewels' | 'watches' | 'shoes' | 'bags' | 'bottles' | 'gifts';
+const WARES: readonly (readonly [Wares, RegExp])[] = [
+  ['watches', /rolex|omega|breitling|hublot|watches/i],
+  ['jewels', /cartier|jewel|goldsmith|tiffany|bulgari|bvlgari|pandora|swarovski|chopard|graff/i],
+  ['shoes', /crocs|martens|steve madden|shiekh|sneakers|foot locker|boots/i],
+  ['bottles', /drybar|lip lab|bellami|perfume shop|sephora/i],
+  ['gifts', /anthropologie|artem galerie|house of blues|box office/i],
+  ['bags', /louis vuitton|hermès|chanel|dior|kors|kate spade|tory burch|gucci|prada|coach/i],
+];
+export const waresOf = (shop: { label: string; hint: string }): Wares | null => (WARES.find(([, name]) => name.test(shop.label)) ?? WARES.find(([, name]) => name.test(shop.hint)))?.[0] ?? null;
+
+const GOLD = 0xd8a83c, SILVER = 0xd6dade;
+const GEMS = [0xeef6ff, 0x2f9a6a, 0xc82a48, 0x3a62c8, 0xeef6ff, 0xe8c0d8] as const;
+const gem = (k: Kit, c: number, x: number, y: number, z: number, r: number): void => k.add(new THREE.OctahedronGeometry(r, 0), c === GEMS[0] ? glowMat() : vcMat(0.08, 0.35), c, x, y, z);
+/** A jeweler's bust of velvet with a necklace on it. */
+function bust(k: Kit, x: number, y: number, z: number, i: number, velvet: number): void {
+  const flat = 0.42, metal = i % 3 === 1 ? SILVER : GOLD, stone = GEMS[i % GEMS.length];
+  const part = (r0: number, r1: number, h: number, cy: number): void => { const g = new THREE.CylinderGeometry(r0, r1, h, 14); g.scale(1, 1, flat); k.add(g, vcMat(0.95), velvet, x, y + cy, z); };
+  part(0.075, 0.09, 0.03, 0.015);
+  part(0.17, 0.09, 0.2, 0.13);
+  part(0.052, 0.17, 0.09, 0.275);
+  part(0.047, 0.052, 0.12, 0.38);
+  // two chains, the longer with a drop of stones
+  for (const [w, drop] of [[0.062, 0.05], [0.105, 0.125]] as const) {
+    const n = 11;
+    for (let q = 0; q <= n; q++) { const a = (q / n) * Math.PI; k.add(new THREE.SphereGeometry(w > 0.1 ? 0.0095 : 0.007, 6, 4), vcMat(0.18, 0.75), metal, x - Math.cos(a) * w, y + 0.31 - Math.sin(a) * drop, z + 0.052 + Math.sin(a) * 0.02); }
+  }
+  gem(k, stone, x, y + 0.165, z + 0.078, 0.022);
+  for (const s of [-1, 1]) gem(k, stone, x + s * 0.035, y + 0.187, z + 0.076, 0.012);
+}
+/** A watch round its cushion, dial to the glass. */
+function watch(k: Kit, x: number, y: number, z: number, i: number): void {
+  const metal = i % 3 === 0 ? GOLD : SILVER, dial = [0x0e3a28, 0x10182c, 0xf0ece0, 0x16161a][i % 4];
+  k.box(vcMat(0.9), 0xe8e2d4, x, y + 0.07, z - 0.012, 0.09, 0.14, 0.06);
+  k.box(vcMat(0.25, 0.8), metal, x, y + 0.075, z + 0.02, 0.034, 0.15, 0.01);
+  for (const [r, d, m, c] of [[0.036, 0.018, vcMat(0.18, 0.85), metal], [0.029, 0.022, vcMat(0.25), dial]] as const) { const g = new THREE.CylinderGeometry(r, r, d, 16); g.rotateX(Math.PI / 2); k.add(g, m, c, x, y + 0.08, z + 0.028); }
+  k.box(vcMat(0.3), dial === 0xf0ece0 ? 0x222222 : 0xf4f0e4, x, y + 0.089, z + 0.041, 0.003, 0.018, 0.002);
+  k.box(vcMat(0.3), dial === 0xf0ece0 ? 0x222222 : 0xf4f0e4, x + 0.007, y + 0.08, z + 0.041, 0.014, 0.003, 0.002);
+}
+/** Rings on velvet cones, three to a tray. */
+function rings(k: Kit, x: number, y: number, z: number, i: number, velvet: number): void {
+  k.box(vcMat(0.95), velvet, x, y + 0.01, z, 0.24, 0.02, 0.1);
+  for (const [q, u] of [-0.075, 0, 0.075].entries()) {
+    k.add(new THREE.ConeGeometry(0.02, 0.085, 10), vcMat(0.95), 0xe8e2d4, x + u, y + 0.062, z);
+    const g = new THREE.TorusGeometry(0.0135, 0.004, 5, 12);
+    g.rotateX(Math.PI / 2);
+    k.add(g, vcMat(0.15, 0.8), (i + q) % 3 ? GOLD : SILVER, x + u, y + 0.062, z);
+    gem(k, GEMS[(i + q) % GEMS.length], x + u, y + 0.068, z + 0.018, 0.009);
+  }
+}
+/** A shoe side on: a sneaker, a boot or a clog, a toe to the left or to the right. */
+function shoe(k: Kit, x: number, y: number, z: number, i: number, c: number, boot: boolean): void {
+  const s = i % 2 ? 1 : -1, sole = boot ? 0x2a241c : 0xf2efe8;
+  k.box(vcMat(0.8), sole, x, y + 0.014, z, 0.25, 0.028, 0.085);
+  const toe = new THREE.SphereGeometry(0.052, 10, 6);
+  toe.scale(1.35, 0.95, 0.78);
+  k.add(toe, vcMat(0.6), c, x + s * 0.062, y + 0.05, z);
+  const heel = new THREE.CylinderGeometry(0.043, 0.056, boot ? 0.2 : 0.085, 10);
+  heel.scale(1.1, 1, 0.75);
+  k.add(heel, vcMat(0.6), c, x - s * 0.06, y + 0.028 + (boot ? 0.1 : 0.042), z);
+  for (let q = 0; q < (boot ? 4 : 2); q++) k.box(vcMat(0.7), boot ? 0xd8b030 : sole, x - s * 0.012 - (boot ? s * 0.012 * q : 0), y + 0.075 + q * 0.028, z + 0.037, 0.034, 0.007, 0.012);
+}
+/** A handbag with its flap, clasp and handle. */
+function handbag(k: Kit, x: number, y: number, z: number, i: number): void {
+  const c = [0x7a4a2a, 0x1c1a1e, 0xb8402a, 0xd8c4a0, 0x2f4a6a, 0xa8506a][i % 6], w = 0.3 + (i % 3) * 0.05, h = 0.2 + (i % 2) * 0.05;
+  k.box(vcMat(0.55), c, x, y + h / 2, z, w, h, 0.11);
+  k.box(vcMat(0.5), dimmed(c, 0.8), x, y + h * 0.74, z + 0.057, w * 0.98, h * 0.5, 0.008);
+  k.box(vcMat(0.2, 0.8), GOLD, x, y + h * 0.5, z + 0.063, 0.036, 0.028, 0.008);
+  const g = new THREE.TorusGeometry(w * 0.3, 0.009, 6, 16, Math.PI);
+  g.scale(1, 1.15, 1);
+  k.add(g, vcMat(0.5), dimmed(c, 0.8), x, y + h, z);
+}
+/** A window of what the shop sells, a hand deep: `cx` its middle, `w` its width, z 0.13 to 0.29. */
+function waresWindow(k: Kit, wares: Wares, goods: readonly number[] | undefined, frame: number, glass: number, cx: number, w: number, seed: number): void {
+  const at = (i: number, n: number): number => cx - w / 2 + ((i + 0.5) * w) / n;
+  const boards = (ys: readonly number[], fn: (r: number, y: number) => void, wood = frame): void => {
+    for (const [r, y] of ys.entries()) {
+      k.box(vcMat(0.55), wood, cx, y - 0.02, 0.205, w, 0.04, 0.16);
+      k.box(glowMat(), glass, cx, y - 0.045, 0.268, w - 0.1, 0.012, 0.018);
+      fn(r, y);
+    }
+  };
+  if (wares === 'jewels' || wares === 'watches') {
+    // dark velvet, a plinth of stone at the height of the eye, and small bright lamps over it
+    const velvet = [0x4a1420, 0x14203c, 0x123026, 0x24202a][seed % 4], bright = 0xe8e2d4;
+    k.box(vcMat(0.95), dimmed(velvet, 0.8), cx, 1.55, 0.13, w, 2.3, 0.012);
+    k.box(vcMat(0.4), frame, cx, 0.72, 0.205, w, 0.66, 0.16);
+    k.box(vcMat(0.3), 0xe0d8c8, cx, 1.07, 0.205, w, 0.05, 0.17);
+    const n = Math.max(2, Math.round(w / 0.5));
+    for (let i = 0; i < n; i++) {
+      const x = at(i, n), odd = (i + seed) % 2;
+      k.cyl(vcMat(0.3, 0.7), 0x2a2a2e, x, 2.56, 0.21, 0.03, 0.03, 0.08, 8);
+      k.cyl(glowMat(), 0xfff6e2, x, 2.515, 0.21, 0.022, 0.022, 0.012, 8);
+      if (wares === 'watches') for (const u of [-0.12, 0, 0.12]) watch(k, x + u, 1.095, 0.2, i * 3 + seed + (u > 0 ? 2 : u < 0 ? 0 : 1));
+      else if (odd) { k.box(vcMat(0.3), 0xe0d8c8, x, 1.15, 0.2, 0.2, 0.11, 0.12); bust(k, x, 1.205, 0.195, i + seed, bright); }
+      else rings(k, x, 1.095, 0.2, i + seed, bright);
+      // a shelf of glass over it
+      k.box(vcMat(0.12, 0.3), 0xbfd4d6, x, 1.78, 0.2, w / n - 0.08, 0.014, 0.13);
+      if (wares === 'watches') for (const u of [-0.08, 0.08]) watch(k, x + u, 1.787, 0.2, i * 5 + seed + (u > 0 ? 1 : 0));
+      else if (odd) rings(k, x, 1.787, 0.2, i + seed + 3, velvet);
+      else bust(k, x, 1.787, 0.195, i + seed + 2, bright);
+    }
+    return;
+  }
+  if (wares === 'bags') {
+    // a lady between two stands of bags
+    const n = Math.max(2, Math.round(w / 0.62));
+    for (let i = 0; i < n; i++) {
+      const x = at(i, n);
+      if ((i + seed) % 3 === 1) { figure(k, x, 0.64, 0.21, seed + i); continue; }
+      for (const [r, y] of [0.78, 1.42].entries()) {
+        k.box(vcMat(0.35), 0xe6dfd2, x, r ? y - 0.02 : (y + 0.4) / 2, 0.205, 0.46, r ? 0.04 : y - 0.4, 0.15);
+        handbag(k, x, y, 0.205, seed + i * 2 + r);
+      }
+    }
+    return;
+  }
+  if (wares === 'shoes') return boards([0.55, 1.0, 1.45, 1.9, 2.35], (r, y) => {
+    const n = Math.max(3, Math.round(w / 0.32)), boot = seed % 5 === 0;
+    for (let i = 0; i < n; i++) shoe(k, at(i, n), y, 0.205, i, SHOES[(i * 3 + r * 5 + seed) % SHOES.length], boot && r % 2 === 0);
+  });
+  // small things on four boards: bottles and pots, or a gift shop's
+  boards([0.5, 1.05, 1.6, 2.15], (r, y) => {
+    const n = Math.max(3, Math.round(w / (wares === 'bottles' ? 0.17 : 0.3)));
+    for (let i = 0; i < n; i++) {
+      if (wares === 'gifts') { trinket(k, goods ?? BOTTLES, frame, i + r * 17 + seed * 40, at(i, n), y, 0.2, true); continue; }
+      const c = BOTTLES[(i + r * 3 + seed) % BOTTLES.length], tall = 0.1 + ((i * 5 + r) % 4) * 0.035, x = at(i, n);
+      k.cyl(vcMat(0.2, 0.1), c, x, y + tall / 2, 0.2, 0.034, 0.036, tall, 10);
+      k.cyl(vcMat(0.25, 0.7), i % 2 ? GOLD : 0x2a2a2e, x, y + tall + 0.018, 0.2, 0.017, 0.02, 0.036, 8);
+      k.cyl(vcMat(0.6), 0xf4efe6, x, y + tall / 2, 0.2, 0.0355, 0.0372, tall * 0.4, 10);
+    }
+  });
+}
+const SHOES = [0xf0ece4, 0x1a1a1e, 0xb8342c, 0x2c5a9a, 0x3a8a4a, 0xe0a02c, 0x8a5a34, 0xd87a9a] as const;
+const BOTTLES = [0xe8a8b8, 0xd8c090, 0xa8c8d8, 0xc84a6a, 0xe8e0d0, 0x7a5a9a] as const;
+
 /**
  * A storefront against a wall (local frame: wall at z = 0, mall side toward +z): pilasters, a lit
  * display window either side of the door, the name sign over the door, a glow strip at the floor.
  * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
- * With `goods` (the colours of what it sells) the windows are shelves of small things, a gift shop's; without, dressed figures stand in them.
+ * With `goods` (the colours of what it sells) the windows are shelves of small things, a gift shop's. A jeweler, a shoe shop and so on show their own (`waresOf` the shop); all
+ * others have dressed figures in them.
  * With `closed` (the reason) the store is shut for good: the glass and the doorway go dark and the door is scenery on purpose (usable.ts decor).
  */
 export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string, show?: (k: Kit, x: number, z: number, i: number) => void, goods?: readonly number[]): void {
@@ -630,10 +768,11 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
     // lit interior seen through the glass: a warm panel set back, the glass in front
     const winW = (w - 2.4) / 2;
+    const wares = shop && !goods ? waresOf(shop) : null;
     for (const s of [-1, 1]) {
       const cx = s * (1.2 + winW / 2);
       const shelves = goods && !closed && !show;
-      if (shelves) k.box(vcMat(0.85), 0x4a4038, cx, 1.55, 0.12, winW, 2.3, 0.02);
+      if (shelves || wares === 'shoes' || wares === 'bottles' || wares === 'gifts') k.box(vcMat(0.85), 0x4a4038, cx, 1.55, 0.12, winW, 2.3, 0.02);
       else k.box(glowMat(), closed ? 0x2a2622 : dimmed(glass, show ? 1 : 0.62), cx, 1.55, 0.12, winW, 2.3, 0.02);
       k.box(glassMat(), 0xffffff, cx, 1.55, show ? 0.78 : 0.3, winW, 2.4, 0.02);
       if (show) {
@@ -647,6 +786,7 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
         continue;
       }
       if (closed) continue; // (cleared out)
+      if (wares) { waresWindow(k, wares, goods, frame, glass, cx, winW, Math.abs(Math.round(x + z * 3)) + (s > 0 ? 1 : 0)); continue; }
       if (shelves) {
         // four boards, a lamp under each, things all along them
         const n = Math.max(3, Math.round(winW / 0.3));
@@ -684,7 +824,7 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     }
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
     // the name over the door; in a low front it hangs before the lintel, which would hide it
-    if (h < 4.1) sheet.quad(k, sign, 0, h - 0.5, 0.42, Math.min(w - 0.8, 4), 0.62);
+    if (h < 4.5) sheet.quad(k, sign, 0, h - 0.5, 0.42, Math.min(w - 0.8, 4), 0.62);
     else sheet.quad(k, sign, 0, h - 0.9, 0.27, Math.min(w - 0.8, 5.2), 0.8);
     k.box(glowMat(), closed ? 0x3a352c : 0xffe8c0, 0, 0.04, 0.42, w - 0.4, 0.04, 0.04);
   });
