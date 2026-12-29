@@ -20,6 +20,7 @@ import { BAY, DEEP, STAIR, districtId } from './motelRowPlan.ts';
 import type { Block, Motel, P } from './motelRowPlan.ts';
 import { RAISE_MOTEL } from './motelRowSigns.ts';
 import { sideOf, trim, yard } from './motelYard.ts';
+import { BAY_EXTRA, RAISE_BAY } from './motelBaySigns.ts';
 import { RAISE_STRIP, STRIP_MOTEL_EXTRA } from './motelStripSigns.ts';
 import { TOWN_EXTRA } from './motelTownExtras.ts';
 import type { Extra } from './motelTownExtras.ts';
@@ -264,13 +265,13 @@ function* front(b: DistrictBuilder, m: Motel): Generator<string> {
     const { l, F } = sideOf(m.blocks[n], i, O);
     bulbs(k.lamp, F, [[0, m.blocks[n].eaves + 0.2], [l, m.blocks[n].eaves + 0.2]], (m.blocks[n].over ?? 0.14) + 0.03, 0.4, 0.06);
   }
-  (EXTRA[m.key] ?? TOWN_EXTRA[m.key] ?? STRIP_MOTEL_EXTRA[m.key])?.(b, k, m);
+  (EXTRA[m.key] ?? TOWN_EXTRA[m.key] ?? STRIP_MOTEL_EXTRA[m.key] ?? BAY_EXTRA[m.key])?.(b, k, m);
   yield 'motel office';
   const y = new Yard(b, true);
   const art = new Sheet(b, 512, true);
   for (const [sx, sz, yaw, which] of [[...m.sign, m.key] as const, ...(m.more ?? [])]) {
     const F = new Frame(sx - O.x, sz - O.z, yaw);
-    const [raise, light] = RAISE_MOTEL[which] ?? RAISE_TOWN[which] ?? RAISE_STRIP[which];
+    const [raise, light] = RAISE_MOTEL[which] ?? RAISE_TOWN[which] ?? RAISE_STRIP[which] ?? RAISE_BAY[which];
     raise({ y, art, F, wide: 2.2 });
     for (const v of [2.6, -2.6]) b.light(light, 2.2, 15, ...F.p(0, 4.6, v), 0);
     yield 'motel sign';

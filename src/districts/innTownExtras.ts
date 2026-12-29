@@ -3,10 +3,10 @@
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Frame, arc, box, hangCell, plate, sheetOf, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
-import type { P2 } from './heroFaces.ts';
+import type { P2, P3 } from './heroFaces.ts';
 import type { InnExtra } from './innKit.ts';
 import type { Inn } from './innPlan.ts';
-import { CB, CBW, DBF, ES, FIELD, GD, ROOF, VN, VS } from './innsTownPlan.ts';
+import { CB, CBW, DBF, EA, EL, ES, FIELD, GD, ROOF, VN, VS } from './innsTownPlan.ts';
 import type { Front } from './motelTownPlan.ts';
 import { HEAVY, SANS, SCRIPT, SERIF, disc, fill, type } from './placeKit.ts';
 import type { Ctx, Paint } from './placeKit.ts';
@@ -282,6 +282,81 @@ function records(b: DistrictBuilder, k: Kit, m: Inn): void {
   b.light(0xffd8a0, 7, 12, ...F.p(9, 2.6, 1.8), 0);
 }
 
+// ---------------------------------------------------------------- the Element and the AC Hotel
+
+/** The great screen in the corner of the drive: red rocks under an evening sky. `from` and `to` are what part of the picture a wall carries. */
+const rocks = (from: number, to: number): Paint => (g, w, h, dark) => {
+  g.save();
+  g.scale(w / (to - from), h);
+  g.translate(-from, 0);
+  const s = g.createLinearGradient(0, 0, 0, 1);
+  for (const [k, c] of [[0, dark ? '#2c3f8c' : '#5f86b4'], [0.4, dark ? '#a04a8c' : '#b9a3b8'], [0.62, dark ? '#ff8a4a' : '#e8b494']] as const) s.addColorStop(k, c);
+  g.fillStyle = s;
+  g.fillRect(0, 0, 1, 1);
+  const ridge = (c: string, base: number, tall: number, seed: number): void => {
+    g.fillStyle = c;
+    g.beginPath();
+    g.moveTo(-0.01, 1);
+    for (let i = 0; i <= 60; i++) { const x = i / 60; g.lineTo(x, base - tall * (0.5 + 0.3 * Math.sin(x * 9 + seed) + 0.14 * Math.sin(x * 27 + seed * 3) + 0.08 * Math.sin(x * 61 + seed * 7))); }
+    g.lineTo(1.01, 1);
+    g.fill();
+  };
+  ridge(dark ? '#6a3a78' : '#8f7f98', 0.66, 0.24, 1);
+  ridge(dark ? '#c0402c' : '#b2553c', 0.86, 0.5, 4);
+  ridge(dark ? '#e85a34' : '#c8664a', 1.02, 0.44, 7.4);
+  ridge(dark ? '#8a2420' : '#8a3c2c', 1.16, 0.4, 2.2);
+  g.restore();
+};
+const sky = (text: string, font: string, day: string, night: string): Paint => (g, w, h, dark) => { g.clearRect(0, 0, w, h); type(g, text, w / 2, h / 2, w * 0.97, h * 0.86, { font, color: dark ? night : day }); };
+const leaf: Paint = (g, w, h, dark) => {
+  g.clearRect(0, 0, w, h);
+  g.strokeStyle = dark ? '#ffffff' : '#eef0ee';
+  g.lineWidth = w * 0.08;
+  g.beginPath(); g.arc(w / 2, h / 2, w * 0.42, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = dark ? '#a8f04a' : '#8ac43c';
+  g.beginPath(); g.moveTo(w * 0.24, h * 0.72); g.quadraticCurveTo(w * 0.2, h * 0.24, w * 0.76, h * 0.26); g.quadraticCurveTo(w * 0.78, h * 0.72, w * 0.24, h * 0.72); g.fill();
+};
+function element(b: DistrictBuilder, k: Kit, m: Inn): void {
+  const [F, A] = [framed(EL, m), framed(EA, m)];
+  const [STEEL, SLAT, STONE] = [0x3a3634, 0x9a7a52, 0xb59a78];
+  // the screen: over the end of the wing, round the corner, along half of the wall
+  const [low, high, half] = [8.4, 18.9, 17.4];
+  const share = 8.6 / (8.6 + half);
+  box(k.plain, A, 0.5, EA.l, low - 0.15, high + 0.15, 0.3, 0.5, 0x1c1e22);
+  box(k.plain, F, 0.3, half + 0.2, low - 0.15, high + 0.15, 0.3, 0.5, 0x1c1e22);
+  hangCell(k.art, k.art.cell(430, 500, rocks(0, share)), A, EA.l - 4.3, low, 8.6, high - low, 0.52);
+  hangCell(k.art, k.art.cell(840, 500, rocks(share, 1)), F, 0.5 + half / 2 - 0.1, low, half - 0.4, high - low, 0.52);
+  // wooden slats over the rest of it, closer here and there
+  for (let y = 6.6, i = 0; y < 19.4; y += 0.42, i++) box(k.plain, F, half + 0.5, EL.l - 1.6, y, y + 0.07, 0.62, 0.7, SLAT, false);
+  for (const [u, y] of [[19.6, 14.4], [26.6, 17.2], [23, 11.4], [30.2, 14.6], [27, 8.6]] as const) for (let i = 0; i < 12; i++) box(k.plain, F, u - 0.9, u + 0.9, y + i * 0.21, y + i * 0.21 + 0.07, 0.55, 0.62, SLAT, false);
+  for (let u = half + 1; u < EL.l - 1.4; u += 3.7) box(k.plain, F, u - 0.04, u + 0.04, 6.5, 19.5, 0.3, 0.62, STEEL, false);
+  hangCell(k.art, k.art.cell(620, 60, sky('AC HOTEL SYMPHONY PARK', SANS, '#f2f2ee', '#ffffff')), F, 7, 6.3, 11, 0.95, 6.5);
+  hangCell(k.art, k.art.cell(120, 120, leaf), F, 22.6, 6.2, 1.5, 1.5, 6.5);
+  hangCell(k.art, k.art.cell(420, 110, sky('element', SANS, '#f4f4f0', '#ffffff')), F, 26.4, 6.2, 5.6, 1.45, 6.5);
+  // the trellis over the way in: beams out of the wall, purlins, glass between them; it hangs, a truck passes under it
+  const [y0, out] = [5.5, 8.6];
+  for (let u = 1; u < EL.l; u += 3.2) box(k.metal, F, u - 0.1, u + 0.1, y0, y0 + 0.42, 0.2, out, STEEL);
+  for (let v = 1; v <= out; v += 0.95) box(k.metal, F, 0.4, EL.l - 0.4, y0 + 0.42, y0 + 0.56, v - 0.06, v + 0.06, STEEL, false);
+  sheetOf(k.plain, F, [0.5, y0 + 0.4, out], [EL.l - 0.5, y0 + 0.4, out], [EL.l - 0.5, y0 + 0.4, 0.3], [0.5, y0 + 0.4, 0.3], 0xb9cdd0);
+  sheetOf(k.plain, F, [EL.l - 0.5, y0 + 0.38, out], [0.5, y0 + 0.38, out], [0.5, y0 + 0.38, 0.3], [EL.l - 0.5, y0 + 0.38, 0.3], 0xa9bcc0);
+  solid(b, F, 0.4, EL.l - 0.4, 0.2, out, y0, y0 + 0.56);
+  // piers of stone along the wall, lamps between them
+  for (const u of [1.4, 7.4, 12.4, 18.4, 24.4, 30]) { box(k.stone, F, u - 0.55, u + 0.55, 0, 5.4, 0.1, 1.2, STONE); solid(b, F, u - 0.55, u + 0.55, 0.1, 1.2, 0, 5.4); box(k.lamp, F, u - 0.18, u + 0.18, 5.38, 5.44, 1.6, 1.9, 0xffd8a0, false); }
+  // the four bent bars of steel on their round stone, on the island before the drive
+  const I = F.at(13.2, 12.8);
+  k.stone.post(...(I.g(0, 0) as [number, number]), 1.25, 0, 0.95, STONE, 18);
+  solid(b, I, -1.05, 1.05, -1.05, 1.05, 0, 0.95);
+  for (let q = 0; q < 4; q++) {
+    const a = (q * Math.PI) / 2 + 0.4;
+    const bend = (y: number): P3 => { const r = 0.42 + 0.75 * ((y - 3.6) / 2.6) ** 2; return I.p(Math.cos(a + y * 0.09) * r, y, Math.sin(a + y * 0.09) * r); };
+    for (let y = 0.95; y < 6.4; y += 0.68) k.metal.bar(bend(y), bend(y + 0.68), 0.2, 0xc4c8ca);
+  }
+  for (const [p, q] of [[[-0.8, 4.2, 0.2], [0.8, 4.7, -0.2]], [[-0.6, 5.2, -0.4], [0.7, 4.9, 0.5]]] as [P3, P3][]) k.metal.bar(I.p(...p), I.p(...q), 0.14, 0xc4c8ca);
+  b.light(0xffc878, 9, 18, ...F.p(8, 4.4, 3), 0);
+  b.light(0xffc878, 9, 18, ...F.p(24, 4.4, 3), 0);
+  b.light(0xff8a5a, 7, 26, ...F.p(8, 12, 9), 0);
+}
+
 // ---------------------------------------------------------------- the two towers
 
 const fan: Paint = (g, w, h, dark) => {
@@ -339,4 +414,4 @@ function desertBlue(b: DistrictBuilder, k: Kit, m: Inn): void {
   b.light(0xffd8a0, 9, 18, ...F.p(13.3, 4.2, -7), 0);
 }
 
-export const TOWN_PLACE_EXTRA: Readonly<Record<string, InnExtra>> = { 'cabana-suites': cabanas, 'the-venue': venue, 'eleventh-street-records': records, 'grand-desert': grandDesert, 'desert-blue': desertBlue };
+export const TOWN_PLACE_EXTRA: Readonly<Record<string, InnExtra>> = { 'cabana-suites': cabanas, 'the-venue': venue, 'eleventh-street-records': records, 'element-symphony-park': element, 'grand-desert': grandDesert, 'desert-blue': desertBlue };

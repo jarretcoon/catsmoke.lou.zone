@@ -3,7 +3,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { P2, P3 } from './heroFaces.ts';
 import { Faces } from './hallKit.ts';
-import { Frame, box, bulbs, hangCell, solid } from './heroChapelKit.ts';
+import { Frame, box, bulbs, hangCell, leaning, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
 import { clay } from './motelRowArt.ts';
 import type { Motel } from './motelRowPlan.ts';
@@ -51,6 +51,17 @@ function trailer(b: DistrictBuilder, k: Kit, m: Motel, x: number, z: number, l: 
   solid(b, F, -l / 2, l / 2, -half, half, 0, y0 + tall * 0.95);
 }
 
+/** Long chairs in a row, their backs up. */
+export function loungers(b: DistrictBuilder, k: Kit, F: Frame, at: readonly number[], c: readonly number[]): void {
+  at.forEach((u, i) => {
+    const w = c[i % c.length];
+    box(k.plain, F, u - 0.3, u + 0.3, 0.28, 0.36, -0.5, 0.9, w);
+    leaning(k.plain, F, u - 0.28, u + 0.28, [0.34, -0.5], [0.84, -0.95], w);
+    for (const v of [-0.4, 0.8]) for (const s of [-0.26, 0.26]) box(k.plain, F, u + s - 0.025, u + s + 0.025, 0, 0.3, v - 0.025, v + 0.025, 0xd8d6ce, false);
+    solid(b, F, u - 0.3, u + 0.3, -0.6, 0.9, 0, 0.38, false);
+  });
+}
+
 /** Five yellow discs with the letters of the name, a small green star over them. */
 const oasis: Paint = (g, w, h, dark) => {
   fill(g, dark ? '#a89c80' : '#e2ddd1', 0, 0, w, h);
@@ -86,13 +97,7 @@ function goldSpikeOasis(b: DistrictBuilder, k: Kit, m: Motel): void {
   // tall white fins between the boards and the galleries
   for (const u of [9.3, 10.3, 11.3, 12.3]) { box(k.plain, T, u - 0.16, u + 0.16, 0, 8.4, -1.5, -0.2, 0xf0efec); solid(b, T, u - 0.16, u + 0.16, -1.5, -0.2, 0, 8.4); }
   // long chairs on the deck, orange and white
-  const D = framed(OA, m).at(-6.4, -5.6);
-  for (let i = 0; i < 5; i++) {
-    const c = i % 2 ? 0xd9743a : 0xf0efec;
-    box(k.plain, D, -0.95, 0.35, 0.3, 0.38, i * 1.25 - 0.3, i * 1.25 + 0.3, c);
-    k.plain.bar(D.p(0.35, 0.34, i * 1.25), D.p(0.9, 0.8, i * 1.25), 0.5, c);
-    solid(b, D, -0.95, 0.6, i * 1.25 - 0.3, i * 1.25 + 0.3, 0, 0.4, false);
-  }
+  loungers(b, k, framed(OA, m).at(-6.4, -5.6).turn(0, 0, 3), [0, 1.25, 2.5, 3.75, 5], [0xf0efec, 0xd9743a]);
   b.light(0x6ae0e0, 5, 16, ...framed(OA, m).p(-12, 1.6, -7), 0);
 }
 

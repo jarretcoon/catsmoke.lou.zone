@@ -185,6 +185,15 @@ Object.assign(CATALOGS, {
       item('esr-booth', 'An Hour in the', 'Listening Booth', '+18 smokes. The ashtray is by the headphones.', 10, { smokes: 18 }, 'LOU’S PICK'),
     ],
   },
+  'element-symphony-park': {
+    title: 'Element • AC Hotel', sub: 'Symphony Park • 330 South Grand Central', greeting: 'Left for one hotel, right for the other', bye: 'The concert hall is across the lawn',
+    items: [
+      keep('els-key', 'Key to Either Hotel', 'Nobody at the desk is sure which. It opens a door.', 41, [18, 'Guest of Both']),
+      drink('els-gin', 'Gin and Tonic, Spanish Style', 'In a glass as big as his head. 🍹 for 70 s.', 12, 70, {}, 'LOU’S PICK'),
+      food('els-tapas', 'Three Small Plates', 'He asked for one large one. Tips ×1.5 for 2 min.', 14, 1.5, 1, 120, '🍤'),
+      keep('els-program', 'Concert Program', 'From the hall across the park. Second movement, he slept.', 6),
+    ],
+  },
   'grand-desert': {
     title: 'Wyndham Grand Desert', sub: 'East Harmon Avenue • two pools, one waterfall', greeting: 'Checking in, or just wet?', bye: 'Towels go in the bin by the gate',
     items: [

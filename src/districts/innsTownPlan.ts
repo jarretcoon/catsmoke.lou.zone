@@ -21,6 +21,14 @@ export const VS = front([3182.92, -5889.53], [3202.46, -5927.72]);
 /** 11th Street Records, its shop window on Fremont Street. */
 export const ES = front([3458.09, -5710.59], [3443.06, -5718.13]);
 
+/** The Element and the AC Hotel in one house on Symphony Park: the back wall of its drive, from the north; the end of the north wing it meets. */
+export const EL = front([1722.23, -6082.77], [1706.17, -6052.84]);
+export const EA = front([1714.21, -6087.22], [1722.23, -6082.77]);
+const [SLATE, CHALK, COAL, WOOD] = ['5c6670', 'e6e6e8', '3a424a', 0xb07a42];
+const DARK = `P1/${SLATE} [W1.8/${SLATE} P1.1/${COAL} P1.1/${SLATE}] P0.4/${SLATE}`;
+const PALE = `P0.9/${CHALK} [W1.7/${CHALK} P1.1/${COAL} P1.5/${CHALK}] P0.2/${CHALK}`;
+const eaves = [[0, 0.5, 1.9, WOOD], [0.5, 0.75, 1.95, 0xe8e6e0]] as const;
+
 /** The Grand Desert's outer corner, cut off, with the drive before it. */
 export const GD = front([1019.89, 802.1], [990.41, 830.97]);
 const OCHRE = 'e8c284';
@@ -111,6 +119,35 @@ export const TOWN_PLACES: readonly Inn[] = [
     menu: 'eleventh-street-records',
     hint: 'records, new and scratched',
     size: 10,
+  },
+  {
+    key: 'element-symphony-park',
+    ids: ['relation/20155511'],
+    name: 'Element and AC Hotel Symphony Park',
+    zone: 'Symphony Park',
+    at: { x: 1740, z: -6066 },
+    paint: { wall: '#ffffff', glass: [74, 96, 104], frame: '#2c3238' },
+    pier: 0x5c6670,
+    skins: [{ wall: ['#b59a78', '#46382a'], wash: 'rgba(255,206,130,0.34)', brick: true, door: ['#23272b', '#0d0f11'], frame: '#23272b' }, { wall: ['#4c5660', '#1c2126'], wash, door: ['#23272b', '#0d0f11'], frame: '#23272b' }],
+    blocks: [
+      // the south and the east side round the court, the north side with the wall behind the drive, and a wing at each end of that wall
+      { ring: [[1707.41, -6036.1], [1743.13, -6017.1], [1768.12, -6003.8], [1787.25, -6039.7], [1785.88, -6040.45], [1792.86, -6053.65], [1797.49, -6051.26], [1803.05, -6061.96], [1800.29, -6063.41], [1774.21, -6054.03], [1759.29, -6025.84], [1720.22, -6046.55]], foot: 5.2, floor: 3.1, top: 20.7, low: 'kkkwkkk.x..x', skin: 1, walls: DARK, caps: [[-0.2, 0.9, 0.34, 0x5c6670]], roof: 0xe4e4e0 },
+      { ring: [[1800.29, -6063.41], [1743.28, -6093.45], [1740.59, -6088.29], [1739.06, -6089.13], [1741.15, -6092.82], [1735, -6095.92], [1722.23, -6082.77], [1706.17, -6052.84], [1707.41, -6036.1], [1720.22, -6046.55], [1725.47, -6056.77], [1724.92, -6057.13], [1735.32, -6076.27], [1743.05, -6072.27], [1742.16, -6070.79], [1774.21, -6054.03]], foot: 5.2, floor: 3.1, top: 20.7, low: 'k....xlxx......x', walls: [DARK, 'P1/5c6670', 'P1/5c6670', 'P1/5c6670', 'P1/5c6670', 'P1/5c6670', `P2/${SLATE} [W1.8/${SLATE} P1.6/${SLATE}] P0.6/${SLATE}`, 'P1/5c6670', 'P1/5c6670', DARK, DARK, DARK, DARK, DARK, DARK, DARK], caps: [[-0.2, 0.9, 0.34, 0x5c6670]], roof: 0xe4e4e0 },
+      { ring: [[1735, -6095.92], [1742.28, -6117.63], [1736.26, -6119.57], [1727.96, -6122.51], [1720.62, -6101.34], [1719.28, -6101.83], [1714.21, -6087.22], [1722.23, -6082.77]], foot: 5.2, floor: 3.1, top: 20.7, low: 'kkkk.kwx', skin: 1, walls: [PALE, PALE, PALE, PALE, 'P1/e6e6e8', PALE, 'P1/e6e6e8', 'P1/5c6670'], caps: eaves, roof: 0xe4e4e0 },
+      { ring: [[1706.17, -6052.84], [1701.06, -6055.62], [1689.66, -6035.21], [1688.92, -6033.89], [1702.49, -6026.88], [1703.25, -6028.31], [1707.41, -6036.1]], foot: 5.2, floor: 3.1, top: 20.7, low: 'll.ll.x', walls: [PALE, PALE, 'P1/e6e6e8', PALE, 'P1/e6e6e8', PALE, 'P1/5c6670'], caps: eaves, roof: 0xe4e4e0 },
+      // the roof of the ground floor in the court
+      { ring: [[1774.21, -6054.03], [1742.16, -6070.79], [1743.05, -6072.27], [1735.32, -6076.27], [1724.92, -6057.13], [1725.47, -6056.77], [1720.22, -6046.55], [1759.29, -6025.84]], foot: 5.2, floor: 1, top: 5.2, low: 'xxxxxxxx', walls: 'P1', roof: 0xd9cdb8 },
+    ],
+    glow: [[2, 5, 20.3, 0xffa040], [2, 3, 20.3, 0xffa040], [3, 1, 20.3, 0xffa040], [3, 3, 20.3, 0xffa040]],
+    door: EL.way(15.4, 0),
+    wide: 4.4,
+    dates: [[1688.8, -6050.4, 8.4], [1685.6, -6044, 8.8], [1699.2, -6088.4, 8.6], [1705.6, -6100.4, 9], [1712, -6112.6, 8.4]],
+    palms: [[1764, -6096, 7.6], [1757, -6106.6, 8]],
+    shrubs: [[1690.6, -6048, 0.6], [1687.6, -6041.6, 0.7], [1700.8, -6091, 0.7], [1703.6, -6096.4, 0.6]],
+    folk: [[...EL.at(12, 3), EL.yaw - 0.5], [...EL.at(21, 2.6), EL.yaw + 0.8]],
+    menu: 'element-symphony-park',
+    hint: 'one house, two hotels, one bar',
+    size: 34,
   },
   {
     key: 'grand-desert',

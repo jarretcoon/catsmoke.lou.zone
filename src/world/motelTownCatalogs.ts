@@ -168,6 +168,33 @@ Object.assign(CATALOGS, {
       smokes('mgo-pack', 'Pack From the Deck', 'Dry. Mostly.'),
     ],
   },
+  'motel-motel-8': {
+    title: 'Motel 8', sub: '3961 South Las Vegas Boulevard', greeting: 'Sign here. No, with a pen', bye: 'The plunge closes at ten',
+    items: [
+      keep('m8-key', 'Key to Number 8', 'Ground floor, green door, the Bay in the window.', 24, [12, 'Number Eight']),
+      keep('m8-tag', 'Plunge Tag', 'A brass tag for the pool. He uses the edge, not the pool.', 4),
+      drink('m8-soda', 'Soda From the Machine', 'You hit it once, on the left. 🍹 for 40 s.', 2, 40, {}, 'LOU’S PICK'),
+      smokes('m8-pack', 'Pack From the Drawer', 'Under the phone book.'),
+    ],
+  },
+  'motel-desert-oasis': {
+    title: 'Desert Oasis Motel', sub: '3965 South Las Vegas Boulevard', greeting: 'By the night, the week or the year?', bye: 'Mind the cactus',
+    items: [
+      keep('dom-week', 'A Week, Paid Up', 'Upstairs, over the pool. The screen makes spots on the bed.', 89, [24, 'Weekly Rate']),
+      keep('dom-fob', 'Red Plastic Fob', 'Drop in any mailbox. Nobody ever did.', 5),
+      food('dom-noodles', 'Noodles in the Kettle', 'The apartments have a stove. This is faster. Tips ×1.3 for 2 min.', 3, 1.3, 1, 120, '🍜', 'LOU’S PICK'),
+      smokes('dom-pack', 'Pack From Number 14', 'They sell them through the window.'),
+    ],
+  },
+  'motel-laughing-jackalope': {
+    title: 'Laughing Jackalope', sub: '3969 South Las Vegas Boulevard • bar & grill', greeting: 'You two related? The ears, I mean', bye: 'Watch out for the antlers',
+    items: [
+      food('ljk-burger', 'Jackalope Burger', 'It is beef. The name is the name. Tips ×1.5 for 2 min.', 9, 1.5, 1, 120, '🍔', 'LOU’S PICK'),
+      drink('ljk-draft', 'Cold Draft', 'In a glass with a hare on it. 🍹 for 60 s.', 4, 60, {}),
+      keep('ljk-mount', 'Stuffed Jackalope', 'For the wall. The left antler wobbles. He does not trust it.', 66, [22, 'Friend of the Jackalope']),
+      smokes('ljk-pack', 'Pack From Behind the Bar', 'Next to the lucky quarter.'),
+    ],
+  },
   'motel-howard-johnson': {
     title: 'Howard Johnson', sub: 'East Tropicana Avenue • rooms from the yard', greeting: 'Upstairs or down?', bye: 'Ice is under the stairs',
     items: [

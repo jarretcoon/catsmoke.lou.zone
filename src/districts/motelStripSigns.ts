@@ -2,7 +2,7 @@
 // the drive and the stepped wall before its office, the Red Roof Inn's drive-through with its red lattice. The lettering is drawn here.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SLAB_FONT, Stand } from './boneyardKit.ts';
-import { Frame, box, hangCell, solid } from './heroChapelKit.ts';
+import { Frame, box, hangCell, leaning, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
 import type { Motel } from './motelRowPlan.ts';
 import { column, face, planter } from './motelRowSigns.ts';
@@ -222,7 +222,7 @@ function chairs(b: DistrictBuilder, k: Kit, m: Motel): void {
   for (let i = 0; i < 7; i++) {
     const [u, c] = [4.4 + i * 6.4, i % 3 ? 0x4fc0c4 : 0xe9e9e4];
     box(k.plain, F, u - 0.26, u + 0.26, 0.4, 0.46, 0.35, 0.9, c);
-    k.plain.bar(F.p(u, 0.44, 0.38), F.p(u, 1, 0.22), 0.46, c);
+    leaning(k.plain, F, u - 0.24, u + 0.24, [0.44, 0.38], [0.98, 0.24], c);
     for (const s of [-0.22, 0.22]) for (const v of [0.4, 0.86]) box(k.plain, F, u + s - 0.02, u + s + 0.02, 0, 0.4, v - 0.02, v + 0.02, 0x8a8d8e, false);
     solid(b, F, u - 0.26, u + 0.26, 0.3, 0.9, 0, 0.46, false);
   }
