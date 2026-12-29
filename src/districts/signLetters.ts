@@ -78,12 +78,12 @@ export function solidShape(key: string, w: number, h: number, depth: number, pai
   return { face: make(pos, uv), side: make(spos, null), w, h };
 }
 
-/** Draws words in a CSS font (`#` stands for the size), as large as the canvas allows. `spread`: extra room between letters, in ems. */
+/** Draws words in a CSS font (`#px` stands for the size; a size already written there gives way too), as large as the canvas allows. `spread`: extra room between letters, in ems. */
 export const wordsPen = (text: string, font: string, spread = 0) => (g: Ctx, cw: number, ch: number): void => {
   const lines = text.split('\n');
   const wide = g as Ctx & { letterSpacing?: string };
   const set = (px: number): void => {
-    g.font = font.replace('#', String(px));
+    g.font = font.replace(/(#|[\d.]+)(?=px)/, String(px)); // (a size left in it was never changed: a word far too large, cut off all round)
     if (spread) wide.letterSpacing = `${(px * spread).toFixed(1)}px`;
   };
   g.textAlign = 'center';

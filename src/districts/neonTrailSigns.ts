@@ -49,7 +49,7 @@ export function tin(t: Tools, shape: Cut, u: number, y: number, d: number, face:
   });
 }
 
-interface Neon { font?: string; face?: number; edge?: number; d?: number; r?: number; inset?: number; spread?: number; power?: number; tilt?: number; bed?: number }
+interface Neon { font?: string; face?: number; edge?: number; d?: number; r?: number; inset?: number; spread?: number; power?: number; tilt?: number; bed?: number; right?: number }
 /** Letters in a slanted line: they climb by `a` (radians) to the right. */
 const climbing = (text: string, font: string, w: number, h: number, a: number): Cut => drawn(`${text}|${font}|climbs ${a}`, w, h, (g, cw, ch) => {
   g.translate(cw / 2, ch / 2);
@@ -58,18 +58,18 @@ const climbing = (text: string, font: string, w: number, h: number, a: number): 
   g.translate(-iw / 2, -ih / 2);
   wordsPen(text, font)(g, iw, ih);
 }, 300);
-/** Words in glass on both faces, `v` out from the middle of the sign, in a box of `w` by `h`. */
+/** Words in glass on both faces, `v` out from the middle of the sign, in a box of `w` by `h`; `right`: metres to the right of whoever reads it, on either face (a row of single letters). */
 export function neon(t: Tools, text: string, u: number, y: number, w: number, h: number, v: number, tube: number, o: Neon = {}): void {
-  const { font = SANS_FONT, face = WHITE, d = 0.07, r = 0.022, inset = 0.03 } = o;
+  const { font = SANS_FONT, face = WHITE, d = 0.07, r = 0.022, inset = 0.03, right = 0 } = o;
   const c = o.tilt ? climbing(text, font, w, h, o.tilt) : words(text, font, w, h, o.spread ?? 0);
   both(t, (S, k) => {
     if (o.bed !== undefined) {
       shine(t, tube, 0.2);
-      t.y.cut(S, words(text, font, w * 1.05, h * 1.1, o.spread ?? 0), { face: o.bed, d: d * 0.5 }, k * u, y, v);
+      t.y.cut(S, words(text, font, w * 1.05, h * 1.1, o.spread ?? 0), { face: o.bed, d: d * 0.5 }, k * u + right, y, v);
     }
     shine(t, tube, o.power ?? 0.85);
-    t.y.cut(S, c, { face, edge: o.edge ?? face, d }, k * u, y, v);
-    t.y.outline(S, c, v + d + 0.012, r, tube, inset, k * u, y);
+    t.y.cut(S, c, { face, edge: o.edge ?? face, d }, k * u + right, y, v);
+    t.y.outline(S, c, v + d + 0.012, r, tube, inset, k * u + right, y);
   });
 }
 /** A word that runs down a sign, a letter at a time: the first at (u, y), each next `step` lower and `du` to the right. */

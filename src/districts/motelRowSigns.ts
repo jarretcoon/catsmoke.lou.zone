@@ -9,35 +9,35 @@ import type { Tools } from './neonTrailSigns.ts';
 import { HEAVY, SANS, SCRIPT, fill, type } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
 
-const SLANT = "italic 900 #px 'Rockwell Extra Bold', Rockwell, Georgia, serif";
+export const SLANT = "italic 900 #px 'Rockwell Extra Bold', Rockwell, Georgia, serif";
 const [DARK, WHITE, MINT, BLUE, RED, PINK, TURQ] = [0x24252a, 0xf6f5f0, 0xbfe0cc, 0x3b78c8, 0xc6262c, 0xe6a2cc, 0x35c0b4];
 
-const filled = (bw: number, bh: number, d: string): Pen => (g, w, h) => {
+export const filled = (bw: number, bh: number, d: string): Pen => (g, w, h) => {
   boxed(g, w, h, bw, bh);
   path(g, d);
   g.fill();
 };
 /** Lines of one colour each on a lit plastic face. */
-const face = (back: string, night: string, lines: readonly (readonly [string, number, number, string, string?])[]): Paint => (g, w, h, dark) => {
+export const face = (back: string, night: string, lines: readonly (readonly [string, number, number, string, string?])[]): Paint => (g, w, h, dark) => {
   fill(g, dark ? night : back, 0, 0, w, h);
   for (const [text, y, tall, ink, font] of lines) type(g, text, w / 2, h * y, w * 0.88, h * tall, { font: font ?? SANS, color: ink });
 };
 /** A square post that nobody walks through, from `y0` up. */
-function column(t: Tools, u: number, w: number, y0: number, y1: number, c: number, deep = w): void {
+export function column(t: Tools, u: number, w: number, y0: number, y1: number, c: number, deep = w): void {
   const S = new Stand(t.F, 0, 0);
   shine(t, 0xffffff, 0.06);
   t.y.box(S, u - w / 2, u + w / 2, y0, y1, -deep / 2, deep / 2, c);
   if (y0 < 0.5) t.y.stop(S, w + 0.06, -deep / 2 - 0.03, deep / 2 + 0.03, y1, u);
 }
 /** A low planter of brick under a sign. */
-function planter(t: Tools, w: number, deep: number, h: number, c: number): void {
+export function planter(t: Tools, w: number, deep: number, h: number, c: number): void {
   const S = new Stand(t.F, 0, 0);
   shine(t, 0xffe0b0, 0.1);
   t.y.box(S, -w / 2, w / 2, 0, h, -deep / 2, deep / 2, c);
   t.y.box(S, -w / 2 - 0.05, w / 2 + 0.05, h, h + 0.08, -deep / 2 - 0.05, deep / 2 + 0.05, 0xa8a49c);
   t.y.stop(S, w + 0.1, -deep / 2 - 0.05, deep / 2 + 0.05, h + 0.08);
 }
-const star = (r: number, k = 0.42, turn = 0): P2[] => Array.from({ length: 10 }, (_, i): P2 => {
+export const star = (r: number, k = 0.42, turn = 0): P2[] => Array.from({ length: 10 }, (_, i): P2 => {
   const a = Math.PI / 2 + turn + (i / 10) * Math.PI * 2;
   return [Math.cos(a) * r * (i % 2 ? k : 1), Math.sin(a) * r * (i % 2 ? k : 1)];
 });

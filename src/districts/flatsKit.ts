@@ -13,7 +13,7 @@ export interface Flats {
   readonly foot: number;
   readonly floor: number;
   readonly top: number;
-  /** The outline with what stands on each wall, read by somebody before it from right to left: P plain, G glass, W one window, B balconies; then metres. */
+  /** The outline with what stands on each wall, read by somebody before it from right to left: P plain, G glass, W one window, B balconies; then metres, and `/` a colour of its own. */
   readonly walls: readonly (readonly [P2, string])[];
   readonly pier: number;
   readonly slab: number;
@@ -107,20 +107,20 @@ export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: numbe
   for (const [i, [p, looks]] of o.walls.entries()) {
     const q = o.walls[(i + 1) % o.walls.length][0];
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    const parts = looks.split(' ').map((s) => [s[0], Number(s.slice(1))] as const);
+    const parts = looks.split(' ').map((s) => { const [m, own] = s.slice(1).split('/'); return [s[0], Number(m), own === undefined ? hue?.(i) : parseInt(own, 16)] as const; });
     const k = len / parts.reduce((a, [, m]) => a + m, 0);
     const [ex, ez] = [(q[0] - p[0]) / len, (q[1] - p[1]) / len];
     const at = (d: number, out = 0): P2 => [p[0] + ex * d + ez * out, p[1] + ez * d - ex * out];
     const top = reach(i);
     let d = 0;
-    for (const [kind, m] of parts) {
+    for (const [kind, m, tint] of parts) {
       const [a, c] = [d, d + m * k];
       d = c;
       n++;
-      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, hue ? hue(i) : o.pier); continue; }
+      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, tint ?? o.pier, o.foot > 0.5); continue; }
       const [from, wide] = COLS[kind as 'G' | 'B' | 'W'];
       const [r, l] = [at(a), at(c)];
-      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], hue ? hue(i) : 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);
+      glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], tint ?? 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);
       if (kind === 'B') for (let y = o.foot + o.floor; y < top - 1; y += o.floor) balcony(plain, at(a), at(c), y, o);
     }
     yield 'flats';

@@ -120,10 +120,14 @@ const MORE: Record<string, ShopCatalog> = {
   'street-ihop': cat('IHOP', '1809 S Las Vegas Blvd', 'Coffee’s on the table. Menu’s behind the syrup.', 'Bye now', [
     food('sti-stack', 'Tall Stack', 'Five high. Lou sleeps on the sixth. Tips ×1.3 for 3 min.', 12, 1.3, 1, 180, '🥞', 'LOU’S PICK'),
     food('sti-coffee', 'Bottomless Coffee', 'They keep pouring. Sprint +20% for 90 s.', 4, 1, 1.2, 90, '☕'),
+    food('sti-eggs', 'Two Eggs, Any Style', 'His style is under the table. Tips ×1.25 for 2 min.', 9, 1.25, 1, 120, '🍳'),
+    keep('sti-syrup', 'Little Jug of Syrup', 'Blueberry. It came along by itself.', 5),
   ]),
   'street-jewelry': cat('Native American Jewelry', 'Las Vegas Blvd • silver and turquoise', 'Take your time.', 'Thank you', [
     keep('stn-ring', 'Turquoise Ring', 'Too big for a paw, right for a tail.', 60, [8, 'Good Taste']),
     keep('stn-bear', 'Little Stone Bear', 'Carved by hand. It fits in a pocket.', 35),
+    keep('stn-beads', 'String of Beads', 'Blue, white, blue. He only pulled one off.', 28),
+    keep('stn-clip', 'Silver Money Clip', 'For the tips. There are days it holds nothing.', 45),
   ]),
   'street-luvit': cat('Luv-It Frozen Custard', '505 E Oakey Blvd • cash only, since 1973', 'Two flavors today, plus vanilla and chocolate.', 'Eat it fast', [
     food('stl-western', 'Western Sundae', 'Hot fudge, caramel, pecans. Tips ×1.35 for 3 min.', 8, 1.35, 1, 180, '🍨', 'LOU’S PICK'),
@@ -132,6 +136,8 @@ const MORE: Record<string, ShopCatalog> = {
   'street-bajamar': cat('Bajamar', '1615 S Las Vegas Blvd • seafood and tacos', 'Fish or shrimp?', 'Gracias', [
     food('stm-fish', 'Baja Fish Taco', 'Lou orders for the table. The table is Lou. Tips ×1.3 for 2 min.', 5, 1.3, 1, 120, '🌮', 'LOU’S PICK'),
     food('stm-tostada', 'Ceviche Tostada', 'Sprint +20% for 90 s.', 7, 1, 1.2, 90, '🦐'),
+    food('stm-crab', 'Crab Taco', 'He asked for the crab without the taco. Tips ×1.35 for 2 min.', 7, 1.35, 1, 120, '🦀'),
+    drink('stm-mango', 'Mango Agua Fresca', 'Cold, orange, gone. 🍹 for 60 s.', 4, 60),
   ]),
   'street-tortas': cat('Carnitas y Tortas Ahogadas Guadalajara', '1601 S Las Vegas Blvd', '¿Picosa o no?', 'Provecho', [
     food('stt-torta', 'Torta Ahogada', 'A sandwich that went swimming. Tips ×1.35 for 3 min.', 12, 1.35, 1, 180, '🥖', 'LOU’S PICK'),
