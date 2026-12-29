@@ -501,6 +501,7 @@ export class Hud {
         const k = b.dataset.key!.slice(3);
         const label = b.querySelector('[data-label]');
         if (label && (k === 'E' || k === 'G' || k === 'F')) label.textContent = k === 'F' ? (hot === 'F' ? fAction(c).label : 'Use') : actionForKey(k, c).label;
+        if (label && k === 'Q') label.textContent = c.driving ? 'Radio' : 'Steal'; // (radio.ts)
         b.classList.toggle('is-hot', (hot === k && !c.riding) || (k === 'G' && (c.riding || c.driving || c.eating)));
       }
     }

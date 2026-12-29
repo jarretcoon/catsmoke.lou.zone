@@ -3,7 +3,7 @@ import type { PlatformBox } from './world/builder';
 import type { PursuerNPC, StripCrowdSystem } from './npcs';
 import { bakeGroup } from './meshBake';
 import { sirenColors } from './motionPref';
-import { cues } from './sound/cues';
+import { cues, type ChaseSource } from './sound/cues';
 import { basic, mat, mesh } from './world/props';
 import { buildChaseVehicle, chaseSeat } from './world/vehicles';
 import type { TrafficCar } from './world/strip';
@@ -131,6 +131,16 @@ interface ChaseVehicle {
 /** Where the vans and cruisers drive: the kerb lane of the side that goes `dir` (1 = south) at `z`, or null where the road is not. */
 export type ChaseRoad = (z: number, dir: 1 | -1) => { x: number; yaw: number } | null;
 
+/** Metro's cruisers on the real-size map (src/realMap/pursuit.ts): they come after him over the lanes, wherever he is. */
+export interface Squad {
+  readonly units: readonly ChaseSource[];
+  /** One of them has him in sight. */
+  readonly sees: boolean;
+  update(dt: number, stars: number): void;
+  /** They let go of him: gone at once, or they drive off. */
+  clear(now: boolean): void;
+}
+
 export interface WantedCallbacks {
   onBusted: (by: PursuerNPC) => void;
   onEscaped: (stars: number) => void;
@@ -159,6 +169,9 @@ export class WantedSystem {
   private readonly tmp = new THREE.Vector3();
   /** The real-size map's Boulevard, which bends (src/realMap/boulevard.ts); null: the old map's straight lanes. */
   road: ChaseRoad | null = null;
+  /** The real-size map's cruisers, once their code is there; the ones below then stay the old map's. */
+  squad: Squad | null = null;
+  private readonly heard: ChaseSource[] = [];
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -200,11 +213,12 @@ export class WantedSystem {
   lose(starsToDrop: number): void {
     const before = this.stars;
     this.heat = Math.max(0, this.heat - starsToDrop);
-    if (this.stars < 1) this.clearAll();
+    if (this.stars < 1) this.clearAll(false);
     if (this.stars !== before) this.cb.onStarsChanged(this.stars);
   }
 
-  clearAll(): void {
+  clearAll(now = true): void {
+    this.squad?.clear(now);
     this.heat = 0;
     this.unseen = 0;
     for (const p of [...this.crowd.pursuers]) this.crowd.removePursuer(p);
@@ -218,8 +232,12 @@ export class WantedSystem {
     this.renderHud(false);
   }
 
-  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean; dark: number }): void {
-    cues.chaseVehicles = this.vehicles; // for the sound (sound/chase.ts): the sirens follow these
+  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean; dark: number; floor?: number }): void {
+    this.squad?.update(dt, this.stars);
+    // for the sound (sound/chase.ts): the sirens follow these
+    this.heard.length = 0;
+    this.heard.push(...this.vehicles, ...(this.squad?.units ?? []));
+    cues.chaseVehicles = this.heard;
     cues.chaseHeli = this.heli;
     for (let i = this.clouds.length - 1; i >= 0; i--) {
       this.clouds[i].t -= dt;
@@ -227,7 +245,7 @@ export class WantedSystem {
     }
     const stars = this.stars;
     if (stars === 0) {
-      if (this.crowd.pursuers.length || this.vehicles.length || this.heli) this.clearAll();
+      if (this.crowd.pursuers.length || this.vehicles.some((v) => v.state !== 'taken') || this.heli) this.clearAll(false);
       this.heat = Math.max(0, this.heat - dt * 0.05);
       this.renderHud(false);
       return;
@@ -243,6 +261,7 @@ export class WantedSystem {
     }
     for (const v of this.vehicles) if (v.group.position.distanceTo(cat) < (inCloud ? 4 : 26)) seen = true;
     if (this.heli && !opts.indoors && !inCloud) seen = true;
+    if (this.squad?.sees && !inCloud) seen = true;
     if (seen) {
       this.unseen = 0;
       this.lastSeen.copy(cat);
@@ -253,7 +272,7 @@ export class WantedSystem {
         this.heat = stars - 1 + 0.4;
         if (this.stars < 1) {
           this.cb.onEscaped(stars);
-          this.clearAll();
+          this.clearAll(false);
           this.cb.onStarsChanged(0);
           return;
         }
@@ -266,8 +285,10 @@ export class WantedSystem {
     this.spawnTimer -= dt;
     if (this.crowd.pursuers.length < wantFoot && this.spawnTimer <= 0) {
       this.spawnTimer = 2.2;
-      const a = Math.random() * Math.PI * 2;
+      let a = Math.random() * Math.PI * 2;
       const r = 34 + Math.random() * 10;
+      // (nobody starts inside a wall)
+      for (let i = 0; i < 8 && this.crowd.footing?.solid(cat.x + Math.cos(a) * r, 0, cat.z + Math.sin(a) * r); i++) a += 0.8;
       this.crowd.spawnPursuer(stars >= 4 && this.crowd.pursuers.length % 2 === 1 ? 'cop' : 'ac', cat.x + Math.cos(a) * r, cat.z + Math.sin(a) * r);
     }
     // Drop far-away stragglers so the chase stays local
@@ -281,7 +302,7 @@ export class WantedSystem {
 
     // ---- Vans and cruisers on Las Vegas Blvd ----
     const wantVans = stars >= 3 ? 2 : stars >= 2 ? 1 : 0;
-    const wantCops = stars >= 4 ? (stars >= 5 ? 2 : 1) : 0;
+    const wantCops = stars >= 4 && !this.squad ? (stars >= 5 ? 2 : 1) : 0;
     const count = (k: 'van' | 'cop') => this.vehicles.filter((v) => v.kind === k && v.state !== 'leave').length;
     if (count('van') < wantVans) this.spawnVehicle('van', cat);
     if (count('cop') < wantCops) this.spawnVehicle('cop', cat);
@@ -359,7 +380,7 @@ export class WantedSystem {
       const pool = this.heli.getObjectByName('pool');
       if (pool) {
         this.heli.updateMatrixWorld();
-        pool.position.copy(this.heli.worldToLocal(this.tmp.set(cat.x, cat.y + 0.06, cat.z)));
+        pool.position.copy(this.heli.worldToLocal(this.tmp.set(cat.x, (opts.floor ?? cat.y) + 0.06, cat.z)));
         pool.quaternion.copy(this.heli.quaternion).invert(); // flat on the ground, however the helicopter hangs
       }
       // a search light shows against the dark: a clear cone at night, a trace of one by day (it was a beige slab across the road at noon)

@@ -1045,6 +1045,12 @@ kbd {
   background: #15753b;
 }
 
+.casino-card {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  font-size: 0.86rem;
+  color: #e7c98a;
+}
 .casino-result {
   min-height: 1.4rem;
   margin: 0.85rem 0;
@@ -2458,6 +2464,90 @@ html[data-hand="left"] .title-touch .hand-l {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-size: 0.72rem;
+}
+/* The car's radio: under the points while he drives. A click turns the knob. */
+.car-radio {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 0.6rem;
+  align-items: center;
+  width: max-content;
+  max-width: min(17rem, 30vw);
+  padding: 0.4rem 0.7rem;
+  border-radius: 10px;
+  background: rgba(8, 14, 12, 0.86);
+  border: 1px solid rgba(98, 226, 178, 0.45);
+  color: #a9efd2;
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.car-radio[hidden] {
+  display: none;
+}
+.car-radio b {
+  color: #6ff0bd;
+  letter-spacing: 0.03em;
+}
+.car-radio span {
+  grid-area: 2 / 1 / 3 / -1;
+}
+.car-radio kbd {
+  grid-area: 1 / 2;
+  margin: 0;
+}
+.car-radio span:empty {
+  display: none;
+}
+.car-radio.is-news span {
+  color: #ffe3a1;
+}
+.car-radio.is-fresh {
+  border-color: #6ff0bd;
+}
+html[data-contrast="high"] .car-radio {
+  background: #000;
+}
+/* The news helicopter's line (newsHeli.ts): low on the left, over the key hints */
+.news-strap {
+  position: absolute;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: 7.6rem;
+  display: flex;
+  align-items: stretch;
+  max-width: min(44rem, 74vw);
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #10151f;
+  pointer-events: none;
+  z-index: 9;
+}
+.news-strap[hidden] {
+  display: none;
+}
+.news-strap > * {
+  display: flex;
+  align-items: center;
+  padding: 0.38rem 0.75rem;
+}
+.news-strap b {
+  background: #c8141f;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.news-strap i {
+  background: #14366f;
+  color: #ffd46b;
+  font-style: normal;
+  white-space: nowrap;
+}
+.news-strap span {
+  background: rgba(246, 248, 250, 0.96);
 }
 /* The cab game's clock, where to, and tips: top middle, under the toast's line */
 .cab-hud {

@@ -33,6 +33,9 @@ import { bus } from './sound/bus';
 import { placeKind } from './sound/places';
 import { cues } from './sound/cues';
 import { soundscape } from './sound/soundscape';
+import type { Radio } from './radio';
+import type { NewsDesk } from './radioNews';
+import type { NewsHeli } from './newsHeli';
 import { surfaceAt } from './sound/steps';
 import type { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -92,8 +95,9 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, MIN_PITCH, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
-import { roomOf } from './hotelRooms.ts';
+import { addNights, roomOf } from './hotelRooms.ts';
 import { Stay } from './stay';
+import { cardLine, compsFor } from './comps.ts';
 import { doorKeys, homePins } from './homes.ts';
 import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';
@@ -103,6 +107,7 @@ import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
+import { fineFor } from './realMap/speeding.ts';
 import { VetCare } from './vetCare';
 import { CarCare, nextPaint, type CareCar } from './carCareGame';
 import { VET_ID } from './realMap/vetFacts.ts';
@@ -707,7 +712,18 @@ const casino = new CasinoController(sfx, {
     updateHUD();
   },
   onOutcome: (msg) => showToast(msg),
-  recordResult: (game, net, vipTable, casinoName) => {
+  card: (house) => cardLine(house, S.played[house] ?? 0),
+  recordResult: (game, net, vipTable, casinoName, stake) => {
+    const before = S.played[casinoName] ?? 0;
+    if (casinoName) S.played[casinoName] = before + stake;
+    for (const comp of compsFor(casinoName, before, stake)) {
+      S.cash += comp.cash;
+      if (comp.room) S.rooms = addNights(S.rooms, comp.room, 1, Date.now());
+      statsNote('feat', 'comp');
+      degen.add(40, 'Comped');
+      // (after what the table itself has to say)
+      window.setTimeout(() => showToast(comp.say, 5200), 1600);
+    }
     if (game === 'slots') emit('slots-spin', { casino: casinoName });
     if (net > 0) {
       emit('casino-win', { amount: net, vip: vipTable, game });
@@ -1001,6 +1017,8 @@ const degen = new DegenScore(
     showToast(`New Degen rank: ${rank}!`, 3600);
   }
 );
+/** For the officers who run after him: walls, and bridges to run over. */
+const onFoot = { solid: (x: number, y: number, z: number): boolean => viewer.solid(x, y, z), ground: (x: number, z: number, y: number): number => playerGround(x, z, y + 0.6)?.(x, z) ?? 0 };
 const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   onBusted: (by) => impound(by.kind),
   onEscaped: (stars) => {
@@ -1013,11 +1031,53 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
     save();
   },
   onStarsChanged: (n) => {
+    if (n && onRealMap) callSquad();
     soundscape.chase.stars(n);
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
 }, () => world.trafficVehicles);
 if (isRealMap(location.search)) void import('./realMap/boulevard').then((m) => (wanted.road = m.kerbLane));
+/** Metro's cruisers (realMap/pursuit.ts): their code comes with his first star, or the first time he drives. */
+let squadAsked = false;
+function callSquad(): void {
+  if (squadAsked) return;
+  squadAsked = true;
+  void import('./realMap/pursuit').then((m) => {
+    wanted.squad = new m.Pursuit({
+      scene, camera, cars: world.trafficVehicles,
+      lou: () => {
+        const p = catHolder.position;
+        const car = driving.active ? driving.car! : null;
+        const at = car ? car.mesh.position : p;
+        const floor = playerGround(at.x, at.z, at.y + 0.7)?.(at.x, at.z) ?? 0;
+        const v = car ? driving.velocity : catVelocity;
+        return { x: at.x, y: floor, z: at.z, vx: v.x, vz: v.z, yaw: car ? driving.heading : catYaw, hl: car ? car.halfLen - 0.3 : 0.4, car: !!car || !!riding?.fly, up: at.y - floor, indoors: viewer.indoors };
+      },
+      solid: viewer.solid,
+      officer: (x, z) => void crowd.spawnPursuer('cop', x, z),
+      toast: showToast,
+      caught: () => impound('cop'),
+      ticket: (mph, limit) => {
+        if (!money.ofCar(driving.car)) {
+          showToast('The officer reads the plate twice. “This car was reported stolen. By a man with a cat allergy.” Drive!', 5200);
+          return crime(2.2);
+        }
+        const fine = Math.min(money.purse(), fineFor(mph, limit));
+        money.setPurse(money.purse() - fine, 'Speeding ticket');
+        sfx.playCash();
+        showToast(`“${mph} in a ${limit}. License?” Lou looks at him for a long time. The ticket is $${fine}, and nobody will believe this at the station.`, 6000);
+        updateHUD();
+        save();
+      },
+      flee: () => {
+        crime(2.2);
+        showToast('He did not pull over. Metro is after him now.', 3600);
+      },
+      night: () => world.getNight(),
+      ready: (o) => renderer.compileAsync(o, camera, scene),
+    });
+  });
+}
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -1455,6 +1515,30 @@ function payWins(): void {
 }
 
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
+/** What there is to film just now (builder.ts viewer.spectacle), the grandest thing first; and what being filmed is worth. */
+let filmedNow = 0;
+function setSpectacle(): void {
+  const s = viewer.spectacle;
+  const { x, y, z } = catHolder.position;
+  const at = (px: number, pz: number, r: number, share: number): void => void Object.assign(s, { x: px, z: pz, r, share });
+  s.r = 0;
+  if (s.caught) {
+    S.stats.filmed += s.caught;
+    if ((filmedNow += s.caught) >= 8) {
+      filmedNow = 0;
+      degen.add(60, 'Going Viral');
+    }
+    s.caught = 0;
+  }
+  if (!started || viewer.indoors) return;
+  const up = (driving.active && driving.craft) || (riding?.fly && y > 4);
+  if (up && y < 90) return at(x, z, 55, 0.55);
+  if (party?.toward && party.left < 0) return at(x + party.toward.x * 250, z + party.toward.z * 250, 310, 0.4);
+  const fire = crashes?.blaze.fires.find((f) => (f.x - x) ** 2 + (f.z - z) ** 2 < 80 * 80);
+  if (fire) return at(fire.x, fire.z, 34, 0.5);
+  if (wanted.stars >= 2) return at(x, z, 32, 0.3);
+  if (danceCooldown > 1) return at(x, z, 13, 0.5);
+}
 function scoreStreetKnocks(): void {
   for (const k of viewer.knocks.splice(0)) {
     S.stats.knockdowns += 1;
@@ -2575,7 +2659,8 @@ window.addEventListener('keydown', (e) => {
       triggerBeg();
       break;
     case 'KeyQ':
-      triggerSteal();
+      if (driving.active) turnRadio();
+      else triggerSteal();
       break;
     case 'KeyX':
       triggerDance();
@@ -2678,6 +2763,38 @@ const nearCars = createNearCars(scene); // close-up detail over the plain car mo
 let lastBumpHonk = -9;
 /** Dents that stay, fires, blasts and who comes for them (crashes.ts): fetched while he looks round. */
 let crashes: Crashes | null = null;
+/** The radio of what he drives (radio.ts). Not on a phone: there is no knob to turn there. */
+let radio: Radio | null = null;
+void import('./radio').then((m) => {
+  if (!touchUi) radio = new m.Radio(soundscape.music, m.radioDisplay(turnRadio));
+});
+function turnRadio(): void {
+  if (!radio || !driving.active) return;
+  statsNote('feat', 'radio');
+  radio.turn();
+}
+/** The news helicopter (newsHeli.ts), on the real map; its code comes the first time there is something for it to film. */
+let newsHeli: NewsHeli | null = null;
+let newsAsked = false;
+function tickNews(dt: number): void {
+  if (!onRealMap || !started) return;
+  const p = catHolder.position;
+  const kind = driving.craft || (riding?.fly && wanted.stars > 0 && p.y > 8) ? 'air' : wanted.stars >= 3 ? 'chase' : crashes?.blaze.fires.some((f) => f.r > 2 && (f.x - p.x) ** 2 + (f.z - p.z) ** 2 < 140 * 140) ? 'fire' : null;
+  const see = kind && !viewer.indoors ? { kind: kind as 'air' | 'chase' | 'fire', place: placeName(world.getZoneName(p.x, p.z)), driving: driving.active } : null;
+  if (see && !newsAsked) {
+    newsAsked = true;
+    void import('./newsHeli').then((m) => {
+      newsHeli = new m.NewsHeli({ scene, lou: catHolder.position, solid: viewer.solid, ready: (o) => renderer.compileAsync(o, camera, scene) });
+    });
+  }
+  newsHeli?.update(dt, see);
+}
+const newsDesk = (): NewsDesk => {
+  const p = catHolder.position;
+  const s = onRealMap ? sinceMidnight(Date.now()) : null;
+  const w = world.weather.state;
+  return { stats: S.stats, homes: S.homes.length, cars: S.cars.length, stars: wanted.stars, place: placeName(world.getZoneName(p.x, p.z)), sky: !!newsHeli?.there, night: world.atmosphere.night > 0.5, weather: w.rain > 0.2 ? 'rain' : w.dust > 0.3 ? 'dust' : '', toMidnight: s === null || s > 600 ? null : -s / 60 };
+};
 void import('./crashes').then((m) => {
   crashes = new m.Crashes({
     scene, camera, cars: world.trafficVehicles, driving, lou: catHolder.position,
@@ -3665,6 +3782,7 @@ function step(now: number, render = true): void {
   viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   const lastNoise = viewer.noises.at(-1);
+  setSpectacle();
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
   tickParty(dt);
   // everybody has heard these now; what was knocked over just now is heard in the next frame
@@ -3841,6 +3959,9 @@ function step(now: number, render = true): void {
   crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
   const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
   sfx.setSiren(wail > 0.02, wail);
+  if (onRealMap && driving.active && !squadAsked) callSquad();
+  tickNews(dt);
+  radio?.frame(started ? dt : 0, driving.active ? driving.car : null, !!money.ofCar(driving.car), newsDesk);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
   roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
@@ -3864,11 +3985,13 @@ function step(now: number, render = true): void {
     money.tick(dt);
     stay.tick(dt);
   }
+  crowd.footing = viewer.indoors ? null : onFoot;
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active || !!riding?.fly,
     indoors: viewer.indoors,
     dark: world.getNight(),
+    floor: driving.active ? onFoot.ground(catHolder.position.x, catHolder.position.z, catHolder.position.y) : catHolder.position.y,
   });
   ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 
@@ -3951,6 +4074,7 @@ function step(now: number, render = true): void {
   if (mapTimer > 0.1) {
     mapTimer = 0;
     const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    for (const u of wanted.squad?.units ?? []) if (u.state === 'drive') markers.push({ x: u.group.position.x, z: u.group.position.z, color: performance.now() % 440 < 220 ? '#ff3a30' : '#4a86ff', size: 3 });
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
@@ -4195,6 +4319,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     missions,
     /** Check and dev builds: the wrecks, the fires and who came for them (crashes.ts). */
     crashes: () => crashes,
+    news: () => newsHeli,
     care,
     cone: (on: boolean) => wardrobe?.cone(on),
     /** Check and dev builds: the cab game and the delivery job (null on the old map). */

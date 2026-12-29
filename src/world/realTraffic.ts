@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import { hornOf } from '../driveModel';
 import { createLaneNet, tileGraphSteps } from '../streaming/laneGraph.ts';
-import type { TileGraph, TileInput } from '../streaming/laneGraph.ts';
+import type { LaneNet, TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
@@ -56,12 +56,15 @@ interface Traffic {
   remove(id: string): void;
   tick(t: number, night: number, id: string): void;
   sim: TrafficSim;
+  net: LaneNet;
 }
 
 let live: Traffic | null = null;
 
 /** The simulation, while there is one (a crossing's `until` is in its seconds). */
 export const trafficSim = (): TrafficSim | null => live?.sim ?? null;
+/** The lanes that are loaded, for somebody who drives them his own way (src/realMap/pursuit.ts). */
+export const laneNet = (): LaneNet | null => live?.net ?? null;
 
 trafficCalls.panic = (x, z) => live?.sim.panic(x, z);
 trafficCalls.honkNear = (x, z, r) => live?.sim.honkNear(x, z, r) ?? false;
@@ -330,6 +333,21 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       q.hl = c.halfLen - 0.3;
       q.hw = 1;
     }
+    // Metro, after him with the siren on
+    sim.sirens = trafficCalls.sirens;
+    for (const c of trafficCalls.sirens) {
+      if (n >= list.length) break;
+      const q = list[n++];
+      q.foot = false;
+      q.x = c.x;
+      q.y = c.y;
+      q.z = c.z;
+      q.yaw = c.yaw;
+      q.vx = Math.sin(c.yaw) * c.v;
+      q.vz = Math.cos(c.yaw) * c.v;
+      q.hl = 2.45;
+      q.hw = 0.95;
+    }
     sim.obstacleCount = n;
   };
 
@@ -518,6 +536,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
 
   return {
     sim,
+    net,
     add(t) {
       tiles.set(t.graph.id, t);
     },

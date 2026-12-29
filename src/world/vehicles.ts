@@ -57,6 +57,8 @@ const TRIM = () => std(0x17181c, 0.85, 0);
 // ---------------------------------------------------------------- lamp / sign atlas
 type Rect = readonly [number, number, number, number]; // canvas px x0, y0, x1, y1
 const ATLAS = 512;
+/** Pixels to a unit of it. */
+const ATLAS_PX = 2;
 const R = {
   head: [0, 0, 64, 32],
   tail: [64, 0, 128, 32],
@@ -67,7 +69,11 @@ const R = {
   headLens: [0, 32, 64, 64],
   tailLens: [64, 32, 128, 64],
   amberLens: [128, 32, 160, 64],
-  plate: [256, 0, 384, 64],
+  // Nevada plates: two of ordinary people's, the government's, and Lou's own
+  plate: [256, 0, 320, 32],
+  plateB: [320, 0, 384, 32],
+  plateGov: [256, 32, 320, 64],
+  plateLou: [320, 32, 384, 64],
   rostr: [176, 32, 240, 64],
   taxi: [384, 0, 512, 64],
   dest: [0, 64, 512, 128],
@@ -177,9 +183,10 @@ let atlasTex: THREE.CanvasTexture | null = null;
 function atlas(): THREE.CanvasTexture {
   if (atlasTex) return atlasTex;
   const c = document.createElement('canvas');
-  c.width = ATLAS;
-  c.height = ATLAS;
+  c.width = ATLAS * ATLAS_PX;
+  c.height = ATLAS * ATLAS_PX;
   const ctx = c.getContext('2d')!;
+  ctx.scale(ATLAS_PX, ATLAS_PX);
   const fill = (r: Rect, col: string) => {
     ctx.fillStyle = col;
     ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
@@ -216,14 +223,16 @@ function atlas(): THREE.CanvasTexture {
     ctx.fillStyle = lens;
     ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
   }
-  // Nevada plate: pale blue-grey sky, dark letters
-  fill(R.plate, '#e9eef2');
-  ctx.fillStyle = '#5b8ac2';
-  ctx.fillRect(R.plate[0], R.plate[1] + 48, 128, 16);
-  ctx.strokeStyle = '#33415a';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(R.plate[0] + 2, R.plate[1] + 2, 124, 60);
-  text(R.plate, 'LOU 777', '#1b2a52', 'bold 28px system-ui, sans-serif', -4);
+  // a pale sky over the mountains, dark letters
+  for (const [r, s] of [[R.plate, '48K·719'], [R.plateB, '702·VGS'], [R.plateGov, 'EX 4021'], [R.plateLou, 'LOU 777']] as const) {
+    fill(r, '#e9eef2');
+    ctx.fillStyle = r === R.plateGov ? '#8a929c' : '#5b8ac2';
+    ctx.fillRect(r[0], r[1] + 24, 64, 8);
+    ctx.strokeStyle = '#33415a';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(r[0] + 1, r[1] + 1, 62, 30);
+    text(r, s, '#1b2a52', 'bold 14px system-ui, sans-serif', -2);
+  }
   fill(R.rostr, '#e9eef2');
   text(R.rostr, 'ROSTR', '#3a4048', 'bold 19px system-ui, sans-serif', 1);
   // Taxi roof topper
@@ -282,6 +291,30 @@ function atlas(): THREE.CanvasTexture {
   atlasTex.anisotropy = 4;
   return atlasTex;
 }
+/** Lou's own plate on a car that is his: whatever plate it wears becomes LOU 777. */
+export function wearLou(car: THREE.Object3D): void {
+  const cell = 1 / ATLAS;
+  const [x0, y0, x1, y1] = [R.plate[0] * cell, 1 - R.plateLou[3] * cell, R.plateLou[2] * cell, 1 - R.plate[1] * cell];
+  car.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || (Array.isArray(m.material) ? m.material[0] : m.material) !== lampMatShared) return;
+    const had = m.geometry.getAttribute('uv');
+    if (!had) return;
+    let uv: THREE.BufferAttribute | null = null;
+    for (let i = 0; i < had.count; i++) {
+      const [u, v] = [had.getX(i), had.getY(i)];
+      if (u <= x0 || u >= x1 || v <= y0 || v >= y1) continue;
+      uv ??= new THREE.Float32BufferAttribute(Float32Array.from({ length: had.count * 2 }, (_, k) => (k & 1 ? had.getY(k >> 1) : had.getX(k >> 1))), 2);
+      // into the last of the four, from whichever of them it is in
+      const [w, h] = [32 * 2 * cell, 32 * cell];
+      uv.setXY(i, u < x0 + w ? u + w : u, v > y0 + h ? v - h : v);
+    }
+    if (!uv) return;
+    m.geometry = m.geometry.clone();
+    m.geometry.setAttribute('uv', uv);
+  });
+}
+
 let lampMatShared: THREE.MeshBasicMaterial | null = null;
 /** Unlit atlas material: head/tail lamps, plates, the taxi topper, the Deuce's LED sign. */
 function lampMat(): THREE.MeshBasicMaterial {
@@ -630,13 +663,14 @@ function buildBody(s: Spec, kind: BodyKind, open = false, apart = false): Parts 
  * A street body in the materials of a car that is taken: paint, glass, bright and dark trim, and the lamps of the atlas, its lenses in one colour and
  * a flat lamp on each (what lampSpots reads). `open` shows the cabin; `apart` leaves the wheels out for ones that turn (fitWheels).
  */
+const PLATE_B: ReadonlySet<string> = new Set(['suv', 'taxi', 'cobra', 'gt40', 'cargo']);
 function streetBody(p: Parts, b: BodySpec, kind: BodyKind, open: boolean, apart: boolean): void {
   const lamps = lampMat(), C = PIECE_COLORS;
   const parts = driveParts(b, { open, twoTone: kind === 'cop' }, !apart);
   for (const face of [1, -1] as const) {
     const f = faceSpots(b, face), way = face > 0 ? FRONT : BACK;
     for (const k of [1, -1]) p.raw(lamps, aquad(V(k * f.x, f.y, f.z), ...way(f.w, f.h), face > 0 ? R.head : R.tail));
-    p.raw(lamps, aquad(V(0, f.plateY, f.plateZ), ...way(0.15, 0.074), R.plate));
+    p.raw(lamps, aquad(V(0, f.plateY, f.plateZ), ...way(0.15, 0.074), kind === 'cop' || kind === 'van' ? R.plateGov : PLATE_B.has(kind) ? R.plateB : R.plate));
   }
   // the high brake lamp, at the top of the rear window or over a van's doors
   const by = b.cab.rt[1] - 0.1;

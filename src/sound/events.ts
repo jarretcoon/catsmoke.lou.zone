@@ -5,7 +5,7 @@
  */
 import { biquad, envelope, fadeTail, mixInto, normalise, ring, rng, whiteNoise } from './dsp';
 
-export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride' | 'cheer' | 'cough' | 'transit';
+export type EventKind = 'murmur' | 'clink' | 'clatter' | 'splash' | 'chime' | 'ding' | 'bubble' | 'squeak' | 'plunge' | 'starUp' | 'escaped' | 'ride' | 'cheer' | 'cough' | 'transit' | 'tuning' | 'newsman';
 
 export const MURMUR_VARIANTS = 4;
 
@@ -301,6 +301,52 @@ function renderTramBell(variant: number, sr: number): Float32Array {
   return fadeTail(normalise(out, 0.9), sr, 0.04);
 }
 
+/** A radio's knob: the hiss between two stations, and one going by. */
+function renderTuning(variant: number, sr: number): Float32Array {
+  const r = rng(6100 + variant * 7);
+  const n = N(sr, 0.55);
+  const out = envelope(biquad(whiteNoise(n, r), 'bandpass', 1900 + variant * 300, 0.6, sr), sr, 0.01, 0.3, 0.7);
+  let phase = 0;
+  const from = 500 + r() * 500;
+  const to = 1500 + r() * 900;
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    phase += (2 * Math.PI * (from + (to - from) * t)) / sr;
+    // (what goes by is only there for the middle of the turn)
+    out[i] = out[i] * (0.6 + 0.4 * r()) + Math.sin(phase) * 0.16 * Math.sin(Math.PI * t) ** 2;
+  }
+  return fadeTail(normalise(out, 0.9), sr, 0.06);
+}
+
+/** Vowels, as the two tones a mouth makes of them (Hz). */
+const VOWELS = [[730, 1090], [530, 1840], [390, 1990], [570, 840], [440, 1020], [640, 1190]] as const;
+/** A newsreader you can hear but not make out: a low voice through a small speaker, four to eight syllables, falling at the end. */
+function renderNewsman(variant: number, sr: number): Float32Array {
+  const r = rng(6200 + variant * 131);
+  const count = 4 + Math.floor(r() * 5);
+  const out = new Float32Array(N(sr, count * 0.21 + 0.2));
+  let at = 0.01;
+  for (let s = 0; s < count; s++) {
+    const len = 0.1 + r() * 0.09;
+    const n = N(sr, len);
+    const tone = (128 - (s / count) * 26 + r() * 10) * (s === 0 ? 1.08 : 1);
+    // the voice itself: a buzz, a little rough
+    const buzz = new Float32Array(n);
+    let phase = r();
+    for (let i = 0; i < n; i++) {
+      phase = (phase + (tone * (1 + 0.012 * Math.sin((2 * Math.PI * 5 * i) / sr))) / sr) % 1;
+      buzz[i] = (1 - 2 * phase + (r() - 0.5) * 0.12) * Math.sin((Math.PI * i) / n) ** 0.55;
+    }
+    const [f1, f2] = VOWELS[Math.floor(r() * VOWELS.length)];
+    mixInto(out, biquad(buzz, 'bandpass', f1, 5, sr), sr, at, 1);
+    mixInto(out, biquad(buzz, 'bandpass', f2, 8, sr), sr, at, 0.55);
+    // and a consonant before some of them
+    if (r() < 0.55) mixInto(out, envelope(biquad(whiteNoise(N(sr, 0.05), r), 'highpass', 2600, 0.7, sr), sr, 0.002, 0.012, 0.16), sr, Math.max(0, at - 0.03));
+    at += len + 0.015 + r() * 0.05;
+  }
+  return fadeTail(normalise(biquad(biquad(out, 'highpass', 320, 0.7, sr), 'lowpass', 3300, 0.7, sr), 0.85), sr, 0.03);
+}
+
 /** Draw one event sound. `variant` varies the timing and tone so no two in a row are alike. */
 export function renderEvent(kind: EventKind, variant: number, sr: number): Float32Array {
   switch (kind) {
@@ -332,6 +378,10 @@ export function renderEvent(kind: EventKind, variant: number, sr: number): Float
       return renderCheer(variant, sr);
     case 'cough':
       return renderCough(variant, sr);
+    case 'tuning':
+      return renderTuning(variant, sr);
+    case 'newsman':
+      return renderNewsman(variant, sr);
     case 'transit':
       return variant >= 3 ? renderTramBell(variant, sr) : renderAirBrake(variant, sr);
   }

@@ -3,7 +3,8 @@ import { bakeGroup } from '../meshBake';
 import { repairCar } from '../carDamage';
 import type { PlatformBox, WorldBuilder } from './builder';
 import { car as buildCar, type CarKind } from './props';
-import { buildCar as buildVehicle, canOpenCar, driverSeat, hasTurningWheels } from './vehicles';
+import { buildCar as buildVehicle, canOpenCar, driverSeat, hasTurningWheels, wearLou } from './vehicles';
+import { overPools } from './drawOrder.ts';
 import type { TrafficCar } from './strip';
 import { carveGeometry, gridSteps, wantsGrid } from './carveGrid';
 
@@ -254,6 +255,7 @@ export function promoteFarCar(far: FarCar): TrafficCar {
   if (!own) bakeGroup(built.group);
   built.group.position.set(far.x, far.y, far.z);
   built.group.rotation.y = far.yaw;
+  overPools(built.group);
   scene!.add(built.group);
   const axis = Math.abs(Math.sin(far.yaw)) > 0.7 ? 'x' : 'z';
   const tc: TrafficCar = {
@@ -279,6 +281,7 @@ export function promoteFarCar(far: FarCar): TrafficCar {
 export function openUpCar(tc: TrafficCar): void {
   if (tc.openUp && !tc.opened) {
     tc.openUp();
+    overPools(tc.mesh);
     tc.openUp = undefined;
     tc.opened = true;
     return;
@@ -294,6 +297,8 @@ export function openUpCar(tc: TrafficCar): void {
   for (const ch of [...built.group.children]) tc.mesh.add(ch);
   tc.mesh.userData.wheelRig = built.group.userData.wheelRig;
   tc.mesh.userData.wing = built.group.userData.wing;
+  if (tc.owned) wearLou(tc.mesh);
+  overPools(tc.mesh);
   if (open) tc.opened = true;
 }
 

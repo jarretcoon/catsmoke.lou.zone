@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { chaseBeamColor } from './motionPref';
 import { applyHeft, BONE, Body, bodyGeometry, boneShift, FACE, faceExtras, faceKey, FLAG, HEAD_C, JOINT, npcMaterial, PARENT, PRINT, recipeBody, setNpcClock, SLOT, type HairStyle, type Palette, type Recipe } from './humanKit';
 import { ABOVE_POOLS } from './world/drawOrder.ts';
+import { wayRound, type Way } from './pursuerWay.ts';
 /** How high a living statue stands: its plinth is part of the figure, so the act is lifted by this much (the worlds add a matching solid box). */
 export const STATUE_STAND = 0.26;
 
@@ -130,6 +131,7 @@ export interface PursuerNPC extends Rig {
   speechSprite: THREE.Sprite | null;
   speechTimer: number;
   shoutTimer: number;
+  way: Way;
 }
 
 const PURSUER_LINES: Record<'ac' | 'cop', string[]> = {
@@ -793,8 +795,9 @@ function npcGeometry(L: Look, seed: number, lod: number, close = false): THREE.B
 export const torch = { dark: 1 };
 /** The beam, brightest at the torch and gone at its far end. */
 function torchBeam(): THREE.BufferGeometry {
-  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 1, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
-  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = y.getY(i) > 0 ? 1 : 0;
+  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 6, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
+  // (thin long before its end: where it met the road it was a plate with a sharp rim)
+  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = Math.max(0, y.getY(i) / 4.4 + 0.5) ** 2.4;
   return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
 }
 
@@ -1315,6 +1318,7 @@ export class StripCrowdSystem {
       speechSprite: null,
       speechTimer: 0,
       shoutTimer: 1 + Math.random() * 2,
+      way: { side: 0, keep: 0 },
     };
     this.pursuers.push(p);
     return p;
@@ -1405,6 +1409,9 @@ export class StripCrowdSystem {
     if (i >= 0) this.pursuers.splice(i, 1);
   }
 
+  /** What those who are after him run round, and how high the ground is there (main.ts); null while he is indoors: they know the back way in. */
+  footing: { solid: (x: number, y: number, z: number) => boolean; ground: (x: number, z: number, y: number) => number } | null = null;
+  private readonly step = { x: 0, z: 0 };
   /** Move pursuers toward the cat (or its last known spot). Returns the pursuer that caught it, if any. */
   public updatePursuers(dt: number, target: THREE.Vector3, chasing: boolean, canCatch: boolean): PursuerNPC | null {
     let caught: PursuerNPC | null = null;
@@ -1422,8 +1429,19 @@ export class StripCrowdSystem {
       if (d < 0.6) continue;
       tmpV.normalize();
       const speed = chasing ? p.speed : 2.4;
-      p.mesh.position.addScaledVector(tmpV, speed * dt);
-      p.mesh.rotation.y = Math.atan2(tmpV.x, tmpV.z);
+      const at = p.mesh.position;
+      const f = this.footing;
+      if (f) {
+        if (!wayRound(p.way, dt, at.x, at.y, at.z, tmpV.x, tmpV.z, f.solid, this.step)) [this.step.x, this.step.z] = [tmpV.x, tmpV.z]; // (shut in: over whatever it is)
+        at.x += this.step.x * speed * dt;
+        at.z += this.step.z * speed * dt;
+        at.y += Math.max(-6 * dt, Math.min(6 * dt, f.ground(at.x, at.z, at.y) - at.y));
+        p.mesh.rotation.y = Math.atan2(this.step.x, this.step.z);
+      } else {
+        at.addScaledVector(tmpV, speed * dt);
+        at.y += Math.max(-6 * dt, Math.min(6 * dt, (d < 9 ? target.y : 0) - at.y));
+        p.mesh.rotation.y = Math.atan2(tmpV.x, tmpV.z);
+      }
       p.walkPhase += dt * (chasing ? 11 : 7);
       poseRig(p, p.walkPhase, chasing ? 1.9 : 1.05, p.kind !== 'ac');
       if (p.kind === 'ac') p.rightArm.rotation.x = -1.1;
@@ -1440,7 +1458,6 @@ export class StripCrowdSystem {
   /** A chaser waiting at arm's length while Lou's on his phone: stands square to him, arms out, feet planted. */
   private standOff(npc: Rig & { mesh: THREE.Group }, toCat: THREE.Vector3): void {
     npc.mesh.rotation.y = Math.atan2(toCat.x, toCat.z);
-    npc.mesh.position.y = 0;
     npc.leftLeg.rotation.x = 0;
     npc.rightLeg.rotation.x = 0;
     npc.leftArm.rotation.x = -0.5;

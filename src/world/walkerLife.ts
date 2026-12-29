@@ -27,6 +27,10 @@ export interface Walkers {
   note(i: number, x: number, y: number, z: number, fade: number): number;
   /** What happens to walker `i`, who would be at (x, y, z) facing `yaw`: null when nothing does (walkerReact.ts). Scores a knock-down. */
   react(i: number, x: number, y: number, z: number, yaw: number, dt: number): Reaction | null;
+  /** Walker `i` is at (x, z) and could stop here: is there something to film (viewer.spectacle)? Some of them do, for a while. */
+  marvel(i: number, x: number, z: number): void;
+  /** 2: they have their phone up and film it; 1: they stand with somebody who does, and look; 0: neither. */
+  films(i: number): 0 | 1 | 2;
   /** Time began again (the check's reset): everybody is back on their feet. */
   reset(): void;
   /** End of a frame: the speech bubbles follow. */
@@ -41,6 +45,12 @@ interface Group {
   hasCamera(i: number): boolean;
   hustle(i: number, text: string, secs: number): void;
 }
+
+/** A number 0 to 1 for person `i` and question `k`. */
+const chance = (i: number, k: number): number => {
+  const s = Math.sin(i * 91.7 + k * 47.3) * 24634.6345;
+  return s - Math.floor(s);
+};
 
 const groups: (Group | null)[] = [];
 let installed = false;
@@ -72,6 +82,11 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
   const cool = new Float32Array(n);
   const turn = new Float32Array(n);
   const at = new Float32Array(n * 3);
+  /** Until when they film, and when they may start again, on `clock`. */
+  const film = new Float64Array(n);
+  const handUp = new Uint8Array(n);
+  const again = new Float64Array(n);
+  let clock = 0;
   /** Whoever stands, cools down or turns: the only ones a frame has to look at. */
   const busy = new Set<number>();
   let noted: number[] = [];
@@ -131,6 +146,7 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
   return {
     begin(dt) {
       noted = [];
+      clock += dt;
       for (const i of busy) {
         if (hold[i] > 0) {
           hold[i] -= dt;
@@ -153,6 +169,25 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
       at[i * 3 + 2] = z;
       return turn[i];
     },
+    marvel(i, x, z) {
+      const s = viewer.spectacle;
+      if (clock < again[i] || hold[i] > 0 || reacts.isDown(i) || (x - s.x) ** 2 + (z - s.z) ** 2 > s.r * s.r) return;
+      const luck = chance(i, Math.floor(clock * 3));
+      if (luck > s.share) {
+        again[i] = clock + 3;
+        return;
+      }
+      const secs = 4.5 + (luck / s.share) * 6.5;
+      s.caught++;
+      for (const one of [i, mate(i)]) {
+        film[one] = clock + secs;
+        handUp[one] = one === i ? 1 : 0;
+        again[one] = clock + secs + 16;
+        hold[one] = secs;
+        busy.add(one);
+      }
+    },
+    films: (i) => (film[i] <= clock || reacts.isDown(i) ? 0 : handUp[i] ? 2 : 1),
     react(i, x, y, z, yaw, dt) {
       const r = reacts.step(i, x, y, z, yaw, dt, viewer);
       if (!r) return null;
@@ -174,6 +209,9 @@ export function walkersOf(b: DistrictBuilder, n: number, phone: Uint8Array, scal
     reset() {
       reacts.clear();
       hold.fill(0);
+      film.fill(0);
+      again.fill(0);
+      clock = 0;
     },
     end(dt) {
       if (bubble.t <= 0 || !bubble.sprite) return;

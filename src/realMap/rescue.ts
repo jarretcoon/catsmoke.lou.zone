@@ -48,7 +48,7 @@ const LABEL: Record<Unit, string> = { engine: 'fire engine', ambulance: 'ambulan
 const SPEC: Record<Unit, string> = { engine: 'engine', ambulance: 'ambulance', metro: 'cruiser' };
 
 let glow: THREE.CanvasTexture | null = null;
-function glowPicture(): THREE.CanvasTexture {
+export function glowPicture(): THREE.CanvasTexture {
   if (glow) return glow;
   const c = document.createElement('canvas');
   c.width = c.height = 64;

@@ -62,6 +62,8 @@ export class NewYear {
   get left(): number {
     return -this.at;
   }
+  /** Which way the show is from where he watches it, once it has begun. */
+  toward: { x: number; z: number } | null = null;
   get over(): boolean {
     return this.at > this.show.secs + 1 && (this.works?.dark ?? true);
   }
@@ -92,6 +94,7 @@ export class NewYear {
       const { x, y, z } = this.h.camera.position;
       const v = bestView(x, y, z);
       if (v) this.h.look(v.x, v.z, v.up);
+      this.toward = v;
     }
     if (n === 0 && this.real) this.h.struck(this.year);
   }

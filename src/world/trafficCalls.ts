@@ -50,6 +50,8 @@ export const trafficCalls = {
   waiting: 0 as -1 | 0 | 1,
   /** The cars for hire (src/realMap/realRides.ts): how one is sent for and told where to go; null while there is no traffic. */
   hire: null as HireDesk | null,
+  /** Metro's cruisers after Lou (src/realMap/pursuit.ts): the drivers mind them. */
+  sirens: [] as ReadonlyArray<{ x: number; y: number; z: number; yaw: number; v: number }>,
 };
 
 /** Where a bus is that is not on the road, metres east: nobody sees it, hears it or finds it on the map there. */

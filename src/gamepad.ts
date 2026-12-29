@@ -40,12 +40,12 @@ const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, VIEW: 8, MENU: 9
 const foot = (): Record<number, string> => padKeysByButton();
 /** Holding R3 turns the D-pad into the four vape tricks (keys 1 to 4). */
 const TRICK_PAD: Record<number, string> = { [B.UP]: 'Digit1', [B.RIGHT]: 'Digit2', [B.DOWN]: 'Digit3', [B.LEFT]: 'Digit4' };
-/** In a car the triggers are gas and brake; handbrake, bail, horn, map and phone follow the buttons the player chose. */
+/** In a car the triggers are gas and brake; handbrake, bail, horn, radio, map and phone follow the buttons the player chose. */
 function carMap(): Record<number, string> {
   const m = padKeysByButton();
   const btn = (code: string) => +Object.keys(m).find((k) => m[+k] === code)!;
   // (gas, brake and steering are not keys here: they are analog, see padDrive)
-  return { [btn('Space')]: 'Space', [btn('KeyG')]: 'KeyG', [btn('KeyE')]: 'KeyH', [btn('KeyM')]: 'KeyM', [btn('KeyP')]: 'KeyP' };
+  return { [btn('Space')]: 'Space', [btn('KeyG')]: 'KeyG', [btn('KeyE')]: 'KeyH', [btn('KeyM')]: 'KeyM', [btn('KeyP')]: 'KeyP', [btn('KeyQ')]: 'KeyQ' };
 }
 
 function key(type: 'keydown' | 'keyup', code: string): void {

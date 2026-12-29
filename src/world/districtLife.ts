@@ -294,7 +294,11 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           if (p.fade <= MIN_FADE) continue;
           const stopped = people.note(g, p.x, p.y, p.z, p.fade);
           const y = over ? p.y - offCurb(roads[wi], p.s) * CURB_H : p.y; // a walk's one height is the sidewalk's
-          const facing = stopped ? turnTo(p.heading, Math.atan2(viewer.cat.x - p.x, viewer.cat.z - p.z), stopped) : p.heading;
+          // (nobody stops in the road for a picture)
+          if (viewer.spectacle.r > 0 && p.fade >= 0.8 && !over?.some((q) => Math.abs(q.at - p.s) < q.reach + 1.5)) people.marvel(g, p.x, p.z);
+          const films = people.films(g);
+          const aim = films ? viewer.spectacle : viewer.cat;
+          const facing = stopped ? turnTo(p.heading, Math.atan2(aim.x - p.x, aim.z - p.z), stopped) : p.heading;
           const hurt = p.fade >= 0.5 ? people.react(g, p.x, y, p.z, facing, dt) : null;
           const px = hurt ? hurt.x : p.x;
           const pz = hurt ? hurt.z : p.z;
@@ -319,9 +323,11 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
           yawMatrix(c.mesh.instanceMatrix.array as Float32Array, slot, px - fx, y - fy, pz - fz, hurt ? hurt.yaw : facing, scales[g]);
           c.setLook(slot, looks[g]);
           const down = hurt !== null && hurt.down >= 0;
-          if (hurt) c.setReact(slot, hurt.look, down ? (hurt.forward ? 1 : 0) : hurt.startle, down && phone[g] ? bit(OPT.phone) : 0);
+          // (a phone falls out of the hand of whoever is knocked down, and comes out of a pocket for a picture)
+          const inHand = films === 2 && !hurt?.run;
+          if (hurt || inHand) c.setReact(slot, hurt?.look ?? 0, down ? (hurt.forward ? 1 : 0) : (hurt?.startle ?? 0), down && phone[g] ? bit(OPT.phone) : inHand && !phone[g] ? -bit(OPT.phone) : 0);
           // on the phone; stopped by Lou, for him; with their other half; or, stopped on their own, looking up at the sights
-          const pose = down ? POSE_DOWN + hurt.down : hurt?.run ? POSE.free : phone[g] ? POSE.phone : stopped > 0.5 ? POSE.free : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
+          const pose = down ? POSE_DOWN + hurt.down : hurt?.run ? POSE.free : inHand ? POSE.film : phone[g] ? POSE.phone : stopped > 0.5 ? POSE.free : group.mate !== 0 ? (group.hands && moving > 0.5 ? POSE.hold : POSE.talk) : moving < 0.5 && h.gawks ? POSE.gawk : POSE.free;
           c.setAnim(slot, p.dir * p.s * STRIDE, down ? 0 : hurt?.run ? RUN_STRENGTH : walkStrength(k.pace * h.paceK * Math.max(1, rate[lead])) * moving * (1 - stopped), pose, seeds[g] * 0.999 + fadeLevel(p.fade));
           c.setPartner(slot, p.partner);
           yawMatrix(blobArr, nBlob++, px - fx, y - fy + 0.075, pz - fz, 0, p.fade);

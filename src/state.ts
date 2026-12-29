@@ -47,6 +47,8 @@ export interface GameStats {
   deliveryStars: number;
   deliveryBest: number;
   ordersEaten: number;
+  /** Times somebody on the street got a phone out and filmed him (or what he left burning). */
+  filmed: number;
   burgersEaten: number;
   tablesLost: number;
   vapeTricks: number;
@@ -107,6 +109,8 @@ export interface GameState {
   rooms: RoomKey[];
   /** The homes he owns, or is paying for. */
   homes: string[];
+  /** Dollars bet in each casino, for its players card (comps.ts). */
+  played: Record<string, number>;
   savedAt: number;
   /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
   world?: 2;
@@ -169,6 +173,7 @@ export function defaultState(): GameState {
       deliveryStars: 0,
       deliveryBest: 0,
       ordersEaten: 0,
+      filmed: 0,
       burgersEaten: 0,
       tablesLost: 0,
       vapeTricks: 0,
@@ -188,6 +193,7 @@ export function defaultState(): GameState {
     cars: [],
     rooms: [],
     homes: [],
+    played: {},
     savedAt: 0,
   };
 }
@@ -322,6 +328,7 @@ function migrate(raw: unknown): GameState | null {
     cars: readCars(r.cars),
     rooms: readKeys(r.rooms, Date.now()),
     homes: readHomes(r.homes),
+    played: record(r.played, 0, 1e9),
     savedAt: num(r.savedAt, 0, 0),
     ...(world === 2 ? { world: 2 as const } : {}),
     ...(moved ? { migratedFrom: moved } : {}),

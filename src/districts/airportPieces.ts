@@ -32,7 +32,7 @@ export const terrazzo = (): THREE.MeshStandardMaterial =>
         ctx.fill();
       }
     }, true),
-    0.2,
+    0.42, // (as smooth as 0.2 a lamp in it was a white glare)
     0.05,
   ));
 
