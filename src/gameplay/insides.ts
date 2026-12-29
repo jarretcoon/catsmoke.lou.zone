@@ -37,7 +37,7 @@ import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
-import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT, VET_ID } from '../realMap/vetFacts.ts';
+import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT } from '../realMap/vetFacts.ts';
 import * as RRK from '../realMap/redRockFacts.ts';
 import * as GVR from '../realMap/greenValleyFacts.ts';
 import * as ORL from '../realMap/orleansFacts.ts';
@@ -973,7 +973,7 @@ const leaning = (d: { x: number; z: number; out: readonly [number, number]; half
 };
 
 /** The Paradise Pet Hospital on Flamingo Road, where Lou comes to when he has been hurt too badly: its rooms in metres from their own middle (vetFacts.ts). */
-export const PET_HOSPITAL = row(VET_ID, makeTurn({ from: [0, 0], to: VET_AT }), [
+export const PET_HOSPITAL = row('inside-pet-hospital', makeTurn({ from: [0, 0], to: VET_AT }), [
   [VET_HALL.x0 - 0.3, VET_HALL.x1 + 0.3, VET_HALL.z0 - 0.3, VET_HALL.z1 + 0.2, -0.3, VET_HALL.h + 0.3],
   [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 0.4, 0.02, VET_DOOR.h],
   [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 1.6, 0.02, VET_DOOR.h, 'solids'],

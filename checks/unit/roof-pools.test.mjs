@@ -70,7 +70,8 @@ test('the decks lie on the roofs, cost what they may, and put nothing solid in t
       o.geometry.computeBoundingBox();
       low = Math.min(low, o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld).min.y);
     });
-    assert.ok(corners > 3000 && corners < 26000, `${d.id}: ${corners} corners`);
+    assert.ok(corners > 3000 && corners < 36000, // (Paris' 55 trees in full leaf)
+      `${d.id}: ${corners} corners`);
     assert.ok(meshes <= 8, `${d.id}: ${meshes} meshes`);
     assert.ok(low > d.roof - 0.6, `${d.id} reaches down to ${low}`);
     // the building's own solid top under the deck, the deck's paving on it

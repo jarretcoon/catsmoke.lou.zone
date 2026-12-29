@@ -54,7 +54,7 @@ function* yard(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   R.FANS.forEach(([x, z], i) => {
     if (i % 4 === 1) green.push(LEAF, x + 2.3, z + 1.1, 2.6 + (i % 3) * 0.5);
     green.push(SHRUB, x - 1.9, z + 1.4, 0.6);
-    if (i % 2) green.push(SHRUB, x + 1.2, z - 1.9, 0.5);
+    if (i % 2) green.push(SHRUB, x + 1.2, z + 1.9, 0.5);
   });
   yield* plant(b, green, O, blocked);
   yield 'rio green';
