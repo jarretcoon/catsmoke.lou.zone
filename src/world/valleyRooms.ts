@@ -12,23 +12,123 @@ import type { SignSheet } from './walkinKit';
  * roof of clay tiles over a bar, round columns, counters with windows, rows of desks for the races, lamps on wrought rings. Each room brings its own colours.
  */
 
-/** The passage through a thick front wall that looks east or west: its sides, its ceiling, the mat, and two leaves of glass standing open. `x`: the room's edge. */
-export function vestibule(b: WorldBuilder, k: Kit, door: { x: number; z: number; half: number; h: number }, x: number, look: { wall: number; frame: number; mat: number }): void {
-  const [x0, x1] = [Math.min(door.x, x), Math.max(door.x, x)];
-  const [mx, len] = [(x0 + x1) / 2, x1 - x0];
-  const out = door.x > x ? 1 : -1;
+/** The passage through a thick front wall: its sides, its ceiling, the mat, and two leaves of glass standing open. `edge`: the room's edge, an x for a front that
+ *  looks east or west, a z for one that looks north or south (`ns`). */
+export function vestibule(b: WorldBuilder, k: Kit, door: { x: number; z: number; half: number; h: number }, edge: number, look: { wall: number; frame: number; mat: number }, ns = false): void {
+  const [d, c] = ns ? [door.z, door.x] : [door.x, door.z];
+  const [lo, hi] = [Math.min(d, edge), Math.max(d, edge)];
+  const [m, len] = [(lo + hi) / 2, hi - lo];
+  const out = d > edge ? 1 : -1;
+  // (`deep`: a place on the way in, `across`: one from side to side)
+  const box = (mt: THREE.Material, col: number, deep: number, y: number, across: number, l: number, h: number, w: number): void => (ns ? k.box(mt, col, across, y, deep, w, h, l) : k.box(mt, col, deep, y, across, l, h, w));
   for (const s of [-1, 1]) {
-    const z = door.z + s * (door.half + 0.1);
-    b.collider(x0, x1, z - 0.1, z + 0.1, 0, door.h, true);
-    k.box(vcMat(0.7), look.wall, mx, door.h / 2, z, len, door.h, 0.2);
-    k.box(vcMat(0.35, 0.7), look.frame, door.x - out * 0.1, door.h / 2, z - s * 0.12, 0.16, door.h, 0.08);
+    const q = c + s * (door.half + 0.1);
+    if (ns) b.collider(q - 0.1, q + 0.1, lo, hi, 0, door.h, true);
+    else b.collider(lo, hi, q - 0.1, q + 0.1, 0, door.h, true);
+    box(vcMat(0.7), look.wall, m, door.h / 2, q, len, door.h, 0.2);
+    box(vcMat(0.35, 0.7), look.frame, d - out * 0.1, door.h / 2, q - s * 0.12, 0.16, door.h, 0.08);
     // a leaf folded back against each side
-    k.box(glassMat(), 0xffffff, mx, 1.35, z - s * 0.17, len * 0.86, 2.6, 0.03);
-    for (const y of [0.08, 1, 2.66]) k.box(vcMat(0.35, 0.7), look.frame, mx, y, z - s * 0.17, len * 0.88, 0.09, 0.05);
+    box(glassMat(), 0xffffff, m, 1.35, q - s * 0.17, len * 0.86, 2.6, 0.03);
+    for (const y of [0.08, 1, 2.66]) box(vcMat(0.35, 0.7), look.frame, m, y, q - s * 0.17, len * 0.88, 0.09, 0.05);
   }
-  k.box(vcMat(0.7), look.wall, mx, door.h + 0.06, door.z, len, 0.12, door.half * 2 + 0.4);
-  k.box(glowMat(), 0xffe6bc, mx, door.h - 0.01, door.z, len * 0.3, 0.02, door.half * 1.6);
-  k.box(vcMat(0.95), look.mat, mx, 0.02, door.z, len + 1.4, 0.03, door.half * 2 - 0.4);
+  box(vcMat(0.7), look.wall, m, door.h + 0.06, c, len, 0.12, door.half * 2 + 0.4);
+  box(glowMat(), 0xffe6bc, m, door.h - 0.01, c, len * 0.3, 0.02, door.half * 1.6);
+  box(vcMat(0.95), look.mat, m, 0.02, c, len + 1.4, 0.03, door.half * 2 - 0.4);
+}
+
+/** An oval in the ceiling: its middle, half its length and half its width. */
+export interface Oval { x: number; z: number; rx: number; rz: number }
+
+/** A flat ceiling with ovals cut out of it, seen from below. */
+export function openCeiling(k: Kit, x0: number, x1: number, z0: number, z1: number, y: number, holes: readonly Oval[], color: number): void {
+  const s = new THREE.Shape([new THREE.Vector2(x0, z0), new THREE.Vector2(x1, z0), new THREE.Vector2(x1, z1), new THREE.Vector2(x0, z1)]);
+  for (const o of holes) s.holes.push(new THREE.Path().absellipse(o.x, o.z, o.rx, o.rz, 0, Math.PI * 2, false, 0));
+  // (drawn on the ground plan: a quarter turn puts its y on z, looking down)
+  k.add(new THREE.ShapeGeometry(s, 24).rotateX(Math.PI / 2), vcMat(0.92), color, 0, y, 0);
+}
+
+/** The camera's lid under a ceiling that is open over some places: boxes round them. */
+export function lids(b: WorldBuilder, x0: number, x1: number, z0: number, z1: number, y: number, holes: readonly Oval[]): void {
+  const xs = [...new Set([x0, x1, ...holes.flatMap((o) => [o.x - o.rx, o.x + o.rx])])].filter((x) => x >= x0 && x <= x1).sort((p, q) => p - q);
+  for (let i = 1; i < xs.length; i++) {
+    const m = (xs[i - 1] + xs[i]) / 2;
+    let at = z0;
+    for (const o of holes.filter((q) => Math.abs(m - q.x) < q.rx).sort((p, q) => p.z - q.z)) {
+      if (o.z - o.rz > at) b.collider(xs[i - 1], xs[i], at, o.z - o.rz, y, y + 0.4);
+      at = Math.max(at, o.z + o.rz);
+    }
+    if (z1 > at) b.collider(xs[i - 1], xs[i], at, z1, y, y + 0.4);
+  }
+}
+
+/** A shallow dome over an oval: a lit cove round its foot, then boards that run up to its middle, no two of the same shade. */
+export function dome(k: Kit, o: Oval, y: number, rise: number, look: { boards: readonly number[]; cove: number; edge: number }, lamps = 10): void {
+  const [N, R] = [56, 7];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  const at = (i: number, r: number): [number, number, number] => {
+    const a = (i / N) * Math.PI * 2;
+    return [o.x + Math.cos(a) * o.rx * r, y + 0.92 + rise * Math.sqrt(Math.max(0, 1 - r * r)), o.z + Math.sin(a) * o.rz * r];
+  };
+  for (let i = 0; i < N; i++) for (let j = 0; j < R; j++) {
+    const [r0, r1] = [1 - j / R, 1 - (j + 1) / R];
+    c.setHex(look.boards[(i * 7 + ((j * 5 + i) >> 1)) % look.boards.length]);
+    // (brighter near the cove)
+    const f = 1.12 - (j / R) * 0.42;
+    for (const [p, q] of [[i, r0], [i + 1, r0], [i + 1, r1], [i, r0], [i + 1, r1], [i, r1]] as const) {
+      pos.push(...at(p, q));
+      col.push(c.r * f, c.g * f, c.b * f);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((pos.length / 3) * 2), 2));
+  g.computeVertexNormals();
+  k.painted(g, glowMat(), 0, 0, 0);
+  // the edge that hangs down, the ledge with the lamps on it, the lit band behind
+  const hoop = (r0: number, r1: number, y0: number, y1: number, m: THREE.Material, tint: number): void => {
+    const p2: number[] = [];
+    const ix: number[] = [];
+    for (let i = 0; i <= N; i++) {
+      const a = (i / N) * Math.PI * 2;
+      for (const [r, h] of [[r0, y0], [r1, y1]]) p2.push(o.x + Math.cos(a) * (o.rx + r), h, o.z + Math.sin(a) * (o.rz + r));
+      if (i < N) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    for (const w of [ix, ix.map((_, t) => ix[t - (t % 3) + [0, 2, 1][t % 3]])]) {
+      const h = new THREE.BufferGeometry();
+      h.setAttribute('position', new THREE.Float32BufferAttribute(p2, 3));
+      h.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((p2.length / 3) * 2), 2));
+      h.setIndex(w);
+      h.computeVertexNormals();
+      k.add(h, m, tint);
+    }
+  };
+  hoop(0.02, 0.02, y - 0.24, y + 0.34, vcMat(0.7), look.edge);
+  hoop(0.02, -0.55, y - 0.24, y - 0.2, vcMat(0.7), look.edge);
+  hoop(-0.55, -0.55, y - 0.2, y + 0.1, vcMat(0.7), look.edge);
+  hoop(0, 0, y + 0.12, y + 0.93, glowMat(), look.cove);
+  for (let i = 0; i < lamps; i++) { const [lx, ly, lz] = at((i + 0.5) * (N / lamps), 0.58); k.can(lx, ly - 0.04, lz, 0.1, 0xfff0d0); }
+}
+
+/** A ball of strung crystal on a fall of threads, lit from within. `tint`: its shades. */
+export function crystalBall(k: Kit, x: number, y: number, z: number, r: number, cy: number, tint: readonly number[]): void {
+  const g = new THREE.IcosahedronGeometry(r, 2);
+  const flat = g.index ? g.toNonIndexed() : g;
+  const n = flat.attributes.position.count;
+  const col = new Float32Array(n * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    if (i % 3 === 0) c.setHex(tint[(Math.floor(i / 3) * 7 + (Math.floor(i / 9) % 3)) % tint.length]);
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  k.painted(flat, glowMat(), x, y, z);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    k.box(glowMat(), tint[i % tint.length], x + Math.cos(a) * r * 0.42, (y + r * 0.9 + cy) / 2, z + Math.sin(a) * r * 0.42, 0.018, cy - y - r * 0.9, 0.018);
+  }
 }
 
 /** A strip of picture bent along a line of points: `rail` gives both edges at step i; the cell of the sheet repeats every `every` steps. */
@@ -46,11 +146,14 @@ export function strip(k: Kit, sheet: SignSheet, px: Px, n: number, every: number
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    // (seen from both sides)
-    g.setIndex([...ix, ...Array.from({ length: ix.length / 3 }, (_, t) => [ix[t * 3], ix[t * 3 + 2], ix[t * 3 + 1]]).flat()]);
-    g.computeVertexNormals();
-    uvTo(g, px, sheet.size);
-    k.add(g, lit ? sheet.lit() : sheet.glow(), tint);
+    g.setIndex(ix);
+    // seen from both sides: a back of its own, so that a flat stretch keeps its normals (shared corners would add up to none, which is drawn black)
+    const back = g.clone().setIndex(ix.map((_, t) => ix[t - (t % 3) + [0, 2, 1][t % 3]]));
+    for (const q of [g, back]) {
+      q.computeVertexNormals();
+      uvTo(q, px, sheet.size);
+      k.add(q, lit ? sheet.lit() : sheet.glow(), tint);
+    }
   }
 }
 

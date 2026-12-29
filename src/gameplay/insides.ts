@@ -37,6 +37,7 @@ import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
+import * as RRK from '../realMap/redRockFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -970,6 +971,9 @@ const leaning = (d: { x: number; z: number; out: readonly [number, number]; half
 /** South Point: the lobby behind the big porch, the floor under its vault, the race and sports book (southPointFacts.ts). */
 export const SOUTH_POINT = row('inside-south-point', HERE, [inFull(SPT.LOBBY, 0.1, 0.4), inFull(SPT.CASINO, 0.7, 0.4), inFull(SPT.BOOK, 0.1, 0.4), ...leaning(SPT.DOOR, SPT.LOBBY.x1)]);
 
+/** Red Rock: the passage behind the north door, the floor round the Lucky Bar, the sports book (redRockFacts.ts). */
+export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0.4), inFull(RRK.CASINO, 0.7, 0.4), inFull(RRK.BOOK, 0.1, 0.4), ...straight(RRK.DOOR, RRK.PASSAGE.z0 - RRK.DOOR.z + 0.1)]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -1066,4 +1070,5 @@ export const INSIDES: readonly InsideRow[] = [
   WYNN_POOLS,
   CABANA,
   SOUTH_POINT,
+  RED_ROCK,
 ];
