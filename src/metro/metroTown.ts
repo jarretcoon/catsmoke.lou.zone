@@ -151,7 +151,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   }
 
   yield* carCare(b, care, ox, oz);
-  const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !drivenAt(x, z, 1) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
+  const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !drivenAt(x, z, 1) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).filter((t) => !road.underDeck(t.x, t.z, t.h)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
   yield* plantTrees(b, trees);
   yield 'planting';
   const chunks = [{ areas: mine, trees: [] }] as unknown as Parameters<typeof lotLampsIn>[2];

@@ -44,6 +44,8 @@ export const HEADROOM = 4.5;
 
 /** Below this over a lane is ground (paving, kerbs): a raised lane leaves it to whatever carries it. */
 export const FLOOR = 0.3;
+/** A lane this high is on a bridge or its ramp. */
+const RAISED = 1.5;
 const CELL = 16;
 /** The heights a lane keeps clear: from the ground (or a raised lane's floor) to a truck's roof. */
 const band = (y: number): [number, number] => [y < 1 ? -Infinity : y + FLOOR, y + HEADROOM];
@@ -76,6 +78,8 @@ export interface LaneIndex {
   cut(box: Box, y0: number, top: number): Piece[];
   /** Whether a post or a trunk of `radius` at (x, z) would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
+  /** The height of the lowest raised road within `reach` of (x, z), past its lanes' own width: Infinity where there is only sky. */
+  over(x: number, z: number, reach: number): number;
   /** Whether any lane comes near a box at all: a quick no for most of what a district draws (nothing is made to answer it). */
   touches(x0: number, x1: number, z0: number, z1: number): boolean;
   /** The stretches of lane that reach a box. */
@@ -257,6 +261,11 @@ export function createLaneIndex(): LaneIndex {
     blocks(x, z, radius = 0.3) {
       for (const s of near(x - radius, x + radius, z - radius, z + radius)) if (distance(s, x, z) < Math.min(s.r, POST_CLEAR) + radius) return true;
       return false;
+    },
+    over(x, z, reach) {
+      let low = Infinity;
+      for (const s of near(x - reach, x + reach, z - reach, z + reach)) if (s.y > RAISED && s.y < low && distance(s, x, z) < s.r + reach) low = s.y;
+      return low;
     },
     touches(x0, x1, z0, z1) {
       for (let i = Math.floor((x0 - LANE_HALF_MAX) / CELL); i <= Math.floor((x1 + LANE_HALF_MAX) / CELL); i++) {

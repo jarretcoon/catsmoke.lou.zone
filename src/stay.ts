@@ -13,6 +13,8 @@ export interface StayGame {
   /** Loads a room, and answers when it stands. */
   load(id: string): Promise<unknown>;
   loaded(id: string): boolean;
+  /** On to the bed beside him, stretched out; he stays there till he moves. */
+  lie(): void;
   /** Dark, `then` while it is, light again. */
   fade(then: () => void | Promise<unknown>): Promise<void>;
   /** He slept: what time it is after that. */
@@ -28,7 +30,10 @@ export class Stay {
   private at: HotelRoom | null = null;
   private moving = false;
   private look = 0;
-  constructor(private readonly g: StayGame) {}
+  private readonly g: StayGame;
+  constructor(g: StayGame) {
+    this.g = g;
+  }
 
   offers = (catalog: string): HotelRoom[] => roomsAt(catalog);
   keys = (): readonly RoomKey[] => this.g.state().rooms;
@@ -91,6 +96,8 @@ export class Stay {
     this.moving = true;
     try {
       let when = '';
+      this.g.lie();
+      await new Promise((o) => setTimeout(o, 1100)); // (he turns in, then the lights go out)
       await this.g.fade(() => {
         when = this.g.slept();
       });
@@ -99,6 +106,11 @@ export class Stay {
     } finally {
       this.moving = false;
     }
+  }
+
+  /** The room he is in, by its key. */
+  room(): HotelRoom | null {
+    return this.moving ? null : this.at;
   }
 
   private here(): HotelRoom | undefined {

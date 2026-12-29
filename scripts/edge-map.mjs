@@ -7,6 +7,7 @@ import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
 import { EAST_BLOCKS, GROUND_TILES, ROAD_TILES as AIRPORT_TILES, flatRoads, inBox } from '../src/districts/airportPlan.ts';
 import { BUILDING_TILES, ROAD_TILES as DOWNTOWN_TILES } from '../src/districts/downtownPlan.ts';
 import { SOUTH_BOX, SOUTH_TILES, southRoads } from '../src/districts/southPlan.ts';
+import { onHandGround } from '../src/districts/handGround.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
 import { FAR_WEST_X, localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
@@ -97,12 +98,15 @@ const laid = [
   // the town beside the university and east of Maryland Parkway (airport.district.ts builds it, as far north as the map's buildings go)
   { x0: 2200, x1: 4900, z0: TOWN_FROM_Z, z1: 1450 },
 ];
-/** Whether some district builds what stands at (x, z): buildings, lots and lawns alike. */
-export const onGround = (x, z) => laid.some((t) => inBox(t, x, z)) || (x >= 440 && x < 4900 && z >= 1450 && z < 7200) || GROUND_TILES.some((t) => inBox(t, x, z));
+/** Whether some district of the hand-built map would build what stands at (x, z), if its data had it. */
+const reached = (x, z) => laid.some((t) => inBox(t, x, z)) || (x >= 440 && x < 4900 && z >= 1450 && z < 7200) || GROUND_TILES.some((t) => inBox(t, x, z));
+
+/** Whether the hand-built map has the ground at (x, z): all else is the valley's. */
+export const onGround = onHandGround;
 
 /** The areas somebody lays or builds. */
 export const AREAS = [...new Map(['south', 'strip', 'strat', 'downtown'].flatMap(areasOf).map((a) => [a.id, a])).values(), ...ADDED_LOTS, ...ADDED_LAWNS]
-  .filter((a) => (a.k === 'building' || groundLook(a)) && onGround(...centroid(a.polys[0].o)));
+  .filter((a) => (a.k === 'building' || groundLook(a)) && reached(...centroid(a.polys[0].o)));
 
 /** Each tile's roads as straight pieces [ax, az, bx, bz, half width], its streets as [.., way id, height]. */
 const roadsAt = new Map();

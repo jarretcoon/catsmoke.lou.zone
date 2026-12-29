@@ -51,6 +51,8 @@ export interface Lanes {
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
+  /** Whether a tree of `h` metres at (x, z), world metres, would grow up through a road that passes over it: its trunk is under the deck, or its leaves reach it. */
+  underDeck(x: number, z: number, h: number): boolean;
   /** Whether pavement (any road on the ground, car park aisles too, whichever district draws it) comes within `reach` of (x, z), world metres. */
   paved(x: number, z: number, reach?: number): boolean;
 }
@@ -158,6 +160,12 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
     blocks(x, z, radius = 0.3) {
       if (!lanesHere(x, z, radius)) for (const [area, over] of under(x - radius, x + radius, z - radius, z + radius)) work(area, over);
       return index.blocks(x, z, radius);
+    },
+    underDeck(x, z, h) {
+      // (a lane's edge, the shoulder and the parapet; and as far as the leaves reach)
+      const reach = 1.5 + Math.min(3, h * 0.3);
+      if (!lanesHere(x, z, reach)) for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) work(area, over);
+      return index.over(x, z, reach) < h + 1;
     },
   };
 }

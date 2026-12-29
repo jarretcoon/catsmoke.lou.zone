@@ -9,6 +9,9 @@ import { deskCatalog, fixtureSpot } from './walkinFixtures';
 import { SignSheet, islandBar, pile, storefront, wrapDraw } from './walkinKit';
 import './walkinCatalogsNew';
 
+/** The colours of what a gift shop has in its windows. */
+const GIFTS = [0xc8302a, 0x1c4a8a, 0xe0b040, 0xf0e6d2, 0x2c7a5c, 0xd86a94, 0x3a2a4a, 0x4aa0c8] as const;
+
 /*
  * What the casinos that are only on the true-size map share (the Vanderpump, Casino Royale, the Strat, the Sahara). Each floor is buildCasinoFloor's
  * (casinos.ts: walls, slots, tables, cage, guards) with the property's own things over it, and those are added here in pairs: what the game needs at once
@@ -111,7 +114,7 @@ export class Fitout {
     const px = this.sheet.text(384, 60, sign.text, sign.fg, sign.bg, sign.family ?? '"Arial Black", Impact, sans-serif', sign.sub);
     const out = 1.2;
     this.b.shopSpots.push({ kind: 'store', catalog, position: new THREE.Vector3(x + Math.sin(rot) * out, y, z + Math.cos(rot) * out), radius: 2.1, label, hint });
-    this.draws.push((k, _ppl, sheet) => k.at(0, y, 0, 0, () => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show)));
+    this.draws.push((k, _ppl, sheet) => k.at(0, y, 0, 0, () => storefront(k, sheet, px, x, z, rot, w, h, frame, glass, sales, undefined, undefined, show, GIFTS)));
   }
 
   /**

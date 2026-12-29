@@ -11,6 +11,7 @@ import { valleySquares } from '../realMap/mapDrawing.ts';
 import { homeRows } from './metroHouses.ts';
 import { squareOf } from './metroMap.ts';
 import { roadRows, streets } from './metroRoads.ts';
+import { scrubRows } from './metroScrub.ts';
 import { townRows } from './metroTown.ts';
 
 const CELLS = import.meta.glob('../../data/metro/c*.json', { import: 'default' }) as Record<string, () => Promise<CellFile>>;
@@ -31,7 +32,7 @@ export async function openMetro(registry: DistrictRegistry<DistrictBuilder>): Pr
       const net = streets(file);
       const name = cellName(...file.cell);
       valleySquares.set(name, squareOf(file, net.sets[0]));
-      return [...roadRows(file, ix, net), ...homeRows(file), ...townRows(file, ix, net.shared), ...landmarkRows(marks.get(name) ?? [], net.shared)];
+      return [...roadRows(file, ix, net), ...homeRows(file), ...townRows(file, ix, net.shared), ...scrubRows(file, net.shared), ...landmarkRows(marks.get(name) ?? [], net.shared)];
     },
     gone: (name) => void valleySquares.delete(name),
     failed: (name, e) => console.warn(`Metro: ${name}:`, e),

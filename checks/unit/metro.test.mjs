@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import zlib from 'node:zlib';
-import { ROAD_TILES } from '../../scripts/edge-map.mjs';
+import { AREAS, ROAD_TILES, WAYS } from '../../scripts/edge-map.mjs';
 import { CELL_M, areasOf, cellAt, cellName, homesOf, packLine, roadTiles, streetsOf } from '../../src/metro/cells.ts';
 import { CLOSE_M, OPEN_M, cellDistance, createMetro } from '../../src/metro/keeper.ts';
 import { fromHouse, houseLook, putHouse } from '../../src/metro/houseKit.ts';
@@ -12,7 +12,7 @@ import { drivewayOf, yardWalls } from '../../src/metro/houseSolids.ts';
 import { greens } from '../../src/metro/metroTrees.ts';
 import { townAt } from '../../src/realMap/towns.ts';
 import { PICTURE } from '../../src/realMap/valleyPicture.ts';
-import { addBuilding, lookOf, ringArea } from '../../src/world/buildingGen.ts';
+import { addBuilding, centroid, lookOf, ringArea } from '../../src/world/buildingGen.ts';
 import { RaisedRoads } from '../../src/world/raisedRoads.ts';
 
 const INDEX = JSON.parse(fs.readFileSync('data/metro/index.json', 'utf8'));
@@ -190,4 +190,32 @@ test('the towns are where they are', () => {
   assert.equal(townAt(17186, 9182), 'Henderson');
   assert.equal(townAt(4738, -9944), 'North Las Vegas');
   assert.equal(townAt(0, 0), 'Las Vegas');
+});
+
+test('no neighborhood is left out between the two maps: wherever there are blocks of side streets there are houses', () => {
+  // (a square mile and more southeast of the airport and one west of the Strat had their streets and nothing else: each map took them for the other's)
+  const S = 400, DIR = process.env.METRO_DIR ?? 'data/metro';
+  const at = (x, z) => `${Math.floor(x / S)},${Math.floor(z / S)}`;
+  const [streets, stands] = [new Map(), new Map()];
+  const add = (m, k, n) => m.set(k, (m.get(k) ?? 0) + n);
+  const known = new Set();
+  const measure = (w) => {
+    if (!/^(residential|living_street)$/.test(w.cls) || known.has(w.id)) return;
+    known.add(w.id);
+    for (let i = 1; i < w.pts.length; i++) { const [a, b] = [w.pts[i - 1], w.pts[i]]; add(streets, at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  };
+  for (const w of WAYS) measure(w);
+  for (const a of AREAS) if (a.k === 'building') add(stands, at(...centroid(a.polys[0].o)), 1);
+  const [I, J] = [[-2, 2], [-3, 3]];
+  for (let i = I[0]; i <= I[1]; i++) for (let j = J[0]; j <= J[1]; j++) {
+    const c = JSON.parse(fs.readFileSync(`${DIR}/${cellName(i, j)}.json`, 'utf8'));
+    for (const w of streetsOf(c).ways) measure(w);
+    for (const h of homesOf(c)) add(stands, at(h.x, h.z), 1);
+    for (const a of areasOf(c)) if (a.k === 'building') add(stands, at(...centroid(a.polys[0].o)), 1);
+  }
+  // (a street runs on past the squares that were read, where its houses are not)
+  const read = (k) => { const [i, j] = k.split(',').map((n) => Math.floor(((Number(n) + 0.5) * S) / CELL_M)); return i >= I[0] && i <= I[1] && j >= J[0] && j <= J[1]; };
+  const empty = [...streets].filter(([k, m]) => read(k) && m > 700 && (stands.get(k) ?? 0) < 6).map(([k, m]) => { const [i, j] = k.split(',').map(Number); return `${(i + 0.5) * S},${(j + 0.5) * S}: ${m.toFixed(0)} m of streets, ${stands.get(k) ?? 0} buildings`; });
+  assert.ok(streets.size > 200);
+  assert.deepEqual(empty, []);
 });
