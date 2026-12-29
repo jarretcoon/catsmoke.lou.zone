@@ -9,11 +9,11 @@ import { lanesOf } from '../districts/laneClear.ts';
 import type { Lanes } from '../districts/laneClear.ts';
 import { ROADS_NEAR } from '../districts/seenFrom.ts';
 import { buildRoads } from '../districts/stripRoads.district.ts';
-import { freewaysOnly, roadTiles, streetsOf } from './cells.ts';
+import { cellName, freewaysOnly, roadTiles, streetsOf } from './cells.ts';
 import type { CellFile, MetroIndex, RoadTile } from './cells.ts';
 
-function* build(b: DistrictBuilder, tile: RoadTile, sets: Chunk[], shared: Lanes): Generator<string, void, void> {
-  yield* buildRoads(b, tile, sets, shared, true);
+function* build(b: DistrictBuilder, tile: RoadTile, sets: Chunk[], shared: Lanes, name: string): Generator<string, void, void> {
+  yield* buildRoads(b, tile, sets, shared, `${tile.freeways ? 'freeways' : 'valley'} ${name}`, true);
   foldColours(b);
   yield 'one-coloured things';
 }
@@ -33,6 +33,6 @@ export function roadRows(file: CellFile, index: MetroIndex, { sets, shared }: { 
     ground: true,
     near: ROADS_NEAR,
     estimate: { vertices: 60000, geometryMB: 4, canvasMB: 1 },
-    build: (b) => build(b, tile, tile.freeways ? freeways : sets, shared),
+    build: (b) => build(b, tile, tile.freeways ? freeways : sets, shared, cellName(...file.cell)),
   }));
 }

@@ -119,6 +119,8 @@ export default defineConfig({
     __LOU_CLASSIC_COAT__: JSON.stringify(louClassicCoat()),
     __GAME_VERSION__: JSON.stringify(gameVersion()),
   },
+  // a worker may be made of several files too: the one that plans the roads reads the same map files as the page (districts/roadSources.ts), and in one file they would all be in it
+  worker: { format: 'es' },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 100_000,

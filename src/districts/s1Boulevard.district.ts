@@ -35,10 +35,11 @@ import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontage
 import { paintLawns } from '../world/stripGround.ts';
 import { courseAt } from '../world/golfCourses.ts';
 import { S1_EXCLUDE, frontageOf, splitCartPaths } from './s1Frontage.ts';
-import { medianLawns, medianPalms, nearTracks, onRoadSurface, withoutPolesIn, type Rect } from './s1Median.ts';
+import { medianLawns, medianPalms, nearTracks, onRoadSurface, turfOf, withoutPolesIn, type Rect } from './s1Median.ts';
 import { layTurf } from './medianTurf.ts';
 import { GAUGE_M } from '../world/roadgen/consts.ts';
-import { medianShrubs, paintStripes, plantBeds } from './stripStreet.ts';
+import { paintStripes, plantBeds } from './stripStreet.ts';
+import { medianShrubs } from './stripStreetPlan.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
 import { CURB_H } from '../world/roadgen/consts.ts';
 import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welcome.ts';
@@ -278,7 +279,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
       b.collider(p.x - 0.3, p.x + 0.3, p.z - 0.3, p.z + 0.3, 0, p.h, true);
     }
     // strips of turf between the palms of a row, on the crushed rock
-    layTurf(b, mg, medianLawns(palms), MEDIAN_TOP, (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach));
+    layTurf(b, mg, turfOf(medianLawns(palms), (x, z, reach) => !paved(x, z, reach) && !onTracks(x, z, reach)), MEDIAN_TOP);
     adopt(b, yield* mg.flushing(b));
   }
   yield 'palms';
