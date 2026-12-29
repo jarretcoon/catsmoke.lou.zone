@@ -179,7 +179,7 @@ function roadAt(parts) {
   });
 }
 
-const found = { street: 0, tangled: [], through: [], plane: [], shards: [], crumbs: [], asked: 0, notThere: 0, striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { street: 0, speared: [], tangled: [], through: [], plane: [], shards: [], crumbs: [], asked: 0, notThere: 0, striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -380,9 +380,11 @@ test('every tile of the map is drawn once, and looked over', () => {
     }
     const near = pavedNear(roads.parts);
     const bricks = roadGrid(step.value, (m) => m === 'median');
+    const aloft = roadGrid({ ...step.value, parts: step.value.parts.filter((p) => !/^(pole|signal)/.test(p.material)).map((p) => ({ ...p, indices: p.indices.filter((_, i) => p.positions[p.indices[i - (i % 3)] * 3 + 1] > 2.5) })) }, () => true);
     for (const p of medianPalms(roads, 16, 3.5, [], (x, z) => !near(x, z, 0.75), step.value)) {
       found.palms++;
       if (!bricks(p.x, p.z)) found.stray.push(at(p.x + cx, p.z + cz));
+      if ([[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].some(([a, b]) => aloft(p.x + a, p.z + b))) found.speared.push(at(p.x + cx, p.z + cz));
     }
     const paint = roadGrid(step.value, (m) => { const key = parseRoadKey(m); return !!key && linesOf(key).length > 0; });
     for (const b of bars) {
@@ -498,6 +500,7 @@ test('a median is no wider than a median, both halves of the street draw theirs,
 test('the palms of a median stand in it, and not in the junction that was opened through it', () => {
   assert.ok(found.palms > 900, `${found.palms} palms`);
   assert.deepEqual(found.stray, [], say(found.stray));
+  assert.deepEqual(found.speared, [], `palms coming up through a bridge: ${say(found.speared)}`);
 });
 
 test('a street or a freeway that goes on into a wider one, or splits into two halves, spreads to their edges: the curb does not jump out', () => {
