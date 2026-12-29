@@ -16,6 +16,9 @@ const GENTLEST_DEG = 3;
 /** A road that carries on into a wider one spreads to meet it over this far, by at most this much each side. */
 export const FLARE_M = 30;
 export const FLARE_MAX_M = 5.5;
+/** A street that goes on into one far wider spreads all the way: Sammy Davis Jr Drive and Valley View Boulevard have two lanes between stretches of six, and the
+ *  curb stood out up to 9 m in one step where they meet (12-28). The more it spreads the longer it takes. */
+const STREET_FLARE_MAX_M = 15;
 /** A drive does it over a car's length or two: what stands beside it (a hotel's columns, a hedge) was set out by the width it has. */
 export const DRIVE_FLARE_M = 9;
 const FLARE_STEP_M = 5;
@@ -136,14 +139,14 @@ function tidy(curve: Curve): Curve {
 
 /** The curve with its edges spread toward a wider road at either end, with points added so the spread is a smooth one. */
 function flared(curve: Curve, ends: Ends): Curve {
-  const by = (other: number | undefined): number => Math.max(0, Math.min(FLARE_MAX_M, (other ?? 0) - ends.half));
+  const by = (other: number | undefined): number => Math.max(0, Math.min(ends.over === undefined ? STREET_FLARE_MAX_M : FLARE_MAX_M, (other ?? 0) - ends.half));
   const start = by(ends.beforeHalf);
   const end = by(ends.afterHalf);
   if (start < 0.3 && end < 0.3) return curve;
   const s = [0];
   for (let i = 1; i < curve.pts.length; i++) s.push(s[i - 1] + dist(curve.pts[i - 1], curve.pts[i]));
   const len = s[s.length - 1];
-  const over = Math.min(ends.over ?? FLARE_M, len * 0.6);
+  const over = Math.min(ends.over ?? FLARE_M * Math.max(1, Math.max(start, end) / FLARE_MAX_M), len * 0.6);
   const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
   const wideAt = (at: number): number => Math.max(start * ease(1 - at / over), end * ease(1 - (len - at) / over));
   const out: Curve = { pts: [], t: [], wide: [] };

@@ -100,9 +100,9 @@ export class Out {
 /**
  * Sweeps a cross-section along rows. `segRows[i]` are the rows of original segment i, `bandsOf(i)` its cross-section, `hs` the
  * heights above ground at the original nodes. y = ground at the vertex + height + band height + tilt * offset (tilt is the
- * banking of loop ramps), so every vertex is the ground function plus an authored offset (test A5).
+ * banking of loop ramps), so every vertex is the ground function plus an authored offset (test A5). `medianTo`: how far a median reaches at a row at least.
  */
-export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg: number) => Band[], hs: number[], tilt = 0, collide = false, halfOf?: (seg: number) => number): void {
+export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg: number) => Band[], hs: number[], tilt = 0, collide = false, halfOf?: (seg: number) => number, medianTo?: (r: Row) => number): void {
   let n = 0;
   for (const rows of segRows) {
     const seg = rows[0].seg;
@@ -116,7 +116,7 @@ export function sweep(out: Out, entity: string, segRows: Row[][], bandsOf: (seg:
       for (const r of rows) {
         const h = atT(hs, r.t);
         const wide = r.wide ?? 0;
-        const o1 = b.mat === 'median' ? b.o1 : spread(b.o1, wide);
+        const o1 = b.mat === 'median' ? Math.max(b.o1, medianTo?.(r) ?? 0) : spread(b.o1, wide);
         const o0 = b.mat === 'median' ? Math.min(spread(b.o0, wide), o1) : spread(b.o0, wide);
         const x0 = r.x + r.mx * o0;
         const z0 = r.z + r.mz * o0;

@@ -120,9 +120,11 @@ test('a one-way street drives every lane the same way; a centre turn lane is nob
   assert.deepEqual(r2.lanes.map((l) => l.id).sort(), ['way/3/lane+0', 'way/3/lane-0'], 'one each way and the middle lane left out');
 });
 
-test('three lanes without a turn lane: the rightmost goes forward, the other two back; a speed tag is read in mph or km/h; a tunnel has no path', () => {
+test('three lanes the map says no more about: one each way and the middle one for turns; as it says otherwise; a speed tag is read in mph or km/h; a tunnel has no path', () => {
   const three = run([way(14, [[0, 0], [200, 0]], { lanes: '3', name: 'Three Lane Street' }, 'secondary')]);
-  assert.deepEqual(three.lanes.map((l) => l.id), ['way/14/lane+0', 'way/14/lane-0', 'way/14/lane-1']);
+  assert.deepEqual(three.lanes.map((l) => l.id), ['way/14/lane+0', 'way/14/lane-0']);
+  const uneven = run([way(18, [[0, 0], [200, 0]], { lanes: '3', 'lanes:forward': '2', 'lanes:backward': '1', name: 'Uneven Street' }, 'secondary')]);
+  assert.deepEqual(uneven.lanes.map((l) => l.id), ['way/18/lane+0', 'way/18/lane+1', 'way/18/lane-0']);
   const mph = run([way(15, [[0, 0], [200, 0]], { lanes: '2', maxspeed: '35 mph', name: 'A' }, 'secondary')]).lanes[0];
   const kmh = run([way(16, [[0, 0], [200, 0]], { lanes: '2', maxspeed: '50', name: 'B' }, 'secondary')]).lanes[0];
   close(mph.speed, 35 * 0.44704, 0.01, 'mph');
@@ -141,14 +143,15 @@ test('the approaches to a bridge climb, so they have no path; the deck itself do
   const of = (n) => [...r.lanes, ...r.walkways].filter((p) => p.id.startsWith(`way/${n}/`) || p.id.startsWith(`way/${n}@`));
   assert.ok(of(3).length > 0, 'the deck has paths');
   assert.equal(of(4).length + of(5).length, 0, 'the ramps up to it have none (a path has one height)');
-  const pair = [
-    way(1, [[0, 40], [200, 40], [400, 104]], { name: 'Pair Street', oneway: 'yes', lanes: '2' }, 'primary'),
+  const pair = (apart) => [
+    way(1, [[0, apart], [200, apart], [400, apart + 64]], { name: 'Pair Street', oneway: 'yes', lanes: '2' }, 'primary'),
     way(2, [[400, 64], [200, 0], [0, 0]], { name: 'Pair Street', oneway: 'yes', lanes: '2' }, 'primary'),
   ];
-  const d = run(pair);
-  const ids = d.walkways.map((w) => w.id);
+  const walks = (apart) => run(pair(apart)).walkways.map((w) => w.id);
+  const ids = walks(18);
   assert.ok(ids.some((i) => i.startsWith('way/1') && i.endsWith('walk-right')), `the outer side of way 1 has a sidewalk: ${ids}`);
   assert.ok(!ids.some((i) => i.startsWith('way/1') && i.endsWith('walk-left')), 'its median side (toward way 2) has none: it is the planted median');
+  assert.ok(walks(40).some((i) => i.startsWith('way/1') && i.endsWith('walk-left')), 'with a block of land between them they are two streets, each with both its sidewalks');
 });
 
 test('walking and driving are the same road as the one drawn: stubs, freeways\' sidewalks and rail are left out', () => {

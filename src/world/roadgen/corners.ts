@@ -2,6 +2,7 @@
 // asphalt between the two edges and the arc (material 'corner', a carriageway: the district cuts the curbs and walks under it), a curb along the
 // arc and, on a street, the walk behind it. Heights are the ground's, so nothing steps. Pure functions, no state.
 import { CURB_H } from './consts.ts';
+import type { CurvePiece } from './curve.ts';
 import { dir, dist } from './geom.ts';
 import { Mesh, Out } from './mesh.ts';
 import { isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
@@ -30,11 +31,41 @@ interface Arm {
   /** What lies beside the arm on the side facing the next one round, and on the side facing the one before: a median, a walk, or a bare curb. */
   ccw: Side;
   cw: Side;
+  /** Its middle line as it is drawn, out from the junction, with how far its edge is from the middle at each point: it bends, and spreads toward a wider road. */
+  line: { at: XZ; half: number; s: number }[];
 }
+/** How far out an arm's line is followed: a corner between wide roads begins this far from their node. */
+const FOLLOW_M = 45;
 type Side = 'median' | 'walk' | 'bare';
 
 /** The arms of a junction: every street at grade that leaves the node, turn lanes apart (they are arcs already). */
-function armsOf(net: Net, node: number, ids: number[], halfOf: (w: ChunkWay) => number): Arm[] {
+function armsOf(net: Net, node: number, ids: number[], halfOf: (w: ChunkWay) => number, drawn: (w: ChunkWay) => CurvePiece | undefined): Arm[] {
+  /** The drawn line of a way from its point `i` toward `j`, and on over the way that alone carries it on. */
+  const follow = (from: ChunkWay, i0: number, up: boolean): Arm['line'] => {
+    const line: Arm['line'] = [];
+    let [w, i, step] = [from, i0, up ? 1 : -1];
+    let s = 0;
+    for (let hops = 0; hops < 6; hops++) {
+      const c = drawn(w);
+      if (!c) break;
+      const half = halfOf(w);
+      const n = c.pts.length;
+      let k = 0;
+      for (let q = 1; q < n; q++) if (Math.abs(c.t[q] - i) < Math.abs(c.t[k] - i)) k = q;
+      for (; k >= 0 && k < n && s <= FOLLOW_M; k += step) {
+        const last = line[line.length - 1];
+        if (last) s = last.s + dist(last.at, c.pts[k]);
+        if (!last || s - last.s > 0.4) line.push({ at: c.pts[k], half: half + c.wide[k], s });
+      }
+      const end = w.nodes[step > 0 ? w.nodes.length - 1 : 0];
+      const on = (net.nodeWays.get(end) ?? []).filter((id) => id !== w.id && net.byId.get(id)!.k === 'road');
+      if (s > FOLLOW_M || on.length !== 1) break;
+      const next = net.byId.get(on[0])!;
+      if (isDeck(next) || isUnderground(next) || (next.nodes[0] !== end && next.nodes[next.nodes.length - 1] !== end)) break;
+      [w, i, step] = next.nodes[0] === end ? [next, 0, 1] : [next, next.nodes.length - 1, -1];
+    }
+    return line;
+  };
   const arms: Arm[] = [];
   if (Math.abs(net.h.get(node) ?? 0) > 0.05) return arms;
   for (const id of ids) {
@@ -50,7 +81,7 @@ function armsOf(net: Net, node: number, ids: number[], halfOf: (w: ChunkWay) => 
         const right: Side = s.sidewalkR ? 'walk' : 'bare';
         // the arm runs with the way or against it, which swaps its two sides
         const [ccw, cw] = j > i ? [right, left] : [left, right];
-        arms.push({ at: w.pts[i], out: dir(w.pts[i], w.pts[j]), half: halfOf(w), drive: w.cls === 'service', ccw, cw });
+        arms.push({ at: w.pts[i], out: dir(w.pts[i], w.pts[j]), half: halfOf(w), drive: w.cls === 'service', ccw, cw, line: follow(w, i, j > i) });
       }
     });
   }
@@ -68,30 +99,73 @@ function facing(m: Mesh, ids: [number, number, number], nx: number, ny: number, 
   else m.tri(ids[0], ids[2], ids[1]);
 }
 
+/** Where the edge of an arm is, `s` metres out along its middle: on its left as one goes out (`side` 1, facing the next arm round) or its right (-1). */
+function edgeAt(arm: Arm, side: number, s: number): XZ {
+  const l = arm.line;
+  let k = 1;
+  while (k < l.length - 1 && l[k].s < s) k++;
+  const [p, q] = [l[k - 1], l[k]];
+  const f = Math.max(0, (s - p.s) / (q.s - p.s)); // (past its end it goes on straight)
+  const [ux, uz] = dir(p.at, q.at);
+  const half = p.half + (q.half - p.half) * Math.min(1, f);
+  return [p.at[0] + (q.at[0] - p.at[0]) * f - uz * side * half, p.at[1] + (q.at[1] - p.at[1]) * f + ux * side * half];
+}
+
+/** Where the straight lines through `ea` along `ua` and through `eb` along `ub` meet. */
+function meet(ea: XZ, ua: XZ, eb: XZ, ub: XZ): XZ | null {
+  const turn = ua[0] * ub[1] - ua[1] * ub[0];
+  if (Math.abs(turn) < 0.05) return null;
+  const along = ((eb[0] - ea[0]) * ub[1] - (eb[1] - ea[1]) * ub[0]) / turn;
+  return [ea[0] + ua[0] * along, ea[1] + ua[1] * along];
+}
+
 /** The corner between arm `a` and the next one round, `b`, of the junction at `p`. */
 function corner(out: Out, eid: string, p: XZ, a: Arm, b: Arm): void {
-  const cos = a.out[0] * b.out[0] + a.out[1] * b.out[1];
-  const between = Math.acos(Math.max(-1, Math.min(1, cos)));
-  const deg = (between * 180) / Math.PI;
-  const turn = a.out[0] * b.out[1] - a.out[1] * b.out[0];
+  const apart = (u: XZ, v: XZ): number => Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
   // `b` must be the next arm the short way round
   // two parking aisles crossing is not a street corner: there are thousands of them, and nothing to see
   // and a corner that would stand in a median is no street corner either
-  if (deg < SQUAREST[0] || deg > SQUAREST[1] || turn <= 0 || (a.drive && b.drive) || a.ccw === 'median' || b.cw === 'median') return;
-  // each arm's edge on the side that faces the other
-  const na: XZ = [-a.out[1], a.out[0]];
-  const nb: XZ = [b.out[1], -b.out[0]];
-  const ea: XZ = [a.at[0] + na[0] * a.half, a.at[1] + na[1] * a.half];
-  const eb: XZ = [b.at[0] + nb[0] * b.half, b.at[1] + nb[1] * b.half];
-  const along = ((eb[0] - ea[0]) * b.out[1] - (eb[1] - ea[1]) * b.out[0]) / turn;
-  const c: XZ = [ea[0] + a.out[0] * along, ea[1] + a.out[1] * along];
-  if (dist(c, p) > FAR_M) return;
+  const fits = (u: XZ, v: XZ): boolean => (apart(u, v) * 180) / Math.PI >= SQUAREST[0] && (apart(u, v) * 180) / Math.PI <= SQUAREST[1] && u[0] * v[1] - u[1] * v[0] > 0;
+  if (!fits(a.out, b.out) || (a.drive && b.drive) || a.ccw === 'median' || b.cw === 'median') return;
   const radius = a.drive || b.drive ? DRIVE_R_M : CORNER_R_M;
+  // Each arm's edge on the side that faces the other, as a straight line: at the node first, then as it is drawn where the corner turns out to be. Taken at
+  // the node alone, the arc of a road that bends or spreads after it stood out over the walk as a dark spike, or was buried in the lanes (12-28).
+  let [ua, ub] = [a.out, b.out];
+  let c = meet([a.at[0] - ua[1] * a.half, a.at[1] + ua[0] * a.half], ua, [b.at[0] + ub[1] * b.half, b.at[1] - ub[0] * b.half], ub);
+  if (a.line.length > 1 && b.line.length > 1)
+    for (let turns = 0; turns < 3 && c; turns++) {
+      const reach = Math.min(12, radius / Math.tan(apart(ua, ub) / 2));
+      const edge = (arm: Arm, side: number): [XZ, XZ] => {
+        // (how far out along the arm the corner is)
+        let [s, best] = [0, Infinity];
+        for (let k = 1; k < arm.line.length; k++) {
+          const [q, r] = [arm.line[k - 1], arm.line[k]];
+          const f = Math.max(0, Math.min(1, ((c![0] - q.at[0]) * (r.at[0] - q.at[0]) + (c![1] - q.at[1]) * (r.at[1] - q.at[1])) / (r.s - q.s) ** 2));
+          const off = Math.hypot(c![0] - q.at[0] - (r.at[0] - q.at[0]) * f, c![1] - q.at[1] - (r.at[1] - q.at[1]) * f);
+          if (off < best - 1e-9) [s, best] = [q.s + (r.s - q.s) * f, off];
+        }
+        const [e0, e1] = [edgeAt(arm, side, s), edgeAt(arm, side, s + Math.max(2, reach))];
+        return [e0, dir(e0, e1)];
+      };
+      const [[ea, va], [eb, vb]] = [edge(a, 1), edge(b, -1)];
+      if (!fits(va, vb)) break;
+      const at = meet(ea, va, eb, vb);
+      if (!at) break;
+      [c, ua, ub] = [at, va, vb];
+    }
+  if (!c || dist(c, p) > FAR_M) return;
+  // a stub that ends before its corner has none: the arc stood by itself out in the sand
+  const ends = (arm: Arm): number => arm.line[arm.line.length - 1]?.s ?? 0;
+  const outTo = (arm: Arm, u: XZ): number => (c![0] - arm.at[0]) * u[0] + (c![1] - arm.at[1]) * u[1];
+  if (outTo(a, a.out) > ends(a) || outTo(b, b.out) > ends(b)) return;
+  const na: XZ = [-ua[1], ua[0]];
+  const nb: XZ = [ub[1], -ub[0]];
+  const between = apart(ua, ub);
   const reach = radius / Math.tan(between / 2);
-  const sum = dir([0, 0], [a.out[0] + b.out[0], a.out[1] + b.out[1]]);
+  const sum = dir([0, 0], [ua[0] + ub[0], ua[1] + ub[1]]);
   const centre: XZ = [c[0] + (sum[0] * radius) / Math.sin(between / 2), c[1] + (sum[1] * radius) / Math.sin(between / 2)];
-  const from: XZ = [c[0] + a.out[0] * reach, c[1] + a.out[1] * reach];
-  const to: XZ = [c[0] + b.out[0] * reach, c[1] + b.out[1] * reach];
+  const from: XZ = [c[0] + ua[0] * reach, c[1] + ua[1] * reach];
+  const to: XZ = [c[0] + ub[0] * reach, c[1] + ub[1] * reach];
   const start = Math.atan2(from[1] - centre[1], from[0] - centre[0]);
   let sweep = Math.atan2(to[1] - centre[1], to[0] - centre[0]) - start;
   if (sweep > Math.PI) sweep -= 2 * Math.PI;
@@ -155,12 +229,17 @@ function wedge(out: Out, eid: string, a: Arm, b: Arm): void {
   out.entity({ id: eid, kind: 'corner', prim: 'P11', role: 'decor', at: [a.at[0], out.ground.y(a.at[0], a.at[1]), a.at[1]] });
 }
 
-export function buildCorners(out: Out, net: Net, halfOf: (w: ChunkWay) => number, inCut: (x: number, z: number) => boolean): void {
+export function buildCorners(out: Out, net: Net, halfOf: (w: ChunkWay) => number, lines: (w: ChunkWay, rect: undefined) => CurvePiece[], inCut: (x: number, z: number) => boolean): void {
+  const made = new Map<number, CurvePiece | undefined>();
+  const drawn = (w: ChunkWay): CurvePiece | undefined => {
+    if (!made.has(w.id)) made.set(w.id, w.pts.length > 1 ? lines(w, undefined)[0] : undefined);
+    return made.get(w.id);
+  };
   for (const [node, ids] of [...net.nodeWays].sort((a, b) => a[0] - b[0])) {
     const first = net.byId.get(ids[0])!;
     const p = first.pts[first.nodes.indexOf(node)];
     if (!inCut(p[0], p[1])) continue;
-    const arms = armsOf(net, node, ids, halfOf);
+    const arms = armsOf(net, node, ids, halfOf, drawn);
     if (arms.length < 2) continue;
     for (let k = 0; k < arms.length; k++) corner(out, `node/${node}/corner#${k}`, p, arms[k], arms[(k + 1) % arms.length]);
     if (arms.length > 2) for (let k = 0; k < arms.length; k++) wedge(out, `node/${node}/wedge#${k}`, arms[k], arms[(k + 1) % arms.length]);

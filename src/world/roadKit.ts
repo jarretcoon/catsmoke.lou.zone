@@ -31,13 +31,15 @@ interface RoadKey {
   /** `plain`: no lines at all, the inside of a junction (openJunctions.ts). */
   kind: 'one' | 'two' | 'two-turn' | 'plain';
   lanes: number;
+  /** Of a two-way road with more lanes one way than the other: how many run with it (they are on its right). */
+  forward?: number;
   concrete?: boolean;
 }
 
-/** `road/P9/one/3` to its parts; `road/P1/one/4/concrete` is a road of concrete slabs. */
+/** `road/P9/one/3` to its parts; `road/P1/one/4/concrete` is a road of concrete slabs, `road/P10/two/5/f3` has three lanes one way and two the other. */
 export function parseRoadKey(name: string): RoadKey | null {
-  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)(\/concrete)?$/.exec(name);
-  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])), ...(m[4] ? { concrete: true } : {}) } : null;
+  const m = /^road\/(P\d+)\/(one|two|two-turn|plain)\/(\d+)(?:\/f(\d+))?(\/concrete)?$/.exec(name);
+  return m ? { prim: m[1], kind: m[2] as RoadKey['kind'], lanes: Math.max(1, Number(m[3])), ...(m[4] ? { forward: Number(m[4]) } : {}), ...(m[5] ? { concrete: true } : {}) } : null;
 }
 
 /** The freeways and their ramps, on the ground and in the air. */
@@ -59,22 +61,29 @@ export function linesOf(k: RoadKey): Line[] {
     }
     return out;
   }
-  if (k.kind === 'two-turn') {
+  if (k.lanes < 2) return out;
+  const turn = k.kind === 'two-turn' ? 1 : 0;
+  const forward = k.forward ?? Math.floor((k.lanes - turn) / 2);
+  const back = k.lanes - turn - forward;
+  // the left edge of the lanes that run with the road; those against it begin there, or past the turn lane
+  const y = -a + forward * C.LANE_M;
+  if (turn) {
     // two solid yellow on the outside of the centre turn lane, a dashed one inside each
-    const t = C.CENTRE_TURN_M / 2;
-    out.push({ o: t, colour: YELLOW, dashed: false }, { o: -t, colour: YELLOW, dashed: false }, { o: t - 0.3, colour: YELLOW, dashed: true }, { o: -t + 0.3, colour: YELLOW, dashed: true });
-    const each = Math.max(0, Math.round((k.lanes - 1) / 2));
-    for (let i = 1; i < each; i++) out.push({ o: t + i * C.LANE_M, colour: WHITE, dashed: true }, { o: -t - i * C.LANE_M, colour: WHITE, dashed: true });
-    return out;
+    const t = C.CENTRE_TURN_M;
+    out.push({ o: y + t, colour: YELLOW, dashed: false }, { o: y, colour: YELLOW, dashed: false }, { o: y + t - 0.3, colour: YELLOW, dashed: true }, { o: y + 0.3, colour: YELLOW, dashed: true });
+  } else {
+    out.push({ o: y + 0.11, colour: YELLOW, dashed: false }, { o: y - 0.11, colour: YELLOW, dashed: false });
   }
-  // two-way: the double yellow, white dashes between lanes going the same way
-  if (k.lanes >= 2 && k.lanes % 2 === 0) {
-    out.push({ o: 0.11, colour: YELLOW, dashed: false }, { o: -0.11, colour: YELLOW, dashed: false });
-    for (let i = 1; i < k.lanes / 2; i++) out.push({ o: i * C.LANE_M, colour: WHITE, dashed: true }, { o: -i * C.LANE_M, colour: WHITE, dashed: true });
-  } else if (k.lanes >= 3) {
-    out.push({ o: 0, colour: YELLOW, dashed: false });
-  }
+  // white dashes between lanes going the same way
+  for (let i = 1; i < back; i++) out.push({ o: a - i * C.LANE_M, colour: WHITE, dashed: true });
+  for (let i = 1; i < forward; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });
   return out;
+}
+
+/** A road with more lanes against it than with it is the picture of the road the other way round, so it takes that one, turned: `flip`. */
+export function lookOf(k: RoadKey): { key: RoadKey; flip: boolean } {
+  const back = k.lanes - (k.kind === 'two-turn' ? 1 : 0) - (k.forward ?? 0);
+  return k.forward !== undefined && k.forward < back ? { key: { ...k, forward: back }, flip: true } : { key: k, flip: false };
 }
 
 const FLAT: Record<string, { color: number; rough: number; metal?: number }> = {
@@ -434,9 +443,10 @@ export function roadMeshes(d: District, kit: RoadKit, res: ResourceScope): THREE
   for (const name of [...byMaterial.keys()].sort()) {
     const k = parseRoadKey(name);
     if (!k) continue;
-    const layer = layerFor(k.lanes, linesOf(k), k.concrete);
+    const { key, flip } = lookOf(k);
+    const layer = layerFor(key.lanes, linesOf(key), key.concrete);
     for (const p of byMaterial.get(name) as MeshPart[]) {
-      roads.push(p);
+      roads.push(flip ? { ...p, uvs: p.uvs.map((v, i) => (i % 2 ? -v : v)) } : p);
       for (let i = 0; i < p.positions.length; i += 3) looks.push(layer, k.lanes, 0, 0);
     }
     byMaterial.delete(name);

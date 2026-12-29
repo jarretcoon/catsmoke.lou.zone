@@ -38,6 +38,10 @@ export interface GraphNode {
   x: number;
   z: number;
   tags: Record<string, string | undefined>;
+  /** The way the crosswalk here runs over its road, when it is at a slant. */
+  axis?: readonly [number, number];
+  /** How far the crosswalk is painted from its point, when that lay in the lanes of the street beside it. */
+  moved?: readonly [number, number];
 }
 export interface TileInput {
   id: string;
@@ -866,6 +870,16 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
   const tagged = new Map(input.nodes.map((n) => [n.id, n]));
   const crossingLines = new Map<Lane, number[]>();
   const painted = (n: GraphNode): boolean => n.tags.highway === 'crossing' && /traffic_signals|marked$|zebra|uncontrolled/.test(n.tags.crossing ?? '') && !/unmarked/.test(n.tags.crossing ?? '');
+  /** How far on along its lane a car comes to the crosswalk at this point of the road: one at a slant is nearer on one side of it than on the other. */
+  const slant = (n: GraphNode, e: End, x0: number, z0: number): number => {
+    if (!n.axis && !n.moved) return 0;
+    const p = at(e.lane, e.s);
+    const axis = n.axis ?? [-p.dz, p.dx];
+    const [x, z] = [x0 + (n.moved?.[0] ?? 0), z0 + (n.moved?.[1] ?? 0)];
+    const square = p.dx * axis[1] - p.dz * axis[0];
+    const on = ((x - p.x) * axis[1] - (z - p.z) * axis[0]) / square;
+    return Math.abs(square) > 0.5 && Math.abs(on) < 16 ? on : 0;
+  };
   for (const [node, u] of uses) {
     const n = tagged.get(node);
     if (!n) continue;
@@ -881,7 +895,7 @@ export function* tileGraphSteps(input: TileInput): Generator<void, TileGraph, vo
       for (const [k, e] of a.ins.entries()) {
         if (!lit) {
           const list = crossingLines.get(e.lane) ?? [];
-          list.push(e.s);
+          list.push(e.s + slant(n, e, u.x, u.z));
           crossingLines.set(e.lane, list);
           continue;
         }

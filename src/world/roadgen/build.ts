@@ -7,7 +7,7 @@ import { DRIVE_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type End
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
-import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
+import { bandsOf, deckBands, extent, medianReach, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { splitsApart } from './splits.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
@@ -121,7 +121,7 @@ export function pavedLines(sets: BuildInput['sets'], cut: [number, number, numbe
     for (const piece of lines(w, cut)) {
       for (let i = 0; i + 1 < piece.pts.length; i++) {
         if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
-        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w)]);
+        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w) + (piece.wide[i] + piece.wide[i + 1]) / 2]);
       }
     }
   }
@@ -170,7 +170,7 @@ export function buildDistrict(input: BuildInput): District {
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
   // the corners first: a signal mast asks where all the pavement is, the curb returns' too
-  buildCorners(out, net, halfWidth(net), inCut);
+  buildCorners(out, net, halfWidth(net), lines, inCut);
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
   buildExitSigns(out, net, seed, inCut);
@@ -259,7 +259,8 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     return deck ? [...b, ...deckBands(b)] : b;
   };
   const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
-  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2);
+  const reach = medianReach(w, prim, net);
+  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2, reach && ((r) => reach(r.x, r.z)));
   const s = arcLengths(piece.pts);
   const centre: number[][] = piece.pts.map((p, j) => [p[0], out.ground.y(p[0], p[1]) + hs[j], p[1]]);
   const spec0 = specs[0];
