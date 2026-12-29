@@ -92,6 +92,8 @@ export interface District {
   id: string;
   seed: number;
   origin: { x: number; z: number };
+  /** The rectangle its ways were cut to, in world metres. */
+  cut?: Rect;
   parts: MeshPart[];
   entities: Entity[];
   colliders: Collider[];

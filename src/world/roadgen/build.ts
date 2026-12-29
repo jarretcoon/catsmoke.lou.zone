@@ -185,7 +185,7 @@ export function buildDistrict(input: BuildInput): District {
     vertices += p.positions.length / 3;
     triangles += p.indices.length / 3;
   }
-  return { id: input.id, seed, origin, parts, entities, colliders, raised: out.raised, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
+  return { id: input.id, seed, origin, cut: input.cut, parts, entities, colliders, raised: out.raised, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
 }
 
 // ---------------------------------------------------------------- one way, one piece
