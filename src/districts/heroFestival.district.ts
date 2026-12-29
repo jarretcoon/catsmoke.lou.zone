@@ -10,6 +10,7 @@ import '../world/circusPromenadeCatalogs';
 import '../world/festivalCatalogs';
 import { viewer } from '../world/builder';
 import { bench } from '../world/props';
+import { addGroundDetail } from '../world/groundDetail.ts';
 import * as R from '../world/realScale.ts';
 import { Merger, palmInto, v3 } from '../world/southKit.ts';
 import { buildGuests } from '../world/sphere/inside/guests.ts';
@@ -94,7 +95,7 @@ function* ground(b: DistrictBuilder): Generator<string> {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.computeVertexNormals();
   // over the tile's own ground cover (which writes no depth), under every road
-  const o = mesh(b, g, std(b, { map: art, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: 0.6, polygonOffsetUnits: 0.6 }), 0, -0.012, 0);
+  const o = mesh(b, g, addGroundDetail(std(b, { map: art, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: 0.6, polygonOffsetUnits: 0.6 }), { kind: 'asphalt', wear: 0.8 }), 0, -0.012, 0);
   o.castShadow = false;
   yield 'festival ground';
 
