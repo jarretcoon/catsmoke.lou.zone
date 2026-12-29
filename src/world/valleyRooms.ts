@@ -13,8 +13,9 @@ import type { SignSheet } from './walkinKit';
  */
 
 /** The passage through a thick front wall: its sides, its ceiling, the mat, and two leaves of glass standing open. `edge`: the room's edge, an x for a front that
- *  looks east or west, a z for one that looks north or south (`ns`). */
-export function vestibule(b: WorldBuilder, k: Kit, door: { x: number; z: number; half: number; h: number }, edge: number, look: { wall: number; frame: number; mat: number }, ns = false): void {
+ *  looks east or west, a z for one that looks north or south (`ns`). `lean`: how far the front moves out for
+ *  each metre along it, where it does not run straight. */
+export function vestibule(b: WorldBuilder, k: Kit, door: { x: number; z: number; half: number; h: number }, edge: number, look: { wall: number; frame: number; mat: number }, ns = false, lean = 0): void {
   const [d, c] = ns ? [door.z, door.x] : [door.x, door.z];
   const [lo, hi] = [Math.min(d, edge), Math.max(d, edge)];
   const [m, len] = [(lo + hi) / 2, hi - lo];
@@ -23,10 +24,12 @@ export function vestibule(b: WorldBuilder, k: Kit, door: { x: number; z: number;
   const box = (mt: THREE.Material, col: number, deep: number, y: number, across: number, l: number, h: number, w: number): void => (ns ? k.box(mt, col, across, y, deep, w, h, l) : k.box(mt, col, deep, y, across, l, h, w));
   for (const s of [-1, 1]) {
     const q = c + s * (door.half + 0.1);
-    if (ns) b.collider(q - 0.1, q + 0.1, lo, hi, 0, door.h, true);
-    else b.collider(lo, hi, q - 0.1, q + 0.1, 0, door.h, true);
-    box(vcMat(0.7), look.wall, m, door.h / 2, q, len, door.h, 0.2);
-    box(vcMat(0.35, 0.7), look.frame, d - out * 0.1, door.h / 2, q - s * 0.12, 0.16, door.h, 0.08);
+    const end = d + s * lean * door.half;
+    const [l0, l1] = [Math.min(end, edge), Math.max(end, edge)];
+    if (ns) b.collider(q - 0.1, q + 0.1, l0, l1, 0, door.h, true);
+    else b.collider(l0, l1, q - 0.1, q + 0.1, 0, door.h, true);
+    box(vcMat(0.7), look.wall, (l0 + l1) / 2, door.h / 2, q, l1 - l0, door.h, 0.2);
+    box(vcMat(0.35, 0.7), look.frame, end - out * 0.1, door.h / 2, q - s * 0.12, 0.16, door.h, 0.08);
     // a leaf folded back against each side
     box(glassMat(), 0xffffff, m, 1.35, q - s * 0.17, len * 0.86, 2.6, 0.03);
     for (const y of [0.08, 1, 2.66]) box(vcMat(0.35, 0.7), look.frame, m, y, q - s * 0.17, len * 0.88, 0.09, 0.05);

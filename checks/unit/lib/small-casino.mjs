@@ -114,8 +114,10 @@ export async function smallCasino(test, o) {
   test('5 there is no way out but the doors, and the rooms lie in the house, under its roof', () => {
     const now = reach([...open, ...doorstep], ix, iz, o.box);
     const ways = [...(o.ways ?? []), ...o.doors.map(({ d }) => {
-      const [[a, c], [e, f]] = [at(d, -d.half - 0.3, 0.2), at(d, d.half + 0.3, -3)];
-      return [Math.min(a, e), Math.max(a, e), Math.min(c, f), Math.max(c, f)];
+      // (all four corners: a door may lean out of north and south)
+      const pts = [-d.half - 0.3, d.half + 0.3].flatMap((u) => [at(d, u, 0.2), at(d, u, -3)]);
+      const [xs, zs] = [pts.map((p) => p[0]), pts.map((p) => p[1])];
+      return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     })];
     const out = now.cells.filter(([x, z]) => !o.rooms.some((r) => x > r.x0 - 0.7 && x < r.x1 + 0.7 && z > r.z0 - 0.7 && z < r.z1 + 0.7) && !ways.some((w) => x > w[0] && x < w[1] && z > w[2] && z < w[3]));
     assert.deepEqual(out.slice(0, 5), []);

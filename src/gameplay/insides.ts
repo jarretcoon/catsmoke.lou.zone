@@ -38,6 +38,7 @@ import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
 import * as RRK from '../realMap/redRockFacts.ts';
+import * as GVR from '../realMap/greenValleyFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -961,11 +962,12 @@ export const WYNN_POOLS = row('inside-wynn-pools', HERE, [inFull(POOL_WAY, 0.05,
 /** The Cabana Bar & Casino in that garden: a tent without walls (heroCabana.district.ts), so its room takes nothing out; the bar and the tables come when he is near. */
 export const CABANA = row('inside-cabana', HERE, [[CABANA_AT[0] - 3.4, CABANA_AT[0] + 3.4, CABANA_AT[1] - 3.4, CABANA_AT[1] + 3.4, 0.1, 2.9]]);
 
-/** A door in a wall that leans a little out of north and south, as a room east or west of it needs it: from before the wall to the room's edge `x`. */
-const leaning = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, x: number): OldRoom[] => {
+/** A door in a wall that leans a little out of north and south, as a room east or west of it needs it: from before the wall (`near`: farther, the more it leans) to the
+ *  room's edge `x`. */
+const leaning = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, x: number, near = 0.4): OldRoom[] => {
   const s = Math.sign(d.out[0]);
   const span = (near: number, far: number): [number, number] => (s > 0 ? [x - far, d.x + near] : [d.x - near, x + far]);
-  return [[...span(0.4, 0.1), d.z - d.half, d.z + d.half, 0.02, d.h], [...span(1.8, 0.6), d.z - d.half, d.z + d.half, 0.02, d.h, 'solids']];
+  return [[...span(near, 0.1), d.z - d.half, d.z + d.half, 0.02, d.h], [...span(1.8, 0.6), d.z - d.half, d.z + d.half, 0.02, d.h, 'solids']];
 };
 
 /** South Point: the lobby behind the big porch, the floor under its vault, the race and sports book (southPointFacts.ts). */
@@ -973,6 +975,9 @@ export const SOUTH_POINT = row('inside-south-point', HERE, [inFull(SPT.LOBBY, 0.
 
 /** Red Rock: the passage behind the north door, the floor round the Lucky Bar, the sports book (redRockFacts.ts). */
 export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0.4), inFull(RRK.CASINO, 0.7, 0.4), inFull(RRK.BOOK, 0.1, 0.4), ...straight(RRK.DOOR, RRK.PASSAGE.z0 - RRK.DOOR.z + 0.1)]);
+
+/** Green Valley Ranch: the hall under painted vaults, the floor round the Drop Bar, the Italian kitchen (greenValleyFacts.ts). */
+export const GREEN_VALLEY = row('inside-green-valley', HERE, [inFull(GVR.HALL, 0.1, 0.4), inFull(GVR.CASINO, 0.7, 0.4), inFull(GVR.TABLE, 0.1, 0.4), ...leaning(GVR.DOOR, GVR.HALL.x1, 0.66)]);
 
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
@@ -1071,4 +1076,5 @@ export const INSIDES: readonly InsideRow[] = [
   CABANA,
   SOUTH_POINT,
   RED_ROCK,
+  GREEN_VALLEY,
 ];
