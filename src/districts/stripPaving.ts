@@ -70,7 +70,11 @@ function lineTexture(): THREE.DataTexture {
 
 /** Slabs near the Boulevard on a tile's floor. Its picture must be the yard, laid in world metres (u = x, v = -z over YARD_TILE_M), and glow by its own colours. */
 export function paveStrip<T extends THREE.MeshStandardMaterial>(m: T, slabs: THREE.Texture): T {
-  m.onBeforeCompile = (sh) => {
+  // (after the grain of world/groundDetail.ts, which then lies on the slabs as well)
+  const prev = m.onBeforeCompile;
+  const prevKey = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, renderer) => {
+    prev.call(m, sh, renderer);
     sh.uniforms.uSlabs = { value: slabs };
     sh.uniforms.uStripLine = { value: lineTexture() };
     sh.fragmentShader = sh.fragmentShader
@@ -90,8 +94,8 @@ export function paveStrip<T extends THREE.MeshStandardMaterial>(m: T, slabs: THR
         }
         diffuseColor.rgb *= ground;`
       )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= ground;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= diffuseColor.rgb;');
   };
-  m.customProgramCacheKey = () => 'stripPaving';
+  m.customProgramCacheKey = () => `${prevKey.call(m)}|stripPaving`;
   return m;
 }
