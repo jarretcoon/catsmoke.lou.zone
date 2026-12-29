@@ -43,6 +43,8 @@ export interface VehicleSpec {
   hover?: boolean;
   /** A siren wails while Lou drives it. */
   siren?: boolean;
+  /** It has a water cannon (crashes.ts). */
+  water?: boolean;
   /** How the push falls away toward `vmax`: acc * (1 - (v / vmax) ^ accPow). 2 for a car; 3 for the heavy ones, which keep pulling longer. */
   accPow: number;
   /** The speed at which the wheel lock has halved, m/s: steering fades with speed. */
@@ -106,6 +108,9 @@ const SPEC: Record<string, VehicleSpec> = {
   // the chase vehicles: the Metro cruiser is quicker than a sedan, the Animal Control van is an SUV; both wail a siren while Lou drives them
   cruiser: { ...CAR_FEEL, name: 'Metro cruiser', vmax: 55, acc: 10.5, brake: 15, grip: 16, steer: 0.46, wheelbase: 2.9, mass: 1900, lean: 1.1, reverse: 9, engine: 'sport', horn: 'police', siren: true },
   animal: { ...CAR_FEEL, name: 'Animal Control van', vmax: 46, acc: 7.4, brake: 12.5, grip: 13.5, steer: 0.46, wheelbase: 2.95, mass: 2400, lean: 1.35, reverse: 9, hbSlip: 0.75, engine: 'car', horn: 'police', siren: true },
+  // the fire engine: 20 tons with 500 horses, quicker than it looks; the ambulance: a van with a tall box behind it. Both wail while Lou drives them
+  engine: { ...BIG_FEEL, name: 'fire engine', vmax: 33, acc: 4.4, brake: 8.5, grip: 9, steer: 0.52, wheelbase: 4.4, mass: 19000, lean: 1.8, reverse: 6, engine: 'diesel', horn: 'air', backup: true, siren: true, water: true },
+  ambulance: { ...CAR_FEEL, name: 'ambulance', vmax: 42, acc: 6.6, brake: 11, grip: 11.5, steer: 0.47, wheelbase: 4.1, mass: 4900, lean: 2, reverse: 8, hbSlip: 0.65, engine: 'diesel', horn: 'police', siren: true },
   // a box truck: 31 m/s is 69 mph; it brakes at 0.8 g and turns on a 30 foot radius
   truck: { ...BIG_FEEL, name: 'truck', vmax: 31, acc: 4, brake: 8.5, grip: 9.5, steer: 0.5, wheelbase: 5, mass: 6500, lean: 2, reverse: 7, engine: 'diesel', horn: 'air', backup: true },
   // a tractor with a trailer: the longest stop and the widest circle (40 feet)

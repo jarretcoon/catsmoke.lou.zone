@@ -13,6 +13,8 @@ export interface HireDesk {
   /** Seconds until it is likely to be there. */
   eta(slot: number): number;
   speed(slot: number): number;
+  /** Its driver is in a hurry: this many times the road's speed. */
+  rush(slot: number, times: number): void;
   /** Is it on the road? Does it stand where it was sent? */
   on(slot: number): boolean;
   there(slot: number): boolean;
@@ -28,6 +30,11 @@ export const HIRES = 3;
 /** One more slot after those is the airport shuttle's (src/realMap/shuttle.ts), and half its length. */
 export const SHUTTLE = HIRES;
 export const SHUTTLE_HALF = 4.6;
+/** And three for those who come when somebody dials 911 (src/realMap/rescue.ts): the fire engine, the ambulance, a Metro car; half their lengths. */
+export const RESCUE = SHUTTLE + 1;
+export const RESCUE_HALF: readonly number[] = [4.9, 3.6, 2.6];
+/** All of the slots. */
+export const CALLED = RESCUE + RESCUE_HALF.length;
 
 export const trafficCalls = {
   /** Does the device drive the far traffic too (the graphics level and a desktop, main.ts)? Without it cars drive only near Lou. */

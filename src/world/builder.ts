@@ -126,7 +126,7 @@ export const viewer = {
   /** Lou is a passenger (the Deuce, a cab, the monorail …): the road traffic does not take him for somebody standing in the road. */
   riding: false,
   /** Loud things main queues for the street crowd to flinch from and look at (it empties the queue each frame). */
-  noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' }>,
+  noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' | 'blast'; /** How far a blast throws people over, m. */ r?: number }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
   /** What Lou won or heard at a place that keeps its own score (a touchdown): main empties this to pay him, say it and let the crowd be heard. */

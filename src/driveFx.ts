@@ -8,7 +8,7 @@ import type { PlayerDriving } from './driving';
 import { DriveWheels } from './driveWheels';
 
 const SMOKE_N = 96;
-const DEBRIS_N = 28; // bits of a crash: glass, chrome, plastic, paint
+const DEBRIS_N = 72; // bits of a crash: glass, chrome, plastic, paint
 const MARK_N = 260; // quads in the ring
 const MARK_LIFE = 40; // seconds a mark stays
 
@@ -101,7 +101,7 @@ export class DriveFx {
     const dg = new THREE.BufferGeometry();
     dg.setAttribute('position', new THREE.BufferAttribute(this.dPos, 3));
     dg.setAttribute('color', new THREE.BufferAttribute(this.dCol, 3));
-    this.debris = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.26, sizeAttenuation: true, vertexColors: true }));
+    this.debris = new THREE.Points(dg, new THREE.PointsMaterial({ size: 0.085, sizeAttenuation: true, vertexColors: true }));
     this.debris.frustumCulled = false;
     this.debris.visible = false;
     scene.add(this.debris);
@@ -133,7 +133,7 @@ export class DriveFx {
   crash(x: number, y: number, z: number, vx: number, vz: number, paint: number): void {
     const c = new THREE.Color(paint);
     const bits: Array<[number, number, number]> = [[c.r, c.g, c.b], [0.82, 0.9, 0.95], [0.62, 0.64, 0.66], [0.1, 0.1, 0.11]];
-    const n = 16;
+    const n = 34; // small ones: what is big enough to have a shape is litter.ts
     for (let k = 0; k < n; k++) {
       const i = this.dHead;
       this.dHead = (this.dHead + 1) % DEBRIS_N;

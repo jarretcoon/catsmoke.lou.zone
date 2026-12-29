@@ -18,6 +18,7 @@ import { DrawnMass } from './drawnMass.ts';
 import { HELI_FLY, PLANE_FLY, clearOf, newCraft, passBy, stepCraft } from './flyModel.ts';
 import type { Craft, Solid } from './flyModel.ts';
 import { sky } from './airSpace.ts';
+import { trouble } from '../world/trouble.ts';
 
 /** What a kind is like from the outside: how near he has to be, the camera's distance and height, the seat, the camera in the cockpit. */
 const KINDS: Readonly<Record<AircraftKind, { reach: number; from: number; to: number; dist: number; look: number; seat: readonly [number, number, number]; eye: readonly [number, number, number]; gear: number; side: number }>> = {
@@ -52,64 +53,7 @@ interface Flown {
 
 const nameOf = (kind: AircraftKind, paint: number): string => (kind === 'heli' ? `the ${FLEETS[paint].name} helicopter` : kind === 'jet' ? 'the private jet' : `the ${LIVERIES[paint].name} 737`);
 
-/** Fire, then smoke: soft round pictures that grow, rise and go. */
-class Blast {
-  private readonly bits: Array<{ s: THREE.Sprite; fire: boolean; age: number; life: number; v: THREE.Vector3; size: number }> = [];
-
-  constructor(scene: THREE.Object3D) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d')!;
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    for (const [at, a] of [[0, 1], [0.45, 0.7], [0.75, 0.2], [1, 0]] as const) r.addColorStop(at, `rgba(255,255,255,${a})`);
-    g.fillStyle = r;
-    g.fillRect(0, 0, 64, 64);
-    const map = new THREE.CanvasTexture(c);
-    for (let i = 0; i < 26; i++) {
-      const fire = i % 2 === 0;
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, color: fire ? 0xffa040 : 0x2c2a28, blending: fire ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: 0 }));
-      s.scale.setScalar(0.001); // (drawn too small to see, so that its shader is there when it is wanted)
-      s.frustumCulled = false;
-      s.renderOrder = 6;
-      scene.add(s);
-      this.bits.push({ s, fire, age: 9, life: 1, v: new THREE.Vector3(), size: 1 });
-    }
-  }
-
-  at(x: number, y: number, z: number, big: number, vx: number, vz: number): void {
-    this.bits.forEach((b, i) => {
-      const [u, w] = [Math.random() * Math.PI * 2, Math.sqrt(Math.random())];
-      b.s.position.set(x + Math.cos(u) * w * big * 0.5, y + 1 + Math.random() * big * 0.4, z + Math.sin(u) * w * big * 0.5);
-      b.v.set(Math.cos(u) * w * 5 + vx * 0.12, 2 + Math.random() * (b.fire ? 7 : 5), Math.sin(u) * w * 5 + vz * 0.12);
-      b.age = b.fire ? -Math.random() * 0.15 : -0.15 - Math.random() * 0.5;
-      b.life = b.fire ? 0.7 + Math.random() * 0.6 : 2.4 + Math.random() * 1.8;
-      b.size = big * (b.fire ? 0.5 : 0.65) * (0.7 + Math.random() * 0.6);
-      (b.s.material as THREE.SpriteMaterial).rotation = i;
-    });
-  }
-
-  step(dt: number): void {
-    for (const b of this.bits) {
-      if (b.age >= b.life) continue;
-      b.age += dt;
-      const m = b.s.material as THREE.SpriteMaterial;
-      if (b.age < 0) continue;
-      const u = Math.min(1, b.age / b.life);
-      b.s.position.addScaledVector(b.v, dt);
-      b.v.multiplyScalar(1 - 1.4 * dt);
-      b.s.scale.setScalar(b.size * (0.35 + 1.1 * Math.sqrt(u)));
-      m.opacity = (b.fire ? 0.95 : 0.62) * (1 - u) * Math.min(1, b.age / 0.06);
-      if (b.fire) m.color.setHSL(0.09 * (1 - u) + 0.01, 1, 0.62 - 0.25 * u);
-      if (b.age >= b.life) {
-        b.s.scale.setScalar(0.001);
-        m.opacity = 0;
-      }
-    }
-  }
-}
-
 export function addFlying(b: WorldBuilder): void {
-  const blast = new Blast(b.scene);
   const beaconShape = new THREE.SphereGeometry(0.13, 8, 6);
   const beaconRed = new THREE.MeshBasicMaterial({ color: 0xff2a1e });
   const left: Flown[] = [];
@@ -183,7 +127,6 @@ export function addFlying(b: WorldBuilder): void {
       aloft = true;
       roofAge = 99;
     },
-    blast: (...at) => blast.at(...at),
   };
 
   // ---- which one [G] would take
@@ -265,7 +208,7 @@ export function addFlying(b: WorldBuilder): void {
   };
   const explode = (f: Flown): void => {
     const c = f.craft;
-    blast.at(c.x, c.y, c.z, c.kind === 'heli' ? 9 : c.kind === 'jet' ? 15 : 26, c.vx, c.vz);
+    trouble.down(c.kind === 'heli' ? 'heli' : c.kind === 'jet' ? 'jet' : 'liner', c.x, c.y, c.z, c.vx, c.vz, 0xe6eaee);
     remove(f);
   };
 
@@ -444,7 +387,6 @@ export function addFlying(b: WorldBuilder): void {
 
   b.every((dt, t) => {
     frame++;
-    blast.step(dt);
     roofsUnder();
     if (now) {
       pose(now, dt, t);
