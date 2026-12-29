@@ -3,6 +3,7 @@
 // lanes are plain asphalt. Plain geometry (no three, no page). Only the drawing: walks, lanes and curb posts keep the plan.
 import type { District } from '../world/roadGen.ts';
 import { CYCLE_M, DASH_M } from '../world/roadgen/consts.ts';
+import { endAtFreeway } from './rampMerges.ts';
 
 /** A street that others cross, a straight piece at a time: [ax, az, bx, bz, half its width, its way's id, its height]. */
 export type CrossLine = readonly [number, number, number, number, number, number, number];
@@ -238,5 +239,5 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
     for (const [to, material] of [[lined, p.material], [plain, `road/${m[1]}/plain/${m[2]}${m[3] ?? ''}`]] as const)
       if (to.index.length) parts.push({ ...p, material, positions: new Float32Array(to.pos), uvs: new Float32Array(to.uv), indices: Uint32Array.from(to.index) });
   }
-  return { ...d, parts };
+  return yield* endAtFreeway({ ...d, parts });
 }

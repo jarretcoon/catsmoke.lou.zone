@@ -8,7 +8,7 @@ import { ROAD_TILES } from '../../src/districts/downtownPlan.ts';
 import { innerWays } from '../../src/districts/edgePlan.ts';
 import { openJunctions } from '../../src/districts/openJunctions.ts';
 import { medianPalms } from '../../src/districts/s1Median.ts';
-import { clipAcross, roadGrid } from '../../src/districts/stripClip.ts';
+import { clipAcross, roadGrid, roadLevels } from '../../src/districts/stripClip.ts';
 import { crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
 import { localChunks, oneOwner } from '../../src/districts/stripTiles.ts';
 import { crossingAxis, crossingMove, goneCrossing, paintedCrossing } from '../../src/world/crossingAxes.ts';
@@ -140,7 +140,7 @@ function roadAt(parts) {
   });
 }
 
-const found = { paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -265,6 +265,27 @@ test('every tile of the map is drawn once, and looked over', () => {
     const run = openJunctions(cut, streetLines(args.sets, [t.box[0] - 26, t.box[1] - 26, t.box[2] + 26, t.box[3] + 26]), [...marked, ...mouths], cx, cz);
     let step = run.next();
     while (!step.done) step = run.next();
+    // a ramp ends at the edge of the freeway's lanes: its own lines do not run on across them
+    const [ramps, freeway] = [/^road\/P[4-8]\//, /^road\/P[12]\//].map((m) => ({ ...step.value, parts: step.value.parts.filter((p) => m.test(p.material)) }));
+    const onFreeway = ramps.parts.length && freeway.parts.length ? roadLevels(freeway, () => 0) : null;
+    for (const p of onFreeway ? ramps.parts : []) {
+      const v = p.positions;
+      for (let n = 0; n < p.indices.length; n += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => p.indices[n + k] * 3);
+        const area = Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[b + 2] - v[a + 2]) * (v[c] - v[a])) / 2;
+        const many = Math.ceil(Math.sqrt(area)) + 1;
+        let on = 0;
+        for (let i = 0; i < many; i++) for (let j = 0; j < many - i; j++) {
+          const [f, g] = [(i + 1 / 3) / many, (j + 1 / 3) / many];
+          const [x, y, z] = [0, 1, 2].map((k) => v[a + k] + (v[b + k] - v[a + k]) * f + (v[c + k] - v[a + k]) * g);
+          const lane = onFreeway.near(x, z, y);
+          if (lane !== undefined && Math.abs(lane - y) < 0.3) on++;
+        }
+        const m2 = (area * on) / ((many * (many + 1)) / 2);
+        found.across += m2;
+        if (m2 > 5) found.ramps.push(at(v[a] + cx, v[a + 2] + cz));
+      }
+    }
     const near = pavedNear(roads.parts);
     const bricks = roadGrid(step.value, (m) => m === 'median');
     for (const p of medianPalms(roads, 16, 3.5, [], (x, z) => !near(x, z, 0.75), step.value)) {
@@ -311,6 +332,10 @@ test('crosswalks and stop lines lie on the road, at its height: none on the grou
 test('where a ramp joins a freeway its shoulder does not lie across the lanes, and on a bridge the two roads are not in one plane (they flickered)', () => {
   assert.ok(found.grey < 3000, `${found.grey} m2 of lanes lie under a shoulder`);
   assert.ok(found.one < 100, `${found.one} m2 of two roads in one plane`);
+});
+
+test('a ramp ends at the edge of the freeway it joins, and its lines do not run on across the lanes', () => {
+  assert.ok(found.across < 400, `${found.across.toFixed(0)} m2 of ramps lie on the lanes of a freeway: ${say(found.ramps)}`);
 });
 
 test('a median is no wider than a median, both halves of the street draw theirs, and no ground shows between them', () => {
