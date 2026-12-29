@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import zlib from 'node:zlib';
 import { ROAD_TILES } from '../../scripts/edge-map.mjs';
 import { CELL_M, areasOf, cellAt, cellName, homesOf, packLine, roadTiles, streetsOf } from '../../src/metro/cells.ts';
 import { CLOSE_M, OPEN_M, cellDistance, createMetro } from '../../src/metro/keeper.ts';
@@ -10,6 +11,7 @@ import { fromHouse, houseLook, putHouse } from '../../src/metro/houseKit.ts';
 import { drivewayOf, yardWalls } from '../../src/metro/houseSolids.ts';
 import { greens } from '../../src/metro/metroTrees.ts';
 import { townAt } from '../../src/realMap/towns.ts';
+import { PICTURE } from '../../src/realMap/valleyPicture.ts';
 import { addBuilding, lookOf, ringArea } from '../../src/world/buildingGen.ts';
 import { RaisedRoads } from '../../src/world/raisedRoads.ts';
 
@@ -165,6 +167,22 @@ test('buildings the map only calls buildings are what their land says: shops amo
   assert.ok(seen.flats > 25000 && seen.retail > 4000 && seen.industrial > 2000 && seen.school > 700 && seen.casino > 12, JSON.stringify(seen));
   assert.ok((seen.yes ?? 0) < 16000, `${seen.yes} still nothing but buildings`);
   assert.ok(paved > 2500, `${paved} lots`);
+});
+
+test('the picture of the valley from above has the streets where they run, and is dark where nothing is', () => {
+  const png = fs.readFileSync('public/valley.png');
+  assert.ok(png.length < 3e6, `${png.length} bytes to fetch`);
+  const chunks = {};
+  for (let at = 8; at < png.length; ) { const n = png.readUInt32BE(at); chunks[png.toString('latin1', at + 4, at + 8)] = png.subarray(at + 8, at + 8 + n); at += 12 + n; }
+  const N = chunks.IHDR.readUInt32BE(0);
+  assert.equal(N, PICTURE.points);
+  const rows = zlib.inflateSync(chunks.IDAT);
+  const light = (x, z) => chunks.tRNS[rows[Math.floor(((z - PICTURE.minZ) / PICTURE.size) * N) * (N + 1) + 1 + Math.floor(((x - PICTURE.minX) / PICTURE.size) * N)]];
+  let [n, lit] = [0, 0];
+  for (const [i, j] of INDEX.cells.filter((_, k) => k % 9 === 0)) for (const w of streetsOf(read(cellName(i, j))).ways) if (/^(motorway|primary|secondary)$/.test(w.cls) && !w.tags.tunnel) for (const [x, z] of w.pts) { n++; if (light(x, z) > 100) lit++; }
+  assert.ok(n > 5000 && lit / n > 0.97, `${lit} of ${n} points of the big roads`);
+  assert.equal(light(-23000, -10000), 0, 'the mountains');
+  assert.equal(light(20000, -10000), 0, 'the desert east of town');
 });
 
 test('the towns are where they are', () => {

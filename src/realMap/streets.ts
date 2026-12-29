@@ -17,7 +17,7 @@ import { BAGGAGE_AT, TOUR_PAD } from './airportHallFacts.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
-import { addValley, valleyNight } from './valley.ts';
+import { addValley, valleyFrame } from './valley.ts';
 
 const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x1d1f24], ['sport', 0xc4161c], ['pickup', 0xf2f2f0], ['sedan', 0xe8e8ea]];
 
@@ -30,7 +30,7 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
   floor.renderOrder = -1; // (and before them, with room in depth: buildingKit's GROUND_FLOOR_UNITS)
   floor.receiveShadow = true;
   b.scene.add(floor);
-  b.every((_dt, _t, night) => valleyNight(night));
+  b.every((dt, _t, night) => valleyFrame(dt, night));
   buildMountains(b);
 
   // the plane over the Strip, once he comes to the terminal it leaves from (stripFlight.ts)

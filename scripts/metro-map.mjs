@@ -12,7 +12,7 @@ import { atGrade } from '../src/districts/atGrade.ts';
 import { CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
-const OUT = 'data/metro';
+const OUT = process.argv[3] ?? 'data/metro'; // (a folder of its own to try something out)
 const LICENSE = '© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright';
 /** How far the hand-built map's own tiles read past their edges (stripTiles.ts, REACH), and a little. */
 const REACH = 262;
@@ -313,7 +313,7 @@ for (const w of ways.values()) if (w.k === 'road') {
   }
 }
 const seen = new Set();
-const count = { homes: 0, homesByStreet: 0, large: 0, buildings: 0, flats: 0, land: 0, paved: 0 };
+const count = { homes: 0, homesByStreet: 0, large: 0, filled: 0, put: 0, buildings: 0, flats: 0, land: 0, paved: 0 };
 const taken = (id) => (seen.has(id) ? true : (seen.add(id), false));
 const levelsOf = (t) => { const v = Number.parseFloat(t['building:levels'] ?? ''); if (v > 0) return Math.min(9, Math.round(v)); const h = Number.parseFloat(t.height ?? ''); return h > 0 ? (h > 5.4 ? 2 : 1) : 0; };
 /** What the land is for, where the map says so: it sorts out the buildings that are only 'yes' (three in four), and is paved round them. */
@@ -402,6 +402,85 @@ for (const e of buildings) {
   cell(i, j).areas.push({ ...a, polys: polys.map((p) => ({ o: thinRing(p.o, 0.12), h: p.h.map((h) => thinRing(h, 0.12)) })) });
   count.buildings++;
 }
+// Nobody has drawn the houses of a third of the valley's streets yet (most of North Las Vegas and of Henderson): there they are put along the real streets, on lots as wide as
+// the tracts have them. And where the map has land for shops, offices or works with nothing on it, there are plain ones. Neither where the map knows better: not among mapped
+// houses (a gap there is a gap), nor on a park, a wash, a car park, a school's ground or a building site.
+const kept_ = [];
+const keptGrid = new Map();
+const keepOff = (ring) => {
+  kept_.push(ring);
+  const xs = ring.map((p) => p[0]); const zs = ring.map((p) => p[1]);
+  for (let i = Math.floor(Math.min(...xs) / 120); i <= Math.floor(Math.max(...xs) / 120); i++) for (let j = Math.floor(Math.min(...zs) / 120); j <= Math.floor(Math.max(...zs) / 120); j++) { const k = `${i} ${j}`; const l = keptGrid.get(k); if (l) l.push(ring); else keptGrid.set(k, [ring]); }
+};
+for (const e of land) {
+  const t = e.tags ?? {};
+  const c = classifyArea(t);
+  if ((c && c.k !== 'building' && c.k !== 'part' && !(c.k === 'scrub' || (c.k === 'sand' && c.cls !== 'bunker'))) || BUSINESS.has(zoneOf(t)) || /^(construction|brownfield|greenfield|quarry|cemetery|military|farmyard)$/.test(t.landuse ?? '') || t.aeroway || t.leisure) for (const p of polysOf(e)) keepOff(p.o);
+}
+const crosses = (a, b, c, d) => { const s = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
+const overlap = (p, q) => inRing(p[0], q) || inRing(q[0], p) || p.some((a, i) => q.some((c, j) => crosses(a, p[(i + 1) % p.length], c, q[(j + 1) % q.length])));
+const offLand = (ring) => { const [x, z] = centroid(ring); return !(keptGrid.get(`${Math.floor(x / 120)} ${Math.floor(z / 120)}`) ?? []).some((r) => overlap(ring, r)); };
+/** A box round (x, z): `u` the way of its front, half as wide and half as deep as said. */
+const boxAt = (x, z, u, w, front, back = front) => { const r = [-u[1], u[0]]; const at_ = (s, f) => [x + r[0] * s + u[0] * f, z + r[1] * s + u[1] * f]; return [at_(-w, front), at_(w, front), at_(w, -back), at_(-w, -back)]; };
+const chance = (x, z, n) => { const v = Math.sin(Math.round(x) * 12.9898 + Math.round(z) * 78.233 + n * 37.719) * 43758.5453; return v - Math.floor(v); };
+const mapped = new Map();
+for (const c of cells.values()) for (const h of c.homes) { const k = `${Math.floor(h.x / 100)} ${Math.floor(h.z / 100)}`; mapped.set(k, (mapped.get(k) ?? 0) + 1); }
+const housesBy = (x, z) => { let n = 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += mapped.get(`${Math.floor(x / 100) + i} ${Math.floor(z / 100) + j}`) ?? 0; return n; };
+for (const w of [...ways.values()].filter((q) => q.k === 'road' && /^(residential|living_street)$/.test(q.cls) && !handIds.has(q.id)).sort((a, b) => a.id - b.id)) {
+  const lot = 15.2 + chance(w.pts[0][0], w.pts[0][1], 9) * 3.6; // (a tract's lots are all as wide)
+  let left = 9;
+  for (let i = 1; i < w.pts.length; i++) {
+    const [a, b] = [w.pts[i - 1], w.pts[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!l) continue;
+    const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    let s = left;
+    for (; s < l; s += lot) for (const side of [-1, 1]) {
+      const [ex, ez] = [a[0] + d[0] * s, a[1] + d[1] * s];
+      const r = (n) => chance(ex, ez, n * 2 + side);
+      const wide = lot - 2.6 - r(1) * 1.4; const deep = 13.5 + r(2) * 5.5; const front = 5.2 + r(3) * 2;
+      const u = [d[1] * side, -d[0] * side]; // its front looks at the street, which lies that way
+      const out = HALF[w.cls] + 1.7 + front + deep / 2;
+      const [x, z] = [ex - u[0] * out, ez - u[1] * out];
+      const [ci, cj] = cellAt(x, z);
+      if (!cells.has(cellName(ci, cj)) || onGround(x, z) || housesBy(x, z) > 5) continue;
+      const ring = boxAt(x, z, u, wide / 2, deep / 2);
+      if (!offLand(ring)) continue;
+      const room = boxAt(x, z, u, wide / 2 + 1.1, deep / 2 + 1, deep / 2 + 4);
+      if (nearBy(x, z).some((t) => overlap(room, t.ring))) continue;
+      const home = { kind: 'home', x, z, u, wide, deep, deg: Math.round((Math.atan2(u[0], -u[1]) * 180) / Math.PI + 360) % 360, storeys: 0, ring };
+      file(home);
+      cell(ci, cj).homes.push(home);
+      count.filled++;
+    }
+    left = s - l;
+  }
+}
+for (const q of zones) {
+  if (!/^(retail|commercial|industrial)$/.test(q.use) || q.size < 3000 || q.size > 400000 || q.built / q.size > 0.02 || q.p.o.some(([x, z]) => onGround(x, z))) continue;
+  const t = tight(q.p.o);
+  const by = streetBy(t.x, t.z);
+  const dirs = [[...t.u, t.b, t.a], [-t.u[0], -t.u[1], t.b, t.a], [-t.u[1], t.u[0], t.a, t.b], [t.u[1], -t.u[0], t.a, t.b]];
+  const [ux, uz, across, along] = dirs.reduce((p, o) => { const s = (v) => (by ? v[0] * by.u[0] + v[1] * by.u[1] : -v[1]); return s(o) > s(p) ? o : p; });
+  const works = q.use === 'industrial';
+  const [bw, bd, gapW, gapD] = works ? [62, 38, 16, 26] : [58, 20, 9, 46];
+  const [nw, nd] = [Math.max(1, Math.floor((across - 10) / (bw + gapW))), Math.max(1, Math.floor((along - 10) / (bd + gapD)))];
+  for (let i = 0; i < nw; i++) for (let j = 0; j < nd; j++) {
+    const s = (i - (nw - 1) / 2) * (bw + gapW); const f = -along / 2 + 8 + bd / 2 + j * (bd + gapD); // from the back of the land forward
+    const [x, z] = [t.x - uz * s + ux * f, t.z + ux * s + uz * f];
+    const w = (Math.min(bw, across - 12) / 2) * (0.8 + chance(x, z, 1) * 0.2);
+    const ring = boxAt(x, z, [ux, uz], w, bd / 2);
+    if (w < 8 || !boxAt(x, z, [ux, uz], w + 3, bd / 2 + 3).every((p) => inRing(p, q.p.o)) || nearBy(x, z).some((o) => overlap(boxAt(x, z, [ux, uz], w + 1.5, bd / 2 + 1.5), o.ring))) continue;
+    const [ci, cj] = cellAt(x, z);
+    if (!cells.has(cellName(ci, cj))) continue;
+    const o = ringArea(ring) < 0 ? [...ring].reverse() : ring;
+    file({ kind: 'building', ring: o });
+    cell(ci, cj).areas.push({ id: `${q.id}/${i}.${j}`, k: 'building', cls: works ? 'industrial' : q.use === 'retail' || chance(x, z, 2) < 0.4 ? 'retail' : 'offices', tags: {}, polys: [{ o, h: [] }] });
+    q.built += Math.abs(ringArea(o));
+    count.put++;
+  }
+}
+say('streets without houses:', count.filled, 'houses put along them;', count.put, 'buildings on empty business land');
 // how far each lot goes: halfway to the next house, all the way to a street's walk, a step short of anything else
 for (const c of cells.values()) c.homes = c.homes.map((h) => {
   const things = nearBy(h.x, h.z).filter((t) => t !== h);
@@ -503,5 +582,5 @@ const had = new Set(CHUNKS.flatMap((c) => c.nodes).map((n) => n.id));
 const onSeam = new Set(seam.flatMap((w) => w.nodes));
 const seamNodes = [...features.values()].filter((n) => !had.has(n.id) && onSeam.has(n.id));
 const lines = (rows) => rows.sort((a, b) => a.id - b.id).map((r) => JSON.stringify(r)).join(',\n');
-fs.writeFileSync('data/street/seam.json', `{"_license":${JSON.stringify(LICENSE)},"_source":"scripts/metro-map.mjs","ways":[\n${lines(seam)}\n],"nodes":[\n${lines(seamNodes)}\n]}\n`);
+fs.writeFileSync(process.argv[3] ? path.join(OUT, 'seam.json') : 'data/street/seam.json', `{"_license":${JSON.stringify(LICENSE)},"_source":"scripts/metro-map.mjs","ways":[\n${lines(seam)}\n],"nodes":[\n${lines(seamNodes)}\n]}\n`);
 say(kept.length, 'files,', (bytes / 1e6).toFixed(1), 'MB;', blocks.length, 'squares with houses or lots;', seam.length, 'ways over the seam');
