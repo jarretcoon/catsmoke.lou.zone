@@ -7,6 +7,7 @@ import { GREEN_VALLEY as P } from '../../src/metro/places/greenValleyPlan.ts';
 import { CASINO, DOOR, HALL, TABLE, TO_CASINO, TO_TABLE } from '../../src/realMap/greenValleyFacts.ts';
 import { reach } from './lib/reach.mjs';
 import { smallCasino } from './lib/small-casino.mjs';
+import { gaps } from './lib/walls-stand.mjs';
 
 const box = [7250, 7610, 10200, 10590];
 const { hero, room, open, there } = await smallCasino(test, {
@@ -37,6 +38,7 @@ test('6 seven floors in the east wing, an arcade and four floors in the west one
   assert.ok(top(...at(60, 12)) > 7 * P.floor, `${top(...at(60, 12))}`);
   assert.ok(top(...at(3, 12)) < 6 * P.floor, `${top(...at(3, 12))}`);
   assert.equal(there.name, 'c2_3');
+  for (const ring of [P.casino, P.east, P.west]) assert.deepEqual(gaps(there.built, hero, ring, { deep: 7, heights: [1.6, 5, 11] }), [], 'a wall all the way round');
 });
 
 test('7 he can walk through the gates and all the way round the Drop Bar', () => {

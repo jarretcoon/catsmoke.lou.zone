@@ -309,8 +309,8 @@ export function palms(b: WorldBuilder, list: readonly (readonly [number, number,
 
 // ---------------------------------------------------------------- water
 
-/** Ponds: one sheet of moving water for each outline. */
-export function ponds(b: WorldBuilder, list: readonly { ring: readonly Pt[]; holes?: readonly (readonly Pt[])[]; y?: number }[], color: number, calm = 0.4): THREE.MeshStandardMaterial {
+/** Ponds: one sheet of moving water for each outline. `into`: the group of the room it is in, for water indoors. */
+export function ponds(b: WorldBuilder, list: readonly { ring: readonly Pt[]; holes?: readonly (readonly Pt[])[]; y?: number }[], color: number, calm = 0.4, into: THREE.Object3D = b.scene): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.14, metalness: 0.25 });
   const all = list.flatMap((q) => q.ring);
   const [x0, x1] = [Math.min(...all.map((p) => p[0])), Math.max(...all.map((p) => p[0]))];
@@ -320,7 +320,7 @@ export function ponds(b: WorldBuilder, list: readonly { ring: readonly Pt[]; hol
   for (const q of list) {
     const me = new THREE.Mesh(flat(q.ring, q.y ?? 0.03, 1, q.holes), m);
     me.receiveShadow = true;
-    b.scene.add(me);
+    into.add(me);
   }
   return m;
 }
@@ -356,9 +356,9 @@ export function fallTexture(): THREE.CanvasTexture {
 
 /**
  * Sheets of falling water, all moving together: each from its lip (x, y1, z), `w` wide, looking along `yaw`, down to y0 and `out` metres forward as it
- * falls, with white water where it lands. One mesh for the water, one for the foam.
+ * falls, with white water where it lands. One mesh for the water, one for the foam. `into`: the group of the room it falls in, for water indoors.
  */
-export function falls(b: WorldBuilder, list: readonly { x: number; z: number; y0: number; y1: number; w: number; yaw: number; out?: number }[], tint = 0xffffff): THREE.MeshBasicMaterial {
+export function falls(b: WorldBuilder, list: readonly { x: number; z: number; y0: number; y1: number; w: number; yaw: number; out?: number }[], tint = 0xffffff, into: THREE.Object3D = b.scene): THREE.MeshBasicMaterial {
   const map = fallTexture();
   const sheet = new THREE.MeshBasicMaterial({ map, color: tint, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const pos: number[] = [];
@@ -388,13 +388,13 @@ export function falls(b: WorldBuilder, list: readonly { x: number; z: number; y0
   g.setIndex(idx);
   const me = new THREE.Mesh(g, sheet);
   me.renderOrder = 3;
-  b.scene.add(me);
+  into.add(me);
   // the foam: a few soft rounds a sheet that swell and turn
   const n = list.reduce((s, f) => s + Math.max(2, Math.round(f.w * 1.6)), 0);
   const foam = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: froth(), color: tint, transparent: true, depthWrite: false }), n);
   foam.frustumCulled = false;
   foam.renderOrder = 2;
-  b.scene.add(foam);
+  into.add(foam);
   const spots = list.flatMap((f) => {
     const c = Math.max(2, Math.round(f.w * 1.6));
     return Array.from({ length: c }, (_, i): [number, number, number, number] => {

@@ -42,6 +42,10 @@ import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT } from '../realMap/vetFacts.
 import * as RRK from '../realMap/redRockFacts.ts';
 import * as GVR from '../realMap/greenValleyFacts.ts';
 import * as ORL from '../realMap/orleansFacts.ts';
+import * as GCO from '../realMap/goldCoastFacts.ts';
+import * as SIL from '../realMap/silvertonFacts.ts';
+import * as STN from '../realMap/samsTownFacts.ts';
+import * as BOU from '../realMap/boulderStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -56,7 +60,7 @@ export interface InsideRow extends Inside {
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
-  'inside-area15': 0.12, 'inside-stadium': 0.9,
+  'inside-area15': 0.12, 'inside-stadium': 0.9, 'inside-samstown': 0.75, 'inside-boulderstation': 0.75,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar', 'inside-cabana']);
@@ -992,6 +996,41 @@ export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0
 /** Green Valley Ranch: the hall under painted vaults, the floor round the Drop Bar, the Italian kitchen (greenValleyFacts.ts). */
 export const GREEN_VALLEY = row('inside-green-valley', HERE, [inFull(GVR.HALL, 0.1, 0.4), inFull(GVR.CASINO, 0.7, 0.4), inFull(GVR.TABLE, 0.1, 0.4), ...leaning(GVR.DOOR, GVR.HALL.x1, 0.66)]);
 
+/** The Gold Coast: the lobby behind the three arches, the floor under its gold tray, sixteen of its lanes (goldCoastFacts.ts). */
+export const GOLD_COAST = row('inside-gold-coast', HERE, [inFull(GCO.HALL, 0.1, 0.4), inFull(GCO.CASINO, 0.7, 0.4), inFull(GCO.BOWL, 0.1, 0.4), ...straight(GCO.DOOR, GCO.DOOR.z - GCO.HALL.z1 + 0.1)]);
+/** The Silverton: the hall round its tank, the floor under the trusses, the Shady Grove; the doors stand askew under the gable (silvertonFacts.ts). */
+export const SILVERTON = row('inside-silverton', HERE, [
+  inFull(SIL.HALL, 0.1, 0.4),
+  inFull(SIL.CASINO, 0.7, 0.4),
+  inFull(SIL.GROVE, 0.1, 0.4),
+  ...askew(SIL.DOOR, -SIL.DOOR.half, SIL.DOOR.half, 0, -0.2, -0.3, SIL.PASSAGE.h + 0.1, 0.4, undefined, SIL.HALL.z1), // the passage
+  ...askew(SIL.DOOR, -SIL.DOOR.half, SIL.DOOR.half, -0.25, 0.06, 0.02, SIL.DOOR.h - 0.02, 0.33), // the shut leaves
+  ...askew(SIL.DOOR, -SIL.DOOR.half, SIL.DOOR.half, -4.6, 1.6, 0.02, SIL.DOOR.h - 0.02, 0.33, 'solids'), // and what is solid behind and before them
+]);
+/** Sam's Town: the hall with the wagon, the floor, Mystic Falls Park under the glass, the short ways between them; the doors stand askew under the roof over the drive (samsTownFacts.ts). */
+export const SAMS_TOWN = row('inside-samstown', HERE, [
+  inFull(STN.HALL, 0.1, 0.4),
+  inFull(STN.CASINO, 0.7, 0.4),
+  inFull(STN.PARK, 0.1, 8),
+  [STN.HALL_TO_CASINO.x - STN.HALL_TO_CASINO.half, STN.HALL_TO_CASINO.x + STN.HALL_TO_CASINO.half, STN.CASINO.z1 - 0.1, STN.HALL.z0 + 0.1, -0.3, 4.4],
+  [STN.HALL_TO_PARK.x - STN.HALL_TO_PARK.half, STN.HALL_TO_PARK.x + STN.HALL_TO_PARK.half, STN.PARK.z1 - 0.1, STN.HALL.z0 + 0.1, -0.3, 4.4],
+  [STN.CASINO.x1 - 0.1, STN.PARK.x0 + 0.1, STN.CASINO_TO_PARK.z - STN.CASINO_TO_PARK.half, STN.CASINO_TO_PARK.z + STN.CASINO_TO_PARK.half, -0.3, 4.4],
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, 0, -0.2, -0.3, STN.PASSAGE.h + 0.1, 0.5, undefined, STN.PASSAGE.x1), // the passage
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -0.25, 0.2, 0.02, STN.DOOR.h - 0.02, 0.5), // the shut leaves
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -4.6, 1.6, 0.02, STN.DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
+/** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
+export const BOULDER_STATION = row('inside-boulderstation', HERE, [
+  inFull(BOU.HALL, 0.1, 0.4),
+  inFull(BOU.CASINO, 0.7, 0.4),
+  inFull(BOU.RAILHEAD, 0.1, 0.4),
+  [BOU.HALL_TO_CASINO.x - BOU.HALL_TO_CASINO.half, BOU.HALL_TO_CASINO.x + BOU.HALL_TO_CASINO.half, BOU.CASINO.z1 - 0.1, BOU.HALL.z0 + 0.1, -0.3, 4.4],
+  [BOU.CASINO.x1 - 0.1, BOU.RAILHEAD.x0 + 0.1, BOU.CASINO_TO_RAILHEAD.z - BOU.CASINO_TO_RAILHEAD.half, BOU.CASINO_TO_RAILHEAD.z + BOU.CASINO_TO_RAILHEAD.half, -0.3, 4.4],
+  ...straight(BOU.DOOR, BOU.DOOR.z - BOU.HALL.z1 + 0.1),
+  ...askewWest(BOU.DOOR2, -BOU.DOOR2.half, BOU.DOOR2.half, 0, -0.2, -0.3, BOU.PASSAGE2.h + 0.1, 0.5, undefined, BOU.PASSAGE2.x1), // the passage
+  ...askewWest(BOU.DOOR2, -BOU.DOOR2.half, BOU.DOOR2.half, -0.25, 0.2, 0.02, BOU.DOOR2.h - 0.02, 0.5), // the shut leaves
+  ...askewWest(BOU.DOOR2, -BOU.DOOR2.half, BOU.DOOR2.half, -4.6, 1.6, 0.02, BOU.DOOR2.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
 /** The Orleans: the hall behind the portico, the floor with its street of houses, Big Al's oysters (orleansFacts.ts). */
 export const ORLEANS = row('inside-orleans', HERE, [inFull(ORL.HALL, 0.1, 0.4), inFull(ORL.CASINO, 0.7, 0.4), inFull(ORL.TABLE, 0.1, 0.4), ...straight(ORL.DOOR, ORL.DOOR.z - ORL.HALL.z1 + 0.1)]);
 
@@ -1096,4 +1135,8 @@ export const INSIDES: readonly InsideRow[] = [
   RED_ROCK,
   GREEN_VALLEY,
   ORLEANS,
+  GOLD_COAST,
+  SILVERTON,
+  SAMS_TOWN,
+  BOULDER_STATION,
 ];
