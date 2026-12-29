@@ -30,6 +30,9 @@ import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps } from '../world/stripGround.ts';
 import { TILE_M, areasOf, cellAt } from './cells.ts';
 import type { CellFile, MetroIndex } from './cells.ts';
+import { carCare } from './carCare.ts';
+import { CARE, carWays } from './carCarePlan.ts';
+import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS } from './valleyIds.ts';
 
@@ -60,9 +63,10 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
   const [ox, oz] = origin;
   const inBox = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1;
-  const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3) || road.paved(x + ox, z + oz, 0.4);
+  const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3) || road.paved(x + ox, z + oz, 0.4) || drivenAt(x + ox, z + oz, 0.4);
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
   const clear = (x: number, z: number): boolean => !d.walls(x, z) && !d.wet(x, z);
+  const drivenAt = carWays(box);
   const solid = (list: readonly { poly: AreaPoly; top: number; from?: number }[]): void => {
     for (const { poly, top, from } of list) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, from ?? 0, top, true);
   };
@@ -85,10 +89,17 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
   const named: Named[] = [];
+  const care: CarePlace[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
     if (!inBox(...centroid(a.polys[0].o))) continue;
     if (++raised % 12 === 0) yield 'buildings';
+    // a car wash and a repair shop are driven into (carCare.ts)
+    const drivenInto = CARE.get(a.id);
+    if (drivenInto) {
+      care.push(drivenInto);
+      continue;
+    }
     const rnd = rng(hash32(a.id));
     const size = a.polys.reduce((s, p) => s + polyArea(p), 0);
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
@@ -139,7 +150,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     yield 'hotels and garages';
   }
 
-  const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
+  yield* carCare(b, care, ox, oz);
+  const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !drivenAt(x, z, 1) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
   yield* plantTrees(b, trees);
   yield 'planting';
   const chunks = [{ areas: mine, trees: [] }] as unknown as Parameters<typeof lotLampsIn>[2];
@@ -150,7 +162,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   plantLotLamps(b, lamps);
   yield 'lot lamps';
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
-  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz));
+  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6));
   yield* road.keepClear(b);
 }
 

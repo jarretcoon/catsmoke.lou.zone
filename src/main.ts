@@ -65,7 +65,7 @@ import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers } from './world/carPool';
+import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers, renewCar } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
 import { closePeople } from './world/closePeople';
 import { freeRig, stepRigs } from './world/rig';
@@ -101,6 +101,7 @@ import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
 import { VetCare } from './vetCare';
+import { CarCare, type CareCar } from './carCareGame';
 import { VET_ID } from './realMap/vetFacts.ts';
 import { reported } from './bank.ts';
 import { LANDING, PAVEMENT, SQUEEZED, STATION_AT, STATION_ID, inWorld } from './realMap/metroStationFacts.ts';
@@ -526,7 +527,7 @@ if (S.vip) world.unlockVip();
 
 const swag = () => swagFor(S.cosmetics.equipped);
 const buff = { tip: 1, speed: 1, t: 0, label: '' };
-const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * care.tips * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
+const tipMultiplier = (nearPerformer: boolean) => (1 + swag() * 0.18) * (buzzTimer > 0 ? 1.5 : 1) * (nearPerformer ? 1.3 : 1) * (buff.t > 0 ? buff.tip : 1) * care.tips * carCare.tips * (hasPerk(S, 'silver-tongue') ? 1.25 : 1);
 
 // ---------------------------------------------------------------- HUD
 function updateHUD(): void {
@@ -1196,6 +1197,57 @@ const care = new VetCare({
 
 care.reset();
 
+// Car washes and body shops of the valley (src/carCareGame.ts has the rules, src/metro/carCare.ts builds them).
+const CAR_PAINTS = [0xe8eaed, 0x16171b, 0x7b828c, 0xa8242c, 0x244e86, 0x3b6e52, 0xd8a828] as const;
+const PAINTED = new Set(['sedan', 'suv', 'sport', 'van', 'pickup', 'moto', 'cobra', 'gt40', 'gt500', 'roadster']);
+let careWay: typeof import('./realMap/careWay') | null = null;
+let dentedCar: TrafficCar | null = null;
+function careCar(): CareCar | null {
+  const car = driving.active ? driving.car : null;
+  if (!car) return null;
+  const own = money.ofCar(car);
+  const damage = car.dmg ?? 0;
+  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(own ? { price: money.fixPrice(own) } : {}) };
+}
+const carCare = new CarCare({
+  purse: () => money.purse(),
+  pay: (n, what) => {
+    money.setPurse(money.purse() - n, what);
+    sfx.playCash();
+    updateHUD();
+    save();
+  },
+  toast: (m, ms) => showToast(m, ms),
+  stars: () => wanted.stars,
+  coolOff: (n) => wanted.lose(n),
+  seen: () => wanted.watched,
+  renew: (paint) => {
+    const car = driving.car!;
+    const own = money.ofCar(car);
+    const list: readonly number[] = (own && money.paintsOf(own)) || CAR_PAINTS;
+    renewCar(car, paint ? list[(list.indexOf(car.color!) + 1) % list.length] : undefined);
+    if (own) Object.assign(own, { damage: 0, color: car.color });
+    save();
+  },
+  washed: () => degen.add(60, 'Squeaky Clean'),
+  brushed: (dx, dz) => {
+    startRagdoll(new THREE.Vector3(dx * 7, 5, dz * 7));
+    if (S.isLit) S.isLit = false;
+    showToast('Shampooed, brushed and furious. A wet cat gets better tips for a while.', 4600);
+    updateHUD();
+  },
+});
+/** Once a frame. */
+function stepCarCare(dt: number): void {
+  const p = catHolder.position;
+  carCare.step(dt, p, riding || p.y > 3 ? null : careCar());
+  const car = driving.active ? driving.car : null;
+  if (!car || car === dentedCar || (car.dmg ?? 0) < 0.35 || !PAINTED.has(car.kind ?? '')) return;
+  dentedCar = car;
+  if (careWay) showToast(`That is a lot of dents. A body shop takes them out: ${careWay.wayToShop(p.x, p.z)}.`, 5200);
+}
+if (isRealMap(location.search)) void import('./realMap/careWay').then((m) => (careWay = m));
+
 // Caught on the real-size map (src/realMap/arrest.ts): it goes dark as when a ride is skipped, and he comes to in the cell of the Metro station.
 const CELL = { name: 'the Metro station', ...((([x, z]) => ({ x, z }))(inWorld(LANDING.x, LANDING.z))), room: STATION_ID };
 const CELL_OUT = inWorld(PAVEMENT.x, PAVEMENT.z);
@@ -1250,6 +1302,7 @@ function payBail(): void {
 function stepArrest(dt: number): void {
   if (!onRealMap) return;
   if (started && !anyDialogOpen()) care.step(dt, catHolder.position);
+  if (started && !anyDialogOpen()) stepCarCare(dt);
   Object.assign(jail.record, { busts: S.stats.busted, stars: wanted.stars });
   const how = jail.update(dt, catHolder.position, riding ? NOWHERE : moveDir);
   // (a moment after the light is back: the line that names a new place comes first, and would take this one away)
@@ -2474,6 +2527,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyF':
       if (driving.active && driving.spec.water) break; // (held: the water cannon)
+      if (driving.active && carCare.use(catHolder.position, careCar()!)) break;
       triggerInteract();
       break;
     case 'KeyT':
@@ -2941,7 +2995,7 @@ const phone = new Phone({
   mapLayer: world.streaming.mapLayer,
   mapBase: () => realBase,
   markers: () => {
-    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
+    const out: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     if (toDoor) out.push(doorPin(toDoor));
     for (const bus of world.deuceBuses) out.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     return out;
@@ -3277,7 +3331,7 @@ function updatePrompt(): void {
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
-  else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
+  else if (driving.active) text = carCare.prompt(catHolder.position, careCar()!) ?? cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {
@@ -3823,7 +3877,7 @@ function step(now: number, render = true): void {
   mapTimer += dt;
   if (mapTimer > 0.1) {
     mapTimer = 0;
-    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers()];
+    const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });

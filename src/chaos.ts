@@ -179,6 +179,11 @@ export class WantedSystem {
     return Math.floor(this.heat);
   }
 
+  /** Somebody who is after him has him in sight. */
+  get watched(): boolean {
+    return this.stars > 0 && this.unseen < 0.5;
+  }
+
   crime(amount: number): void {
     const before = this.stars;
     this.heat = Math.min(5.99, this.heat + amount);
