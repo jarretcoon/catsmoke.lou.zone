@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CLOSED_Z, newYear, partyStreet, sinceMidnight, stripClosed, vegasClock } from '../../src/realMap/newYearClock.ts';
-import { COLORS, fullShow, riseTime, SHAPES, shortShow, SITES } from '../../src/realMap/newYearShow.ts';
+import { COLORS, fullShow, riseTime, SHAPES, shortShow, SITES, bestView } from '../../src/realMap/newYearShow.ts';
 import { closeBoulevard, partyGates } from '../../src/realMap/streetParty.ts';
 import { shapeTable, SLOTS, STARS } from '../../src/world/fireworks.ts';
 
@@ -85,4 +85,17 @@ test('barriers stand across each lane where the closed stretch ends, and nowhere
   const gates = partyGates(traffic);
   assert.equal(gates.length, 5);
   for (const g of gates) assert.ok(g.dz > 0 ? S - g.z < 13 : g.z - N < 18, `one at ${g.x}, ${g.z}`);
+});
+
+test('wherever he stands on the Strip or downtown the view turns to where the show is, and not out over its top', () => {
+  const across = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (const [name, x, z, least] of [['Bellagio', 3, 350, 4], ['Cosmopolitan', 0, 605, 4], ['LINQ', -39, -325, 3], ['MGM', -52, 1422, 4], ['Wynn', 383, -1363, 3], ['Welcome sign', -7, 3664, 5], ['Fremont', 2800, -6078, 1]]) {
+    const v = bestView(x, 2, z);
+    assert.ok(Math.abs(Math.hypot(v.x, v.z) - 1) < 1e-9, name);
+    assert.ok(v.up > 0.05 && v.up <= 0.42, `${name}: ${v.up.toFixed(2)} up`);
+    const near = SITES.filter((s) => Math.hypot(s.x - x, s.z - z) < 4700);
+    const seen = near.filter((s) => across(Math.atan2(s.x - x, s.z - z), Math.atan2(v.x, v.z)) < 0.7);
+    assert.ok(seen.length >= least, `${name}: ${seen.map((s) => s.id).join(' ') || 'none'} in the picture`);
+  }
+  assert.equal(bestView(9000, 2, 14000), null, 'far out in the valley there is nothing to turn to');
 });
