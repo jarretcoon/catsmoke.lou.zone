@@ -2499,6 +2499,17 @@ html[data-hand="left"] .title-touch .hand-l {
 .cab-hud.is-late .cab-clock {
   color: #ff6a5a;
 }
+.cab-hud.door-hud {
+  background: rgba(30, 14, 6, 0.86);
+  border-color: #ff8a4d;
+}
+.cab-hud.door-hud .cab-clock {
+  color: #ffb07a;
+  font-size: 1.45rem;
+}
+.cab-hud.door-hud.is-late {
+  border-color: #ff5a4a;
+}
 .mission-dialog {
   position: absolute;
   left: 50%;

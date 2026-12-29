@@ -1836,3 +1836,21 @@
 .lp-party-go:disabled { opacity: 0.6; cursor: default; }
 .lp-party-go:is(:hover, :focus-visible, .pad-focus):not(:disabled) { outline: 2px solid #fff; outline-offset: 2px; }
 .lp-app-body--party .lp-party-tip { opacity: 0.75; font-size: 0.84rem; }
+/* DoorCat: the delivery job */
+.lp-app-icon--work .lp-icon { background: linear-gradient(160deg, #ffb27a, #e8551c); }
+/* (nine apps: two rows of five, or the last one stands on the wallpaper) */
+.lp-apps:has(.lp-app-icon--work) { grid-template-columns: repeat(5, 1fr); }
+.lp-apps:has(.lp-app-icon--work) .lp-icon { width: 2.75rem; height: 2.75rem; font-size: 1.3rem; }
+.lp-apps:has(.lp-app-icon--work) .lp-app-icon { font-size: 0.62rem; }
+.lp-app-body--work { padding: 0.4rem 1rem 1.2rem; font: 500 0.92rem/1.45 system-ui, sans-serif; overflow-y: auto; }
+.lp-app-body--work p { margin: 0 0 0.8rem; }
+.lp-app-body--work .lp-door-name { font: 800 1.45rem/1.15 system-ui, sans-serif; color: #ff9a5c; }
+.lp-door-name small { display: block; margin-top: 0.15rem; font: 600 0.82rem/1.3 system-ui, sans-serif; color: #ffd9c2; }
+.lp-door-card { display: grid; gap: 0.1rem; margin: 0 0 0.8rem; padding: 0.7rem 0.85rem; border-radius: 0.9rem; background: rgba(255, 122, 61, 0.14); border: 1px solid rgba(255, 122, 61, 0.45); }
+.lp-door-card b { font-weight: 700; }
+.lp-door-card span { opacity: 0.85; font-size: 0.86rem; }
+.lp-door-card span + b { margin-top: 0.45rem; }
+.lp-door-btn { appearance: none; width: 100%; margin: 0 0 0.5rem; border: 0; border-radius: 0.9rem; padding: 0.8rem 1rem; font: 700 1rem/1.2 system-ui, sans-serif; color: #241006; background: #ff8a4d; cursor: pointer; }
+.lp-door-btn.is-plain { color: #ffe6d8; background: rgba(255, 255, 255, 0.12); }
+.lp-door-btn:is(:hover, :focus-visible, .pad-focus) { outline: 2px solid #fff; outline-offset: 2px; }
+.lp-app-body--work .lp-door-tip { opacity: 0.75; font-size: 0.84rem; }
