@@ -258,6 +258,20 @@ const BODY_M = 0.25;
 const EDGE_M = 0.4;
 /** The widest a walk that has to thread between things stays (m): two abreast no more. */
 const NARROW_M = 2 * EDGE_M + 0.8;
+/** Whether something of this radius would stand in the way of the people on these walks, wherever across it they go. */
+export function inTheWalk(walks: readonly CrowdWalk[], radius: number): (x: number, z: number) => boolean {
+  const byWidth = new Map<number, number[][]>();
+  for (const w of walks) {
+    if (w.kind === 'bridge') continue;
+    const half = Math.ceil(Math.max(0, w.width / 2 - EDGE_M) * 10) / 10;
+    const list = byWidth.get(half);
+    if (list) list.push(...stretchesOf(w.points));
+    else byWidth.set(half, stretchesOf(w.points));
+  }
+  const all = [...byWidth].map(([half, list]) => stretches(list, half + BODY_M + radius));
+  return (x, z) => all.some((on) => on(x, z));
+}
+
 /** How far aside a walk steps to pass something, at most, and the sizes of the steps (m). */
 const STEER_M = 6;
 const SHIFT_M = 0.5;

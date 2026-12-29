@@ -2,22 +2,13 @@
 // fire code wants them. Plain data: the planner of the roads works it out (roadPlan.ts).
 import * as R from '../world/realScale.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
+import walls from '../../data/street/hydrant-walls.json' with { type: 'json' };
 import { CURB_H } from '../world/roadgen/consts.ts';
+import type { HydrantSpot } from '../world/hydrants.ts';
 import { roadGrid } from './stripClip.ts';
 
-export interface HydrantSpot {
-  /** District-local, on the ground. */
-  x: number;
-  y: number;
-  z: number;
-  /** Its big outlet faces the street. */
-  yaw: number;
-  /** The blue reflector that is glued to the road beside every hydrant in Las Vegas (since 1982), so that the crews see at night where to stop. */
-  dot: [number, number, number];
-}
-
-/** From the edge of the asphalt to its middle. */
-const BEHIND = 1.15;
+/** From the edge of the asphalt to its middle: or a little nearer the curb where people would walk into it there. */
+const BEHIND = [1.15, 0.75];
 /** The reflector is this far out on the road, or in the middle of a narrow one. */
 const DOT = 3.4;
 /** A corner's hydrant is this far from the middle of the junction. */
@@ -37,6 +28,12 @@ export function junctionsOf(chunks: readonly Chunk[]): [number, number][] {
     });
   }
   return [...arms.values()].filter((a) => a.n >= 3 && a.at).map((a) => [a.at[0], a.at[1]]);
+}
+
+/** Whether a hydrant at (x, z), world metres, would stand in a wall that comes up to the curb (scripts/hydrant-walls.mjs). */
+export function inWall(box: readonly [number, number, number, number]): (x: number, z: number) => boolean {
+  const near = (walls.boxes as number[][]).map((b) => b.map((v) => v * walls.unit)).filter((b) => b[1] > box[0] - 1 && b[0] < box[2] + 1 && b[3] > box[1] - 1 && b[2] < box[3] + 1);
+  return (x, z) => near.some((b) => x > b[0] - 0.4 && x < b[1] + 0.4 && z > b[2] - 0.4 && z < b[3] + 0.4);
 }
 
 /** `every`: metres between two of them; `along`: also between the junctions; `free` (x, z), district-local: nothing else stands there and no car drives there. */
@@ -64,13 +61,15 @@ export function hydrantSpots(d: District, junctions: ReadonlyArray<readonly [num
         const dot = Math.min(DOT, Math.abs(over) / 2);
         for (; left < len; left += 3) {
           const [ex, ez] = [v[a] + (dx * left) / len, v[a + 2] + (dz * left) / len];
-          const [x, z] = [ex + nx * BEHIND, ez + nz * BEHIND];
-          const [wx, wz] = [x + ox, z + oz];
-          if (wx < box[0] + EDGE || wx > box[2] - EDGE || wz < box[1] + EDGE || wz > box[3] - EDGE) continue;
-          const ground = R.y(wx, wz);
-          if (Math.abs(v[a + 1] + ((v[b + 1] - v[a + 1]) * left) / len - ground) > 0.4 || onMedian(x, z)) continue; // (up on a bridge, or in the middle)
           const [qx, qz] = [ex - nx * dot, ez - nz * dot];
-          all.push({ x, y: ground + (onWalk(x, z) ? CURB_H : 0), z, yaw: Math.atan2(-nx, -nz), dot: [qx, R.y(qx + ox, qz + oz), qz] });
+          for (const behind of BEHIND) {
+            const [x, z] = [ex + nx * behind, ez + nz * behind];
+            const [wx, wz] = [x + ox, z + oz];
+            if (wx < box[0] + EDGE || wx > box[2] - EDGE || wz < box[1] + EDGE || wz > box[3] - EDGE) continue;
+            const ground = R.y(wx, wz);
+            if (Math.abs(v[a + 1] + ((v[b + 1] - v[a + 1]) * left) / len - ground) > 0.4 || onMedian(x, z)) continue; // (up on a bridge, or in the middle)
+            all.push({ x, y: ground + (onWalk(x, z) ? CURB_H : 0), z, yaw: Math.atan2(-nx, -nz), dot: [qx, R.y(qx + ox, qz + oz), qz] });
+          }
         }
         left -= len;
       }

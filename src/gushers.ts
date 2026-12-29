@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { HYDRANT_H, hydrantShape } from './districts/hydrantKit';
 import type { Blaze } from './world/blaze';
 import { jetColumns } from './world/fountains';
-import { hydrants, type Hydrant } from './world/hydrants';
+import { HYDRANT_H, hydrantShape, hydrants, type Hydrant } from './world/hydrants';
 
 /**
  * A fire hydrant that a car takes with it: it tumbles down the street and the water main shoots up where it stood, thirty feet high, for a minute and a half, until somebody
