@@ -19,9 +19,9 @@ export const TOWER = {
 export const GANTRY = {
   id: 'hero-aria-gantry',
   origin: { x: -659, z: 854 },
-  site: { x0: -673, x1: -645, z0: 849, z1: 860 },
-  columns: [[-669.6, 854.4], [-648.4, 854.4]] as readonly P[],
-  r: 0.95, board: { half: 12.1, y0: 22, y1: 50, deep: 1.8 },
+  site: { x0: -673, x1: -642, z0: 849, z1: 860 },
+  columns: [[-669.6, 854.4], [-645.2, 854.4]] as readonly P[], // (past the drive's outer lane, not in it)
+  r: 0.95, board: { half: 13.7, y0: 22, y1: 50, deep: 1.8 },
   screen: { u: 0.6, w: 19, y0: 23.6, y1: 36 },
 } as const;
 

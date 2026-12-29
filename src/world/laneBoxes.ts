@@ -7,6 +7,24 @@ export interface LaneLine {
   points: readonly number[];
   width: number;
   y: number;
+  /** Its height at each point, where it climbs. */
+  ys?: readonly number[];
+}
+
+/** How far a stretch of a sloping lane may climb and still be kept clear at one height. */
+const STEP_UP = 0.5;
+/** A sloping lane in level stretches, each at its own middle height: at one height a ramp was clear of nothing, or of what stands far over its foot. */
+export function levelPieces<T extends LaneLine>(l: T): T[] {
+  const { points: p, ys } = l;
+  if (!ys) return [l];
+  const out: T[] = [];
+  for (let i = 0; i + 3 < p.length; i += 2) {
+    const [from, to] = [ys[i / 2], ys[i / 2 + 1]];
+    const n = Math.max(1, Math.ceil(Math.abs(to - from) / STEP_UP));
+    const at = (k: number): [number, number] => [p[i] + ((p[i + 2] - p[i]) * k) / n, p[i + 1] + ((p[i + 3] - p[i + 1]) * k) / n];
+    for (let k = 0; k < n; k++) out.push({ ...l, points: [...at(k), ...at(k + 1)], y: from + ((to - from) * (k + 0.5)) / n, ys: undefined });
+  }
+  return out;
 }
 
 /** [x0, x1, z0, z1] */

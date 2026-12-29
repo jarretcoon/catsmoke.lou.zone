@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
-import { createLaneIndex } from '../world/laneBoxes.ts';
+import { createLaneIndex, levelPieces } from '../world/laneBoxes.ts';
 import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
@@ -76,6 +76,7 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
     done.add(area.id);
     const paths = pathsOf({ sets: [{ id: 'south', chunks: near(area, over) }], cut: [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over], ground: { y: R.y } });
     index.add(paths.lanes);
+    index.add(paths.gaps.flatMap(levelPieces)); // (the sloping ones: trees and posts could stand in them)
     return true;
   };
   const onTile = (x: number, z: number): boolean => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1);

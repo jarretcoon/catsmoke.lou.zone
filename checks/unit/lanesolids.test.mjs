@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { clearOf, createLaneIndex } from '../../src/world/laneBoxes.ts';
+import { clearOf, createLaneIndex, levelPieces } from '../../src/world/laneBoxes.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { CHAPELS } from '../../src/districts/heroChapelsPlan.ts';
 import { WAY as BELLS_WAY } from '../../src/districts/heroFunCityPlan.ts';
@@ -24,11 +24,12 @@ const s1Chunks = fs.readdirSync('data/osm/chunks/south').filter((f) => /^e(-01|\
 
 /** Every lane the traffic drives on: the road tiles', and S1's south of them. */
 function allLanes() {
+  const every = (input) => { const p = pathsOf(input); return [...p.lanes, ...p.gaps.flatMap(levelPieces)]; };
   const sets = oneOwner(oneOwner(read('south'), read('strip')), read('strat'));
-  const tiles = stripTiles(EDGE).flatMap((t) => pathsOf({ sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 } }).lanes);
-  const south = S1_Z.slice(1).flatMap((z1, i) => pathsOf({ sets: [{ id: 'south', chunks: s1Chunks }], cut: [-460, S1_Z[i], 440, z1], ground: { y: () => 0 } }).lanes);
+  const tiles = stripTiles(EDGE).flatMap((t) => every({ sets: [{ id: 'south', chunks: localChunks(t, sets) }], cut: [t.x0, t.z0, t.x1, t.z1], ground: { y: () => 0 } }));
+  const south = S1_Z.slice(1).flatMap((z1, i) => every({ sets: [{ id: 'south', chunks: s1Chunks }], cut: [-460, S1_Z[i], 440, z1], ground: { y: () => 0 } }));
   // Town Square's own streets, west of S1
-  const west = pathsOf({ sets: [{ id: 'south', chunks: s1Chunks }], cut: [-690, 4860, -460, 5760], ground: { y: () => 0 } }).lanes;
+  const west = every({ sets: [{ id: 'south', chunks: s1Chunks }], cut: [-690, 4860, -460, 5760], ground: { y: () => 0 } });
   return [...tiles, ...south, ...west];
 }
 
@@ -67,6 +68,20 @@ test('L2 what stands over or under a lane stays, and a post in one is found', ()
   index.add([{ points: [0, 100, 100, 100], width: 3.66, y: 6 }]);
   assert.deepEqual(index.cut([40, 60, 95, 105], 0, 6.2), [[40, 60, 95, 105, 0, 6.2]]);
   assert.deepEqual(index.cut([40, 60, 95, 105], 0, 30).map((p) => [p[4], p[5]]), [[0, 6.3], [6.3, 10.5], [6.3, 10.5], [10.5, 30]]);
+});
+
+test('L2b a sloping lane is kept clear at its own height all the way up', () => {
+  const ramp = { points: [0, 0, 100, 0], width: 3.66, y: 3, ys: [0, 6] };
+  const pieces = levelPieces(ramp);
+  assert.equal(pieces.length, 12);
+  assert.ok(pieces.every((p, i) => Math.abs(p.y - (i * 0.5 + 0.25)) < 1e-9 && !p.ys));
+  assert.deepEqual([pieces[0].points.slice(0, 2), pieces.at(-1).points.slice(2)], [[0, 0], [100, 0]]);
+  const index = createLaneIndex();
+  index.add(pieces);
+  assert.deepEqual(index.cut([4, 4.6, -0.3, 0.3], 0, 3), []); // a trunk at its foot
+  assert.deepEqual(index.cut([92, 92.6, -0.3, 0.3], 0, 5), [[92, 92.6, -0.3, 0.3, 0, 5]]); // one under its top
+  assert.deepEqual(index.cut([92, 92.6, -0.3, 0.3], 5, 9), []); // one on it
+  assert.deepEqual(index.cut([4, 20, -3, 3], 6.5, 9), [[4, 20, -3, 3, 6.5, 9]]); // a sign well over its foot
 });
 
 test('L3 the fix works from the same road tiles and S1 districts the traffic does', () => {
