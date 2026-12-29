@@ -55,6 +55,8 @@ import { IntroComic } from './intro';
 import { warmScreen } from './warmScreen';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { sky } from './realMap/airSpace.ts';
+import { RoadsterFx } from './world/roadsterFx';
 import { CabFares } from './cabFares';
 import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
@@ -1036,6 +1038,26 @@ function runInto(at: THREE.Vector3, velocity: THREE.Vector3, speed: number, reac
 }
 
 /** A frame at the controls of a helicopter or a plane (src/realMap/flying.ts): the keys and the controller to it, and what came of them. False when that was the end of it: he is out. */
+/** What he does with the car just now: the Roadster's gas and wing go by it (world/roadsterFx.ts). */
+const carKeys = { throttle: 0, steer: 0, lift: 0 };
+const roadsterFx = new RoadsterFx();
+/** He flew the Roadster into something at more than a hundred miles an hour. */
+function wreckRoadster(): void {
+  const { x, y, z } = driving.car!.mesh.position;
+  sky.space?.blast(x, y, z, 7, driving.velocity.x, driving.velocity.z);
+  driving.scrap();
+  sfx.playCrash();
+  sfx.stopEngine();
+  btnBus.innerHTML = 'Ride <kbd>G</kbd>';
+  degen.add(500, 'Unscheduled Landing');
+  viewer.noises.push({ x, z, kind: 'crash' });
+  crime(1);
+  sky.space?.aloft();
+  catHolder.position.set(x, y + 0.6, z);
+  startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
+  showToast('That was one of his nine lives, and all of the Roadster.');
+}
+
 function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
   const live = started && !anyDialogOpen();
   const held = (a: string, b: string): number => (live && (keys.has(a) || keys.has(b)) ? 1 : 0);
@@ -2002,6 +2024,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'cobra') return 'Cobra';
   if (kind === 'gt40') return 'GT40';
   if (kind === 'gt500') return 'GT500';
+  if (kind === 'roadster') return 'Tesla Roadster';
   if (kind === 'suv') return 'SUV';
   if (kind === 'van') return 'van';
   if (kind === 'bus') return 'bus';
@@ -3034,6 +3057,7 @@ function updatePrompt(): void {
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
   else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
@@ -3290,10 +3314,19 @@ function step(now: number, render = true): void {
     const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y + (started && !anyDialogOpen() ? padPedals(padDrive.gas, padDrive.brake, driving.speed) : 0) : 0;
     // the controller's stick and triggers are analog (half a push, half a turn): src/padDrive.ts, added to the keys and the touch stick here, so driveModel.ts is as it was
     const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
+    const held = (...k: string[]): number => (started && !anyDialogOpen() && k.some((q) => keys.has(q)) ? 1 : 0);
+    const lift = driving.spec.hover ? held('Space') - held('ShiftLeft', 'ShiftRight') : 0;
+    if (lift) jumpQueued = false;
+    Object.assign(carKeys, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), lift });
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
-    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
+    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') && !driving.spec.hover, lift }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
+    if (res.wrecked) return void wreckRoadster();
+    if ((res.landed ?? 0) > 1.5) {
+      sfx.playWhoosh(0.5);
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.3, res.landed! * 0.04));
+    }
     if (res.crashed) {
       sfx.playCrash();
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
@@ -3399,7 +3432,9 @@ function step(now: number, render = true): void {
     carryProps.root.position.set(catModel.position.x, 0, catModel.position.z);
   }
   catHolder.rotation.y = catYaw;
-  catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
+  catHolder.rotation.order = 'YXZ';
+  catHolder.rotation.x = driving.craft ? driving.craft.pitch : 0;
+  catHolder.rotation.z = driving.craft ? driving.craft.roll : driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it, and in the air
   props.update(dt, world.colliders);
   rideshare.update(dt);
   // Moving things live outside the baked world, so the world's distance culling never sees them.
@@ -3417,6 +3452,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
+  roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
@@ -3451,7 +3487,8 @@ function step(now: number, render = true): void {
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, viewer.indoors, motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
-  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
+  else if (motionMode === 'drive' && driving.craft) stateEl.textContent = `Flying ${Math.round((driving.craft.y * 3.281) / 5) * 5} ft · ${Math.round(Math.abs(driving.speed) * 2.237)} mph${driving.craft.hurt > 0.04 ? ` · damage ${Math.round(driving.craft.hurt * 100)}%` : ''}`;
+  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') && !driving.spec.hover ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
@@ -3620,7 +3657,8 @@ function step(now: number, render = true): void {
   // Pulling in is a quick ease on a mouse or pad (a boom hitting a kiosk or a corner used to jump the camera a metre in one frame: it goes through
   // the wall's culled back face for about a tenth of a second instead); out is slower. A touch screen keeps the instant pull-in.
   if (fit < camClip) {
-    camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    const inAir = !!riding?.fly || !!driving.craft;
+    camClip = swingOk || inAir ? THREE.MathUtils.lerp(camClip, fit, damp(inAir ? 9 : 16, dt)) : fit; // (in the air a mast that goes by between the two is no wall)
     if (camClip - fit < 0.01) camClip = fit;
   } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : 3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);

@@ -7,6 +7,7 @@ import { rainOnPaint } from './carRain';
 import { cabinSeats, HEAD_FLOOR } from './cabinSeats';
 import { carPaintMaterial } from './carPaint';
 import { COBRA_BODY, GT40_BODY, GT500_BODY } from './classicCars.ts';
+import { ROADSTER, roadsterPanels, roadsterWheel, roadsterWing, WING_AT } from './roadster.ts';
 import { BODIES, CAB_BODY, COUPE_BODY, CROSSOVER_BODY, CRUISER_BODY, PIECE_COLORS, cabinSide, driveParts, faceSpots, flankPatch, roofOver, screenAt, wheelPieces, type BodySpec } from './carShape';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
 import { limoKit, truckKit, ojaiKit } from './carKitSpecs';
@@ -67,6 +68,7 @@ const R = {
   tailLens: [64, 32, 128, 64],
   amberLens: [128, 32, 160, 64],
   plate: [256, 0, 384, 64],
+  rostr: [176, 32, 240, 64],
   taxi: [384, 0, 512, 64],
   dest: [0, 64, 512, 128],
   deuce: [0, 128, 512, 224],
@@ -222,6 +224,8 @@ function atlas(): THREE.CanvasTexture {
   ctx.lineWidth = 3;
   ctx.strokeRect(R.plate[0] + 2, R.plate[1] + 2, 124, 60);
   text(R.plate, 'LOU 777', '#1b2a52', 'bold 28px system-ui, sans-serif', -4);
+  fill(R.rostr, '#e9eef2');
+  text(R.rostr, 'ROSTR', '#3a4048', 'bold 19px system-ui, sans-serif', 1);
   // Taxi roof topper
   fill(R.taxi, '#ffd21f');
   ctx.fillStyle = '#121212';
@@ -552,6 +556,8 @@ const SPECS: Record<BodyKind, Spec> = {
   cobra: streetSpec(COBRA_BODY, { noBench: true }),
   gt40: streetSpec(GT40_BODY, { noBench: true }),
   gt500: streetSpec(GT500_BODY),
+  // the new Tesla Roadster (roadster.ts): the driver sits low in the middle of a long dark canopy
+  roadster: { L: ROADSTER.L, W: ROADSTER.W, clear: 0.14, nose: 0.5, belt: 0.84, deck: 0.93, roof: ROADSTER.H - 0.02, ws0: 1.24, ws1: 0.35, rw1: -0.5, rw0: -1.5, wr: ROADSTER.wheelR, wf: ROADSTER.front, wb: ROADSTER.rear, tumble: 0.14, posts: [0.55, -0.46], taper: 0.4, noBench: true },
   // Animal Control: a pickup with a box of kennels on its bed
   van: streetSpec(BODIES[3]),
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
@@ -910,7 +916,7 @@ function louBase(s: Spec, kind: BodyKind): [number, number] {
 
 /** Seats, dash, wheel (and a Waymo's rider screens); returns where a back-seat rider sits (rear right). */
 function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind, rider = false): THREE.Vector3 {
-  const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
+  const seat = std(brand === 'waymo' ? 0x34363c : kind === 'roadster' ? 0xd9dbe0 : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
   const lou = louSeatAt(s, ...louBase(s, kind));
@@ -1505,6 +1511,66 @@ function motoRider(p: Parts, glass: THREE.Material): void {
 }
 
 /** The cruiser motorcycle: a V-twin on a cradle frame, tank and chrome pipes, a rear mudguard with its lamp and plate. A rider in the closed build; the open build is empty for Lou. */
+/** The Roadster's panels in the game's paint, glass and lamps; its wheels and its wing are parts of their own when Lou has it (`apart`). */
+function buildRoadsterBody(_s: Spec, open: boolean, apart: boolean): Parts {
+  const p = new Parts(), lamps = lampMat(), g = roadsterPanels(open), carbon = std(0x191a1e, 0.55, 0.1);
+  for (const q of g.paint) p.raw(paintMat(0xffffff), q);
+  for (const q of g.dark) p.raw(carbon, q);
+  for (const q of g.hollow) p.raw(std(0x0b0b0d, 0.95), q);
+  for (const q of g.glass) p.raw(open ? clearGlass() : GLASS(), q);
+  for (const q of g.copper) p.raw(std(0xc08a52, 0.35, 0.5), q);
+  // slim lamps in the fold of the front fenders, the red bar across the tail, the high brake lamp under the glass, the plate
+  for (const k of [1, -1]) {
+    p.raw(lamps, aquad(V(k * 0.7, 0.545, 2.06), ...FRONT(0.095, 0.022), R.head));
+    p.raw(lamps, aquad(V(k * 0.43, 0.868, -1.957), ...BACK(0.43, 0.012), R.tail));
+    p.raw(lamps, aquad(V(k * 0.962, 0.665, 0.872), ...FRONT(0.022, 0.018), R.amber));
+    p.raw(lamps, aquad(V(k * 0.93, 0.585, -1.87), V(-k * 0.02, 0, -0.1), V(0, 0.014, 0), R.tail));
+  }
+  p.raw(lamps, aquad(V(0, 0.905, -1.956), ...BACK(0.2, 0.008), R.brake));
+  p.raw(lamps, aquad(V(0, 0.7, -2.012), ...BACK(0.15, 0.074), R.rostr));
+  const w = roadsterWing();
+  if (!apart) {
+    // standing in a lot the wing lies in the deck
+    for (const [m, q] of [[paintMat(0xffffff), w.paint], [carbon, w.dark]] as const) p.raw(m, q.clone().translate(...WING_AT));
+  }
+  return p;
+}
+const roadsterWheels: [THREE.BufferGeometry?, THREE.BufferGeometry?] = [];
+let roadsterFour: THREE.BufferGeometry | null = null;
+/** Its wheels, turning or not, and the wing on the point it comes up on (`userData.wing`: driveWheels.ts raises it with the speed). */
+function fitRoadster(group: THREE.Group, color: number, apart: boolean): void {
+  wheelMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
+  if (!apart) {
+    // standing, all four are one mesh
+    const four = [ROADSTER.front, ROADSTER.rear].flatMap((wz) => ([1, -1] as const).map((side) => (roadsterWheels[side > 0 ? 0 : 1] ??= roadsterWheel(side)).clone().translate(side * ROADSTER.track, ROADSTER.wheelR, wz)));
+    const still = new THREE.Mesh((roadsterFour ??= mergeGeometries(four, false)!), wheelMat);
+    still.castShadow = still.receiveShadow = true;
+    group.add(still);
+    return;
+  }
+  const rig: WheelRig = { radius: ROADSTER.wheelR, front: [], rear: [] };
+  for (const wz of [ROADSTER.front, ROADSTER.rear]) for (const side of [1, -1] as const) {
+    const pivot = new THREE.Group(), spin = new THREE.Group();
+    pivot.position.set(side * ROADSTER.track, ROADSTER.wheelR, wz);
+    const mesh = new THREE.Mesh((roadsterWheels[side > 0 ? 0 : 1] ??= roadsterWheel(side)), wheelMat);
+    mesh.castShadow = true;
+    spin.add(mesh);
+    pivot.add(spin);
+    group.add(pivot);
+    (wz > 0 ? rig.front : rig.rear).push(pivot);
+  }
+  group.userData.wheelRig = rig;
+  const w = roadsterWing(), wing = new THREE.Group();
+  wing.position.set(...WING_AT);
+  for (const [m, q] of [[paintMat(color), w.paint], [std(0x191a1e, 0.55, 0.1), w.dark]] as const) {
+    const mesh = new THREE.Mesh(norm(q), m);
+    mesh.castShadow = true;
+    wing.add(mesh);
+  }
+  group.add(wing);
+  group.userData.wing = wing;
+}
+
 function buildMotoBody(s: Spec, open: boolean, apart: boolean): Parts {
   const p = new Parts();
   const paint = paintMat(0xffffff); // swapped per bike
@@ -1607,7 +1673,7 @@ function geoFor(kind: BodyKind, wide = false, apart = false): CarGeo {
   const cached = carGeoCache.get(key);
   if (cached) return cached;
   const s = SPECS[kind];
-  const p = kind === 'bus' ? buildBusBody(s, open, apart) : kind === 'moto' ? buildMotoBody(s, open, apart) : buildBody(s, kind, open, apart);
+  const p = kind === 'bus' ? buildBusBody(s, open, apart) : kind === 'moto' ? buildMotoBody(s, open, apart) : kind === 'roadster' ? buildRoadsterBody(s, open, apart) : buildBody(s, kind, open, apart);
   if (open && kind !== 'bus' && kind !== 'moto') cabinInterior(p, s, 'uber', kind);
   const paint = paintMat(0xffffff);
   const trim = TRIM();
@@ -1730,7 +1796,8 @@ function assemble(kind: BodyKind, color: number, color2?: number, wide = false, 
   if (g.decal) list.push([decalMat(), g.decal]);
   for (const o of g.others) list.push(o);
   addMeshes(group, list);
-  if (apart) (kind === 'bus' ? fitBusWheels : kind === 'moto' ? fitMotoWheels : fitWheels)(group, SPECS[kind]);
+  if (kind === 'roadster') fitRoadster(group, color, apart);
+  else if (apart) (kind === 'bus' ? fitBusWheels : kind === 'moto' ? fitMotoWheels : fitWheels)(group, SPECS[kind]);
   return group;
 }
 
