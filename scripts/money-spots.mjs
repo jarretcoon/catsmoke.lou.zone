@@ -11,7 +11,7 @@ const at = (p) => {
   return [w.x ?? w[0], w.z ?? w[1]];
 };
 const read = (kind) => fs.readdirSync(dir).filter((f) => f.startsWith(`${kind}_`)).flatMap((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).elements ?? []);
-const NOT = /repair|moneytree|payday|title loan|check cash|coin cloud|carvana|parts|collision|auto body/i;
+const NOT = /repair|moneytree|payday|title loan|check cash|coin cloud|carvana|cannae holdings|parts|collision|auto body/i;
 const spots = [], houses = new Map(), key = (x, z) => `${Math.floor(x / 60)},${Math.floor(z / 60)}`;
 for (const e of read('buildings')) {
   const g = e.geometry ?? e.members?.find((m) => m.role === 'outer')?.geometry;

@@ -636,6 +636,7 @@ const money = new Money({
   text: (m) => phone.receive('bank', m),
   hud: () => updateHUD(),
   save: () => save(),
+  doors: onRealMap ? world.shopSpots : null,
 });
 const casino = new CasinoController(sfx, {
   getCash: () => S.cash,

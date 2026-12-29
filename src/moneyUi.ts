@@ -13,6 +13,8 @@ export interface MoneyHooks {
   sound(kind: 'cash' | 'no' | 'tap'): void;
   /** The valet brings one; what to say about it. */
   bring(id: string): string;
+  /** Where the nearest branch or dealer is, in words; empty where there is none. */
+  way(bank: boolean): string;
   /** A car he just bought is handed over: what to say, and whether there is something to see outside. */
   deliver(id: string): { say: string; show: boolean };
   /** As new again. */
@@ -60,7 +62,7 @@ function page(s: Look, h: MoneyHooks): string {
   if (s.view === 'dealer') return dealer(s, h) + say;
   const cash = h.cash();
   if (!b.open)
-    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${say}`;
+    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? near(h) : ''}${say}`;
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
@@ -80,7 +82,7 @@ function page(s: Look, h: MoneyHooks): string {
     <section class="mn-card"><h3>Credit card</h3>${card}</section>
     <section class="mn-card"><h3>Loans</h3>${loans ? `<ul>${loans}</ul><p><small>Next payments in ${Math.max(1, Math.ceil((MONTH - b.t) / 60))} min of play, out of checking.</small></p>` : '<p>None. Car dealers and the bank work it out together.</p>'}</section>
     <section class="mn-card"><h3>Credit score</h3><div class="mn-score" style="--at:${((b.score - 300) / 550) * 100}%"><strong>${b.score}</strong><span>${grade(b.score)}</span></div></section>
-    ${s.view === 'wallet' ? garage(h) : ''}
+    ${s.view === 'wallet' ? garage(h) + near(h) : ''}
     ${b.history.length ? `<section class="mn-card"><h3>Lately</h3><ul class="mn-log">${b.history.slice(0, 8).map(([w, n]) => `<li><span>${esc(w)}</span><span${n > 0 ? ' class="mn-in"' : ''}>${n ? (n > 0 ? '+' : '-') + usd(Math.abs(n)) : ''}</span></li>`).join('')}</ul></section>` : ''}${say}`;
 }
 
@@ -90,10 +92,16 @@ function till(b: Bank, cash: number, fee: number): string {
   return `<section class="mn-card"><h3>Put in</h3><div class="mn-row">${into}</div><h3>Take out${fee ? ` <small>${usd(fee)} fee</small>` : ''}</h3><div class="mn-row">${out}</div></section>`;
 }
 
+/** Where to go for more. */
+function near(h: MoneyHooks): string {
+  const [bank, cars] = [h.way(true), h.way(false)];
+  return bank ? `<section class="mn-card"><h3>Nearest</h3><p><b>Bank:</b> ${esc(bank)}<br><b>Cars:</b> ${esc(cars)}</p></section>` : '';
+}
+
 /** His cars, on the phone. */
 function garage(h: MoneyHooks): string {
   const cars = h.cars();
-  if (!cars.length) return '<section class="mn-card"><h3>Lou’s cars</h3><p>None of his own yet. The dealers are on the map.</p></section>';
+  if (!cars.length) return '<section class="mn-card"><h3>Lou’s cars</h3><p>None of his own yet. Any car dealer sells him one.</p></section>';
   return `<section class="mn-card"><h3>Lou’s cars</h3><ul>${cars.map((c) => `<li><i class="mn-dot" style="background:${hex(c.color)}"></i><span><b>${esc(modelOf(c.model)!.name)}</b><small>${c.miles.toFixed(1)} miles${c.damage ? `, ${c.damage} % banged up` : ''}</small></span>${btn(`bring:${c.id}`, 'Bring it here')}</li>`).join('')}</ul></section>`;
 }
 

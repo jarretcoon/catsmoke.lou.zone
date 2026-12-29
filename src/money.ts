@@ -4,7 +4,9 @@ import { modelOf, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { MoneyHooks, MoneyView } from './moneyUi';
 import type { OwnCars } from './ownCars';
+import type { MoneySpots } from './realMap/moneySpots.ts';
 import type { GameState } from './state';
+import type { ShopSpot } from './world/builder';
 import type { TrafficCar } from './world/strip';
 
 /** Lou's money as the game sees it: what he can spend in a shop, the month at the bank, and his own cars. The windows (moneyUi.ts) and the cars in the street (ownCars.ts) come when they are first needed. */
@@ -21,9 +23,14 @@ export interface MoneyGame {
   text(msg: string): void;
   hud(): void;
   save(): void;
+  /** Where doors to walk up to are kept; null on a map without the real banks. */
+  doors: ShopSpot[] | null;
 }
 
 export class Money {
+  private doors: MoneySpots | null = null;
+  private wayTo: ((bank: boolean, x: number, z: number) => string) | null = null;
+  private sent = false;
   private own: OwnCars | null = null;
   private asked = false;
   constructor(private readonly g: MoneyGame) {}
@@ -53,6 +60,7 @@ export class Money {
       sound: g.sound,
       bring: (id) => this.bring(id),
       deliver: (id) => this.deliver(id),
+      way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
       mend: (id) => {
         const c = g.state().cars.find((q) => q.id === id);
         if (c) c.damage = 0;
@@ -136,6 +144,15 @@ export class Money {
       void this.cars().catch(() => (this.asked = false));
     }
     this.own?.tick(this.g.cat(), this.g.driven());
+    if (this.g.doors && !this.sent) {
+      this.sent = true;
+      const shops = this.g.doors;
+      void import('./realMap/moneySpots.ts').then((m) => {
+        this.doors = new m.MoneySpots(this.g.scene, shops);
+        this.wayTo = m.wayTo;
+      }, () => setTimeout(() => (this.sent = false), 20000));
+    }
+    this.doors?.tick(dt, this.g.cat());
     const events = tick(S.bank, dt);
     if (!events.length) return;
     const usd = (n: number): string => `$${n.toLocaleString('en-US')}`, paid = events.filter((e) => e.kind === 'paid' || e.kind === 'card');
