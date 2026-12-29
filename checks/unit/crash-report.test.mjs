@@ -365,22 +365,28 @@ test('boot.js: a failed third-party script (Cloudflare\'s analytics beacon, an e
   assert.equal(sent.length, 0, 'nothing was reported, no card was shown');
 });
 
-test('boot.js: a failed script or stylesheet of the page\'s own origin still reloads once, then shows the card and reports it', () => {
-  const { sent, fire, reloads } = bootPage();
-  fire('error', resourceError('SCRIPT', 'https://catsmoke.lou.zone/assets/index-abc.js'));
-  assert.equal(reloads(), 1, 'the first failure reloads the page by itself');
-  assert.equal(sent.length, 0);
+test('boot.js: a failed script or stylesheet of the page\'s own origin reloads the page by itself; when that is used up it shows the card and reports it', () => {
+  const store = {};
+  const first = bootPage({ store });
+  first.fire('error', resourceError('SCRIPT', 'https://catsmoke.lou.zone/assets/index-abc.js'));
+  first.runTimers();
+  assert.equal(first.reloads(), 1, 'the first failure reloads the page by itself');
+  assert.equal(first.sent.length, 0);
+  store['cs-reload'] = '3';
+  const { sent, fire, reloads } = bootPage({ store });
   fire('error', resourceError('LINK', 'https://catsmoke.lou.zone/assets/index-abc.css'));
-  assert.equal(reloads(), 1, 'but only once');
+  assert.equal(reloads(), 0, 'but not for ever');
   assert.equal(sent.length, 1);
   assert.deepEqual([sent[0].body.k, sent[0].body.f], ['fatal', 'files']);
   assert.ok(/\/assets\/index-abc\.css$/.test(sent[0].body.msg), `the card names the file: ${sent[0].body.msg}`);
 });
 
 test('boot.js: a relative script address resolves against the page (same origin)', () => {
-  const { sent, fire, reloads } = bootPage();
-  fire('error', resourceError('SCRIPT', '/assets/index-abc.js'));
-  assert.equal(reloads(), 1);
+  const first = bootPage();
+  first.fire('error', resourceError('SCRIPT', '/assets/index-abc.js'));
+  first.runTimers();
+  assert.equal(first.reloads(), 1);
+  const { sent, fire } = bootPage({ store: { 'cs-reload': '3' } });
   fire('error', resourceError('SCRIPT', '/assets/districts-abc.js'));
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body.f, 'files');
@@ -710,15 +716,67 @@ test("boot.js: a failure of Cloudflare's own Web Analytics beacon is not the gam
   // the beacon's script (Cloudflare adds it to the page) failing to load or throwing: what the live dataset showed as '/beacon.min.js/...'
   const beacon = '/beacon.min.js/vcd15cbe7772f49c399c6a5babf22c1241717689176015';
   const failed = (src) => ({ target: { tagName: 'SCRIPT', src: `https://catsmoke.lou.zone${src}` } });
-  const p = bootPage({ store: { 'cs-reload': '1' } }); // the one reload has been tried: the next failure shows the card
+  const p = bootPage({ store: { 'cs-reload': '3' } }); // the reloads have all been tried: the next failure shows the card
   p.fire('error', failed(beacon));
   p.win.__showFatal('files', beacon);
   p.win.__showFatal('crash', 'Script error. at https://static.cloudflareinsights.com/beacon.min.js/vcd15cbe');
   assert.equal(p.sent.length, 0);
-  const own = bootPage({ store: { 'cs-reload': '1' } });
+  const own = bootPage({ store: { 'cs-reload': '3' } });
   own.fire('error', failed('/assets/index-abc.js'));
   assert.equal(own.sent.length, 1, "the game's own file failing still goes out");
   assert.equal(own.sent[0].body.f, 'files');
+});
+
+test('boot.js: a file that was not there is asked for afresh, past what the browser kept, before each of three reloads; then the card, whose button does the same', async () => {
+  const at = (f) => `https://catsmoke.lou.zone/assets/${f}`;
+  const store = {};
+  const failed = { target: { tagName: 'SCRIPT', src: at('index-abc.js') } };
+  const open = () => {
+    const p = bootPage({ store }), asked = [];
+    // (a file the entry imports is what was missing: only the resource list knows which)
+    p.win.performance = { now: () => 0, getEntriesByType: () => [{ name: at('three-def.js'), responseStatus: 404 }, { name: at('sound-ok.js'), responseStatus: 200 }, { name: 'https://static.cloudflareinsights.com/assets/b.js', responseStatus: 404 }] };
+    p.win.fetch = (url, init) => (asked.push([url, init.cache]), Promise.resolve({ ok: true }));
+    return { p, asked };
+  };
+  const both = [[at('index-abc.js'), 'reload'], [at('three-def.js'), 'reload']];
+  for (let n = 1; n <= 3; n++) {
+    const { p, asked } = open();
+    p.fire('error', failed);
+    p.fire('error', failed); // the same failure is told twice: one reload
+    assert.deepEqual([asked.length, p.reloads()], [0, 0], 'nothing before its wait is over');
+    p.runTimers();
+    await settle();
+    assert.deepEqual(asked, both);
+    assert.equal(p.reloads(), 1);
+    assert.equal(p.dom.fatal.hidden, true);
+    assert.equal(store['cs-reload'], String(n));
+  }
+  const { p, asked } = open();
+  p.fireDoc('DOMContentLoaded');
+  p.fire('error', failed);
+  assert.equal(p.dom.fatal.hidden, false, 'the fourth time it says so');
+  p.dom['fatal-reload'].click();
+  await settle();
+  assert.deepEqual(asked, both.slice(1), 'the button asks for the missing file afresh too');
+  assert.equal(p.reloads(), 1);
+});
+
+test('an address that is no file gets the 404 page, and nobody keeps that answer', async () => {
+  const { env } = fakeEnv();
+  const asked = [];
+  // (what the assets answer with: the page, under the rules of public/_headers)
+  env.ASSETS.fetch = async (r) => (asked.push([r.method, new URL(r.url).pathname]), new Response('<h1>404</h1>', { status: 200, headers: { 'Content-Type': 'text/html', 'Cache-Control': 'public, max-age=0, must-revalidate', ETag: '"x"', 'Content-Security-Policy': "default-src 'self'" } }));
+  for (const [method, to] of [['GET', '/assets/index-gone.js'], ['HEAD', '/models/gone.glb'], ['POST', '/wp-login.php']]) {
+    const res = await worker.fetch(new Request(`https://catsmoke.lou.zone${to}`, { method }), env);
+    assert.equal(res.status, 404, to);
+    assert.equal(res.headers.get('Cache-Control'), 'no-store', to);
+    assert.equal(res.headers.get('ETag'), null);
+    assert.equal(res.headers.get('Content-Security-Policy'), "default-src 'self'", 'the security rules stay on');
+    assert.equal(await res.text(), method === 'HEAD' ? '' : '<h1>404</h1>');
+  }
+  assert.deepEqual(asked, [['GET', '/404'], ['GET', '/404'], ['GET', '/404']]);
+  const conf = fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8');
+  assert.match(conf, /"not_found_handling": "none"/, 'with "404-page" the assets answer themselves, and tell browsers to keep a missing hashed file for a year');
 });
 
 test('boot.js: an unhandled rejection counts only when the game\'s own files are in its stack', () => {

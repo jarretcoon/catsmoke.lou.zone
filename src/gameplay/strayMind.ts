@@ -3,6 +3,8 @@
 export interface Around {
   /** Lou, out on the street: where, how fast, and whether in a car. Null: he is not about (in a room, in a cell). */
   lou: { x: number; z: number; vx: number; vz: number; car: boolean } | null;
+  /** Where the player looks from. */
+  eye?: { x: number; z: number };
   free(x: number, z: number): boolean;
   rnd(): number;
 }
@@ -25,6 +27,22 @@ function open(a: Around, x: number, z: number, tx: number, tz: number): boolean 
   const n = Math.max(1, Math.ceil(Math.hypot(tx - x, tz - z) / 0.45));
   for (let i = 1; i <= n; i++) if (!a.free(x + ((tx - x) * i) / n, z + ((tz - z) * i) / n)) return false;
   return true;
+}
+/** How far round Lou it is from the spot straight behind him as the player sees it, where he hides it (0; to either side up to a half turn). */
+function aside(m: Mind, a: Around): number {
+  if (!a.lou || !a.eye) return Math.PI;
+  const t = heading(m.x - a.lou.x, m.z - a.lou.z) - heading(a.lou.x - a.eye.x, a.lou.z - a.eye.z);
+  return Math.atan2(Math.sin(t), Math.cos(t));
+}
+const HIDDEN = 0.42, SEEN = 0.75;
+/** A place beside him where the player sees it: on the side it is on already, else on the other. Null: no room there. */
+function seat(m: Mind, a: Around): [number, number] | null {
+  const lou = a.lou!, eye = a.eye!, ahead = heading(lou.x - eye.x, lou.z - eye.z), side = aside(m, a) < 0 ? -1 : 1;
+  for (const s of [side, -side]) {
+    const x = lou.x + Math.sin(ahead + s * 0.95) * 1.2, z = lou.z + Math.cos(ahead + s * 0.95) * 1.2;
+    if (open(a, m.x, m.z, x, z)) return [x, z];
+  }
+  return null;
 }
 /** Goes for (tx, tz); false when something is in the way or it is there. */
 function go(m: Mind, a: Around, pace: number, quick: number, dt: number, stop = 0.15): boolean {
@@ -69,15 +87,16 @@ export function live(m: Mind, home: readonly [number, number], roam: number, a: 
   if (m.mode === 'dart') {
     if (m.left <= 0 || !go(m, a, 8.8, 14, dt)) { m.mode = 'rest'; m.left = 5; m.shy = 6; }
   } else if (m.mode === 'come') {
-    const there = lou && d < 1.15;
+    const spot = lou && Math.abs(aside(m, a)) < SEEN ? seat(m, a) : null;
+    const there = lou && (spot ? Math.hypot(spot[0] - m.x, spot[1] - m.z) < 0.2 : d < 1.15);
     if (!lou || lou.car || d > 11 || m.left <= 0) { m.mode = 'rest'; m.left = 3; }
     else if (there) { m.mode = 'rest'; m.left = 9; }
     else {
-      m.tx = lou.x;
-      m.tz = lou.z;
+      m.tx = spot ? spot[0] : lou.x;
+      m.tz = spot ? spot[1] : lou.z;
       if (Math.hypot(lou.x - home[0], lou.z - home[1]) > roam + 1.2 || !go(m, a, d > 3 ? 2.6 : 1.1, 7, dt)) { m.mode = 'rest'; m.left = 4; m.shy = 5; }
     }
-  } else if (m.calm > 1.2 && d > 1.6 && m.shy <= 0) {
+  } else if (m.calm > 1.2 && m.shy <= 0 && (d > 1.6 || (Math.abs(aside(m, a)) < HIDDEN && seat(m, a)))) {
     m.mode = 'come';
     m.left = 9;
   } else if (m.mode === 'stroll') {

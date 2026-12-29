@@ -1,5 +1,5 @@
 // catsmoke.lou.zone Worker. The game itself is static assets, served by Workers Static Assets without running
-// this code: only /api/* reaches it (wrangler.jsonc, assets.run_worker_first).
+// this code: only /api/* (wrangler.jsonc, assets.run_worker_first) and addresses that are no file (notHere) reach it.
 //
 // POST /api/stats takes one anonymous report from src/stats.ts and writes it to the Analytics Engine dataset
 // "catsmoke_stats" (created on the first write; PR previews use "catsmoke_stats_preview"). Without the STATS
@@ -342,6 +342,19 @@ async function handleLoad(request: Request, env: Env): Promise<Response> {
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }
 
+/**
+ * An address that is no file (wrangler.jsonc, assets.not_found_handling "none"): the 404 page, and nobody keeps the answer. Served by the assets themselves
+ * it carried the hashed files' "keep this for a year" (public/_headers goes by the path, not by whether the file is there), so a page that asked for a new
+ * file while a deploy was still spreading got a "not found" that its browser never asked about again.
+ */
+async function notHere(request: Request, env: Env): Promise<Response> {
+  const page = await env.ASSETS.fetch(new Request(new URL('/404', request.url)));
+  const headers = new Headers(page.headers);
+  headers.set('Cache-Control', 'no-store');
+  headers.delete('ETag');
+  return new Response(request.method === 'HEAD' ? null : page.body, { status: 404, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const { pathname } = new URL(request.url);
@@ -349,7 +362,6 @@ export default {
     if (pathname === '/api/error') return handleError(request, env);
     if (pathname === '/api/load') return handleLoad(request, env);
     if (pathname.startsWith('/api/')) return new Response('Not found', { status: 404 });
-    // Only /api/* is routed here, but if anything else ever arrives, serve it exactly as the assets would.
-    return env.ASSETS.fetch(request);
+    return notHere(request, env);
   },
 };

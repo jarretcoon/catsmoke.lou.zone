@@ -229,7 +229,8 @@ The field order is listed above `handleError` in `worker/index.ts`; its tests ar
   `catsmoke_stats_preview`, `catsmoke_loads_preview` and `catsmoke_errors_preview`, never the real numbers.
 - Merging to `main` deploys catsmoke.lou.zone automatically. Hashed files under `/assets/` and the model
   under `/models/` are cached for a year (`public/_headers`); the page itself is revalidated on every load, so a new
-  build shows up at once, and a tab that was open across a deploy reloads itself once (`public/boot.js`).
+  build shows up at once, and a tab that was open across a deploy reloads itself (`public/boot.js`: up to three times, asking for the
+  missing files afresh). A file that is not there is answered by the Worker with `no-store` (`notHere` in `worker/index.ts`), never with the hashed files' one-year rule.
 - After each push to `main`, the "Live build" workflow (`scripts/live-build.mjs`) reads the live page's commit and goes red if the site
   still does not have that push after 20 minutes. It only looks; a build Cloudflare never started is for the account's owner.
 - To undo a bad deploy, revert the merge in a new pull request, or roll back to the previous version in the Cloudflare

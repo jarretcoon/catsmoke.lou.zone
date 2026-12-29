@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Merger } from '../world/southKit.ts';
-import { plantLightPools } from './s1Pools.ts';
+import { plantLightPools, type PoolOptions } from './s1Pools.ts';
 import { adopt } from './s1Welcome.ts';
 import type { Lamp } from './s1LotSelect.ts';
 
 export const POLE_H = 9.1;
-const POOL_RADIUS_M = 13;
+/** The light on the asphalt under one: the street lamps' warm white (s1Pools.ts ROAD_POOL), tighter and stronger. (At 1.4 in sodium orange the ground, the pole's foot and a cat under it were one white glare.) */
+const LOT_POOL: PoolOptions = { radius: 13, glow: 0.3, lift: 0.07, color: 0xffd9a8, stops: [[0, 255], [0.35, 150], [0.75, 50], [1, 0]] };
 
 export function plantLotLamps(b: DistrictBuilder, lamps: readonly Lamp[]): void {
   if (!lamps.length) return;
@@ -26,5 +27,5 @@ export function plantLotLamps(b: DistrictBuilder, lamps: readonly Lamp[]): void 
     b.collider(l.x - 0.18, l.x + 0.18, l.z - 0.18, l.z + 0.18, 0, POLE_H, true);
   }
   adopt(b, mg.flush(b));
-  plantLightPools(b, lamps.map((l) => [l.x, 0, l.z] as const), { radius: POOL_RADIUS_M, glow: 1.4, lift: 0.07 });
+  plantLightPools(b, lamps.map((l) => [l.x, 0, l.z] as const), LOT_POOL);
 }
