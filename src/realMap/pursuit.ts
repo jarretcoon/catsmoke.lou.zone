@@ -272,7 +272,7 @@ export class Pursuit implements Squad {
       return;
     }
     t.t += dt;
-    t.still = v < 1.5 ? t.still + dt : 0;
+    t.still = Math.max(0, t.still + (v < 2.5 ? dt : -dt));
     const over = (fled: boolean): void => {
       this.trap = null;
       this.trapIn = 240 + Math.random() * 180;
@@ -280,8 +280,9 @@ export class Pursuit implements Squad {
       u.t = 0;
       this.g[fled ? 'flee' : 'ticket'](t.mph, limitOf(t.road));
     };
-    if (t.still > 1.1 && d < 17) over(false);
-    else if (!q.car || d > 170 || (t.t > 13 && v > 5) || t.t > 40) over(true);
+    // (stopping takes a while, and somebody rolling to a place to stop is not running)
+    if (t.still > 0.9 && d < 20) over(false);
+    else if (!q.car || d > 170 || (t.t > 11 && v > 14) || t.t > 45) over(true);
   }
 
   /** They let go of him: at once (he is on his way to a cell), or they drive on. */
