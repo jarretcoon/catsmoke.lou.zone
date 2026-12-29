@@ -51,6 +51,7 @@ export const DOORS: readonly Door[] = [
   { inside: 'inside-south-point', x: -164.6, z: 11491.8, glyph: '🎰', color: '#e8b04a', name: 'South Point door' },
   { inside: 'inside-red-rock', x: -14472.4, z: -4679.9, glyph: '🎰', color: '#e07a38', name: 'Red Rock door' },
   { inside: 'inside-green-valley', x: 7566.23, z: 10414.92, glyph: '🎰', color: '#e8c27a', name: 'Green Valley Ranch door' },
+  { inside: 'inside-orleans', x: -2600.9, z: 1424.5, glyph: '🎭', color: '#c88aff', name: 'The Orleans door' },
   { inside: 'inside-t3', x: 2997, z: 3145.7, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 3, Door 55' },
   { inside: 'inside-abc-fremont', x: 2431, z: -6257, glyph: 'ABC', color: '#5ab4ff', name: 'ABC Store' },
   { inside: 'inside-golden-nugget', x: 2530, z: -6203, glyph: '🎰', color: '#ffd24d', name: 'Golden Nugget door' },

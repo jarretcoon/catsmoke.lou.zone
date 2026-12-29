@@ -39,6 +39,7 @@ import * as PALACE from '../realMap/palaceStationFacts.ts';
 import * as SPT from '../realMap/southPointFacts.ts';
 import * as RRK from '../realMap/redRockFacts.ts';
 import * as GVR from '../realMap/greenValleyFacts.ts';
+import * as ORL from '../realMap/orleansFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -979,6 +980,9 @@ export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0
 /** Green Valley Ranch: the hall under painted vaults, the floor round the Drop Bar, the Italian kitchen (greenValleyFacts.ts). */
 export const GREEN_VALLEY = row('inside-green-valley', HERE, [inFull(GVR.HALL, 0.1, 0.4), inFull(GVR.CASINO, 0.7, 0.4), inFull(GVR.TABLE, 0.1, 0.4), ...leaning(GVR.DOOR, GVR.HALL.x1, 0.66)]);
 
+/** The Orleans: the hall behind the portico, the floor with its street of houses, Big Al's oysters (orleansFacts.ts). */
+export const ORLEANS = row('inside-orleans', HERE, [inFull(ORL.HALL, 0.1, 0.4), inFull(ORL.CASINO, 0.7, 0.4), inFull(ORL.TABLE, 0.1, 0.4), ...straight(ORL.DOOR, ORL.DOOR.z - ORL.HALL.z1 + 0.1)]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -1077,4 +1081,5 @@ export const INSIDES: readonly InsideRow[] = [
   SOUTH_POINT,
   RED_ROCK,
   GREEN_VALLEY,
+  ORLEANS,
 ];
