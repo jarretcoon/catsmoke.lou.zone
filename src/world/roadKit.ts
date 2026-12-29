@@ -50,8 +50,10 @@ export function linesOf(k: RoadKey): Line[] {
   const out: Line[] = [];
   const a = (k.lanes * C.LANE_M) / 2;
   const freeway = FREEWAY.has(k.prim);
-  const marked = freeway || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || (k.prim === 'P11' && k.lanes >= 3);
-  if (k.kind === 'plain' || !marked || k.prim === 'P13' || k.prim === 'P14') return out;
+  // (the airport's roads past its terminals, three and four lanes the same way, were bare asphalt, and so was every resort's drive of two: 12-28)
+  const oneWay = k.kind === 'one' && k.lanes >= 2 && (k.prim === 'P11' || k.prim === 'P14');
+  const marked = freeway || oneWay || k.prim === 'P9' || k.prim === 'P10' || k.prim === 'P3' || k.prim === 'P12' || ((k.prim === 'P11' || k.prim === 'P14') && k.lanes >= 3);
+  if (k.kind === 'plain' || !marked) return out;
   if (k.kind === 'one') {
     for (let i = 1; i < k.lanes; i++) out.push({ o: -a + i * C.LANE_M, colour: WHITE, dashed: true });
     if (freeway) {

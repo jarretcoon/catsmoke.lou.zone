@@ -140,7 +140,7 @@ function roadAt(parts) {
   });
 }
 
-const found = { across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { striped: 0, unlined: new Set(), across: 0, ramps: [], paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -265,6 +265,12 @@ test('every tile of the map is drawn once, and looked over', () => {
     const run = openJunctions(cut, streetLines(args.sets, [t.box[0] - 26, t.box[1] - 26, t.box[2] + 26, t.box[3] + 26]), [...marked, ...mouths], cx, cz);
     let step = run.next();
     while (!step.done) step = run.next();
+    for (const p of roads.parts) {
+      const k = parseRoadKey(p.material);
+      if (k?.kind !== 'one' || k.lanes < 2 || k.prim === 'P13') continue;
+      found.striped += p.indices.length;
+      if (linesOf(k).filter((l) => l.dashed).length !== k.lanes - 1) found.unlined.add(p.material);
+    }
     // a ramp ends at the edge of the freeway's lanes: its own lines do not run on across them
     const [ramps, freeway] = [/^road\/P[4-8]\//, /^road\/P[12]\//].map((m) => ({ ...step.value, parts: step.value.parts.filter((p) => m.test(p.material)) }));
     const onFreeway = ramps.parts.length && freeway.parts.length ? roadLevels(freeway, () => 0) : null;
@@ -332,6 +338,11 @@ test('crosswalks and stop lines lie on the road, at its height: none on the grou
 test('where a ramp joins a freeway its shoulder does not lie across the lanes, and on a bridge the two roads are not in one plane (they flickered)', () => {
   assert.ok(found.grey < 3000, `${found.grey} m2 of lanes lie under a shoulder`);
   assert.ok(found.one < 100, `${found.one} m2 of two roads in one plane`);
+});
+
+test('where two lanes or more run the same way there are lines between them, past the airport terminals too', () => {
+  assert.ok(found.striped > 1e5, `${found.striped} corners looked at`);
+  assert.deepEqual([...found.unlined], []);
 });
 
 test('a ramp ends at the edge of the freeway it joins, and its lines do not run on across the lanes', () => {
