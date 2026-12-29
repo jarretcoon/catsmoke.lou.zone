@@ -86,7 +86,8 @@ export class NewsHeli {
     const { lou } = this.h;
     f.leaving = this.over > STAYS;
     f.step(dt, lou);
-    if (f.leaving && f.away(lou) > 400) {
+    // (gone home; or he is somewhere else altogether: a cell, a taxi ride away)
+    if ((f.leaving && f.away(lou) > 400) || f.away(lou) > 900) {
       this.show('');
       return this.gone();
     }

@@ -1028,11 +1028,37 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
     save();
   },
   onStarsChanged: (n) => {
+    if (n && onRealMap) callSquad();
     soundscape.chase.stars(n);
     S.stats.maxStars = Math.max(S.stats.maxStars, n);
   },
 }, () => world.trafficVehicles);
 if (isRealMap(location.search)) void import('./realMap/boulevard').then((m) => (wanted.road = m.kerbLane));
+/** Metro's cruisers (realMap/pursuit.ts): their code comes with his first star. */
+let squadAsked = false;
+function callSquad(): void {
+  if (squadAsked) return;
+  squadAsked = true;
+  void import('./realMap/pursuit').then((m) => {
+    wanted.squad = new m.Pursuit({
+      scene, camera, cars: world.trafficVehicles,
+      lou: () => {
+        const p = catHolder.position;
+        const car = driving.active ? driving.car! : null;
+        const at = car ? car.mesh.position : p;
+        const floor = playerGround(at.x, at.z, at.y + 0.7)?.(at.x, at.z) ?? 0;
+        const v = car ? driving.velocity : catVelocity;
+        return { x: at.x, y: floor, z: at.z, vx: v.x, vz: v.z, yaw: car ? driving.heading : catYaw, hl: car ? car.halfLen - 0.3 : 0.4, car: !!car || !!riding?.fly, up: at.y - floor, indoors: viewer.indoors };
+      },
+      solid: viewer.solid,
+      officer: (x, z) => void crowd.spawnPursuer('cop', x, z),
+      toast: showToast,
+      caught: () => impound('cop'),
+      night: () => world.getNight(),
+      ready: (o) => renderer.compileAsync(o, camera, scene),
+    });
+  });
+}
 const intro = new IntroComic();
 const missions = new MissionManager(
   scene,
@@ -4026,6 +4052,7 @@ function step(now: number, render = true): void {
   if (mapTimer > 0.1) {
     mapTimer = 0;
     const markers: MapMarker[] = [...world.staticMarkers, ...(onRealMap ? doorMarkers(world.staticMarkers) : []), ...(onRealMap ? homePins(S.homes) : []), ...missions.markers2D(), ...(cab?.markers2D() ?? []), ...(doorCat?.markers2D() ?? []), ...money.markers(), ...(careWay?.carePins(catHolder.position.x, catHolder.position.z) ?? [])];
+    for (const u of wanted.squad?.units ?? []) if (u.state === 'drive') markers.push({ x: u.group.position.x, z: u.group.position.z, color: performance.now() % 440 < 220 ? '#ff3a30' : '#4a86ff', size: 3 });
     for (const g of crowd.guards) markers.push({ x: g.mesh.position.x, z: g.mesh.position.z, color: g.mode === 'chase' ? '#ff3030' : '#5a8cff', shape: g.mode === 'chase' ? 'diamond' : 'dot', size: g.mode === 'chase' ? 3.4 : 2.2 });
     for (const bus of world.deuceBuses) markers.push({ x: bus.mesh.position.x, z: bus.mesh.position.z, color: '#ffcc33', shape: 'square', size: 2.6 });
     for (const p of world.cigPickups) if (p.stolenCooldown === 0) markers.push({ x: p.position.x, z: p.position.z, color: '#ff7a3a', size: 1.5 });
