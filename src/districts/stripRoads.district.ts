@@ -50,7 +50,10 @@ import { curbStops, stopFootprint } from './deuceStopFit.ts';
 import { stopSigns, tangentOf } from './s1StopSelect.ts';
 import { plantStops } from './s1Stops.ts';
 import { DEUCE_STOPS_REAL } from '../realMap/deuceStops.ts';
+import { partyStreet } from '../realMap/newYearClock.ts';
 import { underRail } from '../realMap/railLines.ts';
+import { closeBoulevard, partyGates } from '../realMap/streetParty.ts';
+import { plantGates } from './partyEnds.ts';
 import { blades, curbLamps, curbSolids, lamps, medianShrubs, plantStreet } from './stripStreet.ts';
 import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
@@ -266,7 +269,9 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   yield 'walks steered';
   const walkways = offLanes(steered, life.lanes, crossings);
   yield 'walks';
-  plantLife(b, { walkways: [...walkways, ...rounds], traffic });
+  const party = partyStreet(location.search) ? closeBoulevard(traffic) : [];
+  if (party.length) plantGates(b, partyGates(traffic), cx, cz);
+  plantLife(b, { walkways: [...walkways, ...rounds, ...party], traffic });
   yield 'life';
 }
 

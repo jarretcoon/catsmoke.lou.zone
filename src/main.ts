@@ -12,6 +12,8 @@ import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
 import type { Door } from './realMap/doors.ts';
 import type { DoorLight } from './realMap/doorLight.ts';
+import type { NewYear } from './realMap/newYear.ts';
+import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { standingCarBoxes } from './realMap/standingCars.ts';
@@ -1416,6 +1418,7 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
   }
   missions.refreshMarkers();
   started = true;
+  window.setTimeout(sayParty, 6000);
   titleScreen.hidden = true;
   sfx.playBusBell();
   updateHUD();
@@ -2744,6 +2747,7 @@ const phone = new Phone({
     world.setTimePreset(p);
     updateMoodButton();
   },
+  party: { start: () => startParty(false), left: () => party?.left ?? null },
   scene,
   photo: {
     canvas,
@@ -3257,6 +3261,39 @@ function tick(now: number): void {
   onFirstFrame?.();
 }
 
+// ---- New Year's Eve (realMap/newYear.ts): the real one at midnight in Las Vegas, and one of his own from the phone on any night
+let party: NewYear | null = null;
+let partyComing = false;
+let partyLook = 0;
+function startParty(real: boolean): void {
+  if (party || partyComing) return;
+  partyComing = true;
+  void import('./realMap/newYear.ts')
+    .then((m) => {
+      party = new m.NewYear({ scene, camera, height: () => renderer.domElement.height, toast: showToast, calm: reduceMotion, night: () => { if (world.getTimePreset() !== 'night') { world.setTimePreset('night'); updateMoodButton(); } }, struck: (year) => { degen.add(year, 'Happy New Year'); soundscape.crowd.react(9); } }, real);
+    })
+    .catch(() => showToast('No fireworks right now. Try again in a moment.'))
+    .finally(() => (partyComing = false));
+}
+function tickParty(dt: number): void {
+  party?.tick(dt);
+  if (party?.over) {
+    party.dispose();
+    party = null;
+  }
+  if (!onRealMap || !started || (partyLook += dt) < 1) return;
+  partyLook = 0;
+  const s = sinceMidnight(Date.now());
+  if (s !== null && s > -75 && s < 470) startParty(true);
+}
+/** What the night is, for whoever starts to play on it. */
+function sayParty(): void {
+  const s = onRealMap ? sinceMidnight(Date.now()) : null;
+  if (s === null || s > -80 || !partyStreet(location.search)) return;
+  const min = Math.ceil(-s / 60);
+  showToast(`New Year’s Eve: the Boulevard is closed to cars tonight. Fireworks at midnight, in ${min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`}.`, 7000);
+}
+
 function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
@@ -3289,6 +3326,7 @@ function step(now: number, render = true): void {
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   const lastNoise = viewer.noises.at(-1);
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
+  tickParty(dt);
   // everybody has heard these now; what was knocked over just now is heard in the next frame
   if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
@@ -3988,6 +4026,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
+    /** The fireworks, `at` seconds into the show. */
+    party: (at?: number) => {
+      if (at !== undefined && party) party.jump(at);
+      else startParty(false);
+      return party?.left ?? null;
+    },
     /** Every aircraft that can be taken now, and the one he flies put somewhere else, standing. */
     aircraft: () => [...parkedAircraft].map(({ kind, x, z, yaw, scale, paint }) => ({ kind, x, z, yaw, scale, paint })),
     flyTo: (x: number, z: number, yaw: number, y?: number) => (riding as { place?(x: number, z: number, yaw: number, y?: number): void } | null)?.place?.(x, z, yaw, y),
