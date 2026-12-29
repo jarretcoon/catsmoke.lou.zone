@@ -80,7 +80,7 @@ export class Pursuit implements Squad {
   private blockIn = 14;
   /** The one with the radar gun: it waits for somebody who is too fast, and then it is right behind him. */
   private trap: { u: Unit; road: number; t: number; pull: boolean; still: number; mph: number } | null = null;
-  private trapIn = 45 + Math.random() * 45;
+  private trapIn = 80 + Math.random() * 80;
   private clock = 0;
   private told = false;
   private readonly spare: { group: THREE.Group; lights: THREE.MeshBasicMaterial[]; flash: THREE.Mesh }[] = [];
@@ -256,7 +256,7 @@ export class Pursuit implements Squad {
     const d = Math.hypot(u.group.position.x - q.x, u.group.position.z - q.z);
     if (!this.units.includes(u) || u.state === 'taken' || (!t.pull && u.car.dmg)) {
       this.trap = null; // (he passed it by, he has it, or he ran into it)
-      this.trapIn = 90 + Math.random() * 80;
+      this.trapIn = 120 + Math.random() * 120;
       return;
     }
     if (!t.pull) {
@@ -275,7 +275,7 @@ export class Pursuit implements Squad {
     t.still = v < 1.5 ? t.still + dt : 0;
     const over = (fled: boolean): void => {
       this.trap = null;
-      this.trapIn = 150 + Math.random() * 90;
+      this.trapIn = 240 + Math.random() * 180;
       if (!fled) u.state = 'leave';
       u.t = 0;
       this.g[fled ? 'flee' : 'ticket'](t.mph, limitOf(t.road));
