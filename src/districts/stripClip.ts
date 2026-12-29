@@ -15,8 +15,54 @@ export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m 
 export const roadGrid = (d: District, take: (material: string) => boolean): OnRoad => gridOf(d, take).at;
 type OnRoad = (x: number, z: number) => boolean;
 
+/** Paint and people keep to one road where two lie over each other: the next one up or down is further off than this. */
+const LEVEL_M = 1;
+/** Metres: nobody passes between two surfaces nearer to each other than this, so only the top one is seen. */
+const HEAD_M = 1.9;
+/**
+ * How high over the ground the carriageway is at a point: the one nearest `want` metres, undefined where none is within a step of it; or, by its number, that
+ * of one way alone, whatever its height. A junction up on its ramps had its crosswalks on the sand underneath, and the sidewalk over the airport's tunnel was
+ * painted for the road below it (12-28).
+ */
+export function roadLevels(d: District, ground: (x: number, z: number) => number): {
+  near(x: number, z: number, want: number): number | undefined;
+  of(x: number, z: number, way: number): number | undefined;
+  /** The top of what is paved at about `want` metres: where a street starts to climb in its junction, two surfaces lie one over the other. */
+  top(x: number, z: number, want: number): number | undefined;
+  /** Whether any carriageway is over or under the point. */
+  any(x: number, z: number): boolean;
+} {
+  const grid = gridOf(d, carriageway);
+  const wayOf = new Map(d.entities.map((e) => [e.id, e.way]));
+  return {
+    near(x, z, want) {
+      let best: number | undefined;
+      for (const [y] of grid.through(x, z)) {
+        const h = y - ground(x, z);
+        if (Math.abs(h - want) < LEVEL_M && (best === undefined || Math.abs(h - want) < Math.abs(best - want))) best = h;
+      }
+      return best;
+    },
+    of(x, z, way) {
+      const own = grid.through(x, z).filter(([, e]) => wayOf.get(e) === way);
+      return own.length ? Math.max(...own.map(([y]) => y)) - ground(x, z) : undefined;
+    },
+    top(x, z, want) {
+      let best: number | undefined;
+      for (const [y] of grid.through(x, z)) {
+        const h = y - ground(x, z);
+        if (h > want - LEVEL_M && h < want + HEAD_M && (best === undefined || h > best)) best = h;
+      }
+      return best;
+    },
+    any: (x, z) => grid.through(x, z).length > 0,
+  };
+}
+
 interface Grid {
   at: OnRoad;
+  /** Each surface over or under a point: how high it is there and the entity it is of. The undersides of bridges are left out. */
+  through(x: number, z: number): [number, string][];
   /** Their corners, [ax, az, bx, bz, cx, cz] each, and where each begins that comes into the squares of a box. */
   t: Float64Array;
   within(x0: number, z0: number, x1: number, z1: number): number[];
@@ -30,15 +76,21 @@ function gridOf(d: District, take: (material: string) => boolean): Grid {
   const had = take === carriageway ? roadways.get(d.parts) : undefined;
   if (had) return had;
   const parts = d.parts.filter((p) => take(p.material));
-  const t = new Float64Array(parts.reduce((n, p) => n + Math.floor(p.indices.length / 3), 0) * 6);
+  const size = parts.reduce((n, p) => n + Math.floor(p.indices.length / 3), 0);
+  const t = new Float64Array(size * 6);
+  // the heights of their corners, and the part each is of
+  const high = new Float32Array(size * 3);
+  const of = new Int32Array(size);
   const cells = new Map<number, number[]>();
   let k = 0;
-  for (const p of parts) {
+  for (const [own, p] of parts.entries()) {
     const v = p.positions;
     const ix = p.indices;
     for (let n = 0; n + 2 < ix.length; n += 3, k += 6) {
       let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+      of[k / 6] = own;
       for (let o = 0; o < 3; o++) {
+        high[k / 2 + o] = v[ix[n + o] * 3 + 1];
         const x = (t[k + o * 2] = v[ix[n + o] * 3]);
         const z = (t[k + o * 2 + 1] = v[ix[n + o] * 3 + 2]);
         if (x < x0) x0 = x;
@@ -68,6 +120,22 @@ function gridOf(d: District, take: (material: string) => boolean): Grid {
         if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
       }
       return false;
+    },
+    through(x, z) {
+      const out: [number, string][] = [];
+      for (const a of cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
+        const p = parts[of[a / 6]];
+        if (p.material === 'deck') continue;
+        const [ax, az, bx, bz, cx, cz] = [t[a], t[a + 1], t[a + 2], t[a + 3], t[a + 4], t[a + 5]];
+        const all = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+        if (Math.abs(all) < 1e-9) continue;
+        const f = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / all;
+        const g = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / all;
+        if (f < 0 || g < 0 || f + g > 1) continue;
+        const h = a / 2;
+        out.push([high[h] + (high[h + 1] - high[h]) * f + (high[h + 2] - high[h]) * g, p.entity]);
+      }
+      return out;
     },
     within(x0, z0, x1, z1) {
       const out: number[] = [];
@@ -327,7 +395,13 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
   }
   yield 'road clip';
   const medians = yield* withoutScraps(d, parts, car, 'median', SCRAP_M, 1);
-  const left: District = { ...d, parts: (yield* withoutScraps(d, medians, car, 'sidewalk', SCRAP_WALK_M, SCRAP_ROUND)).filter((p) => p.indices.length) };
+  // (a median beside it counts as well, if both lie on the ground or both are up on a bridge: the end of a walk that was left lay as a grey shard against the median's nose)
+  const onGround = (p: District['parts'][number], i: number): boolean => [0, 1, 2].every((c) => p.positions[p.indices[i - (i % 3) + c] * 3 + 1] < KERB_TOP_M);
+  const bricks = (ground: boolean): OnRoad => roadGrid({ ...d, parts: medians.filter((p) => p.material === 'median').map((p) => ({ ...p, indices: p.indices.filter((_, i) => onGround(p, i) === ground) })) }, () => true);
+  const [brick, above] = [bricks(true), bricks(false)];
+  yield 'road scraps';
+  const walks = yield* withoutScraps(d, medians, (x, z, y) => car(x, z) || (y < KERB_TOP_M ? brick : above)(x, z), 'sidewalk', SCRAP_WALK_M, SCRAP_ROUND);
+  const left: District = { ...d, parts: walks.map((p) => (p.id.endsWith('|filled') ? notUnder(p, brick) : p)).filter((p) => p.indices.length) };
   yield 'road scraps';
   const filled = left.parts.filter((p) => p.id.endsWith('|filled')); // (asphalt too, where a scrap went)
   const there = filled.length ? roadGrid({ ...left, parts: filled }, () => true) : null;
@@ -336,17 +410,56 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
 
 /** A piece of median no longer than this, with asphalt all round it, is what two crossing streets left of one in the middle of their junction. */
 const SCRAP_M = 14;
-/** Of a sidewalk, no longer than this and with asphalt round so much of it: what two streets that meet at a slant leave of a walk between them (a real island is longer). */
+/** Of a sidewalk or of a median, no longer than this and with asphalt round so much of it: what two streets that meet at a slant leave of a walk between them
+ *  (a real island is longer). */
 const SCRAP_WALK_M = 5;
 const SCRAP_ROUND = 0.8;
+/** A short piece of median with less brick than this is a sliver in a narrow divider and not an island. */
+const ISLAND_M2 = 1.2;
+/** A median that is nowhere higher than this lies on the ground. */
+const KERB_TOP_M = 0.6;
 /** The asphalt that takes a scrap's place lies this far under the roads round it, so their paint shows. */
 const UNDER_ROAD_M = 0.016;
 /** The squares they are looked for in, metres: wider than a curb. */
 const SCRAP_CELL = 0.8;
+/** How far that asphalt reaches on under the roads, a little lower: cut along the scrap's own edge it left a slit of sand round itself in the middle of the junction (Las Vegas Boulevard at Bellagio Drive, 12-28). */
+const SKIRT_M = 0.4;
+const SKIRT_SUNK_M = 0.003;
+
+/** The same triangles (three corners each), with a strip outside every edge that only one of them has and that `car`, a road, lies beyond. */
+function withSkirt(tris: number[], car: OnRoad): number[] {
+  const point = (i: number): string => `${Math.round(tris[i] * 100)},${Math.round(tris[i + 2] * 100)}`;
+  const edges = new Map<string, [number, number, number] | null>();
+  for (let n = 0; n + 8 < tris.length; n += 9) for (let e = 0; e < 3; e++) {
+    const [a, b, c] = [n + e * 3, n + ((e + 1) % 3) * 3, n + ((e + 2) % 3) * 3];
+    const [p, q] = [point(a), point(b)];
+    if (p === q) continue;
+    const key = p < q ? `${p}|${q}` : `${q}|${p}`;
+    edges.set(key, edges.has(key) ? null : [a, b, c]);
+  }
+  const out = [...tris];
+  for (const edge of edges.values()) {
+    if (!edge) continue;
+    const [a, b, c] = edge;
+    const [dx, dz] = [tris[b] - tris[a], tris[b + 2] - tris[a + 2]];
+    const len = Math.hypot(dx, dz);
+    const side = Math.sign(dx * (tris[c + 2] - tris[a + 2]) - dz * (tris[c] - tris[a])) || 1;
+    const s = SKIRT_M / len;
+    // outward, and as far on past both its ends, so that the corners are shut too
+    const [nx, nz] = [dz * side * s, -dx * side * s];
+    if (!car((tris[a] + tris[b]) / 2 + nx * 1.25, (tris[a + 2] + tris[b + 2]) / 2 + nz * 1.25)) continue;
+    const y = [tris[a + 1] - SKIRT_SUNK_M, tris[b + 1] - SKIRT_SUNK_M];
+    const from = [tris[a] + nx - dx * s, y[0], tris[a + 2] + nz - dz * s];
+    const to = [tris[b] + nx + dx * s, y[1], tris[b + 2] + nz + dz * s];
+    const [A, B] = [[tris[a], y[0], tris[a + 2]], [tris[b], y[1], tris[b + 2]]];
+    out.push(...B, ...A, ...from, ...B, ...from, ...to);
+  }
+  return out;
+}
 
 /** Without the scraps of `material` (and their curbs) no longer than `long` that lie in the middle of a junction, where the cars turn, with asphalt round
  *  at least `round` of them. One that a post stands on is an island and stays. */
-function* withoutScraps(d: District, parts: District['parts'][number][], car: OnRoad, material: 'median' | 'sidewalk', long: number, round: number): Generator<string, District['parts'][number][], void> {
+function* withoutScraps(d: District, parts: District['parts'][number][], car: (x: number, z: number, y: number) => boolean, material: 'median' | 'sidewalk', long: number, round: number): Generator<string, District['parts'][number][], void> {
   // the squares its corners lie in, and three more all round (what is asked for goes two out)
   let [i0, i1, j0, j1] = [Infinity, -Infinity, Infinity, -Infinity];
   for (const p of parts) if (p.material === material) for (let n = 0; n < p.positions.length; n += 3) {
@@ -363,6 +476,10 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
   const outside = (x: number, z: number): boolean => x < i0 * SCRAP_CELL || x > i1 * SCRAP_CELL || z < j0 * SCRAP_CELL || z > j1 * SCRAP_CELL;
   /** The squares with some of it in them (-1), and once it is known which piece each belongs to (1 and up). */
   const cells = new Int32Array((i1 - i0 + 1) * ROW);
+  /** How high it lies there. */
+  const heights = new Float32Array(cells.length);
+  /** How many square metres of it, counted where a triangle's middle lies. */
+  const areas = new Float32Array(cells.length);
   let worked = 0; // (a break every few milliseconds of it)
   for (const p of parts) {
     if (p.material !== material) continue;
@@ -371,12 +488,15 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
       const steps = (q: number, r: number): number => Math.max(1, Math.ceil(Math.hypot(v[q] - v[r], v[q + 2] - v[r + 2]) / SCRAP_CELL));
       const [along, across] = [Math.max(steps(b, a), steps(b, c)), steps(c, a)];
+      areas[key((v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3)] += Math.abs((v[b] - v[a]) * (v[c + 2] - v[a + 2]) - (v[c] - v[a]) * (v[b + 2] - v[a + 2])) / 2;
       for (let i = 0; i <= along; i++) {
         const s = i / along;
         const wide = Math.ceil(across * (1 - s));
         for (let j = 0; j <= wide; j++) {
           const r = wide ? (j / wide) * (1 - s) : 0;
-          cells[key(v[a] + (v[b] - v[a]) * s + (v[c] - v[a]) * r, v[a + 2] + (v[b + 2] - v[a + 2]) * s + (v[c + 2] - v[a + 2]) * r)] = -1;
+          const k = key(v[a] + (v[b] - v[a]) * s + (v[c] - v[a]) * r, v[a + 2] + (v[b + 2] - v[a + 2]) * s + (v[c + 2] - v[a + 2]) * r);
+          cells[k] = -1;
+          heights[k] = v[a + 1];
         }
       }
       if ((worked += along * across) > 4e4) {
@@ -405,7 +525,8 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
         all.push(k);
       }
     }
-    if (Math.hypot(x1 - x0, z1 - z0) * SCRAP_CELL > long) continue;
+    const across = Math.hypot(x1 - x0, z1 - z0) * SCRAP_CELL;
+    if (across > long) continue;
     // asphalt all round, two squares out (its curb is in the first)
     const rim = new Set<number>();
     let asphalt = 0;
@@ -416,10 +537,15 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
         const q = (i + a) * ROW + j + b;
         if (cells[q] || rim.has(q)) continue;
         rim.add(q);
-        if (car((i + i0 + a + 0.5) * SCRAP_CELL, (j + j0 + b + 0.5) * SCRAP_CELL)) asphalt++;
+        if (car((i + i0 + a + 0.5) * SCRAP_CELL, (j + j0 + b + 0.5) * SCRAP_CELL, heights[k])) asphalt++;
       }
     }
-    if (asphalt >= rim.size * round) scraps.add(name);
+    // (cut off at the border of the district it goes on next door, and is no scrap)
+    const over = (edge: number, low: number, high: number): boolean => (low - 1) * SCRAP_CELL < edge && (high + 2) * SCRAP_CELL > edge;
+    const goesOn = !!d.cut && [d.cut[0], d.cut[2]].some((edge) => over(edge - d.origin.x, x0 + i0, x1 + i0)) || !!d.cut && [d.cut[1], d.cut[3]].some((edge) => over(edge - d.origin.z, z0 + j0, z1 + j0));
+    // (a divider too narrow for brick has slivers of it between its two curbs: they are no island, and without them the divider had gaps)
+    const island = across <= SCRAP_WALK_M && all.reduce((sum, k) => sum + areas[k], 0) > ISLAND_M2;
+    if (asphalt >= rim.size * (island && !goesOn ? Math.min(round, SCRAP_ROUND) : round)) scraps.add(name);
   }
   for (const e of d.entities) {
     if (e.kind !== 'pole' && e.kind !== 'signal') continue;
@@ -430,7 +556,9 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
   if (!scraps.size) return parts;
   yield 'road scraps';
   const gone = new Set<number>();
-  for (let k = 0; k < cells.length; k++) if (cells[k] > 0 && scraps.has(cells[k])) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) gone.add(k + a * ROW + b);
+  // (what lies next to a piece that stays is that one's curb)
+  const stays = (k: number): boolean => [-1, 0, 1].some((a) => [-1, 0, 1].some((b) => cells[k + a * ROW + b] > 0 && !scraps.has(cells[k + a * ROW + b])));
+  for (let k = 0; k < cells.length; k++) if (cells[k] > 0 && scraps.has(cells[k])) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if ((!a && !b) || !stays(k + a * ROW + b)) gone.add(k + a * ROW + b);
   return parts.flatMap((p) => {
     if (p.material !== material && p.material !== 'curb') return [p];
     const v = p.positions;
@@ -439,15 +567,44 @@ function* withoutScraps(d: District, parts: District['parts'][number][], car: On
     for (let n = 0; n + 2 < p.indices.length; n += 3) {
       const [a, b, c] = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
       const [x, z] = [(v[a] + v[b] + v[c]) / 3, (v[a + 2] + v[b + 2] + v[c + 2]) / 3];
-      if (outside(x, z) || !gone.has(key(x, z))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
-      else if (p.material === material) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
+      // (of a curb only what lies by the scrap from end to end: one long triangle of it went on for 11 m past it, and the median there lost its edge)
+      const stay = (q: number, r: number): boolean => outside(q, r) || !gone.has(key(q, r));
+      if (stay(x, z) || (p.material === 'curb' && [a, b, c].some((q) => stay(v[q], v[q + 2])))) kept.push(p.indices[n], p.indices[n + 1], p.indices[n + 2]);
+      // (the top of its curb too: left out, the ground showed as a light ring in the middle of the junction)
+      else if (p.material === material || (Math.abs(v[a + 1] - v[b + 1]) < 0.03 && Math.abs(v[a + 1] - v[c + 1]) < 0.03)) for (const i of [a, b, c]) paved.push(v[i], v[i + 1] - CURB_H - UNDER_ROAD_M, v[i + 2]);
     }
     if (kept.length === p.indices.length) return [p];
     const rest = { ...p, indices: Uint32Array.from(kept) };
     if (!paved.length) return [rest];
-    const count = paved.length / 3;
-    return [rest, { ...p, id: `${p.id}|filled`, material: 'corner', positions: new Float32Array(paved), uvs: Float32Array.from({ length: count * 2 }, (_, k) => paved[(k >> 1) * 3 + (k % 2) * 2]), indices: Uint32Array.from({ length: count }, (_, k) => k) }];
+    return [rest, asphaltFill(p, withSkirt(paved, (x, z) => car(x, z, paved[1])))];
   });
+}
+
+/** Asphalt where a scrap of `p` lay: `flat` has nine numbers for each triangle. */
+function asphaltFill(p: District['parts'][number], flat: readonly number[]): District['parts'][number] {
+  const count = flat.length / 3;
+  return { ...p, id: p.id.endsWith('|filled') ? p.id : `${p.id}|filled`, material: 'corner', positions: new Float32Array(flat), uvs: Float32Array.from({ length: count * 2 }, (_, k) => flat[(k >> 1) * 3 + (k % 2) * 2]), indices: Uint32Array.from({ length: count }, (_, k) => k) };
+}
+
+/** The fill without what of it lies under a median that stays; a triangle that is half under it is halved until its pieces are not. */
+function notUnder(p: District['parts'][number], covered: OnRoad): District['parts'][number] {
+  /** What stays of a triangle: itself if all its pieces do. */
+  const open = (t: number[]): number[][] => {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = t;
+    const under = [covered((ax + bx + cx) / 3, (az + bz + cz) / 3), covered(ax, az), covered(bx, bz), covered(cx, cz)];
+    if (under.every(Boolean)) return [];
+    const long = [Math.hypot(ax - bx, az - bz), Math.hypot(bx - cx, bz - cz), Math.hypot(cx - ax, cz - az)];
+    const most = Math.max(...long);
+    if (most < 0.3 || !under.some(Boolean)) return [t];
+    const [a, b, c] = long[0] === most ? [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] : long[1] === most ? [[bx, by, bz], [cx, cy, cz], [ax, ay, az]] : [[cx, cy, cz], [ax, ay, az], [bx, by, bz]];
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    const halves = [[...a, ...m, ...c], [...m, ...b, ...c]];
+    const kept = halves.map(open);
+    return kept.every((k, i) => k.length === 1 && k[0] === halves[i]) ? [t] : kept.flat();
+  };
+  const out: number[] = [];
+  for (let n = 0; n + 2 < p.indices.length; n += 3) for (const t of open([0, 1, 2].flatMap((c) => [...p.positions.subarray(p.indices[n + c] * 3, p.indices[n + c] * 3 + 3)]))) out.push(...t);
+  return asphaltFill(p, out);
 }
 
 /** A point on a curb, just off the carriageway, with the road's direction there. */

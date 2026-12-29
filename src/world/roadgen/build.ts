@@ -3,11 +3,11 @@
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M } from './consts.ts';
 import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
-import { DRIVE_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
+import { DRIVE_FLARE_M, FREEWAY_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
 import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
-import { bandsOf, deckBands, extent, specsOf, wallBands, type SegSpec } from './section.ts';
+import { bandsOf, deckBands, extent, medianReach, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { splitsApart } from './splits.ts';
 import { cellUV, normRef, rowsFor } from './signs.ts';
@@ -81,14 +81,15 @@ export function goesOnTo(net: Net): Map<number, Ends> {
 
 /**
  * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail
- * and freeways stay as mapped: freeway curves are drawn finely already.
+ * stays as mapped, and so do a freeway's curves, which are drawn finely already; it spreads like a street.
  */
 export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
   const halfOf = halfWidth(net);
   const carried = goesOnTo(net);
   const drawn = (w: ChunkWay, rect: Rect | undefined): CurvePiece[] => {
-    if (w.k !== 'road' || /^(motorway|trunk)/.test(w.cls) || isUnderground(w)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
+    if (w.k !== 'road' || isUnderground(w)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
     const ends: Ends = carried.get(w.id) ?? { half: halfOf(w) };
+    if (/^(motorway|trunk)/.test(w.cls)) return clipCurve(rounded(w.pts, { ...ends, over: FREEWAY_FLARE_M }, () => true), rect, w.pts);
     // a bend is rounded where this road has the node to itself, or shares it only with the one way that carries it on; a signal, stop or
     // crossing holds its node, because what stands there is placed from the map's own point
     const n = w.pts.length;
@@ -121,7 +122,7 @@ export function pavedLines(sets: BuildInput['sets'], cut: [number, number, numbe
     for (const piece of lines(w, cut)) {
       for (let i = 0; i + 1 < piece.pts.length; i++) {
         if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
-        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w)]);
+        out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w) + (piece.wide[i] + piece.wide[i + 1]) / 2]);
       }
     }
   }
@@ -170,7 +171,7 @@ export function buildDistrict(input: BuildInput): District {
   }
   const inCut = (x: number, z: number): boolean => !input.cut || (x >= input.cut[0] && x <= input.cut[2] && z >= input.cut[1] && z <= input.cut[3]);
   // the corners first: a signal mast asks where all the pavement is, the curb returns' too
-  buildCorners(out, net, halfWidth(net), inCut);
+  buildCorners(out, net, halfWidth(net), lines, inCut);
   buildSignals(out, net, seed, inCut);
   buildCrossings(out, net, seed, inCut);
   buildExitSigns(out, net, seed, inCut);
@@ -184,7 +185,7 @@ export function buildDistrict(input: BuildInput): District {
     vertices += p.positions.length / 3;
     triangles += p.indices.length / 3;
   }
-  return { id: input.id, seed, origin, parts, entities, colliders, raised: out.raised, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
+  return { id: input.id, seed, origin, cut: input.cut, parts, entities, colliders, raised: out.raised, dressing: out.dressing, stats: { ways: built, pieces, vertices, triangles } };
 }
 
 // ---------------------------------------------------------------- one way, one piece
@@ -259,7 +260,8 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
     return deck ? [...b, ...deckBands(b)] : b;
   };
   const tilt = prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0;
-  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2);
+  const reach = medianReach(w, prim, net);
+  sweep(out, id, rows, bands, hs, tilt, false, (j) => segSpec(j).width / 2, reach && ((r) => reach(r.x, r.z)));
   const s = arcLengths(piece.pts);
   const centre: number[][] = piece.pts.map((p, j) => [p[0], out.ground.y(p[0], p[1]) + hs[j], p[1]]);
   const spec0 = specs[0];
@@ -311,7 +313,8 @@ function barrierRuns(out: Out, w: ChunkWay, rows: ReturnType<typeof rowsOf>, at:
     let run: (typeof seg)[number][] = [];
     for (let k = 0; k + 1 < seg.length; k++) {
       const [a, b] = [seg[k], seg[k + 1]];
-      const [ax, az, bx, bz] = [a.x + a.mx * o, a.z + a.mz * o, b.x + b.mx * o, b.z + b.mz * o];
+      const [oa, ob] = [o + (a.wide ?? 0), o + (b.wide ?? 0)]; // (out with the road's edge where it spreads)
+      const [ax, az, bx, bz] = [a.x + a.mx * oa, a.z + a.mz * oa, b.x + b.mx * ob, b.z + b.mz * ob];
       const [ha, hb] = [atT(hs, a.t), atT(hs, b.t)];
       const crossed = [0.1, 0.5, 0.9].some((f) => slabs?.at(ax + (bx - ax) * f, az + (bz - az) * f, w.id).some((s) => s.deep > 0.3 && Math.abs(s.y - out.ground.y(ax, az) - ha) < 1));
       if (Math.max(ha, hb) > GUARD_M + 0.3 || crossed) {
@@ -336,7 +339,7 @@ function addEdgeWalls(out: Out, id: string, rows: ReturnType<typeof rowsOf>, seg
   };
   void prim;
   const eid = `${id}/${kind}`;
-  sweep(out, eid, rows, wall, hs, 0);
+  sweep(out, eid, rows, wall, hs, 0, false, (j) => segSpec(j).width / 2);
   out.entity({ id: eid, kind, prim: 'P17', role: 'solid', way: Number(id.split('/')[1].split('#')[0]) });
   out.collide(eid, kind, 0);
 }

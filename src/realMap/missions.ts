@@ -42,7 +42,7 @@ const REAL: Record<string, Real> = {
     steps: [null, { text: 'Head north up the Strip to the Bellagio fountains (a car helps: [G])', target: at(PLACES.fountains), within: 26 }],
   },
   'first-hustle': {
-    at: [-51.4, 303.5],
+    at: [-51.8, 302.4],
     intro: '“Well thank you, kitty. New in town? Rule one: Vegas runs on cash. Hustle up $30, grab smokes at the ABC in the Miracle Mile, then light one at the foot of the Eiffel Tower like a classy cat.”',
     steps: [
       null,

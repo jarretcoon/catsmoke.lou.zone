@@ -9,7 +9,8 @@ import { laneMap } from '../world/laneMap.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
-import { netOf, streetLines } from '../world/roadgen/build.ts';
+import { netOf, pavedLines, streetLines } from '../world/roadgen/build.ts';
+import { besideOwn } from './pavement.ts';
 import { atResortFronts, inTheWalk, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
 import type { MetaWalkwayInput } from '../streaming/paths.ts';
 import { tileGraphSteps } from '../streaming/laneGraph.ts';
@@ -185,23 +186,32 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   yield 'curb posts';
   // a curb lamp stands a step behind its post, which may be on the next road: then it moves like the others
   const behind = movePosts({ ...standing, entities: curbLamps(spots, cx, cz), parts: [], colliders: [] }, { x: cx, z: cz }, stands, raised).entities;
-  const roads = { ...standing, entities: [...standing.entities, ...behind, ...signalLamps(standing, nearDeck)] };
+  const placedPosts = { ...standing, entities: [...standing.entities, ...behind] };
+  const onMasts = signalLamps(standing, nearDeck);
+  const laid = { ...placedPosts, entities: [...placedPosts.entities, ...onMasts] };
   yield 'roads';
 
   // the roads next door that come up to the border, from the shared map of the pavement (a hand inside its straight edges, so nothing is cut that need not be)
   const atBorder = (x: number, z: number, r: number): boolean => x + cx < tile.x0 + BORDER_M + r || x + cx > tile.x1 - BORDER_M - r || z + cz < tile.z0 + BORDER_M + r || z + cz > tile.z1 - BORDER_M - r;
-  const nextDoor = (x: number, z: number): boolean => atBorder(x, z, 0) && shared.paved(x + cx, z + cz, -0.25);
+  const theirs = besideOwn(pavedLines([{ id: 'south', chunks: near }], [tile.x0, tile.z0, tile.x1, tile.z1]), shared.paved, cx, cz);
+  const nextDoor = (x: number, z: number): boolean => atBorder(x, z, 0) && theirs(x, z);
   // the map's marked crossings, and the side roads' mouths the walkers cross where it marks none
-  const marked = junctionPaint(roads, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
+  const marked = junctionPaint(laid, near, [tile.x0, tile.z0, tile.x1, tile.z1], cx, cz, nextDoor);
   yield 'junction paint';
-  const mouths = crosswalks(roads, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  const mouths = crosswalks(laid, life.walkways.filter((w) => w.kind !== 'bridge'), life.lanes, cx, cz, marked);
   yield 'side crossings';
   // (nor is a curb drawn over the floor of a paved court)
-  const cut = yield* clipSteps(roads, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
+  const cut = yield* clipSteps(laid, (x, z) => nextDoor(x, z) || inCourt(x + cx, z + cz), (x, z, r) => (!atBorder(x, z, r) || !shared.paved(x + cx, z + cz, r)) && !nearCourt(x + cx, z + cz, r));
   yield 'road clip';
   const streets = streetLines([{ id: 'south', chunks: near }], [tile.x0 - BORDER_M, tile.z0 - BORDER_M, tile.x1 + BORDER_M, tile.z1 + BORDER_M]);
   yield 'streets';
   const drawn = yield* openJunctions(cut, streets, [...marked, ...mouths], cx, cz);
+  // the finished street ends its medians short of where the generator did, at a crossing: a post that stood on such an end moves back with it
+  const onStreet = pavedNear(cut.parts);
+  yield 'finished street';
+  const stood = movePosts(placedPosts, { x: cx, z: cz }, (x, z) => !onStreet(x, z, POST_ROOM) && stands(x, z), roadGrid(drawn, (m) => m === 'median' || m === 'sidewalk'));
+  const roads = { ...stood, entities: [...stood.entities, ...onMasts] };
+  yield 'posts on it';
   const placed = new Set(roads.parts.map((p) => p.id));
   const boxes = roads.colliders.flatMap((c): RoadPlan['boxes'] => {
     if (c.shape !== 'box' || !c.box || !placed.has(c.part)) return [];
@@ -210,13 +220,14 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   });
   yield 'solids';
 
-  // palms down the planted medians, one every 16 m, as on the Boulevard further south
-  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz));
+  // palms down the planted medians, one every 16 m, as on the Boulevard further south; only where the finished street still has its median (they stood in the
+  // middle of its junctions with Bellagio Drive and at the Wynn, 12-28)
+  const palms = medianPalms(roads, 16, 3.5, keepOut, (x, z) => !blocked(x + cx, z + cz) && !paved(x, z, PALM_ROOM) && !onOwnGround(x + cx, z + cz), drawn);
   const turf = turfOf(medianLawns(palms), (x, z, reach) => !paved(x, z, reach));
   yield 'palms placed';
 
   const signs = blades(roads, near, cx, cz);
-  const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
+  const shrubs = medianShrubs(roads, keepOut, undefined, drawn).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
   const posted = lamps(roads, cx, cz);
   yield 'street plan';
   const box = [tile.x0, tile.z0, tile.x1, tile.z1] as const;

@@ -29,7 +29,7 @@ function pictures() {
   return [...res.textures()].map((t) => t.image);
 }
 
-const AS_THEY_WERE = '0cc083757f1adfca 24a2eb4fbb9c4d83 4d7b8317a104c992 cd170ab75c4996d9';
+const AS_THEY_WERE = '07558ae20b2f2081 24a2eb4fbb9c4d83 4d7b8317a104c992 cd170ab75c4996d9';
 
 test('the ground pictures are pixel for pixel what they were, and painting them again costs next to nothing', () => {
   let from = performance.now();
@@ -41,6 +41,19 @@ test('the ground pictures are pixel for pixel what they were, and painting them 
   assert.equal(first.map(digest).join(' '), AS_THEY_WERE);
   assert.equal(second.map(digest).join(' '), AS_THEY_WERE);
   assert.ok(again < painted / 5, `painted in ${painted.toFixed(0)} ms, again in ${again.toFixed(0)} ms`);
+});
+
+test('no blurry light spots on the open lots: the worn asphalt differs little from one car length to the next, and not at all in tone from the streets', () => {
+  const { width: S, data } = pictures()[0];
+  const N = 32; // 4 metres
+  const means = [];
+  for (let y = 0; y < S; y += N) for (let x = 0; x < S; x += N) {
+    let sum = 0;
+    for (let j = y; j < y + N; j++) for (let i = x; i < x + N; i++) for (let k = 0; k < 3; k++) sum += data[(j * S + i) * 4 + k];
+    means.push(sum / (N * N * 3));
+  }
+  const spread = Math.max(...means) - Math.min(...means);
+  assert.ok(spread > 2 && spread < 12, `${spread.toFixed(1)} levels between the darkest and the lightest patch`); // (15 before)
 });
 
 test('two districts hold one canvas between them, each with a texture of its own, and one leaving takes nothing from the other', () => {

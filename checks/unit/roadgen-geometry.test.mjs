@@ -168,29 +168,31 @@ test('C3 lanes, median and carriageway width per segment match the road records 
     for (const s of specs) assert.equal(s.lanes, lanes);
   }
   assert.ok(agree.size >= 6, `only ${[...agree.keys()]} of the records have a way that agrees in the fixture`);
-  // Medians: per segment, the gap between the centre lines minus the two half widths (at least MEDIAN_MIN_M), exactly as drawn.
+  // Medians: per segment, the gap between the centre lines minus the two half widths (at least MEDIAN_MIN_M), exactly as drawn. Halves further apart than
+  // MEDIAN_MAX_M are two streets with what lies between them.
   let medians = 0;
   for (const [id, p] of net.pair) {
     const w = net.byId.get(id);
     const specs = specsOf(w, 'P9', net);
     specs.forEach((s, i) => {
       const pw = specsOf(net.byId.get(p.by[i]), 'P9', net)[0].width;
-      assert.ok(Math.abs(s.median - Math.max(C.MEDIAN_MIN_M, p.gap[i] - (s.width + pw) / 2)) < 1e-9);
+      const between = Math.max(C.MEDIAN_MIN_M, p.gap[i] - (s.width + pw) / 2);
+      assert.ok(Math.abs(s.median - (between > C.MEDIAN_MAX_M ? 0 : between)) < 1e-9);
       assert.ok(Math.abs(s.width - s.lanes * C.LANE_M) < 1e-9 || w.tags.width, `${id}: width of ${s.lanes} lanes`);
       medians++;
     });
   }
   assert.ok(medians > 50, `only ${medians} median values checked`);
-  // And as drawn: two carriageways 40 m apart, 2 lanes each, meet exactly in the middle of the median; a bend changes it per segment.
+  // And as drawn: two carriageways 20 m apart, 2 lanes each, meet exactly in the middle of the median; a bend changes it per segment.
   const north = way(2, [[300, 0], [200, 0], [0, 0]], { name: 'Pair St', oneway: 'yes', lanes: '2' }, 'primary');
-  const south = way(1, [[0, 40], [200, 40], [300, 70]], { name: 'Pair St', oneway: 'yes', lanes: '2' }, 'primary');
+  const south = way(1, [[0, 20], [200, 20], [300, 26]], { name: 'Pair St', oneway: 'yes', lanes: '2' }, 'primary');
   const d = synth([south, north], { origin: { x: 0, z: 0 } });
   const med = ownParts(d, 'way/1').find((p) => p.material === 'median');
   const road = ownParts(d, 'way/1').find((p) => p.material.startsWith('road/'));
   const [zr0, zr1] = range([...vertices(d, road)].filter((v) => v[0] < 150).map((v) => v[2]));
   assert.ok(Math.abs(zr1 - zr0 - 2 * C.LANE_M) < 1e-3, `carriageway width ${zr1 - zr0}`);
   const [zm0] = range([...vertices(d, med)].filter((v) => v[0] < 150).map((v) => v[2]));
-  assert.ok(Math.abs(zm0 - (20 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
+  assert.ok(Math.abs(zm0 - (10 - C.MEDIAN_LAP_M)) < 1e-3, `the median of the first segment reaches the middle of the gap and laps ${C.MEDIAN_LAP_M} m past it, so no crack opens between the halves (z ${zm0})`);
   const [zm1] = range([...vertices(d, med)].filter((v) => v[0] > 230).map((v) => v[2])); // past the rounded bend
   assert.ok(zm1 > zm0 + 0.5, `the second segment, where the carriageways drift apart, draws a different median (z ${zm1} against ${zm0})`);
 });

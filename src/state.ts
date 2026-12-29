@@ -17,6 +17,9 @@ export interface GameStats {
   steals: number;
   casinoSteals: number;
   busted: number;
+  /** How many of his nine lives are gone, and what he owes the vet (vetCare.ts). */
+  lives: number;
+  vetOwed: number;
   escapes: number;
   deuceRides: number;
   highRollerRides: number;
@@ -39,6 +42,11 @@ export interface GameStats {
   /** Fares he dropped off in a cab he took (src/cabFares.ts), and the most in a row. */
   cabFares: number;
   cabBest: number;
+  /** Orders he took on for DoorCat (src/deliveries.ts) and what became of them: the stars they add up to, the most good ones in a row, the ones he ate. */
+  deliveries: number;
+  deliveryStars: number;
+  deliveryBest: number;
+  ordersEaten: number;
   burgersEaten: number;
   tablesLost: number;
   vapeTricks: number;
@@ -134,6 +142,8 @@ export function defaultState(): GameState {
       steals: 0,
       casinoSteals: 0,
       busted: 0,
+      lives: 0,
+      vetOwed: 0,
       escapes: 0,
       deuceRides: 0,
       highRollerRides: 0,
@@ -155,6 +165,10 @@ export function defaultState(): GameState {
       carsStolen: 0,
       cabFares: 0,
       cabBest: 0,
+      deliveries: 0,
+      deliveryStars: 0,
+      deliveryBest: 0,
+      ordersEaten: 0,
       burgersEaten: 0,
       tablesLost: 0,
       vapeTricks: 0,

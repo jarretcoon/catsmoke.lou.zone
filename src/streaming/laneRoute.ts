@@ -189,8 +189,7 @@ export function curbsNear(net: LaneNet, x: number, z: number, r: number): Curb[]
     const g = near[i];
     if (g.link || g.inner || g.closed || !g.alive || g.turns || !g.lane || g.lane.k !== 0 || g.len < 24) continue;
     let lo = 6;
-    let hi = g.len - Math.max(8, g.hold + 6);
-    for (const l of g.lights) hi = Math.min(hi, l.s - 14);
+    const hi = g.len - Math.max(8, g.hold + 6);
     for (const f of g.feet) if (f.s < 12) lo = Math.max(lo, f.s + 8);
     if (hi < lo) continue;
     for (let k = 0; k * 2 + 3 < g.pts.length; k++) {
@@ -199,7 +198,10 @@ export function curbsNear(net: LaneNet, x: number, z: number, r: number): Curb[]
       const dx = g.pts[k * 2 + 2] - ax;
       const dz = g.pts[k * 2 + 3] - az;
       const L = Math.hypot(dx, dz) || 1;
-      const s = Math.max(lo, Math.min(hi, g.cum[k] + ((x - ax) * dx + (z - az) * dz) / L));
+      let s = Math.max(lo, Math.min(hi, g.cum[k] + ((x - ax) * dx + (z - az) * dz) / L));
+      // not on a crosswalk nor in the line before its light: back to where that line ends, or on past the light, whichever is nearer
+      for (const l of g.lights) if (s > l.s - 14 && s < l.s + 9) s = (s < l.s || l.s + 9 > hi) && l.s - 14 >= lo ? l.s - 14 : l.s + 9;
+      if (s > hi) continue;
       if (s < g.cum[k] || s > g.cum[k + 1] || g.feet.some((f) => Math.abs(f.s - s) < 7)) continue;
       const t = (s - g.cum[k]) / L;
       const px = ax + dx * t;

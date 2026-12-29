@@ -50,6 +50,9 @@ const mark = (b: Bank, by: number): void => {
   b.score = Math.round(Math.min(SCORE[1], Math.max(SCORE[0], b.score + by)));
 };
 
+/** Somebody he owes tells the bank. */
+export const reported = (b: Bank, by: number): void => void (b.open && mark(b, by));
+
 export function openAccount(b: Bank): void {
   if (b.open) return;
   b.open = true;

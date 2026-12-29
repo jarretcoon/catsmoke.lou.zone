@@ -1,7 +1,7 @@
 // The road network of a district: topology from OSM node ids, heights above ground at every node (bridges, approaches, ramps,
 // trenches), carriageway pairing (median and couplet widths) and which primitive each way is. All of it is computed on whole
 // ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
-import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
+import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, MEDIAN_MAX_M, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { depthAt, SUNK_TAG } from './sunk.ts';
 import { arcLengths, dir, dist } from './geom.ts';
 import type { Split } from './splits.ts';
@@ -17,8 +17,9 @@ export interface Net {
   /** The same for rail ways: a road and a rail way that meet at a node (a level crossing) never lift each other. */
   hr: Map<number, number>;
   /** Dual carriageway partner (same name, opposite direction): way id, and for each segment the piece of the other side beside it and the centre-to-centre
-   *  distance to that. (The map cuts the two sides at different places: measured to one piece all along, the gap grew past that piece's end.) */
-  pair: Map<number, { id: number; gap: number[]; by: number[] }>;
+   *  distance to that. (The map cuts the two sides at different places: measured to one piece all along, the gap grew past that piece's end.)
+   *  `facing`: every piece of the other side that comes near it. */
+  pair: Map<number, { id: number; gap: number[]; by: number[]; facing: readonly number[] }>;
   /** Couplet partner (a one-way arterial of another name running the other way alongside). */
   couplet: Map<number, { id: number; gap: number[] }>;
   /** Where a road and a rail way meet on one level: the node, its place, and how far from it the track still lies in the road. */
@@ -249,13 +250,24 @@ export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
 /** Steepest allowed grade of a way: ramps 6 percent, other roads 5, rail 1.2. */
 const gradeOf = (w: ChunkWay): number => (w.k === 'rail' ? RAIL_APPROACH_GRADE : isLink(w) ? MAX_RAMP_GRADE : MAX_APPROACH_GRADE);
 
+/** A bridge's own way up to the next level, so that it does not hand the climb on to the street it crosses with. */
+const DECK_GRADE = 0.08;
+
 const RESORT_DRIVES = new Set(['service', 'unclassified']);
 
 interface Edge {
   to: number;
   len: number;
   grade: number;
+  /** A resort's own way: it comes down from an upper level as steeply as a garage's ramp, or it lifted the street it ends at (Frank Sinatra Drive hung 24 ft up beside CityCenter, 12-28). */
+  own: boolean;
 }
+const OWN_GRADE = 0.12;
+/** What is left of `reach` at the far end of an edge. */
+const reached = (reach: number, e: Edge): number => {
+  const steep = e.own && reach > DECK_PER_LAYER_M ? Math.min(e.len, (reach - DECK_PER_LAYER_M) / OWN_GRADE) : 0;
+  return reach - steep * OWN_GRADE - (e.len - steep) * e.grade;
+};
 
 /**
  * How far a deck (sign +1) or a trench (sign -1) reaches into the ways that join it. Every node of a deck way is a source at the
@@ -265,18 +277,21 @@ interface Edge {
  * A resort's own tunnel (a service or unclassified way) lowers only itself: spread from their mouths, the slopes ran out to
  * Las Vegas Boulevard and put it up to 29 ft under the ground, where the true-size map's floor hid it.
  */
-function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<number>, stop: ReadonlySet<number> = new Set()): Map<number, number> {
+function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<number>, stop: ReadonlySet<number> = new Set(), more: ReadonlyMap<number, number> = new Map()): Map<number, number> {
   const adj = new Map<number, Edge[]>();
-  const link = (a: number, b: number, len: number, grade: number): void => {
-    (adj.get(a) ?? adj.set(a, []).get(a)!).push({ to: b, len, grade });
+  const link = (a: number, b: number, len: number, grade: number, own: boolean): void => {
+    (adj.get(a) ?? adj.set(a, []).get(a)!).push({ to: b, len, grade, own });
   };
   for (const w of net.ways) {
-    if (w.k !== k || isDeck(w) || isUnderground(w) || blocked.has(w.id)) continue;
-    const g = gradeOf(w);
+    // a bridge that goes on as one of the level above climbs to it (the ramps at Harmon Avenue and in the Spaghetti Bowl had a step of 21 ft there, 12-28)
+    const climbs = isDeck(w) && k === 'road' && sign > 0;
+    if (w.k !== k || (isDeck(w) && !climbs) || isUnderground(w) || blocked.has(w.id)) continue;
+    const g = climbs ? DECK_GRADE : gradeOf(w);
     for (let i = 0; i < w.nodes.length - 1; i++) {
       const len = dist(w.pts[i], w.pts[i + 1]);
-      link(w.nodes[i], w.nodes[i + 1], len, g);
-      link(w.nodes[i + 1], w.nodes[i], len, g);
+      const own = sign > 0 && w.cls === 'service' && !climbs;
+      link(w.nodes[i], w.nodes[i + 1], len, g, own);
+      link(w.nodes[i + 1], w.nodes[i], len, g, own);
     }
   }
   const best = new Map<number, number>();
@@ -321,12 +336,17 @@ function spread(net: Net, k: ChunkWay['k'], sign: 1 | -1, blocked: ReadonlySet<n
       }
     }
   }
+  for (const [n, reach] of more) {
+    if (reach <= (best.get(n) ?? 0)) continue;
+    best.set(n, reach);
+    push([reach, n]);
+  }
   while (heap.length) {
     const [reach, n] = pop();
     if (reach < (best.get(n) ?? 0)) continue;
     for (const e of adj.get(n) ?? []) {
       if (stop.has(e.to)) continue;
-      const r = reach - e.grade * e.len;
+      const r = reached(reach, e);
       if (r > (best.get(e.to) ?? 0)) {
         best.set(e.to, r);
         push([r, e.to]);
@@ -420,17 +440,92 @@ function landRail(net: Net): Map<number, number> {
   return up;
 }
 
+/** Where a bridge goes over a road that is itself on its way up to a bridge, it goes over it and not through it: it is lifted there (the ramp from Interstate 15
+ *  to Sahara Avenue ran through the freeway's lanes, and a loop of the Spaghetti Bowl through US 95; 12-28). */
+interface Over {
+  /** The bridge's nodes at either end of the piece that crosses, how far along it, and how high the bridge is on its own. */
+  a: number;
+  b: number;
+  f: number;
+  deck: number;
+  /** The same of the road beneath. */
+  c: number;
+  d: number;
+  g: number;
+  low: number;
+  /** How high the road beneath was when the bridge was lifted; and that it cannot be, for the road beneath hangs on that very bridge and goes up with it. */
+  was?: number;
+  tied?: boolean;
+}
+/** Less room than this from road to road and the bridge is lifted, to a whole level over what it crosses, in as many goes as this at the most. */
+const TOO_LOW_M = 3.5;
+const RAISES = 12;
+
+function crossedOver(net: Net): Over[] {
+  const out: Over[] = [];
+  const roads = net.ways.filter((w) => w.k === 'road' && w.pts.length > 1 && !isUnderground(w) && !w.tags[SUNK_TAG]);
+  const boxes = roads.map(boxOf);
+  roads.forEach((b, n) => {
+    if (!isDeck(b) || RESORT_DRIVES.has(b.cls)) return;
+    const mine = new Set(b.nodes);
+    roads.forEach((o, m) => {
+      if (m === n || o.cls === 'service' || !touchesBox(boxes[n], boxes[m]) || (isDeck(o) && levelOf(o) >= levelOf(b)) || o.nodes.some((q) => mine.has(q))) return;
+      for (let i = 1; i < b.pts.length; i++) {
+        for (let j = 1; j < o.pts.length; j++) {
+          const [p, q, r, s] = [b.pts[i - 1], b.pts[i], o.pts[j - 1], o.pts[j]];
+          if (!segmentsCross(p, q, r, s)) continue;
+          const f = side(r, s, p) / (side(r, s, p) - side(r, s, q));
+          const g = side(p, q, r) / (side(p, q, r) - side(p, q, s));
+          out.push({ a: b.nodes[i - 1], b: b.nodes[i], f, deck: deckHeight(b), c: o.nodes[j - 1], d: o.nodes[j], g, low: isDeck(o) ? deckHeight(o) : 0 });
+        }
+      }
+    });
+  });
+  return out;
+}
+
+/** Lifts what is too low (`higher`, by node); whether anything was. */
+function clearing(over: readonly Over[], up: ReadonlyMap<number, number>, down: ReadonlyMap<number, number>, higher: Map<number, number>): boolean {
+  let any = false;
+  const at = (n: number, least: number): number => Math.max(least, (up.get(n) ?? 0) - (down.get(n) ?? 0));
+  const under = (o: Over): number => at(o.c, o.low) * (1 - o.g) + at(o.d, o.low) * o.g;
+  const tied = over.filter((o) => !o.tied && o.was !== undefined && under(o) > o.was + 0.5);
+  if (tied.length) {
+    // one at a time: the others may have gone up only because of it
+    tied.sort((p, q) => under(q) - q.was! - (under(p) - p.was!) || p.a - q.a || p.c - q.c)[0].tied = true;
+    for (const o of over) o.was = undefined;
+    higher.clear();
+    return true;
+  }
+  for (const o of over) {
+    if (o.tied) continue;
+    const [ha, hb] = [at(o.a, o.deck), at(o.b, o.deck)];
+    const beneath = under(o);
+    if (ha * (1 - o.f) + hb * o.f - beneath >= TOO_LOW_M) continue;
+    o.was ??= beneath;
+    const need = beneath + DECK_PER_LAYER_M;
+    for (const n of [o.a, o.b]) if (need > (higher.get(n) ?? 0) + 0.01) {
+      higher.set(n, need);
+      any = true;
+    }
+  }
+  return any;
+}
+
 function solveHeights(net: Net): void {
   for (const k of ['road', 'rail'] as const) {
     const blocked = new Set<number>();
     let up: Map<number, number>;
     let down: Map<number, number>;
-    for (;;) {
-      up = spread(net, k, 1, blocked);
+    const higher = new Map<number, number>();
+    const over = k === 'road' ? crossedOver(net) : [];
+    for (let tries = 0; ; tries++) {
+      up = spread(net, k, 1, blocked, undefined, higher);
       down = spread(net, k, -1, blocked);
       const more = k === 'road' ? unlanded(net, k, up, blocked) : [];
-      if (!more.length) break;
       for (const id of more) blocked.add(id);
+      const raised = tries < RAISES && clearing(over, up, down, higher);
+      if (!more.length && !raised) break;
     }
     for (const id of [...blocked].sort((a, b) => a - b)) net.flat.add(id);
     if (k === 'rail' && net.level.length) up = landRail(net);
@@ -454,7 +549,7 @@ export const heightsOf = (net: Net, w: ChunkWay): number[] => {
   if (net.under.has(w.id)) return w.nodes.map(() => -UNDER_M);
   if (w.tags[SUNK_TAG]) return w.pts.map((p) => -depthAt(w.tags[SUNK_TAG], p[1]));
   if (net.flat.has(w.id)) return w.nodes.map(() => 0);
-  if (isDeck(w)) return w.nodes.map(() => deckHeight(w));
+  if (isDeck(w)) return w.nodes.map((n) => (w.k === 'road' ? Math.max(deckHeight(w), net.h.get(n) ?? 0) : deckHeight(w)));
   if (isUnderground(w)) return w.nodes.map(() => -trenchDepth(w));
   const m = w.k === 'rail' ? net.hr : net.h;
   return w.nodes.map((n) => m.get(n) ?? 0);
@@ -511,7 +606,13 @@ function findPairs(net: Net): void {
         else bestOther = { id: b.id, gap: g, mean };
       }
     }
-    if (bestSame) net.pair.set(a.id, { id: bestSame.id, ...besideEach(a, bestSame, facing) });
+    // A long half beside many short pieces has no one partner for its whole length, but its pieces have: without them the median was brick on the far
+    // half of the gap and bare ground on this one (7 km of it: Valley View, Sands, Frank Sinatra, Desert Inn; 12-28).
+    if (!bestSame && facing.length) {
+      const beside = besideEach(a, { id: facing[0].id, gap: pairGaps(a, facing[0], Infinity)! }, facing);
+      if (beside.gap.some((g) => g <= 2 * MEDIAN_MAX_M)) bestSame = { id: beside.by[beside.by.length >> 1], gap: beside.gap, mean: 0 };
+    }
+    if (bestSame) net.pair.set(a.id, { id: bestSame.id, ...besideEach(a, bestSame, facing), facing: facing.map((b) => b.id) });
     else if (bestOther && ARTERIAL.has(a.cls)) net.couplet.set(a.id, { id: bestOther.id, gap: bestOther.gap });
   }
 }

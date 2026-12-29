@@ -8,7 +8,7 @@ import { pathsOf } from '../../src/world/roadgen/paths.ts';
 import { linesOf, parseRoadKey } from '../../src/world/roadKit.ts';
 import * as R from '../../src/world/realScale.ts';
 import { openJunctions } from '../../src/districts/openJunctions.ts';
-import { clipAcross } from '../../src/districts/stripClip.ts';
+import { clipAcross, roadGrid } from '../../src/districts/stripClip.ts';
 import { junctionPaint } from '../../src/districts/stripCrossings.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 
@@ -102,18 +102,20 @@ test('no lane line runs through the middle of the junction, and the road is stil
   assert.ok(inside.lined < 5, `${inside.lined.toFixed(0)} sq m with lines`);
 });
 
-test('taking the lines out changes no asphalt: the same area, the same edges', () => {
-  const area = (d) => d.parts.filter((p) => p.material.startsWith('road/')).reduce((sum, p) => {
-    for (let n = 0; n < p.indices.length; n += 3) {
-      const [a, b, c] = [0, 1, 2].map((q) => [p.positions[p.indices[n + q] * 3], p.positions[p.indices[n + q] * 3 + 2]]);
-      sum += Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2;
-    }
-    return sum;
-  }, 0);
+test('taking the lines out, and one road from under another, leaves the same ground paved', () => {
+  // (asked point by point: where a turn lane lay on the street's own lanes the asphalt was there twice, and the area of the parts went down with it)
+  const paved = (d) => roadGrid(d, (m) => m.startsWith('road/'));
   const tile = tilesAt(...WYNN)[0];
   const args = { sets: [{ id: 'south', chunks: localChunks(tile, sets) }], cut: [tile.x0, tile.z0, tile.x1, tile.z1], ground: { y: R.y } };
-  const before = area(clipAcross(buildDistrict({ id: tile.id, ...args, origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 } })));
-  assert.ok(Math.abs(area(wynn[0].d) / before - 1) < 0.002, `${area(wynn[0].d).toFixed(0)} against ${before.toFixed(0)}`);
+  const [before, after] = [paved(clipAcross(buildDistrict({ id: tile.id, ...args, origin: { x: (tile.x0 + tile.x1) / 2, z: (tile.z0 + tile.z1) / 2 } }))), paved(wynn[0].d)];
+  let [there, changed] = [0, 0];
+  for (let x = (tile.x0 - tile.x1) / 2 + 0.4; x < (tile.x1 - tile.x0) / 2; x += 0.9) for (let z = (tile.z0 - tile.z1) / 2 + 0.4; z < (tile.z1 - tile.z0) / 2; z += 0.9) {
+    const was = before(x, z);
+    if (was) there++;
+    if (was !== after(x, z)) changed++;
+  }
+  assert.ok(there > 50_000, `${there} points`);
+  assert.ok(changed < there * 0.0005, `${changed} of ${there} points of asphalt came or went`);
 });
 
 test('no scrap of median lies in the middle of a junction, and the medians that lead up to it stay', () => {

@@ -70,7 +70,7 @@ function walksAndLanes() {
     const made = atResortFronts(paths);
     const roads = buildDistrict({ id: tile.id, ...args, origin: { x: cx, z: cz } });
     const marked = junctionPaint(roads, near, args.cut, cx, cz);
-    const mouths = crosswalks(roads, made, paths.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+    const mouths = crosswalks(roads, made, paths.lanes, cx, cz, marked);
     const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
     for (const e of roads.entities) if ((e.kind === 'pole' || e.kind === 'signal') && e.at) posts.push({ x: e.at[0], z: e.at[2], r: 0.25 });
     walks.push(...offLanes(steerClear(made, [...solids, ...posts], paths.lanes), paths.lanes, crossings));

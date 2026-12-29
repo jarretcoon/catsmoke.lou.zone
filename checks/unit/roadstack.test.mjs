@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { linesOf, parseRoadKey, roadMeshes } from '../../src/world/roadKit.ts';
+import { linesOf, lookOf, parseRoadKey, roadMeshes } from '../../src/world/roadKit.ts';
 import { CYCLE_PX, halfCover, LAYER_M, LAYER_PX, layerFor, MOST_LOOKS, paintLook } from '../../src/world/roadStack.ts';
 import { roadNames } from './lib/road-names.mjs';
 
@@ -20,7 +20,7 @@ const isAsphalt = ([r, g, b]) => r > 70 && r < 95 && Math.abs(r - b) < 12;
 test('there is a layer for every kind of road in the data, with room to spare', async () => {
   const names = await roadNames(readdirSync, readFileSync);
   assert.ok(names.size > 40, `${names.size} names read`);
-  const looks = new Set([...names].map((n) => `${parseRoadKey(n).lanes}|${JSON.stringify(linesOf(parseRoadKey(n)))}|${parseRoadKey(n).concrete}`));
+  const looks = new Set([...names].map((n) => lookOf(parseRoadKey(n)).key).map((k) => `${k.lanes}|${JSON.stringify(linesOf(k))}|${k.concrete}`));
   assert.ok(looks.size <= MOST_LOOKS, `${looks.size} kinds, room for ${MOST_LOOKS}`);
 });
 

@@ -38,6 +38,25 @@ test('each half of a street that splits starts where its lanes are, its outer cu
   assert.ok(xs[0] > 4 && xs.every((x, i) => !i || x >= xs[i - 1] - 0.01), `it goes ${xs.map((x) => x.toFixed(1))}`);
 });
 
+test('round the nose of a narrow island the halves stay beside each other, and both stretches of a half meet: no step in the curb (Paradise Road at the Virgin Hotels, 12-28)', () => {
+  // the map jumps 8 m out within 4 m, at 65 degrees and more, for an island 30 m long
+  const island = (out) => [
+    way(1, [[0, 100], [0, 0]], [10, 11], 5, false),
+    way(2, [[0, 0], [5, -3]], [11, 12], 2, true),
+    way(4, [[5, -3], [5, -34]], [12, 13], 2, true),
+    way(3, [[-out, -4], [0, 0]], [15, 11], 3, true),
+    way(5, [[-out, -34], [-out, -4]], [14, 15], 3, true),
+  ];
+  const { ways, splits } = splitsApart(island(8));
+  assert.equal(splits.length, 1);
+  const [far, on] = [ways[3].pts[1], ways[3].pts[0]];
+  assert.ok(far[0] - on[0] <= 0.25 * 4 + 0.01, `${(far[0] - on[0]).toFixed(1)} m out within 4 m`);
+  assert.deepEqual(ways[4].pts[1], on, 'the next stretch begins somewhere else');
+  // round a wide island the halves are streets of their own
+  const loop = island(14);
+  assert.equal(splitsApart(loop).ways, loop);
+});
+
 test('a street that only meets a divided one keeps its place, and the order of the map makes no difference', () => {
   const cross = [way(1, [[-60, 0], [0, 0]], [10, 11], 2, false), way(2, [[0, 0], [0, -50]], [11, 12], 2, true), way(3, [[0, 50], [0, 0]], [13, 11], 2, true)];
   const same = splitsApart(cross);

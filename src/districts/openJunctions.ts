@@ -2,6 +2,8 @@
 // of a road, lines and all, so what is drawn of it is cut here: where another street covers the road from side to side, and under a crosswalk's bars, the
 // lanes are plain asphalt. Plain geometry (no three, no page). Only the drawing: walks, lanes and curb posts keep the plan.
 import type { District } from '../world/roadGen.ts';
+import { CYCLE_M, DASH_M } from '../world/roadgen/consts.ts';
+import { endAtFreeway } from './rampMerges.ts';
 
 /** A street that others cross, a straight piece at a time: [ax, az, bx, bz, half its width, its way's id, its height]. */
 export type CrossLine = readonly [number, number, number, number, number, number, number];
@@ -16,6 +18,8 @@ const SLICE = 0.8;
 const EDGES = [0.06, 0.94];
 /** So many slices of line between two open stretches are a scrap. */
 const SCRAP = 5;
+/** Less than this of a dash left standing beside an open stretch is a speck, metres: the dash goes whole. */
+const SPECK_M = 1.6;
 /** A bridge this far over a road, or under it, does not cross it. */
 const LEVEL_M = 1;
 /** From the middle of a crosswalk's bar to where the lines stop: half the bar, and the gap to the stop line. */
@@ -27,7 +31,7 @@ const LOOK_M = 1.6;
 /** The two triangles of one step of a swept road, from its first vertex. */
 const QUAD = [0, 2, 1, 1, 2, 3];
 
-export function* openJunctions(d: District, streets: readonly CrossLine[], bars: ReadonlyArray<{ x: number; z: number; len?: number }>, ox: number, oz: number): Generator<string, District, void> {
+export function* openJunctions(d: District, streets: readonly CrossLine[], bars: ReadonlyArray<{ x: number; z: number; len?: number; w?: number; yaw?: number }>, ox: number, oz: number): Generator<string, District, void> {
   /** The streets, and which of them come into each square. */
   const lines: CrossLine[] = [];
   const near = new Map<number, number[]>();
@@ -43,8 +47,17 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
       }
   }
   const striped = new Map<number, [number, number][]>();
-  for (const b of bars) {
-    if (b.len !== undefined) continue; // a stop line: the lanes run up to it
+  // past a stop line the lanes go on without lines, as under a crosswalk's bars: the same is asked of a row of places just beyond it
+  const past = bars.flatMap((b) => {
+    if (b.len === undefined) return [b];
+    if (b.w === undefined || b.yaw === undefined) return [];
+    const [ux, uz, n] = [Math.sin(b.yaw), Math.cos(b.yaw), Math.max(1, Math.round(b.w / 1.8))];
+    return Array.from({ length: n }, (_, i) => {
+      const s = ((i + 0.5) / n - 0.5) * (b.w ?? 0);
+      return { x: b.x + ux * (BAR_M + 0.4) + uz * s, z: b.z + uz * (BAR_M + 0.4) - ux * s };
+    });
+  });
+  for (const b of past) {
     for (const dx of [-BAR_M, BAR_M]) for (const dz of [-BAR_M, BAR_M]) {
       const k = key(b.x + dx, b.z + dz);
       const list = striped.get(k);
@@ -110,6 +123,8 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
     return false;
   };
   const underBar = (x: number, z: number): boolean => anyBars && !!striped.get(key(x, z))?.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < BAR_M);
+  /** (A row at a slant is reached by the lanes of one side before the other's: the lines stop short of its near end and begin past its far one.) */
+  const LANES = [0.5, 0.25, 0.75];
   /** Whether the road's middle is open here, or lies between two places where it is: over a street, or under a bar. */
   const free = (x: number, y: number, z: number, along: number): boolean => underBar(x, z) || crossed(x, y, z, along);
   const between = (x: number, y: number, z: number, ux: number, uz: number, along: number): boolean => {
@@ -130,7 +145,7 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
   const parts: Part[] = [];
   let asked = 0;
   for (const p of d.parts) {
-    const m = /^road\/(P\d+)\/(?:one|two|two-turn)\/(\d+(?:\/concrete)?)$/.exec(p.material);
+    const m = /^road\/(P\d+)\/(?:one|two|two-turn)\/(\d+)(?:\/f\d+)?(\/concrete)?$/.exec(p.material);
     if (!m) {
       parts.push(p);
       continue;
@@ -138,8 +153,9 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
     const way = Number.parseInt(p.id.split('/')[1], 10);
     const lined: { pos: number[]; uv: number[]; index: number[] } = { pos: [], uv: [], index: [] };
     const plain: typeof lined = { pos: [], uv: [], index: [] };
-    /** Every slice of the road in turn, open or not, and what draws a stretch of one step once they are all known. */
+    /** Every slice of the road in turn, open or not, where it is in the picture along the road, and what draws a stretch of one step once they are all known. */
     const is: boolean[] = [];
+    const along: number[] = [];
     const steps: Array<(open: readonly boolean[]) => void> = [];
     for (let q = 0; q < p.indices.length; q += 6) {
       if (++asked % 120 === 0) yield 'junctions';
@@ -173,7 +189,7 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
       const open = (k: number): boolean => {
         const f = (k + 0.5) / n;
         const [x, y, z] = middle(f, 0.5);
-        if (underBar(x, z)) return true;
+        if (anyBars && LANES.some((g) => { const q = middle(f, g); return underBar(q[0], q[2]); })) return true;
         const side = (g: number): boolean => {
           const at = middle(f, g);
           return crossed(at[0], at[1], at[2]);
@@ -181,7 +197,10 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
         return (crossed(x, y, z, f * len) && EDGES.every(side)) || between(x, y, z, ux, uz, f * len);
       };
       const first = is.length;
-      for (let k = 0; k < n; k++) is.push(open(k));
+      for (let k = 0; k < n; k++) {
+        is.push(open(k));
+        along.push(at(0, 0, (k + 0.5) / n, 2, p.uvs));
+      }
       steps.push((all) => {
         let from = 0;
         let was = all[first];
@@ -200,13 +219,25 @@ export function* openJunctions(d: District, streets: readonly CrossLine[], bars:
       if ((k > 0 || end < is.length) && end - k <= SCRAP) is.fill(true, k, end);
       k = end + 1;
     }
+    // and the end of a dash that is cut there, where a speck of it would be left
+    const dash = (k: number): boolean => ((along[k] % CYCLE_M) + CYCLE_M) % CYCLE_M < DASH_M;
+    const was = [...is];
+    for (let k = 0; k < is.length; k++) {
+      if (!was[k]) continue;
+      for (const s of [1, -1]) {
+        let end = k + s;
+        while (end >= 0 && end < is.length && !was[end] && dash(end) && Math.abs(along[end] - along[k + s]) < DASH_M) end += s;
+        const left = Math.abs(end - k) - 1;
+        if (left > 0 && left * SLICE < SPECK_M) for (let q = k + s; q !== end; q += s) is[q] = true;
+      }
+    }
     for (const step of steps) step(is);
     if (!plain.index.length) {
       parts.push(p);
       continue;
     }
-    for (const [to, material] of [[lined, p.material], [plain, `road/${m[1]}/plain/${m[2]}`]] as const)
+    for (const [to, material] of [[lined, p.material], [plain, `road/${m[1]}/plain/${m[2]}${m[3] ?? ''}`]] as const)
       if (to.index.length) parts.push({ ...p, material, positions: new Float32Array(to.pos), uvs: new Float32Array(to.uv), indices: Uint32Array.from(to.index) });
   }
-  return { ...d, parts };
+  return yield* endAtFreeway({ ...d, parts });
 }

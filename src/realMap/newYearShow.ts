@@ -104,6 +104,9 @@ const together = (gap: number, shapes: readonly Shape[], colors: readonly ColorN
   for (let t = 0, k = 0; t < secs - 1; t += gap, k++) {
     const a = colors[k % colors.length], b = colors[(k + 1) % colors.length], s = shapes[k % shapes.length];
     for (const i of EVERY) say(at + t, i, s, a, b, { ...(extra.up ? { up: extra.up + (k % 3) * 22 } : {}), ...(extra.r ? { r: extra.r } : {}), strobe: extra.strobe });
+    // a smaller one on either side a moment later, and a fan of comets under them
+    for (const i of EVERY) for (const side of [-1, 1]) say(at + t + 0.35, i, shapes[(k + 1) % shapes.length], b, a, { up: 92 + (k % 2) * 26, r: 50, dx: side * 118, life: 2.4 });
+    if (k % 2 === 0) for (const i of EVERY) for (const dx of [-88, -44, 0, 44, 88]) say(at + t + 0.7 + Math.abs(dx) * 0.003, i, 'comet', a, b, { up: 74 - Math.abs(dx) * 0.2, dx: dx * 1.4 });
     if (k % 2) for (const i of EVERY) say(at + t + gap / 2, i, 'comet', b, a, { up: 60 + R() * 30, dx: (R() - 0.5) * 60 });
   }
 };
@@ -112,7 +115,8 @@ const chase = (gap: number, step: number, shapes: readonly Shape[], colors: read
   for (let t = 0, k = 0; t < secs - step * EVERY.length; t += gap, k++) for (const i of EVERY) say(at + t + step * (k % 2 ? EVERY.length - 1 - i : i), i, shapes[k % shapes.length], colors[(k + i) % colors.length], pick(R, colors));
 };
 /** Every roof for itself. */
-const free = (rate: number, shapes: readonly Shape[], colors: readonly ColorName[], strobe = 0): Part['play'] => (at, secs, say, R) => {
+const free = (often: number, shapes: readonly Shape[], colors: readonly ColorName[], strobe = 0): Part['play'] => (at, secs, say, R) => {
+  const rate = often * 1.55;
   for (const i of EVERY) for (let t = R() * 1.5; t < secs; t += (0.55 + R() * 0.9) / rate) say(at + t, i, pick(R, shapes), pick(R, colors), pick(R, colors), { strobe: R() < strobe });
 };
 

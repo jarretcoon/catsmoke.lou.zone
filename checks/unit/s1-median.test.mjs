@@ -22,6 +22,13 @@ test('M1 median palms stand on the middle of the band, one every 16 m starting h
   assert.equal(medianPalms(bandDistrict(), 16, 3.5, [{ x0: 0, x1: 10, z0: 0, z1: 30 }]).length, 4, 'a keep-out rectangle (a landmark builds its own) takes the palms inside it');
 });
 
+test('M1b no palm stands on a median up on a bridge or its ramp: its trunk starts on the ground and would come up through the deck', () => {
+  const d = bandDistrict();
+  const y = [0.2, 0.2, 3, 6, 6, 0.2]; // the band climbs onto a bridge and comes down again
+  y.forEach((h, i) => { d.parts[0].positions[i * 6 + 1] = h; d.parts[0].positions[i * 6 + 4] = h; });
+  assert.deepEqual(medianPalms(d, 16).map((p) => p.z), [8], 'only the one where the median lies on the ground');
+});
+
 test('M2 median lawns: one turf mound between two palms of a row, none past the last palm', () => {
   const row = [0, 1, 2, 3].map((i) => ({ x: 5, z: 100 + i * 16, h: 9, seed: i, tx: 0, tz: 1 }));
   const lawns = medianLawns(row);

@@ -56,11 +56,13 @@ export interface PhoneHooks {
   party: { start(): void; left(): number | null };
   /** Lou's account, cards, loans and cars, into the app's body (money.ts). */
   wallet(el: HTMLElement): void;
+  /** The delivery job, into the app's body (deliveries.ts). */
+  work(el: HTMLElement): void;
   scene: THREE.Scene;
   photo: Pick<PhotoHooks, 'canvas' | 'camera' | 'cat' | 'catYaw' | 'render'>;
 }
 
-type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings' | 'party' | 'wallet';
+type AppId = 'map' | 'goals' | 'camera' | 'rides' | 'messages' | 'settings' | 'party' | 'wallet' | 'work';
 type Screen = 'lock' | 'home' | AppId;
 type RideKind = 'waymo' | 'uber' | 'cab';
 type RideState = 'requested' | 'arriving' | 'arrived' | 'riding' | 'done' | 'cancelled' | 'unavailable';
@@ -87,9 +89,10 @@ const ALL_APPS: Array<{ id: AppId; label: string; icon: string; key: string }> =
   { id: 'settings', label: 'Settings', icon: '⚙️', key: '6' },
   { id: 'wallet', label: 'Wallet', icon: '👛', key: '7' },
   { id: 'party', label: 'Fireworks', icon: '🎆', key: '8' },
+  { id: 'work', label: 'DoorCat', icon: '🛍️', key: '9' },
 ];
-const APPS = ALL_APPS.filter((a) => a.id !== 'party' || isRealMap(location.search));
-const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings', party: 'Fireworks', wallet: 'Wallet' };
+const APPS = ALL_APPS.filter((a) => (a.id !== 'party' && a.id !== 'work') || isRealMap(location.search));
+const TITLES: Record<AppId, string> = { map: 'Map', goals: 'Goals', camera: 'Camera', rides: 'Rides', messages: 'Messages', settings: 'Settings', party: 'Fireworks', wallet: 'Wallet', work: 'DoorCat' };
 const RIDES: Record<RideKind, { name: string; tag: string; blurb: string }> = {
   waymo: { name: 'Waymo', tag: 'Self-driving', blurb: 'Pulls up empty. No small talk, no questions about the smoke.' },
   uber: { name: 'Uber', tag: 'A real driver', blurb: 'A person drives. He will mention the fur.' },
@@ -469,7 +472,7 @@ export class Phone {
       e.stopPropagation();
       return this.show('home');
     }
-    if (this.current === 'home' && /^Digit[1-6]$/.test(e.code)) {
+    if (this.current === 'home' && /^Digit[1-9]$/.test(e.code)) {
       e.stopPropagation();
       const app = APPS[Number(e.code.slice(5)) - 1];
       return app ? this.show(app.id) : undefined;
@@ -740,6 +743,11 @@ export class Phone {
       case 'wallet':
         this.body.innerHTML = '';
         return this.hooks.wallet(this.body);
+      case 'work': {
+        this.body.innerHTML = '';
+        const page = this.body.appendChild(document.createElement('div'));
+        return this.hooks.work(page);
+      }
       default:
         this.body.innerHTML = '';
     }

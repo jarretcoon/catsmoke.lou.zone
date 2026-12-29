@@ -77,8 +77,10 @@ import { withoutPolesIn } from './s1Median.ts';
 const CHUNKS = import.meta.glob('../../data/osm/chunks/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<Chunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{-02,-01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 
-/** The site's paving stops at the Beltway: south of it is open ground. */
-const BELTWAY_Z = 5700;
+/** The site's paving stops at the Beltway's ramp behind its last car park (the 2025 aerial): south of it is open ground. */
+const BELTWAY_Z = 5604;
+/** And it ends under the Boulevard: on the far side, south of the golf course, is sand and gravel (a square of the grey stood out there). */
+const BOULEVARD_X = 26;
 /** Lou looks into these windows from a yard away: 130 dots a metre. */
 const SHEET_SCALE = 1.5;
 
@@ -125,10 +127,12 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
   const west = index === 0; // the strip west of S1's edge belongs to the first district
 
   // the unmapped ground of the site is paved, not desert (the 2018 and 2025 aerials: every gap between the mapped car parks and buildings is lot, lane or plaza): a weathered-concrete grey floor
-  // under the whole site east of S1's edge, flat colour, no picture (S2-D3; mapped asphalt, lawns and pavement are drawn above it)
+  // under the whole site east of S1's edge, no picture (S2-D3; the grain is the shader's; mapped asphalt, lawns and pavement are drawn above it). It lies over S1's sand, so it is a little
+  // higher and pushed back less, like the paving of the Strip's blocks: at one height the two showed through each other in stripes, over the whole site
   const gx0 = west ? S2_WEST_EDGE : t.x0;
+  const gx1 = Math.min(t.x1, BOULEVARD_X);
   const gd = Math.min(t.z1, BELTWAY_Z) - t.z0;
-  b.floor((gx0 + t.x1) / 2 - cx, (gd - d) / 2, t.x1 - gx0, gd, b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), -0.04);
+  b.floor((gx0 + gx1) / 2 - cx, (gd - d) / 2, gx1 - gx0, gd, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0x77746f, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET - 1, polygonOffsetUnits: GROUND_FLOOR_UNITS - 5 })), { kind: 'asphalt', wear: 0.6 }), -0.035);
 
   let onRoad: ((x: number, z: number) => boolean) | undefined;
   let onWest: LifeWays = { walkways: [] };
@@ -157,7 +161,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const cut: [number, number, number, number] = [t.x0, t.z0, S2_WEST_EDGE, t.z1];
     const near = streetsOf(data.roads);
     const marked = junctionPaint(generated, near, cut, cx, cz);
-    const stripes = [...marked, ...crosswalks(generated, life.walkways, life.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6))];
+    const stripes = [...marked, ...crosswalks(generated, life.walkways, life.lanes, cx, cz, marked)];
     yield 'crossings';
     const drawn = yield* openJunctions(roads, streetLines([{ id: 'south', chunks: near }], [cut[0] - 26, cut[1] - 26, cut[2] + 26, cut[3] + 26]), stripes, cx, cz);
     const paint = new Merger();

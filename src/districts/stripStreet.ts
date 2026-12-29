@@ -141,7 +141,11 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
 /** The crosswalks' bars and the stop lines, a finger above the asphalt. */
 export function paintStripes(b: DistrictBuilder, mg: Merger, stripes: readonly Stripe[], ox: number, oz: number): void {
   const paint = b.res.material(new THREE.MeshStandardMaterial({ color: 0xdcdcd6, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  for (const s of stripes) mg.box(paint, s.x, R.y(s.x + ox, s.z + oz) + 0.012, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
+  for (const s of stripes) {
+    const y = R.y(s.x + ox, s.z + oz) + 0.012 + (s.y ?? 0);
+    if (s.rise) mg.at(paint, new THREE.BoxGeometry(s.w, 0.012, s.len ?? 0.55).rotateZ(Math.atan(s.rise)), s.x, y, s.z, s.yaw);
+    else mg.box(paint, s.x, y, s.z, s.w, 0.012, s.len ?? 0.55, s.yaw);
+  }
 }
 
 /** A green blade with the street's name in white, as wide as it is read. */

@@ -5,9 +5,9 @@
 //
 // What becomes a path:
 // - every road way (not rail, not underground) clipped to the district rectangle, cut again wherever its cross-section changes;
-// - LANES: a one-way road has `lanes` lanes all along the way; a two-way road has half of them each way, the forward ones on the right
-//   of the way's direction (the right-hand rule: `left` is the positive offset, section.ts), the others against it; every lane is one path
-//   of its own at the middle of its lane, so a car never straddles two;
+// - LANES: a one-way road has `lanes` lanes all along the way; a two-way road has them each way as the map says (section.ts lanesEachWay), the forward
+//   ones on the right of the way's direction (the right-hand rule: `left` is the positive offset, section.ts), the others against it; every lane is one
+//   path of its own at the middle of its lane, so a car never straddles two;
 // - WALKWAYS: the sidewalk band of each side that has one (section.ts `bandsOf`), at the middle of the band.
 // What does not: a stretch whose surface rises or falls more than half a metre (a ramp: a path has one height), a stretch shorter than
 // MIN_PATH_M, and anything with no lanes or no sidewalk flag. Crossings and plazas are not here yet (they come with the districts that draw them).
@@ -84,10 +84,13 @@ export interface LifePaths {
   ends: Map<number, Cuts & { line?: XZ[] }>;
 }
 
-/** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. */
-function offsetFlat(pts: XZ[], ms: XZ[], from: number, to: number, o: number, reverse: boolean): number[] {
+/** The offset polyline `o` metres to the left of `pts` (negative = right), flat [x0, z0, x1, z1, ...], from the miter vectors `ms`. `wide`: how far more at each point, where the road's edge spreads. */
+function offsetFlat(pts: XZ[], ms: XZ[], from: number, to: number, o: number, reverse: boolean, wide?: readonly number[]): number[] {
   const out: number[] = [];
-  for (let i = from; i <= to; i++) out.push(pts[i][0] + ms[i][0] * o, pts[i][1] + ms[i][1] * o);
+  for (let i = from; i <= to; i++) {
+    const at = o + Math.sign(o) * (wide?.[i] ?? 0);
+    out.push(pts[i][0] + ms[i][0] * at, pts[i][1] + ms[i][1] * at);
+  }
   if (!reverse) return out;
   const rev: number[] = [];
   for (let i = out.length - 2; i >= 0; i -= 2) rev.push(out[i], out[i + 1]);
@@ -152,14 +155,13 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         const id = nodeFrom === 0 && nodeTo === pts.length - 1 ? base : `${base}@${nodeFrom === 0 ? 0 : Math.round(piece.t[nodeFrom]) - piece.from}`;
         const cls = baseClass(w);
         // lanes: `lanes` lanes of `width / lanes` each, side by side across the carriageway, which is centred on the way; lane i (0 = the
-        // rightmost) is at -a + (i + 0.5) laneW. A one-way road drives them all forward; a two-way road drives the rightmost half forward and
-        // the leftmost half back, and keeps a centre turn lane (centreTurn) out of both.
+        // rightmost) is at -a + (i + 0.5) laneW. A one-way road drives them all forward; a two-way road drives the rightmost `forward` of them forward
+        // and the leftmost back, and keeps a centre turn lane (centreTurn) out of both.
         const n = s.lanes;
         const laneW = s.width / n;
         const a = s.width / 2;
-        const turn = !s.oneway && s.centreTurn && n >= 3 ? 1 : 0;
-        const forward = s.oneway ? n : Math.max(1, Math.floor((n - turn) / 2));
-        const back = s.oneway ? 0 : n - turn - forward;
+        const forward = s.forward;
+        const back = s.oneway ? 0 : n - (s.centreTurn ? 1 : 0) - forward;
         const speed = speedOf(w);
         const cars = carsPer100m(cls, speed);
         const laneAt = (i: number): number => -a + (i + 0.5) * laneW;
@@ -180,15 +182,16 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         for (let k = 0; k < forward; k++) addLane(`lane+${k}`, laneAt(k), false);
         for (let k = 0; k < back; k++) addLane(`lane-${k}`, laneAt(n - 1 - k), true);
         if (ramp) continue; // no sidewalk climbs
-        // sidewalks: the bands of bandsOf, curb side of each carriageway
+        // sidewalks: the bands of bandsOf, curb side of each carriageway, out with the road's edge where it spreads toward a wider road: people walked in
+        // the outer lane there, and the bars over a side road's mouth lay in it (Paradise at the convention center, 12-28)
         const sw = prim === 'P14' ? SIDEWALK_M * 2 : SIDEWALK_M;
         const people = PEOPLE[cls] ?? 1.5;
         if (s.sidewalkR) {
-          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, -a - sw / 2, false));
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, -a - sw / 2, false, piece.wide));
           if (flat.length >= 4 && lengthOf(flat) >= MIN_PATH_M) walkways.push({ id: `${id}/walk-right`, kind: 'sidewalk', points: flat.map(round3), width: round3(sw), y: round3(y + CURB_H), density: people, flow: 0 });
         }
         if (s.sidewalkL && !(prim === 'P9' && s.median > 0)) {
-          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, a + SIDEWALK_M / 2, false));
+          const flat = dedupe(offsetFlat(pts, ms, nodeFrom, nodeTo, a + SIDEWALK_M / 2, false, piece.wide));
           if (flat.length >= 4 && lengthOf(flat) >= MIN_PATH_M) walkways.push({ id: `${id}/walk-left`, kind: 'sidewalk', points: flat.map(round3), width: round3(SIDEWALK_M), y: round3(y + CURB_H), density: people, flow: 0 });
         }
       }

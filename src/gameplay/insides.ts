@@ -36,6 +36,11 @@ import { CASINO as ELLIS_CASINO, DOOR as ELLIS_DOOR, ENTRY as ELLIS_ENTRY, FRONT
 import * as TUSC from '../realMap/tuscanyFacts.ts';
 import * as SEVENS from '../realMap/silverSevensFacts.ts';
 import * as PALACE from '../realMap/palaceStationFacts.ts';
+import * as SPT from '../realMap/southPointFacts.ts';
+import { DOOR as VET_DOOR, HALL as VET_HALL, VET_AT } from '../realMap/vetFacts.ts';
+import * as RRK from '../realMap/redRockFacts.ts';
+import * as GVR from '../realMap/greenValleyFacts.ts';
+import * as ORL from '../realMap/orleansFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -959,6 +964,33 @@ export const WYNN_POOLS = row('inside-wynn-pools', HERE, [inFull(POOL_WAY, 0.05,
 /** The Cabana Bar & Casino in that garden: a tent without walls (heroCabana.district.ts), so its room takes nothing out; the bar and the tables come when he is near. */
 export const CABANA = row('inside-cabana', HERE, [[CABANA_AT[0] - 3.4, CABANA_AT[0] + 3.4, CABANA_AT[1] - 3.4, CABANA_AT[1] + 3.4, 0.1, 2.9]]);
 
+/** A door in a wall that leans a little out of north and south, as a room east or west of it needs it: from before the wall (`near`: farther, the more it leans) to the
+ *  room's edge `x`. */
+const leaning = (d: { x: number; z: number; out: readonly [number, number]; half: number; h: number }, x: number, near = 0.4): OldRoom[] => {
+  const s = Math.sign(d.out[0]);
+  const span = (near: number, far: number): [number, number] => (s > 0 ? [x - far, d.x + near] : [d.x - near, x + far]);
+  return [[...span(near, 0.1), d.z - d.half, d.z + d.half, 0.02, d.h], [...span(1.8, 0.6), d.z - d.half, d.z + d.half, 0.02, d.h, 'solids']];
+};
+
+/** The Paradise Pet Hospital on Flamingo Road, where Lou comes to when he has been hurt too badly: its rooms in metres from their own middle (vetFacts.ts). */
+export const PET_HOSPITAL = row('inside-pet-hospital', makeTurn({ from: [0, 0], to: VET_AT }), [
+  [VET_HALL.x0 - 0.3, VET_HALL.x1 + 0.3, VET_HALL.z0 - 0.3, VET_HALL.z1 + 0.2, -0.3, VET_HALL.h + 0.3],
+  [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 0.4, 0.02, VET_DOOR.h],
+  [VET_DOOR.x - VET_DOOR.half, VET_DOOR.x + VET_DOOR.half, VET_HALL.z1 + 0.1, VET_DOOR.front + 1.6, 0.02, VET_DOOR.h, 'solids'],
+]);
+
+/** South Point: the lobby behind the big porch, the floor under its vault, the race and sports book (southPointFacts.ts). */
+export const SOUTH_POINT = row('inside-south-point', HERE, [inFull(SPT.LOBBY, 0.1, 0.4), inFull(SPT.CASINO, 0.7, 0.4), inFull(SPT.BOOK, 0.1, 0.4), ...leaning(SPT.DOOR, SPT.LOBBY.x1)]);
+
+/** Red Rock: the passage behind the north door, the floor round the Lucky Bar, the sports book (redRockFacts.ts). */
+export const RED_ROCK = row('inside-red-rock', HERE, [inFull(RRK.PASSAGE, 0.1, 0.4), inFull(RRK.CASINO, 0.7, 0.4), inFull(RRK.BOOK, 0.1, 0.4), ...straight(RRK.DOOR, RRK.PASSAGE.z0 - RRK.DOOR.z + 0.1)]);
+
+/** Green Valley Ranch: the hall under painted vaults, the floor round the Drop Bar, the Italian kitchen (greenValleyFacts.ts). */
+export const GREEN_VALLEY = row('inside-green-valley', HERE, [inFull(GVR.HALL, 0.1, 0.4), inFull(GVR.CASINO, 0.7, 0.4), inFull(GVR.TABLE, 0.1, 0.4), ...leaning(GVR.DOOR, GVR.HALL.x1, 0.66)]);
+
+/** The Orleans: the hall behind the portico, the floor with its street of houses, Big Al's oysters (orleansFacts.ts). */
+export const ORLEANS = row('inside-orleans', HERE, [inFull(ORL.HALL, 0.1, 0.4), inFull(ORL.CASINO, 0.7, 0.4), inFull(ORL.TABLE, 0.1, 0.4), ...straight(ORL.DOOR, ORL.DOOR.z - ORL.HALL.z1 + 0.1)]);
+
 export const INSIDES: readonly InsideRow[] = [
   MAIN_STREET,
   CALIFORNIA,
@@ -1054,4 +1086,9 @@ export const INSIDES: readonly InsideRow[] = [
   DOTTYS_EAST,
   WYNN_POOLS,
   CABANA,
+  SOUTH_POINT,
+  PET_HOSPITAL,
+  RED_ROCK,
+  GREEN_VALLEY,
+  ORLEANS,
 ];

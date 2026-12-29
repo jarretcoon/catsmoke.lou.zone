@@ -84,7 +84,7 @@ test('no walker is in a traffic lane off a painted crossing, on any road tile', 
     const walks = atResortFronts(paths);
     const roads = buildDistrict({ id: tile.id, ...args, origin: { x: cx, z: cz } });
     const marked = junctionPaint(roads, near, args.cut, cx, cz);
-    const mouths = crosswalks(roads, walks, paths.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+    const mouths = crosswalks(roads, walks, paths.lanes, cx, cz, marked);
     const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
     const over = crossingWalks(roads, near, args.cut, cx, cz, () => R.y(cx, cz));
     const got = strays(offLanes(steerClear([...walks, ...over], solids, paths.lanes), paths.lanes, crossings), paths.lanes, crossings);
@@ -139,7 +139,7 @@ test('nor on the Boulevard south of Mandalay Bay, where people walk over at the 
     const paths = pathsOf(args);
     const roads = buildDistrict({ id: `s1-${i}`, ...args, origin: { x: cx, z: cz } });
     const marked = junctionPaint(roads, sets1, cut, cx, cz);
-    const mouths = crosswalks(roads, paths.walkways, paths.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+    const mouths = crosswalks(roads, paths.walkways, paths.lanes, cx, cz, marked);
     const stripes = [...marked, ...mouths].map((s) => ({ ...s, x: s.x + cx, z: s.z + cz }));
     paint.push(...stripes);
     const crossings = stripes.filter((s) => !s.len);

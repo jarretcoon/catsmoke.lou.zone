@@ -28,7 +28,8 @@ import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import { openJunctions } from './openJunctions.ts';
-import { streetLines } from '../world/roadgen/build.ts';
+import { pavedLines, streetLines } from '../world/roadgen/build.ts';
+import { besideOwn } from './pavement.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
@@ -160,7 +161,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const plan = planOf(index, data.roads);
   yield 'road plan';
   const border = (x: number, z: number, r = 0): boolean => Math.abs(x) > w / 2 - 26 - r || Math.abs(z) > d / 2 - 26 - r;
-  const generated = yield* clipSteps(plan, (x, z) => border(x, z) && road.paved(x + (S1_X[0] + S1_X[1]) / 2, z + (S1_Z[index] + S1_Z[index + 1]) / 2, -0.25), (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r));
+  const theirs = besideOwn(pavedLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]]), road.paved, cx0, cz0);
+  const nextDoor = (x: number, z: number): boolean => border(x, z) && theirs(x, z);
+  const generated = yield* clipSteps(plan, nextDoor, (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r));
   yield 'road clip';
   const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
   yield 'streets';
@@ -187,9 +190,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'paths';
   const near = withWalks(data.roads);
   const cut: [number, number, number, number] = [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]];
-  const marked = junctionPaint(generated, near, cut, cx0, cz0, (x, z) => border(x, z) && road.paved(x + cx0, z + cz0, -0.25));
+  const marked = junctionPaint(generated, near, cut, cx0, cz0, nextDoor);
   yield 'junction paint';
-  const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  const mouths = crosswalks(generated, life.walkways, life.lanes, cx0, cz0, marked);
   yield 'side crossings';
   const stripes = [...marked, ...mouths];
   const drawn = yield* openJunctions(roads, lines, stripes, cx0, cz0);
@@ -267,7 +270,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const sz = WELCOME_SIGN_AT.z - cz;
   const onTracks = nearTracks(roads, { x: cx, z: cz });
   const signPark: Rect[] = hasSign ? [signParkKeepOut(sx, sz)] : [];
-  const palms = medianPalms(roads, 16, 3.5, signPark, (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75) && !onTracks(x, z, 1));
+  const palms = medianPalms(roads, 16, 3.5, signPark, (x, z) => !road.blocks(x + cx, z + cz, 0.3) && !underRail(x + cx, z + cz, 12, 2.8) && !paved(x, z, 0.75) && !onTracks(x, z, 1), drawn);
   yield 'palms placed';
   if (palms.length) {
     const mg = new Merger();
@@ -312,7 +315,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'railroad';
 
   // and between them shrubs, agaves and bunch grass, as on the rest of the Boulevard; the Welcome sign's bed has its own
-  plantBeds(b, medianShrubs(roads, signPark, 3.2).filter((s) => !paved(s.x, s.z, s.r + 0.15) && !onTracks(s.x, s.z, s.r) && !underRail(s.x + cx, s.z + cz, 2, s.r)));
+  plantBeds(b, medianShrubs(roads, signPark, 3.2, drawn).filter((s) => !paved(s.x, s.z, s.r + 0.15) && !onTracks(s.x, s.z, s.r) && !underRail(s.x + cx, s.z + cz, 2, s.r)));
   yield 'median planting';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)

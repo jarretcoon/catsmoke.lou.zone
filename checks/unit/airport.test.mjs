@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, ROAD_TILES, SIGNATURE_ID, bareGround, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, parkedAirliners, passageOf, RAMP_MASTS, rampJets, runwayPaint, yardsOf } from '../../src/districts/airportPlan.ts';
+import { HANGAR_IDS, LANDMARKS, MAVERICK_ID, PAVED, ROAD_TILES, SIGNATURE_ID, bareGround, bedPlants, fenceRuns, flatRoads, halfRoad, inRing, isConnectorTunnel, isOverpass, parkedAirliners, passageOf, RAMP_MASTS, rampJets, runwayPaint, yardsOf } from '../../src/districts/airportPlan.ts';
 import { boxesAt } from '../../src/districts/parkedBoxes.ts';
 import { clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
 
@@ -28,9 +28,12 @@ test('the field is there: four runways, their numbers, and the outlines of the w
   assert.ok(roads.length > 200, `${roads.length} public roads round the field`);
 });
 
-test('the roads are laid flat; the connector alone goes under the runways (airport-tunnel.test.mjs)', () => {
+test('the terminals\' roads are laid flat, the overpasses are not; the connector alone goes under the runways (airport-tunnel.test.mjs)', () => {
   const laid = flatRoads(chunks, data.boundary).flatMap((c) => c.ways);
-  assert.deepEqual(laid.filter((w) => 'tunnel' in w.tags || 'bridge' in w.tags || 'cutting' in w.tags), []);
+  assert.deepEqual(laid.filter((w) => 'tunnel' in w.tags || 'cutting' in w.tags || ('bridge' in w.tags && !isOverpass(w))), []);
+  const over = new Set(laid.filter((w) => 'bridge' in w.tags).map((w) => w.tags.name));
+  for (const name of ['Gilespie Street', 'Pilot Road', 'Grier Drive', 'BMI Branch', 'Paradise Road']) assert.ok(over.has(name), `${name} goes over the freeway`);
+  assert.deepEqual([...over].filter((name) => /^Terminal/.test(name ?? '')), [], 'the terminals\' doors are at grade');
   assert.ok(ways.some(isConnectorTunnel), 'the tunnel is in the map data');
   assert.ok(data.portals.length >= 2, 'and its mouths are mapped');
 });

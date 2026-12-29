@@ -2,6 +2,7 @@
 // each section), so a palm stands on the middle of the band it is in, never on a carriageway. Seeds come from the way's id, not from a stream.
 import type { District } from '../world/roadGen.ts';
 import { hash32 } from '../world/hash.ts';
+import { roadGrid } from './stripClip.ts';
 
 /** Metres, district-local: no palm stands inside it (a landmark builds its own). */
 export interface Rect {
@@ -56,9 +57,22 @@ export const turfOf = (lawns: readonly Lawn[], free: (x: number, z: number, reac
     return swing === undefined ? [] : [{ ...l, half, swing }];
   });
 
-/** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side). */
-export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = [], free: (x: number, z: number) => boolean = () => true): Palm[] {
+/** A median whose top is higher than this lies on a bridge or its ramp (the curb is 0.15 to 0.2 m high). */
+const RAISED_M = 0.6;
+/** Metres: a deck higher than this passes over the median; and how far from a palm's trunk its crown would touch one. */
+const OVERHEAD_M = 2.5;
+const CROWN_M = 2;
+
+/** One palm every `spacing` metres of band, starting half a spacing in; bands narrower than `minWidth` are bare (a palm needs a metre of soil either side).
+ *  `finished`: the same roads as they are drawn in the end, with their junctions open: where the median went, no palm stands. Nor does one stand on a median
+ *  that is up on a bridge or its ramp: a palm grows from the ground, and came up through the deck of Tropicana and of West Flamingo (12-28). */
+export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: readonly Rect[] = [], free: (x: number, z: number) => boolean = () => true, finished?: District): Palm[] {
   const out: Palm[] = [];
+  const bricks = finished ? roadGrid(finished, (m) => m === 'median') : () => true;
+  // what passes over the street: another road's bridge, the railroad (its deck cut a palm's crown in two on West Twain, 12-28)
+  const aloft = (p: District['parts'][number], i: number): boolean => p.positions[p.indices[i - (i % 3)] * 3 + 1] > OVERHEAD_M;
+  const over = finished ? roadGrid({ ...finished, parts: finished.parts.filter((p) => !/^(pole|signal)/.test(p.material)).map((p) => ({ ...p, indices: p.indices.filter((_, i) => aloft(p, i)) })) }, () => true) : () => false;
+  const open = (x: number, z: number): boolean => ![[0, 0], [CROWN_M, 0], [-CROWN_M, 0], [0, CROWN_M], [0, -CROWN_M]].some(([a, b]) => over(x + a, z + b));
   const bands = d.parts.filter((p) => p.material === 'median').sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const p of bands) {
     const v = p.positions;
@@ -79,8 +93,9 @@ export function medianPalms(d: District, spacing = 16, minWidth = 3.5, keepOut: 
         const mx = ax + (bx - ax) * f;
         const mz = az + (bz - az) * f;
         const width = w0 + (w1 - w0) * f;
+        const high = (v[i * 6 + 1] + v[i * 6 + 4] + (v[(i + 1) * 6 + 1] + v[(i + 1) * 6 + 4] - v[i * 6 + 1] - v[i * 6 + 4]) * f) / 2 > RAISED_M;
         // the middle of the band; where another carriageway lies over that, to one side on what is left of the median, or no palm
-        const off = width >= minWidth ? [0, 1, -1, 2, -2].find((o) => Math.abs(o) <= width / 2 - 1 && free(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o)) : undefined;
+        const off = width >= minWidth && !high ? [0, 1, -1, 2, -2].find((o) => Math.abs(o) <= width / 2 - 1 && bricks(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o) && free(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o) && open(mx - ((bz - az) / len) * o, mz + ((bx - ax) / len) * o)) : undefined;
         const px = mx - ((bz - az) / len) * (off ?? 0);
         const pz = mz + ((bx - ax) / len) * (off ?? 0);
         if (off !== undefined && !keepOut.some((r) => px >= r.x0 && px <= r.x1 && pz >= r.z0 && pz <= r.z1)) {

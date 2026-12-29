@@ -30,8 +30,9 @@ test('T2 where four lanes meet the garage and one goes on, a wall closes the res
   for (let i = 0; i < p.count; i += 6) {
     const c = [0, 1, 2, 3, 4, 5].map((k) => [p.getX(i + k) + b.frame.x, p.getY(i + k), p.getZ(i + k) + b.frame.z]);
     const [x, y, z] = [0, 1, 2].map((k) => c.map((q) => q[k]));
-    if (Math.max(...y) - Math.min(...y) < 1 || Math.max(...x) - Math.min(...x) > 0.05) continue;
-    if (x[0] < -349 || x[0] > -346) continue;
+    // (between the ends of two lanes a short piece runs back, 1.8 m, and closes what is left there)
+    if (Math.max(...y) - Math.min(...y) < 1 || Math.max(...x) - Math.min(...x) > 1.9) continue;
+    if (Math.min(...x) < -349 || Math.min(...x) > -346) continue;
     across.push([Math.min(...z), Math.max(...z)]);
   }
   const covered = (z) => across.some(([a, c]) => z >= a - 0.01 && z <= c + 0.01);

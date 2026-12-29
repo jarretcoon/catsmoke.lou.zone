@@ -4,6 +4,9 @@
 // only as the ground function and the coordinates the OSM tool already wrote.
 
 export const LANE_M = 3.66; // 12 ft lane (estimate)
+/** One dash cycle along the road: 10 ft of paint, 30 ft of gap (MUTCD). */
+export const CYCLE_M = 12.192;
+export const DASH_M = 3.048;
 export const LOCAL_LANE_M = 3.35; // 11 ft lane on local streets (estimate)
 export const SHOULDER_OUT_M = 3.05; // 10 ft right shoulder on freeways (estimate)
 export const SHOULDER_IN_M = 1.22; // 4 ft left shoulder, narrow (estimate)
@@ -13,6 +16,11 @@ export const CURB_TOP_M = 0.3; // the width of a median curb's top (1 ft)
 export const MEDIAN_MIN_M = 1.2;
 export const MEDIAN_LAP_M = 0.3; // each carriageway's half of a median reaches this far past the middle of the gap, so the wedge that opens where the two carriageways drift apart (a median crack, 5 to 20 cm, light as a line down the planted median) is covered by the other half
 export const MEDIAN_DEFAULT_M = 4.6; // 15 ft raised median when no partner way gives a width (estimate, low end of 15 to 50 ft)
+/**
+ * Halves of a street further apart than this have a block, a park or open land between them, not a median: each is a street of its own there, with a curb and a
+ * walk on both sides. Paved from one to the other, whole blocks were brick (Main Street and its northbound half, Bonneville, Symphony Park; 12-28).
+ */
+export const MEDIAN_MAX_M = 16;
 export const PARKING_M = 2.44; // 8 ft parking lane on local streets (estimate)
 export const RESIDENTIAL_W = 10.0; // 33 ft curb to curb, no width tag (estimate)
 export const SERVICE_W = 6.1; // 20 ft service road / driveway (estimate)

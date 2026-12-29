@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freewayLand, homeLand, HOMES, LAND, OPEN, openLand, PLAINS, TILE } from '../../scripts/freeway-land.mjs';
+import { HOLES } from '../../src/world/airportTunnel.ts';
+import { sunkDepth } from '../../src/world/tunnelLevels.ts';
 
 const tiles = JSON.parse(readFileSync(LAND, 'utf8'));
 const area = (r) => { let s = 0; for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length; s += r[i] * r[j + 1] - r[j] * r[i + 1]; } return Math.abs(s) / 2; };
@@ -51,4 +53,24 @@ test('the ground of the neighbourhoods is up to date too, lies in its tiles, and
   }));
   for (const [x, z] of [[-624, -3852], [-648, -4093], [3685, -4845]]) assert.ok(inside(x, z), `${x},${z}`);
   assert.ok(!inside(0, 0) && !inside(383, -1363), 'on the Boulevard');
+});
+
+test('none of the ground lies over the airport tunnel\'s four open ramps: they are open from wall to wall', () => {
+  // (the strip beside the freeway was cut to the lanes on a 5 m grid: from above, half of each ramp was under sand and cars came out of it, 12-28)
+  const over = [];
+  let looked = 0;
+  for (const [name, file] of [['freeway', LAND], ['homes', HOMES], ['plains', OPEN]]) for (const t of JSON.parse(readFileSync(file, 'utf8'))) for (const [o, ...holes] of t.polys) {
+    const hit = (x, z, r) => { let n = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) n = !n; return n; };
+    for (const h of HOLES) for (let i = 0; i + 1 < h.length; i++) for (let z = h[i][0] + 1; z < h[i + 1][0]; z += 2) {
+      if (sunkDepth(z) === 0) continue; // (the hole reaches a step past where the road leaves the ground)
+      const f = (z - h[i][0]) / (h[i + 1][0] - h[i][0]);
+      const [w, e] = [1, 2].map((k) => h[i][k] + (h[i + 1][k] - h[i][k]) * f);
+      for (let x = w + 0.4; x < e - 0.3; x += 1) {
+        looked++;
+        if (hit(x, z, o) && !holes.some((q) => hit(x, z, q))) over.push(`${name} ${x.toFixed(0)},${z.toFixed(0)}`);
+      }
+    }
+  }
+  assert.ok(looked > 3000, `${looked}`);
+  assert.deepEqual(over.slice(0, 8), [], `${over.length} square metres or so`);
 });

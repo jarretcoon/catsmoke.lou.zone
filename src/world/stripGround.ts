@@ -104,7 +104,8 @@ function noise(seed: string, x: number, y: number, cells: number): number {
   return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
 }
 
-/** Service yards and drives: dusty asphalt with patches of old concrete and bare grit (64 m repeat). */
+/** Service yards and drives: worn, dusty asphalt, a little paler here and a little browner there (64 m repeat). The patches break up at their edges: smooth
+ *  and strong, they lay on every open lot as blurry light spots, the same ones every 64 metres (12-28). */
 const YARD: Picture = {
   name: 'yard',
   size: 512,
@@ -112,13 +113,13 @@ const YARD: Picture = {
     const S = 512;
     const px = S / YARD_TILE_M;
     const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, S / cell);
-    const v = at(128, 'yard-a') * 0.7 + at(32, 'yard-b') * 0.3;
+    const v = at(128, 'yard-a') * 0.45 + at(32, 'yard-b') * 0.3 + at(8, 'yard-c') * 0.15 + at(4, 'yard-d') * 0.1;
     const mix = (from: number[], to: number[], lo: number, hi: number): number[] => {
       const t = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
       return from.map((c, k) => c + (to[k] - c) * t);
     };
-    let c = mix([93, 90, 85], [108, 103, 94], 0.55, 0.7);
-    if (v < 0.5) c = mix([102, 94, 81], c, 0.3, 0.48);
+    let c = mix([93, 90, 85], [103, 99, 92], 0.5, 0.78);
+    if (v < 0.5) c = mix([99, 93, 83], c, 0.24, 0.5);
     const joint = x % (8 * px) === 0 || y % (16 * px) === 0 ? -7 : 0;
     const stain = at(16, 'yard-stain') * 7 - 3.5;
     return [c[0] + joint + stain + n * 22, c[1] + joint + stain + n * 22, c[2] + joint + stain + n * 22];
@@ -420,7 +421,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
         if (polyArea(poly) < 400) continue;
-        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, 4.5);
+        // (the thousands of lots of scripts/metro-aprons.mjs have a plant every other place: they were a third of all the valley's corners)
+        const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, a.id.startsWith('lot/') ? 9.5 : 4.5);
         for (const [x, z] of spots) {
           if (++planted % 24 === 0) yield 'plants round the lots';
           const wx = x + origin[0];

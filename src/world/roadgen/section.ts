@@ -1,7 +1,7 @@
 // Cross-sections: from a way's tags (and its dual-carriageway or couplet partner) to the Band lists the ribbon sweeps.
 // The per-segment values (lanes, median, width) are arrays aligned to the way's original segments, so a straight span is the
 // two-node case and a bend with three nodes just has two values (the test list C1 and C3).
-import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, CURB_TOP_M, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
+import { BALLAST_BASE_W, BALLAST_H, BALLAST_TOP_W, BARRIER_H, BARRIER_W, CURB_H, CURB_TOP_M, DEFAULT_LANES, DECK_THICK_M, GAUGE_M, LANE_M, LOCAL_LANE_M, MEDIAN_DEFAULT_M, MEDIAN_LAP_M, MEDIAN_MAX_M, MEDIAN_MIN_M, PARAPET_H, PARAPET_W, PARKING_M, RAIL_H, RAIL_HEAD_W, RESIDENTIAL_W, SERVICE_W, SHOULDER_IN_M, SHOULDER_OUT_M, SIDEWALK_M, TUBE_CLEAR_M } from './consts.ts';
 import { SUNK_SHOULDER_M, SUNK_TAG } from './sunk.ts';
 import type { Band } from './mesh.ts';
 import type { Net } from './network.ts';
@@ -13,7 +13,9 @@ import type { ChunkWay, Prim } from './types.ts';
  * and a turn lane underneath, so two surfaces never fight for the same pixels and a side road's edge lines never cross the through lanes.
  */
 const LINK_SUNK_M = 0.004;
-const stackOf = (w: ChunkWay, lanes: number, turnLane: boolean): number => (isDeck(w) || isUnderground(w) ? 0 : Math.max(0, 8 - lanes) * 0.001 + (w.id % 3) * 0.0004 + (turnLane ? LINK_SUNK_M : 0));
+const stackOf = (w: ChunkWay, lanes: number, turnLane: boolean): number => (isUnderground(w) ? 0 : Math.max(0, 8 - lanes) * 0.001 + (w.id % 3) * 0.0004 + (turnLane ? LINK_SUNK_M : 0));
+/** A freeway's shoulder lies under every lane (and over a corner's asphalt, corners.ts): at each on and off ramp the ramp's lay across the freeway's lanes as a grey band, and the freeway's across the ramp's (12-28). */
+const SHOULDER_SUNK_M = 0.014;
 
 export interface SegSpec {
   lanes: number;
@@ -22,7 +24,10 @@ export interface SegSpec {
   /** Space between this carriageway's left curb and the partner's, 0 when there is none. */
   median: number;
   oneway: boolean;
+  /** A lane down the middle for the left turns of both ways. */
   centreTurn: boolean;
+  /** How many of the lanes run with the way; the rest (but for the one in the middle) run against it. */
+  forward: number;
   sidewalkL: boolean;
   sidewalkR: boolean;
 }
@@ -42,6 +47,22 @@ export function lanesOf(w: ChunkWay): number {
   const base = w.cls.replace('_link', '');
   const d = DEFAULT_LANES[base] ?? 2;
   return w.tags.oneway === 'yes' ? Math.max(1, Math.ceil(d / (w.cls === 'residential' ? 2 : 1))) : d;
+}
+
+/**
+ * Which of a two-way road's lanes run with the way, which against it, and whether one down the middle is for left turns. A street that widens for a turn
+ * pocket has more lanes one way than the other; by halves, the yellow line ran down the middle of a lane and cars came toward each other in it (12-28).
+ * An odd number of lanes the map says no more about is a street with a turn lane.
+ */
+export function lanesEachWay(w: ChunkWay, lanes: number): { forward: number; back: number; turn: boolean } {
+  const [f, b] = [num(w.tags['lanes:forward']), num(w.tags['lanes:backward'])];
+  const middle = w.tags['lanes:both_ways'] === '1' ? 1 : 0;
+  const forward = f ?? (b === undefined ? undefined : lanes - middle - b);
+  if (forward !== undefined && forward >= 1 && lanes - middle - forward >= 1 && (b === undefined || forward + middle + b === lanes)) return { forward, back: lanes - middle - forward, turn: middle === 1 };
+  const turn = lanes >= 3 && (middle === 1 || lanes % 2 === 1);
+  const each = lanes - (turn ? 1 : 0);
+  const half = Math.max(1, Math.floor(each / 2));
+  return { forward: half, back: each - half, turn };
 }
 
 function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
@@ -65,7 +86,8 @@ function widthOf(w: ChunkWay, prim: Prim, lanes: number): number {
     case 'P13':
       return lanes * LANE_M;
     default:
-      if (w.cls === 'service') return w.tags.lanes ? lanes * LOCAL_LANE_M : SERVICE_W;
+      // (from three lanes on there are lines on it, at LANE_M: narrower lanes had the cars of a wide drive on its lines)
+      if (w.cls === 'service') return lanes >= 3 ? lanes * LANE_M : w.tags.lanes ? lanes * LOCAL_LANE_M : SERVICE_W;
       if (w.cls === 'residential' || w.cls === 'living_street') return w.tags.lanes ? lanes * LOCAL_LANE_M + 2 * PARKING_M : RESIDENTIAL_W;
       return Math.max(lanes * LANE_M, 2 * LOCAL_LANE_M) + (lanes <= 2 ? 2 * PARKING_M : 0);
   }
@@ -106,21 +128,50 @@ export function specsOf(w: ChunkWay, prim: Prim, net: Net): SegSpec[] {
     const partner = pair && net.byId.get(pair.by[i]);
     return partner ? widthOf(partner, 'P9', lanesOf(partner)) : width;
   };
+  const ways = oneway ? { forward: lanes, turn: false } : lanesEachWay(w, lanes);
   const out: SegSpec[] = [];
   for (let i = 0; i < w.pts.length - 1; i++) {
     let median = 0;
     if (pair) median = Math.max(MEDIAN_MIN_M, pair.gap[i] - (width + across(i)) / 2);
     else if (prim === 'P9') median = MEDIAN_DEFAULT_M;
-    out.push({ lanes, width, median, oneway, centreTurn: w.tags['lanes:both_ways'] === '1', sidewalkL: sl, sidewalkR: sr });
+    if (median > MEDIAN_MAX_M) median = 0;
+    out.push({ lanes, width, median, oneway, centreTurn: ways.turn, forward: ways.forward, sidewalkL: sl, sidewalkR: sr });
   }
   return out;
+}
+
+/**
+ * How far left of its own middle line this half's median must reach at a point of it, to come up to the other half's. A segment has one
+ * width for all of it, and where the two halves drift apart or together ground showed in the middle of the brick, up to 3 m of it (12-28).
+ */
+export function medianReach(w: ChunkWay, prim: Prim, net: Net): ((x: number, z: number) => number) | undefined {
+  const pair = prim === 'P9' ? net.pair.get(w.id) : undefined;
+  if (!pair) return undefined;
+  const half = widthOf(w, prim, lanesOf(w)) / 2;
+  const others = [...new Set([...pair.by, ...pair.facing])].flatMap((id) => net.byId.get(id) ?? []).map((by) => ({ pts: by.pts, half: widthOf(by, 'P9', lanesOf(by)) / 2 }));
+  return (x, z) => {
+    let gap = Infinity;
+    for (const by of others) for (let k = 0; k + 1 < by.pts.length; k++) {
+      const [ax, az] = by.pts[k];
+      const [dx, dz] = [by.pts[k + 1][0] - ax, by.pts[k + 1][1] - az];
+      const f = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1);
+      // beside it, not past its end: there the width its segment has is all that is known
+      if (f < (k ? -0.5 : 0) || f > (k + 2 < by.pts.length ? 1.5 : 1)) continue;
+      const g = Math.max(0, Math.min(1, f));
+      gap = Math.min(gap, Math.hypot(x - ax - dx * g, z - az - dz * g) - half - by.half);
+    }
+    return gap <= 1.5 * MEDIAN_MAX_M ? half + gap / 2 + MEDIAN_LAP_M : 0; // (its mean over the segment is within the limit)
+  };
 }
 
 // ---------------------------------------------------------------- bands
 
 const top = (o0: number, o1: number, y: number, mat: string): Band => ({ o0, y0: y, o1, y1: y, mat });
 /** (the map says which freeways are concrete: US 95, and the bridges of Interstate 15) */
-const roadMat = (s: SegSpec, prim: Prim, w: ChunkWay): string => `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}${/^(motorway|trunk)/.test(w.cls) && w.tags.surface?.startsWith('concrete') ? '/concrete' : ''}`;
+const roadMat = (s: SegSpec, prim: Prim, w: ChunkWay): string => {
+  const uneven = !s.oneway && s.lanes > 2 && s.forward * 2 !== s.lanes - (s.centreTurn ? 1 : 0);
+  return `road/${prim}/${s.oneway ? 'one' : s.centreTurn ? 'two-turn' : 'two'}/${s.lanes}${uneven ? `/f${s.forward}` : ''}${/^(motorway|trunk)/.test(w.cls) && w.tags.surface?.startsWith('concrete') ? '/concrete' : ''}`;
+};
 
 /** The cross-section of one segment, left to right is increasing o, in the order the windings need (see mesh.ts sweep). */
 export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
@@ -136,7 +187,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   // right side (negative offsets)
   if (freeway) {
     const so = prim === 'P5' || prim === 'P6' || prim === 'P8' ? SHOULDER_IN_M + 0.6 : SHOULDER_OUT_M;
-    bands.push(top(-a - so, -a, 0, 'shoulder'));
+    bands.push(top(-a - so, -a, -SHOULDER_SUNK_M, 'shoulder'));
   } else if (s.sidewalkR) {
     const sw = prim === 'P14' ? SIDEWALK_M * 2 : SIDEWALK_M;
     bands.push(top(-a - sw, -a, CURB_H, 'sidewalk'));
@@ -146,7 +197,7 @@ export function bandsOf(prim: Prim, s: SegSpec, w: ChunkWay): Band[] {
   }
   bands.push(top(-a, a, -stackOf(w, s.lanes, inTown), roadMat(s, prim, w)));
   // left side (positive offsets)
-  if (freeway) bands.push(top(a, a + SHOULDER_IN_M, 0, 'shoulder'));
+  if (freeway) bands.push(top(a, a + SHOULDER_IN_M, -SHOULDER_SUNK_M, 'shoulder'));
   else {
     bands.push({ o0: a, y0: 0, o1: a, y1: CURB_H, mat: 'curb', wall: true });
     // a planted median has its concrete curb along the lanes: its top shows from above, where the face alone does not

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import * as THREE from 'three';
+import { addGroundDetail } from '../../src/world/groundDetail.ts';
 import { PAVED_M, fromStrip, isYard, paveStrip, reachesStrip, stripMiddle } from '../../src/districts/stripPaving.ts';
 
 test('the middle of the Boulevard is where the map has it, from Russell Road to the Strat', () => {
@@ -32,8 +33,17 @@ test("three's shader still has the places the slabs go in", () => {
   const m = paveStrip(new THREE.MeshStandardMaterial(), new THREE.Texture());
   const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
   m.onBeforeCompile(sh);
-  for (const text of ['uniform sampler2D uSlabs;', 'diffuseColor.rgb *= ground;', 'totalEmissiveRadiance *= ground;']) assert.ok(sh.fragmentShader.includes(text), text);
+  for (const text of ['uniform sampler2D uSlabs;', 'diffuseColor.rgb *= ground;', 'totalEmissiveRadiance *= diffuseColor.rgb;']) assert.ok(sh.fragmentShader.includes(text), text);
   assert.ok(!sh.fragmentShader.includes('#include <map_fragment>') && !sh.fragmentShader.includes('#include <emissivemap_fragment>'));
+});
+
+test('the slabs and the yard have the grain of the roads, laid after their picture', () => {
+  const m = paveStrip(addGroundDetail(new THREE.MeshStandardMaterial(), { kind: 'asphalt' }), new THREE.Texture());
+  const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  m.onBeforeCompile(sh);
+  const [slabs, grain] = [sh.fragmentShader.indexOf('diffuseColor.rgb *= ground;'), sh.fragmentShader.indexOf('diffuseColor.rgb = clamp(tone')];
+  assert.ok(slabs > 0 && grain > slabs, `${slabs} ${grain}`);
+  assert.ok(sh.uniforms.uSlabs && sh.uniforms.uGdNoise && m.customProgramCacheKey().includes('ground-detail'));
 });
 
 test('slabs give way to asphalt where shops and motels stand in their own car parks', () => {

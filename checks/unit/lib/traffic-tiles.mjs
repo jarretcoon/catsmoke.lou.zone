@@ -71,7 +71,7 @@ export function walksOf(t) {
   const walks = atResortFronts(paths);
   const roads = buildDistrict({ id: t.id, ...args, origin: { x: cx, z: cz } });
   const marked = junctionPaint(roads, t.chunks, args.cut, cx, cz);
-  const mouths = crosswalks(roads, walks, paths.lanes, cx, cz).filter((s) => !marked.some((m) => Math.hypot(m.x - s.x, m.z - s.z) < 6));
+  const mouths = crosswalks(roads, walks, paths.lanes, cx, cz, marked);
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const over = crossingWalks(roads, t.chunks, args.cut, cx, cz, (x, z) => R.y(x, z) + 0.15);
   return offLanes(steerClear([...walks, ...over], solids, paths.lanes), paths.lanes, crossings);

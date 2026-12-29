@@ -33,7 +33,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27265
+      "vertices": 36270
     },
     "airport-beds-6_8": {
       "shops": 0,
@@ -135,7 +135,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 2084
+      "vertices": 2202
     },
     "airport-cover-0_8": {
       "shops": 0,
@@ -1495,7 +1495,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 199183
+      "vertices": 199045
     },
     "airport-t3": {
       "shops": 0,
@@ -1512,7 +1512,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 201409
+      "vertices": 201391
     },
     "airport-town--1_11": {
       "shops": 0,
@@ -2192,7 +2192,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 35863
+      "vertices": 35827
     },
     "airport-town-6_4": {
       "shops": 0,
@@ -2753,7 +2753,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13698
+      "vertices": 13914
     },
     "chain-way-1001217306": {
       "shops": 2,
@@ -2770,7 +2770,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13542
+      "vertices": 13650
     },
     "chain-way-1001217318": {
       "shops": 1,
@@ -2787,7 +2787,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14912
+      "vertices": 15398
     },
     "chain-way-1001519186": {
       "shops": 1,
@@ -2804,7 +2804,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13654
+      "vertices": 13870
     },
     "chain-way-1001527844": {
       "shops": 1,
@@ -2821,7 +2821,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14644
+      "vertices": 15022
     },
     "chain-way-1017043175": {
       "shops": 1,
@@ -2838,7 +2838,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13881
+      "vertices": 14097
     },
     "chain-way-1018431818": {
       "shops": 1,
@@ -2855,7 +2855,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-1019804938": {
       "shops": 2,
@@ -2906,7 +2906,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13055
+      "vertices": 13163
     },
     "chain-way-1183057878": {
       "shops": 2,
@@ -2923,7 +2923,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14070
+      "vertices": 14286
     },
     "chain-way-1236460242": {
       "shops": 1,
@@ -2940,7 +2940,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-1236725970": {
       "shops": 1,
@@ -2957,7 +2957,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13446
+      "vertices": 13662
     },
     "chain-way-1236726003": {
       "shops": 2,
@@ -2991,7 +2991,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14186
+      "vertices": 14564
     },
     "chain-way-133885466": {
       "shops": 2,
@@ -3008,7 +3008,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14544
+      "vertices": 14976
     },
     "chain-way-1348715113": {
       "shops": 2,
@@ -3025,7 +3025,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12878
+      "vertices": 12986
     },
     "chain-way-1378308606": {
       "shops": 2,
@@ -3042,7 +3042,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13549
+      "vertices": 13657
     },
     "chain-way-1382446130": {
       "shops": 1,
@@ -3059,7 +3059,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12894
+      "vertices": 13056
     },
     "chain-way-1395074257": {
       "shops": 2,
@@ -3093,7 +3093,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 8914
+      "vertices": 8968
     },
     "chain-way-1417944978": {
       "shops": 2,
@@ -3110,7 +3110,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12288
+      "vertices": 12396
     },
     "chain-way-1417944990": {
       "shops": 1,
@@ -3144,7 +3144,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13032
+      "vertices": 13248
     },
     "chain-way-1499188952": {
       "shops": 1,
@@ -3161,7 +3161,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13020
+      "vertices": 13236
     },
     "chain-way-180250447": {
       "shops": 2,
@@ -3178,7 +3178,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13602
+      "vertices": 13818
     },
     "chain-way-190828100": {
       "shops": 2,
@@ -3212,7 +3212,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 15136
+      "vertices": 15406
     },
     "chain-way-204714495": {
       "shops": 1,
@@ -3229,7 +3229,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 16118
+      "vertices": 16604
     },
     "chain-way-205499657": {
       "shops": 2,
@@ -3246,7 +3246,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13014
+      "vertices": 13122
     },
     "chain-way-273166533": {
       "shops": 1,
@@ -3263,7 +3263,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12864
+      "vertices": 12972
     },
     "chain-way-273166534": {
       "shops": 2,
@@ -3314,7 +3314,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13454
+      "vertices": 13724
     },
     "chain-way-273166569": {
       "shops": 1,
@@ -3331,7 +3331,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-276426396": {
       "shops": 2,
@@ -3348,7 +3348,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 9080
+      "vertices": 9188
     },
     "chain-way-276426488": {
       "shops": 2,
@@ -3365,7 +3365,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14527
+      "vertices": 14743
     },
     "chain-way-276427173": {
       "shops": 1,
@@ -3382,7 +3382,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12547
+      "vertices": 12655
     },
     "chain-way-276427175": {
       "shops": 2,
@@ -3416,7 +3416,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 15246
+      "vertices": 15624
     },
     "chain-way-308291916": {
       "shops": 1,
@@ -3433,7 +3433,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13467
+      "vertices": 13629
     },
     "chain-way-308291919": {
       "shops": 2,
@@ -3450,7 +3450,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13799
+      "vertices": 14069
     },
     "chain-way-316303727": {
       "shops": 1,
@@ -3467,7 +3467,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14438
+      "vertices": 14816
     },
     "chain-way-316303728": {
       "shops": 1,
@@ -3484,7 +3484,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14804
+      "vertices": 15182
     },
     "chain-way-319208750": {
       "shops": 2,
@@ -3501,7 +3501,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14201
+      "vertices": 14579
     },
     "chain-way-364845133": {
       "shops": 1,
@@ -3518,7 +3518,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13850
+      "vertices": 14120
     },
     "chain-way-38134802": {
       "shops": 1,
@@ -3535,7 +3535,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12704
+      "vertices": 12812
     },
     "chain-way-381396713": {
       "shops": 2,
@@ -3552,7 +3552,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13966
+      "vertices": 14074
     },
     "chain-way-38358967": {
       "shops": 1,
@@ -3569,7 +3569,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14254
+      "vertices": 14578
     },
     "chain-way-38358968": {
       "shops": 2,
@@ -3586,7 +3586,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13238
+      "vertices": 13454
     },
     "chain-way-38360186": {
       "shops": 1,
@@ -3620,7 +3620,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13596
+      "vertices": 13866
     },
     "chain-way-38414360": {
       "shops": 1,
@@ -3637,7 +3637,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13712
+      "vertices": 13982
     },
     "chain-way-38414361": {
       "shops": 2,
@@ -3671,7 +3671,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13506
+      "vertices": 13722
     },
     "chain-way-390004000": {
       "shops": 1,
@@ -3688,7 +3688,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-402587340": {
       "shops": 1,
@@ -3756,7 +3756,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12950
+      "vertices": 13058
     },
     "chain-way-431599885": {
       "shops": 1,
@@ -3790,7 +3790,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13428
+      "vertices": 13644
     },
     "chain-way-441991815": {
       "shops": 1,
@@ -3807,7 +3807,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12860
+      "vertices": 13022
     },
     "chain-way-441991820": {
       "shops": 2,
@@ -3841,7 +3841,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13816
+      "vertices": 14032
     },
     "chain-way-443992658": {
       "shops": 1,
@@ -3858,7 +3858,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12808
+      "vertices": 12916
     },
     "chain-way-504926567": {
       "shops": 2,
@@ -3875,7 +3875,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13344
+      "vertices": 13560
     },
     "chain-way-537085144": {
       "shops": 1,
@@ -3892,7 +3892,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-543638212": {
       "shops": 1,
@@ -3909,7 +3909,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12751
+      "vertices": 12859
     },
     "chain-way-587100024": {
       "shops": 2,
@@ -3943,7 +3943,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13589
+      "vertices": 13805
     },
     "chain-way-626439204": {
       "shops": 1,
@@ -3960,7 +3960,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13049
+      "vertices": 13157
     },
     "chain-way-746399787": {
       "shops": 1,
@@ -3977,7 +3977,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-764086490": {
       "shops": 1,
@@ -3994,7 +3994,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13212
+      "vertices": 13374
     },
     "chain-way-890100026": {
       "shops": 1,
@@ -4011,7 +4011,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12864
+      "vertices": 12972
     },
     "chain-way-905241566": {
       "shops": 1,
@@ -4028,7 +4028,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14998
+      "vertices": 15376
     },
     "chain-way-905241567": {
       "shops": 2,
@@ -4045,7 +4045,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 12992
+      "vertices": 13100
     },
     "chain-way-905628982": {
       "shops": 1,
@@ -4062,7 +4062,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14876
+      "vertices": 14984
     },
     "chain-way-925732187": {
       "shops": 1,
@@ -4079,7 +4079,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13556
+      "vertices": 13772
     },
     "chain-way-943068958": {
       "shops": 2,
@@ -4096,7 +4096,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13503
+      "vertices": 13665
     },
     "chain-way-946476049": {
       "shops": 1,
@@ -4113,7 +4113,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14153
+      "vertices": 14477
     },
     "chain-way-95224290": {
       "shops": 2,
@@ -4130,7 +4130,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 13874
+      "vertices": 14090
     },
     "gas-relation-19113799": {
       "shops": 2,
@@ -4538,7 +4538,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 163477
+      "vertices": 163035
     },
     "hero-bay-center": {
       "shops": 1,
@@ -4572,7 +4572,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 29990
+      "vertices": 30242
     },
     "hero-blvd": {
       "shops": 1,
@@ -4861,7 +4861,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14124
+      "vertices": 14610
     },
     "hero-elara": {
       "shops": 1,
@@ -4929,7 +4929,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 52968
+      "vertices": 53832
     },
     "hero-festival": {
       "shops": 5,
@@ -4963,7 +4963,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 42712
+      "vertices": 45880
     },
     "hero-five-star": {
       "shops": 1,
@@ -5014,7 +5014,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 81216
+      "vertices": 82206
     },
     "hero-fremont-garage": {
       "shops": 4,
@@ -5099,7 +5099,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 43770
+      "vertices": 44952
     },
     "hero-grand-chateau": {
       "shops": 1,
@@ -5235,7 +5235,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 59174
+      "vertices": 59912
     },
     "hero-linq": {
       "shops": 30,
@@ -5269,7 +5269,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 116341
+      "vertices": 116611
     },
     "hero-luv-it": {
       "shops": 1,
@@ -5337,7 +5337,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 50091
+      "vertices": 51927
     },
     "hero-mgm": {
       "shops": 1,
@@ -5371,7 +5371,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 44130
+      "vertices": 44418
     },
     "hero-neon-bridger": {
       "shops": 5,
@@ -5422,7 +5422,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 123419
+      "vertices": 123473
     },
     "hero-neon-oakey": {
       "shops": 2,
@@ -5524,7 +5524,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 100025
+      "vertices": 103265
     },
     "hero-north-outlets-2": {
       "shops": 105,
@@ -5541,7 +5541,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 203717
+      "vertices": 210629
     },
     "hero-nyny": {
       "shops": 0,
@@ -5660,7 +5660,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 203173
+      "vertices": 203227
     },
     "hero-park-towers": {
       "shops": 1,
@@ -6306,7 +6306,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 152968
+      "vertices": 154102
     },
     "hero-sixty-three": {
       "shops": 4,
@@ -6816,7 +6816,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 153116
+      "vertices": 157274
     },
     "hero-ultra-arena": {
       "shops": 1,
@@ -6850,7 +6850,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 40192
+      "vertices": 41218
     },
     "hero-veer": {
       "shops": 1,
@@ -7071,7 +7071,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 55661
+      "vertices": 57623
     },
     "inn-bajamar": {
       "shops": 1,
@@ -7105,7 +7105,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 41835
+      "vertices": 42159
     },
     "inn-bridger": {
       "shops": 1,
@@ -7122,7 +7122,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 22677
+      "vertices": 22785
     },
     "inn-bunkhouse": {
       "shops": 1,
@@ -7139,7 +7139,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 25055
+      "vertices": 25451
     },
     "inn-bw-mccarran": {
       "shops": 1,
@@ -7156,7 +7156,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 22232
+      "vertices": 22340
     },
     "inn-cabana-suites": {
       "shops": 1,
@@ -7173,7 +7173,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20038
+      "vertices": 20146
     },
     "inn-caesars-studios": {
       "shops": 1,
@@ -7190,7 +7190,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 17852
+      "vertices": 17960
     },
     "inn-candlewood-convention": {
       "shops": 1,
@@ -7207,7 +7207,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 26170
+      "vertices": 26386
     },
     "inn-candlewood-tropicana": {
       "shops": 1,
@@ -7224,7 +7224,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20460
+      "vertices": 20676
     },
     "inn-club-36": {
       "shops": 1,
@@ -7241,7 +7241,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 33158
+      "vertices": 33950
     },
     "inn-corner-superstore": {
       "shops": 1,
@@ -7258,7 +7258,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 19138
+      "vertices": 19246
     },
     "inn-courtyard-convention": {
       "shops": 1,
@@ -7275,7 +7275,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27989
+      "vertices": 28637
     },
     "inn-courtyard-stadium": {
       "shops": 1,
@@ -7292,7 +7292,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23377
+      "vertices": 23539
     },
     "inn-desert-blue": {
       "shops": 1,
@@ -7326,7 +7326,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 44082
+      "vertices": 46080
     },
     "inn-doubletree": {
       "shops": 1,
@@ -7343,7 +7343,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20051
+      "vertices": 20159
     },
     "inn-element-symphony-park": {
       "shops": 1,
@@ -7360,7 +7360,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 43382
+      "vertices": 43598
     },
     "inn-eleventh-street-records": {
       "shops": 1,
@@ -7377,7 +7377,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 5882
+      "vertices": 6632
     },
     "inn-elysian": {
       "shops": 1,
@@ -7394,7 +7394,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 36399
+      "vertices": 36705
     },
     "inn-elysian-west": {
       "shops": 1,
@@ -7411,7 +7411,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 33544
+      "vertices": 33706
     },
     "inn-embassy-suites": {
       "shops": 1,
@@ -7428,7 +7428,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23468
+      "vertices": 23684
     },
     "inn-english-hotel": {
       "shops": 1,
@@ -7445,7 +7445,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 26298
+      "vertices": 26514
     },
     "inn-fairfield-convention": {
       "shops": 1,
@@ -7462,7 +7462,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 19617
+      "vertices": 19833
     },
     "inn-fairfield-stadium": {
       "shops": 1,
@@ -7479,7 +7479,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23650
+      "vertices": 23866
     },
     "inn-garden-inn-center": {
       "shops": 1,
@@ -7496,7 +7496,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 19701
+      "vertices": 19863
     },
     "inn-grand-desert": {
       "shops": 1,
@@ -7530,7 +7530,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 30699
+      "vertices": 30915
     },
     "inn-hie-stadium": {
       "shops": 1,
@@ -7547,7 +7547,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20157
+      "vertices": 20373
     },
     "inn-hie-tropicana": {
       "shops": 1,
@@ -7564,7 +7564,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20054
+      "vertices": 20162
     },
     "inn-hilton-karen": {
       "shops": 1,
@@ -7598,7 +7598,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 21604
+      "vertices": 21820
     },
     "inn-homewood-center": {
       "shops": 1,
@@ -7615,7 +7615,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20557
+      "vertices": 20719
     },
     "inn-hyatt-place": {
       "shops": 1,
@@ -7632,7 +7632,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 22977
+      "vertices": 23193
     },
     "inn-ihop-boulevard": {
       "shops": 1,
@@ -7649,7 +7649,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 30549
+      "vertices": 30765
     },
     "inn-john-e-carson": {
       "shops": 1,
@@ -7700,7 +7700,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 40339
+      "vertices": 40609
     },
     "inn-marriage-bureau": {
       "shops": 1,
@@ -7717,7 +7717,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 14917
+      "vertices": 15025
     },
     "inn-marriott": {
       "shops": 1,
@@ -7751,7 +7751,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23887
+      "vertices": 24535
     },
     "inn-native-jewelry": {
       "shops": 1,
@@ -7819,7 +7819,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27382
+      "vertices": 28750
     },
     "inn-residence-hughes": {
       "shops": 1,
@@ -7853,7 +7853,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 17470
+      "vertices": 17686
     },
     "inn-springhill-convention": {
       "shops": 1,
@@ -7887,7 +7887,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 37561
+      "vertices": 37777
     },
     "inn-the-venue": {
       "shops": 1,
@@ -7904,7 +7904,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20037
+      "vertices": 20433
     },
     "inn-towneplace-stadium": {
       "shops": 1,
@@ -7921,7 +7921,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27903
+      "vertices": 28893
     },
     "inn-viva-chapel": {
       "shops": 1,
@@ -7938,7 +7938,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 33348
+      "vertices": 33564
     },
     "inside-abc-blvd": {
       "shops": 1,
@@ -8637,6 +8637,23 @@
       "dead": 0,
       "vertices": 5956
     },
+    "inside-green-valley": {
+      "shops": 9,
+      "games": 62,
+      "seats": 42,
+      "stools": 221,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 494,
+      "dead": 0,
+      "vertices": 288506
+    },
     "inside-harrahs": {
       "shops": 6,
       "games": 37,
@@ -8977,6 +8994,23 @@
       "dead": 0,
       "vertices": 251484
     },
+    "inside-orleans": {
+      "shops": 11,
+      "games": 79,
+      "seats": 37,
+      "stools": 269,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 577,
+      "dead": 0,
+      "vertices": 401967
+    },
     "inside-oyo": {
       "shops": 8,
       "games": 42,
@@ -9096,6 +9130,23 @@
       "dead": 0,
       "vertices": 143720
     },
+    "inside-pet-hospital": {
+      "shops": 7,
+      "games": 0,
+      "seats": 4,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 0,
+      "water": 0,
+      "people": 0,
+      "performers": 0,
+      "guards": 0,
+      "props": 0,
+      "usable": 2,
+      "dead": 0,
+      "vertices": 51604
+    },
     "inside-planet-hollywood": {
       "shops": 10,
       "games": 39,
@@ -9146,6 +9197,23 @@
       "usable": 1,
       "dead": 0,
       "vertices": 18740
+    },
+    "inside-red-rock": {
+      "shops": 9,
+      "games": 67,
+      "seats": 27,
+      "stools": 224,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 487,
+      "dead": 0,
+      "vertices": 177443
     },
     "inside-resorts": {
       "shops": 10,
@@ -9248,6 +9316,23 @@
       "usable": 62,
       "dead": 0,
       "vertices": 21518
+    },
+    "inside-south-point": {
+      "shops": 11,
+      "games": 65,
+      "seats": 45,
+      "stools": 212,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 436,
+      "dead": 0,
+      "vertices": 260256
     },
     "inside-sphere": {
       "shops": 16,
@@ -10046,7 +10131,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 3108
+      "vertices": 3000
     },
     "monorail-way-13": {
       "shops": 0,
@@ -10488,7 +10573,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 17584
+      "vertices": 17692
     },
     "motel-bungalows": {
       "shops": 1,
@@ -10505,7 +10590,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 21258
+      "vertices": 21420
     },
     "motel-city-center": {
       "shops": 1,
@@ -10539,7 +10624,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27226
+      "vertices": 27442
     },
     "motel-desert-star": {
       "shops": 1,
@@ -10556,7 +10641,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 37645
+      "vertices": 37807
     },
     "motel-diplomat": {
       "shops": 1,
@@ -10573,7 +10658,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 26596
+      "vertices": 27028
     },
     "motel-downtowner": {
       "shops": 1,
@@ -10590,7 +10675,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 19190
+      "vertices": 19406
     },
     "motel-dragon": {
       "shops": 1,
@@ -10607,7 +10692,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 19086
+      "vertices": 19248
     },
     "motel-el-mirador": {
       "shops": 1,
@@ -10641,7 +10726,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 54785
+      "vertices": 55001
     },
     "motel-gables": {
       "shops": 1,
@@ -10658,7 +10743,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 28256
+      "vertices": 28418
     },
     "motel-gateway": {
       "shops": 1,
@@ -10675,7 +10760,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23144
+      "vertices": 23252
     },
     "motel-gold-spike-oasis": {
       "shops": 1,
@@ -10692,7 +10777,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 22809
+      "vertices": 23079
     },
     "motel-high-hat": {
       "shops": 1,
@@ -10726,7 +10811,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 30349
+      "vertices": 30619
     },
     "motel-laughing-jackalope": {
       "shops": 1,
@@ -10743,7 +10828,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27011
+      "vertices": 27173
     },
     "motel-lucky": {
       "shops": 1,
@@ -10760,7 +10845,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 24334
+      "vertices": 24442
     },
     "motel-lucky-lady": {
       "shops": 1,
@@ -10794,7 +10879,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27758
+      "vertices": 27920
     },
     "motel-motel-8": {
       "shops": 1,
@@ -10811,7 +10896,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 22643
+      "vertices": 22751
     },
     "motel-nirvana": {
       "shops": 1,
@@ -10828,7 +10913,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 15810
+      "vertices": 15972
     },
     "motel-oasis": {
       "shops": 1,
@@ -10862,7 +10947,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 29113
+      "vertices": 29275
     },
     "motel-paradise-royale": {
       "shops": 1,
@@ -10879,7 +10964,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 50880
+      "vertices": 51258
     },
     "motel-red-roof-paradise": {
       "shops": 1,
@@ -10896,7 +10981,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 25437
+      "vertices": 25653
     },
     "motel-shalimar": {
       "shops": 1,
@@ -10913,7 +10998,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 34425
+      "vertices": 34641
     },
     "motel-sin-city": {
       "shops": 1,
@@ -10947,7 +11032,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 24844
+      "vertices": 17340
     },
     "motel-super-8": {
       "shops": 1,
@@ -10981,7 +11066,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 23471
+      "vertices": 23633
     },
     "motel-tod": {
       "shops": 1,
@@ -11032,7 +11117,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20971
+      "vertices": 21133
     },
     "motel-travelodge-koval": {
       "shops": 1,
@@ -11049,7 +11134,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 20260
+      "vertices": 20638
     },
     "motel-travelodge-strip": {
       "shops": 1,
@@ -11066,7 +11151,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 27371
+      "vertices": 27587
     },
     "motel-villa-inn": {
       "shops": 1,
@@ -11083,7 +11168,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 31984
+      "vertices": 32092
     },
     "rental-center": {
       "shops": 11,
@@ -11134,7 +11219,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 15734
+      "vertices": 16022
     },
     "store-innout-deanmartin": {
       "shops": 0,
@@ -11432,12 +11517,12 @@
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
-      "cigarettes": 1,
+      "cigarettes": 2,
       "water": 0,
-      "people": 3,
+      "people": 6,
       "performers": 1,
       "guards": 0,
-      "props": 3,
+      "props": 5,
       "usable": 0,
       "dead": 0,
       "vertices": 336
@@ -11452,7 +11537,7 @@
       "cigarettes": 2,
       "water": 0,
       "people": 6,
-      "performers": 1,
+      "performers": 2,
       "guards": 0,
       "props": 4,
       "usable": 0,
@@ -11505,7 +11590,7 @@
       "people": 7,
       "performers": 1,
       "guards": 0,
-      "props": 4,
+      "props": 5,
       "usable": 0,
       "dead": 0,
       "vertices": 336
@@ -11604,7 +11689,7 @@
       "restaurants": 0,
       "cigarettes": 2,
       "water": 0,
-      "people": 7,
+      "people": 6,
       "performers": 1,
       "guards": 0,
       "props": 4,
@@ -11969,22 +12054,39 @@
       "dead": 0,
       "vertices": 0
     },
-    "street-58": {
+    "street-57": {
       "shops": 0,
       "games": 0,
-      "seats": 1,
+      "seats": 0,
       "stools": 0,
       "rides": 0,
       "restaurants": 0,
-      "cigarettes": 2,
+      "cigarettes": 1,
       "water": 0,
-      "people": 2,
+      "people": 1,
       "performers": 0,
       "guards": 0,
-      "props": 4,
+      "props": 2,
       "usable": 0,
       "dead": 0,
-      "vertices": 336
+      "vertices": 0
+    },
+    "street-58": {
+      "shops": 0,
+      "games": 0,
+      "seats": 0,
+      "stools": 0,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 1,
+      "performers": 0,
+      "guards": 0,
+      "props": 2,
+      "usable": 0,
+      "dead": 0,
+      "vertices": 0
     },
     "street-59": {
       "shops": 0,
@@ -12032,7 +12134,7 @@
       "people": 1,
       "performers": 0,
       "guards": 0,
-      "props": 1,
+      "props": 2,
       "usable": 0,
       "dead": 0,
       "vertices": 0
