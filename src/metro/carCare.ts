@@ -13,7 +13,7 @@ import { standers } from '../districts/standers.ts';
 import type { Stander } from '../districts/standers.ts';
 import { fixers, washes, type FixSpot, type WashSpot } from '../world/carCareSpots.ts';
 import { viewer } from '../world/builder.ts';
-import { BAY, LANE, TUNNEL, coatOf, doorsOf } from './carCarePlan.ts';
+import { BAY, BUYS, LANE, TUNNEL, coatOf, doorsOf } from './carCarePlan.ts';
 import type { CarePlace, Coat } from './carCarePlan.ts';
 
 /** Heights: the wash's body and the way through it; a shop's walls and its doors. */
@@ -143,7 +143,7 @@ export function* carCare(b: DistrictBuilder, places: readonly CarePlace[], ox: n
     } else {
       const u = shop(b, k, ground, F, p, coat, { door, room, open }, people);
       const [x, z] = F.g(u, -BAY.deep / 2 + 0.6);
-      bays.push({ id: p.id, name: p.name, x: x + ox, z: z + oz, yaw: p.yaw, r: 2.6 });
+      bays.push({ id: p.id, name: p.name, x: x + ox, z: z + oz, yaw: p.yaw, r: 2.6, buys: BUYS(p) });
     }
     yield 'car care';
   }
@@ -416,11 +416,11 @@ function shop(b: DistrictBuilder, k: Kit, ground: Faces, F: Frame, p: CarePlace,
   for (const d of doors) {
     for (const s of [-1, 1]) box(plain, F, d + s * (dw + 0.12) - 0.12, d + s * (dw + 0.12) + 0.12, 0, DOOR + 0.24, 0, 0.12, BAND, false);
     box(plain, F, d - dw - 0.24, d + dw + 0.24, DOOR, DOOR + 0.24, 0, 0.12, BAND);
-    if (d !== u) hangCell(k.art, art.door, F, d, DOOR / 2, dw * 2, DOOR, 0.05);
+    if (d !== u) hangCell(k.art, art.door, F, d, DOOR / 2, dw * 2, DOOR, 0.085);
     box(lamp, F, d - 0.3, d + 0.3, DOOR + 0.42, DOOR + 0.52, 0.02, 0.34, 0xffe8c4);
   }
   if (desk) {
-    hangCell(k.art, art.room, F, -U + desk / 2 + 0.15, 1.62, 5.2, 2.9, 0.06);
+    hangCell(k.art, art.room, F, -U + desk / 2 + 0.15, 1.62, 5.2, 2.9, 0.085);
     box(plain, F, -U + 0.3, -U + desk + 0.1, 3.2, 3.4, 0, 1.3, BAND);
   }
   const long = Math.min(p.wide * 0.5, 11);

@@ -8,6 +8,10 @@ export const WASH_S = 3.5;
 /** A tunnel does not charge the same car twice in this many seconds. */
 const AGAIN_S = 60;
 const PAINT = 60;
+/** A shop that buys cars has its yard full for so long (s) after one. */
+export const FULL_S = 150;
+/** What they give for one without papers, as new. */
+export const NO_PAPERS: Readonly<Record<string, number>> = { taxi: 250, sedan: 350, van: 400, suv: 500, pickup: 550, moto: 250, sport: 1200, cobra: 2000, gt500: 2600, roadster: 3000, gt40: 3800 };
 /** So fast (m/s) a car counts as standing. */
 const STILL = 2.5;
 /** What people see of a wet cat: they feel for him this long (s), and tip this much better. */
@@ -25,6 +29,8 @@ export interface CareCar {
   paints: boolean;
   /** His own car: what the dents of this one cost. */
   price?: number;
+  /** What it is, when it is one that can be sold: taken, and nobody but its street misses it. */
+  hot?: string;
 }
 export interface CareGame {
   purse: () => number;
@@ -35,6 +41,10 @@ export interface CareGame {
   coolOff: (stars: number) => void;
   /** Somebody who is after him sees him. */
   seen: () => boolean;
+  /** The sun is down. */
+  dark: () => boolean;
+  /** He gets out, and it is gone. */
+  sell: (n: number, where: string) => void;
   /** The car out of the bay: whole again, in another colour. */
   renew: (paint: boolean) => void;
   washed: () => void;
@@ -45,6 +55,17 @@ export interface CareGame {
 /** What making it as new costs, and a new colour with it when it takes one. */
 export const fixPrice = (c: CareCar): number => (c.price ?? Math.round((c.damage * 420) / 5) * 5) + (c.paints ? PAINT : 0);
 
+/** The next paint of a list that nobody would take for the one it has. */
+export function nextPaint(list: readonly number[], had: number): number {
+  const far = (a: number, b: number): number => [16, 8, 0].reduce((s, k) => s + Math.abs(((a >> k) & 255) - ((b >> k) & 255)), 0);
+  const from = list.reduce((best, c, i) => (far(c, had) < far(list[best], had) ? i : best), 0);
+  for (let i = 1; i < list.length; i++) {
+    const c = list[(from + i) % list.length];
+    if (far(c, had) > 90) return c;
+  }
+  return list[(from + 1) % list.length];
+}
+
 export class CarCare {
   private at: WashSpot | null = null;
   private inside = 0;
@@ -53,6 +74,7 @@ export class CarCare {
   private paid: boolean | null = null;
   private last: { spot: WashSpot; left: number } | null = null;
   private hop = 0;
+  private full: { id: string; left: number } | null = null;
   /** Seconds he is wet yet. */
   wet = 0;
 
@@ -71,12 +93,20 @@ export class CarCare {
     return null;
   }
 
+  /** What this shop gives for this car now; 0 when it does not buy. */
+  offer(f: FixSpot, car: CareCar): number {
+    const as = car.hot ? (NO_PAPERS[car.hot] ?? 0) : 0;
+    return f.buys && as && this.g.dark() ? Math.round((as * (1 - 0.6 * car.damage)) / 10) * 10 : 0;
+  }
+
   /** What [F] does at the wheel here, or null. */
   prompt(at: { x: number; z: number }, car: CareCar): string | null {
     const f = this.bay(at.x, at.z);
     if (!f) return null;
     if (!car.fits) return `${f.name}: this one does not go on the lift`;
     if (car.speed > STILL) return `${f.name}: stop in the bay`;
+    const pays = this.offer(f, car);
+    if (pays) return this.full?.id === f.id ? 'The yard is full. They will take another one in a while.' : `Press [F] — after dark they buy cars here and ask nothing: $${pays.toLocaleString('en-US')} for this one`;
     const n = fixPrice(car);
     return n ? `Press [F] — ${f.name}: ${car.damage > 0.02 ? 'dents out' : 'nothing broken'}${car.paints ? ', new color' : ''}, $${n}` : `${f.name}: as good as new already`;
   }
@@ -85,6 +115,16 @@ export class CarCare {
   use(at: { x: number; z: number }, car: CareCar): boolean {
     const f = this.bay(at.x, at.z);
     if (!f || !car.fits || car.speed > STILL) return !!f;
+    const pays = this.offer(f, car);
+    if (pays) {
+      if (this.full?.id === f.id) this.g.toast('“Yard’s full. Come back when this one is in pieces.”', 3600);
+      else if (this.g.stars() && this.g.seen()) this.g.toast('The door stays half down. “Not with them right behind you.”', 3800);
+      else {
+        this.full = { id: f.id, left: FULL_S };
+        this.g.sell(pays, f.name);
+      }
+      return true;
+    }
     const n = fixPrice(car);
     if (!n) {
       this.g.toast('The mechanic walks round it once. “Nothing to fix. Nice car. Yours?”', 3600);
@@ -110,6 +150,7 @@ export class CarCare {
     this.wet = Math.max(0, this.wet - dt);
     this.hop = Math.max(0, this.hop - dt);
     if (this.last && (this.last.left -= dt) <= 0) this.last = null;
+    if (this.full && (this.full.left -= dt) <= 0) this.full = null;
     let here: WashSpot | null = null;
     let [along, across] = [0, 0];
     for (const list of washes) for (const s of list) {

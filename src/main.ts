@@ -65,7 +65,7 @@ import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
 import { padPedals } from './padRead';
 import { obbHit } from './world/carBody';
-import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers, renewCar } from './world/carPool';
+import { bindTraffic, farCars, openUpCar, promoteFarCar, refreshBlockers, releaseFarCar, renewCar } from './world/carPool';
 import { createNearCars } from './world/nearCarDetail';
 import { closePeople } from './world/closePeople';
 import { freeRig, stepRigs } from './world/rig';
@@ -101,7 +101,7 @@ import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
 import { VetCare } from './vetCare';
-import { CarCare, type CareCar } from './carCareGame';
+import { CarCare, nextPaint, type CareCar } from './carCareGame';
 import { VET_ID } from './realMap/vetFacts.ts';
 import { reported } from './bank.ts';
 import { LANDING, PAVEMENT, SQUEEZED, STATION_AT, STATION_ID, inWorld } from './realMap/metroStationFacts.ts';
@@ -1202,12 +1202,13 @@ const CAR_PAINTS = [0xe8eaed, 0x16171b, 0x7b828c, 0xa8242c, 0x244e86, 0x3b6e52, 
 const PAINTED = new Set(['sedan', 'suv', 'sport', 'van', 'pickup', 'moto', 'cobra', 'gt40', 'gt500', 'roadster']);
 let careWay: typeof import('./realMap/careWay') | null = null;
 let dentedCar: TrafficCar | null = null;
+let hotFor = 0;
 function careCar(): CareCar | null {
   const car = driving.active ? driving.car : null;
   if (!car) return null;
   const own = money.ofCar(car);
   const damage = car.dmg ?? 0;
-  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(own ? { price: money.fixPrice(own) } : {}) };
+  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
 }
 const carCare = new CarCare({
   purse: () => money.purse(),
@@ -1221,11 +1222,24 @@ const carCare = new CarCare({
   stars: () => wanted.stars,
   coolOff: (n) => wanted.lose(n),
   seen: () => wanted.watched,
+  dark: () => world.getDaylightLabel() === 'Neon Night',
+  sell: (n) => {
+    const car = driving.car!;
+    exitCar();
+    driving.forget(car);
+    releaseFarCar(car);
+    money.setPurse(money.purse() + n, 'Sold a car');
+    degen.add(120, 'No Papers');
+    sfx.playCash();
+    showToast(`$${n.toLocaleString('en-US')}, counted twice. By morning it is in nine boxes on its way to nine places.`, 5200);
+    updateHUD();
+    save();
+  },
   renew: (paint) => {
     const car = driving.car!;
     const own = money.ofCar(car);
     const list: readonly number[] = (own && money.paintsOf(own)) || CAR_PAINTS;
-    renewCar(car, paint ? list[(list.indexOf(car.color!) + 1) % list.length] : undefined);
+    renewCar(car, paint ? nextPaint(list, car.color!) : undefined);
     if (own) Object.assign(own, { damage: 0, color: car.color });
     save();
   },
@@ -1242,6 +1256,8 @@ function stepCarCare(dt: number): void {
   const p = catHolder.position;
   carCare.step(dt, p, riding || p.y > 3 ? null : careCar());
   const car = driving.active ? driving.car : null;
+  // half a minute in a car that is not his, after dark: somebody has seen it
+  if (careWay && car?.far && hotFor < 30 && PAINTED.has(car.kind ?? '') && world.getDaylightLabel() === 'Neon Night' && (hotFor += dt) >= 30) showToast(`Unknown number: “Nice car. Not yours. I buy at night, no papers. ${careWay.wayToShop(p.x, p.z, true)}.”`, 7000);
   if (!car || car === dentedCar || (car.dmg ?? 0) < 0.35 || !PAINTED.has(car.kind ?? '')) return;
   dentedCar = car;
   if (careWay) showToast(`That is a lot of dents. A body shop takes them out: ${careWay.wayToShop(p.x, p.z)}.`, 5200);
@@ -3327,11 +3343,13 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
 function updatePrompt(): void {
   let text = '';
   promptUse = null;
+  const shopTalk = driving.active ? carCare.prompt(catHolder.position, careCar()!) : null;
   const foodPrompt = restaurants.promptFor(catHolder.position), own = driving.active ? money.ofCar(driving.car) : undefined;
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  else if (shopTalk) [text, promptUse] = [shopTalk, 'fix'];
   else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
-  else if (driving.active) text = carCare.prompt(catHolder.position, careCar()!) ?? cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
+  else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {

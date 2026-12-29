@@ -76,6 +76,9 @@ export function carWays(box: { x0: number; x1: number; z0: number; z1: number })
   });
 }
 
+/** The shops nobody put a name on: after dark they buy cars and ask nothing. */
+export const BUYS = (p: CarePlace): boolean => p.kind === 'shop' && p.name === 'Auto Repair';
+
 /** One name, once: the map has "A;B" and a name typed twice. */
 const tidy = (n: string): string => n.split(';')[0].replace(/^(.{4,})\1$/, '$1').replace(/ #\d+$/, '');
 

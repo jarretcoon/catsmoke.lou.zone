@@ -202,6 +202,12 @@ export class PlayerDriving {
     return out;
   }
 
+  /** Somebody else has the car he just left: it is not for this class to put back in the street. */
+  forget(car: TrafficCar): void {
+    const i = this.abandoned.findIndex((a) => a.car === car);
+    if (i >= 0) this.abandoned.splice(i, 1);
+  }
+
   /** Seat position + yaw for the cat while driving. */
   seat(out: THREE.Vector3): THREE.Vector3 {
     const car = this.car!;

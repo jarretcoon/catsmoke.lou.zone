@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { CarCare, WASH_PRICE, WET_S, fixPrice } from '../../src/carCareGame.ts';
+import { CarCare, FULL_S, WASH_PRICE, WET_S, fixPrice, nextPaint } from '../../src/carCareGame.ts';
 import { areasOf, cellAt, cellName, streetsOf } from '../../src/metro/cells.ts';
-import { BAY, CARE, TUNNEL } from '../../src/metro/carCarePlan.ts';
+import { BAY, BUYS, CARE, TUNNEL } from '../../src/metro/carCarePlan.ts';
 import { VALLEY_IDS } from '../../src/metro/valleyIds.ts';
 import { fixers, inTunnel, washes } from '../../src/world/carCareSpots.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
@@ -13,11 +13,12 @@ import { solidsOf } from './lib/districts-headless.mjs';
 function game(over = {}) {
   const log = [];
   const g = {
-    cash: 100, stars: 0, watched: false, log,
+    cash: 100, stars: 0, watched: false, night: false, log,
     ...over,
   };
   g.care = new CarCare({
     purse: () => g.cash, pay: (n) => (log.push(['pay', n]), (g.cash -= n)), toast: (m) => log.push(['say', m]), stars: () => g.stars, coolOff: (n) => (log.push(['cool', n]), (g.stars = Math.max(0, g.stars - n))),
+    dark: () => g.night, sell: (n) => (log.push(['sold', n]), (g.cash += n)),
     seen: () => g.watched, renew: (paint) => log.push(['renew', paint]), washed: () => log.push(['washed']), brushed: (x, z) => log.push(['brush', x, z]),
   });
   return g;
@@ -89,8 +90,39 @@ test('C3 a shop takes the dents out for money, and a new color loses who did not
   assert.equal(did(g, 'pay').length, 1);
   assert.equal(g.care.prompt(at, { ...CAR, fits: false }).includes('[F]'), false);
   assert.equal(g.care.use({ x: 0, z: 0 }, CAR), false, 'nowhere near');
+  for (const had of [0xe8e8ea, 0xf0c23c, 0x16171b, 0x123456]) {
+    const got = nextPaint([0xe8eaed, 0x16171b, 0x7b828c, 0xa8242c, 0x244e86], had);
+    assert.ok([16, 8, 0].reduce((s, k) => s + Math.abs(((got >> k) & 255) - ((had >> k) & 255)), 0) > 90, `${had.toString(16)} to ${got.toString(16)}: nobody would see it`);
+  }
   assert.equal(fixPrice({ ...CAR, price: 4000 }), 4060, 'his own car costs what it is worth');
   fixers.clear();
+});
+
+test('C5 a shop without a name buys what he took, after dark, one at a time', () => {
+  const yard = { ...bay, id: 'y', buys: true };
+  fixers.add([yard]);
+  const at = { x: 100, z: 0 };
+  const hot = { ...CAR, damage: 0, hot: 'suv' };
+  const g = game({ night: true });
+  assert.match(g.care.prompt(at, hot), /\[F\].*\$500/);
+  g.care.use(at, hot);
+  assert.deepEqual(did(g, 'sold'), [500]);
+  g.care.use(at, hot);
+  assert.equal(did(g, 'sold').length, 1, 'the yard is full');
+  for (let i = 0; i < (FULL_S + 1) * 10; i++) g.care.step(0.1, { x: 0, z: 900 }, null);
+  g.care.use(at, { ...hot, damage: 0.5 });
+  assert.deepEqual(did(g, 'sold'), [500, 350], 'dents cost');
+  const day = game({ cash: 1000 });
+  day.care.use(at, { ...hot, damage: 0.5 });
+  assert.deepEqual([did(day, 'sold'), did(day, 'pay')], [[], [270]], 'by day it is a repair shop');
+  const chased = game({ night: true, stars: 2, watched: true });
+  chased.care.use(at, hot);
+  assert.deepEqual(did(chased, 'sold'), []);
+  const own = game({ night: true, cash: 1000 });
+  own.care.use(at, { ...CAR, price: 300 });
+  assert.deepEqual(did(own, 'sold'), [], 'his own is not for sale here');
+  fixers.clear();
+  assert.ok([...CARE.values()].filter(BUYS).length >= 3);
 });
 
 test('C4 a car gets through every tunnel and into every bay, and their walls stand', async () => {

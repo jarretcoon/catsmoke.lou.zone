@@ -24,6 +24,8 @@ export interface FixSpot {
   z: number;
   yaw: number;
   r: number;
+  /** After dark it buys cars and does not ask whose they are. */
+  buys?: boolean;
 }
 
 export const washes = new Set<readonly WashSpot[]>();
