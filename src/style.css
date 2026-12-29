@@ -1045,6 +1045,12 @@ kbd {
   background: #15753b;
 }
 
+.casino-card {
+  margin: 0.35rem 0 0;
+  text-align: center;
+  font-size: 0.86rem;
+  color: #e7c98a;
+}
 .casino-result {
   min-height: 1.4rem;
   margin: 0.85rem 0;

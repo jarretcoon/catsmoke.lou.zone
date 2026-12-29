@@ -95,8 +95,9 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, MIN_PITCH, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
-import { roomOf } from './hotelRooms.ts';
+import { addNights, roomOf } from './hotelRooms.ts';
 import { Stay } from './stay';
+import { cardLine, compsFor } from './comps.ts';
 import { doorKeys, homePins } from './homes.ts';
 import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';
@@ -710,7 +711,18 @@ const casino = new CasinoController(sfx, {
     updateHUD();
   },
   onOutcome: (msg) => showToast(msg),
-  recordResult: (game, net, vipTable, casinoName) => {
+  card: (house) => cardLine(house, S.played[house] ?? 0),
+  recordResult: (game, net, vipTable, casinoName, stake) => {
+    const before = S.played[casinoName] ?? 0;
+    if (casinoName) S.played[casinoName] = before + stake;
+    for (const comp of compsFor(casinoName, before, stake)) {
+      S.cash += comp.cash;
+      if (comp.room) S.rooms = addNights(S.rooms, comp.room, 1, Date.now());
+      statsNote('feat', 'comp');
+      degen.add(40, 'Comped');
+      // (after what the table itself has to say)
+      window.setTimeout(() => showToast(comp.say, 5200), 1600);
+    }
     if (game === 'slots') emit('slots-spin', { casino: casinoName });
     if (net > 0) {
       emit('casino-win', { amount: net, vip: vipTable, game });

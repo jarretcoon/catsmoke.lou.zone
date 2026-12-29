@@ -15,7 +15,9 @@ export interface CasinoCallbacks {
   setCash: (amount: number) => void;
   onOutcome: (msg: string) => void;
   /** net > 0 = player won that much on top of the stake; net < 0 = lost. */
-  recordResult: (game: GameKind, net: number, vipTable: boolean, casinoName: string) => void;
+  recordResult: (game: GameKind, net: number, vipTable: boolean, casinoName: string, stake: number) => void;
+  /** What his players card says in this house. */
+  card: (casinoName: string) => string;
   isVip: () => boolean;
 }
 
@@ -58,6 +60,7 @@ export class CasinoController {
   private readonly titleEl = document.getElementById('casino-dialog-title') as HTMLElement;
   private readonly subEl = document.getElementById('casino-dialog-sub') as HTMLElement;
   private readonly bankEl = document.getElementById('casino-bank') as HTMLElement;
+  private readonly cardEl = document.getElementById('casino-card') as HTMLElement;
   private readonly resultEl = document.getElementById('casino-result') as HTMLElement;
   private readonly reelEls = [0, 1, 2].map((i) => document.getElementById(`reel-${i}`) as HTMLElement);
   private readonly panels: Record<GameKind, HTMLElement> = {
@@ -125,11 +128,11 @@ export class CasinoController {
       // Walking away mid-hand forfeits like a real table would.
       if (this.bjActive) {
         this.bjActive = false;
-        this.callbacks.recordResult('blackjack', -this.bjBet, false, this.spot?.casinoName ?? '');
+        this.callbacks.recordResult('blackjack', -this.bjBet, false, this.spot?.casinoName ?? '', this.bjBet);
         this.callbacks.onOutcome(`Walked away mid-hand — dealer keeps your $${this.bjBet}.`);
       }
       if (this.crapsPoint !== null) {
-        this.callbacks.recordResult('craps', -this.crapsBet, false, this.spot?.casinoName ?? '');
+        this.callbacks.recordResult('craps', -this.crapsBet, false, this.spot?.casinoName ?? '', this.crapsBet);
         this.callbacks.onOutcome(`Left the craps table with a point on — $${this.crapsBet} stays on the felt.`);
         this.crapsPoint = null;
       }
@@ -210,6 +213,7 @@ export class CasinoController {
 
   private refreshBank(): void {
     this.bankEl.textContent = `$${this.callbacks.getCash()}`;
+    this.cardEl.textContent = this.callbacks.card(this.spot?.casinoName ?? '');
   }
 
   private canAfford(bet: number): boolean {
@@ -225,7 +229,7 @@ export class CasinoController {
   private pay(game: GameKind, stake: number, totalReturn: number, msg: string): void {
     const net = totalReturn - stake;
     this.callbacks.setCash(this.callbacks.getCash() + totalReturn);
-    this.callbacks.recordResult(game, net, !!this.spot?.vipOnly, this.spot?.casinoName ?? '');
+    this.callbacks.recordResult(game, net, !!this.spot?.vipOnly, this.spot?.casinoName ?? '', stake);
     if (net > 0) {
       this.sfx.playJackpot();
       this.callbacks.onOutcome(msg);
