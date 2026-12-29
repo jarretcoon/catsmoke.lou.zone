@@ -2532,6 +2532,23 @@ void import('./crashes').then((m) => {
       showToast('The fire is out. The radio: “Whoever is driving Engine 32: good work. Now bring it back.” $100 from a grateful tourist.', 5200);
       updateHUD();
     },
+    broke: () => {
+      sfx.playCrash();
+      sfx.playWhoosh(1);
+      degen.add(75, 'Water Feature');
+      viewer.noises.push({ x: catHolder.position.x, z: catHolder.position.z, kind: 'crash' });
+      showToast('That was a fire hydrant. The water goes thirty feet up, and so does a cat who steps in it.', 4600);
+    },
+    lift: (vy) => {
+      if (driving.active || riding || viewer.indoors) return false;
+      if (isGrounded) {
+        sfx.playWhoosh(0.8);
+        degen.add(40, 'Old Faithful');
+      }
+      catVelocity.y = vy;
+      isGrounded = false;
+      return true;
+    },
     blown: (dx, dz, hard) => {
       if (driving.active || riding) return;
       startRagdoll(new THREE.Vector3(dx * 9 * hard, 3 + 4 * hard, dz * 9 * hard));
@@ -3506,6 +3523,7 @@ function step(now: number, render = true): void {
     if (lift) jumpQueued = false;
     Object.assign(carKeys, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), lift });
     if (driving.spec.water && held('KeyF')) crashes?.cannon(driving.car!, dt);
+    crashes?.plough(dt); // before it moves, or it would stop dead against the hydrant it takes with it
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') && !driving.spec.hover, lift }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);

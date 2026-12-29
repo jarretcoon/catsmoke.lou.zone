@@ -42,6 +42,8 @@ import { blades, curbLamps, curbSolids, lamps, medianShrubs } from './stripStree
 import type { Blade, Lamp, Shrub } from './stripStreetPlan.ts';
 import { nearDeck } from './decks.ts';
 import { openJunctions } from './openJunctions.ts';
+import { hydrantSpots, junctionsOf } from './hydrantPlan.ts';
+import type { HydrantSpot } from './hydrantPlan.ts';
 import { inCourt, nearCourt } from './openCourts.ts';
 import { onOwnGround } from './ownGround.ts';
 import { crossingWalks, crosswalks, junctionPaint } from './stripCrossings.ts';
@@ -71,6 +73,7 @@ export interface RoadPlan {
   signs: Blade[];
   shrubs: Shrub[];
   posted: Lamp[];
+  hydrants: HydrantSpot[];
   traffic: TileGraph | undefined;
   walkways: MetaWalkwayInput[];
   gates: Gate[];
@@ -216,12 +219,19 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   const shrubs = medianShrubs(roads, keepOut).filter((s) => !paved(s.x, s.z, s.r + CURB_H) && !onOwnGround(s.x + cx, s.z + cz));
   const posted = lamps(roads, cx, cz);
   yield 'street plan';
+  // the fire hydrants: clear of everything that has been stood here by now, and not where people step off the curb
+  const box = [tile.x0, tile.z0, tile.x1, tile.z1] as const;
+  const landmarks = standingIn(...box);
+  const taken = [...roads.entities.flatMap((e) => (e.at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: (e.at as number[])[0], z: (e.at as number[])[2], r: 0.9 }] : [])), ...[...marked, ...mouths].map((s) => ({ x: s.x + cx, z: s.z + cz, r: s.w / 2 + 1.6 })), ...landmarks.map((s) => ({ ...s, r: s.r + 0.6 })), ...fills.flatMap((f) => f.solids.map((s) => ({ ...s, r: s.r + 2 }))), ...PLANTING.flatMap(([, made]) => plantSolids(made)).map((s) => ({ ...s, r: s.r + 0.5 }))];
+  const hydrants = hydrantSpots(standing, junctionsOf(near), box, valley ? { every: 150, along: false } : { every: 90, along: true }, (x, z) =>
+    !blocked(x + cx, z + cz) && !paved(x, z, 0.4) && !nearDeck(x + cx, z + cz) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) && !inCourt(x + cx, z + cz) && !taken.some((s) => (s.x - x - cx) ** 2 + (s.z - z - cz) ** 2 < s.r * s.r));
+  yield 'hydrants';
   // nobody walks through the resort fronts' planting, the lamp posts and signal masts, the curbs' posts and rails, or a landmark
   const posts = roads.entities.flatMap((e) => {
     const at = e.at as [number, number, number] | undefined;
     return at && (e.kind === 'pole' || e.kind === 'signal') ? [{ x: at[0], z: at[2], r: 0.25 }] : [];
   });
-  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...standingIn(tile.x0, tile.z0, tile.x1, tile.z1)];
+  const solids = [...PLANTING.flatMap(([, plan]) => plantSolids(plan)), ...posts, ...curbSolids(spots, cx, cz), ...fills.flatMap((f) => f.solids), ...landmarks, ...hydrants.map((h) => ({ x: h.x + cx, z: h.z + cz, r: 0.28 }))];
   // and nobody is in a traffic lane except on those crossings (a stop line, which has a length of its own, is not one)
   const crossings = [...marked, ...mouths].filter((s) => !s.len).map((s) => ({ x: s.x + cx, z: s.z + cz, w: s.w }));
   const traffic = alive ? yield* carsOf({ id: tile.id, lanes: [...life.lanes, ...life.gaps], ...laneMap(near, life), box: [tile.x0, tile.z0, tile.x1, tile.z1] }) : undefined;
@@ -238,7 +248,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   yield 'walks';
   const closed = party ? closeBoulevard(traffic) : [];
   return {
-    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, traffic,
+    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, hydrants, traffic,
     walkways: [...walkways, ...rounds, ...closed], gates: closed.length ? partyGates(traffic) : [],
   };
 }

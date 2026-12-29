@@ -10,14 +10,8 @@ export interface JetSpec {
   n: number;
 }
 
-/**
- * Water columns for the Bellagio show, drawn as ONE instanced mesh: a soft translucent column
- * (opaque-ish at the core, feathered at the edges, streaky, dissolving into spray at the top)
- * lit from below by the underwater lights after dark, plus a mist puff on every crown.
- * Returns setters the choreography calls each frame.
- */
-export function waterJets(b: WorldBuilder, specs: JetSpec[]): { set: (k: number, h: number, tilt: number) => void; commit: (t: number, night: number, show: number) => void } {
-  const n = specs.length;
+/** `n` columns of water, one metre high at the origin until they are placed: `show` is how much of it there is, `night` 0 to 1. */
+export function jetColumns(n: number): { mesh: THREE.InstancedMesh; uniforms: { time: { value: number }; night: { value: number }; show: { value: number } } } {
   const geo = new THREE.CylinderGeometry(0.1, 0.38, 1, 10, 6, true);
   geo.translate(0, 0.5, 0);
   const uniforms = { time: { value: 0 }, night: { value: 0 }, show: { value: 0 } };
@@ -65,6 +59,18 @@ export function waterJets(b: WorldBuilder, specs: JetSpec[]): { set: (k: number,
   const jets = new THREE.InstancedMesh(geo, mat, n);
   jets.frustumCulled = false;
   jets.renderOrder = 3;
+  return { mesh: jets, uniforms };
+}
+
+/**
+ * Water columns for the Bellagio show, drawn as ONE instanced mesh: a soft translucent column
+ * (opaque-ish at the core, feathered at the edges, streaky, dissolving into spray at the top)
+ * lit from below by the underwater lights after dark, plus a mist puff on every crown.
+ * Returns setters the choreography calls each frame.
+ */
+export function waterJets(b: WorldBuilder, specs: JetSpec[]): { set: (k: number, h: number, tilt: number) => void; commit: (t: number, night: number, show: number) => void } {
+  const n = specs.length;
+  const { mesh: jets, uniforms } = jetColumns(n);
   b.scene.add(jets);
 
   // Spray crowns: one soft point per jet, sized by how hard it's shooting.
