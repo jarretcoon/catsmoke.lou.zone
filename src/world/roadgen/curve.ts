@@ -173,6 +173,30 @@ function flared(curve: Curve, ends: Ends): Curve {
   return out;
 }
 
+/** The curve with a point at each of these places too (counted in the way's nodes), but for those a point is near already. */
+export function knotted(curve: Curve, knots: readonly { t: number }[] = []): Curve {
+  if (!knots.length) return curve;
+  const out: Curve = { pts: [], t: [], wide: [] };
+  let k = 0;
+  for (let i = 0; i < curve.pts.length; i++) {
+    out.pts.push(curve.pts[i]);
+    out.t.push(curve.t[i]);
+    out.wide.push(curve.wide[i]);
+    if (i === curve.pts.length - 1) break;
+    const [a, b] = [curve.pts[i], curve.pts[i + 1]];
+    const [from, to] = [curve.t[i], curve.t[i + 1]];
+    for (; k < knots.length && knots[k].t < to; k++) {
+      const f = (knots[k].t - from) / (to - from);
+      const p: XZ = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      if (f <= 0 || dist(p, out.pts[out.pts.length - 1]) < MIN_STEP_M || dist(p, b) < MIN_STEP_M) continue;
+      out.pts.push(p);
+      out.t.push(knots[k].t);
+      out.wide.push(curve.wide[i] + (curve.wide[i + 1] - curve.wide[i]) * f);
+    }
+  }
+  return out;
+}
+
 /** For each road way's two ends, the point the road goes on to there, when another way carries it straight enough. Ways meeting at one node are paired off straightest first (a street with a street before either with a drive), so both sides of a join agree. */
 export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number, splits: readonly Split[] = []): Map<number, Ends> {
   interface End {
