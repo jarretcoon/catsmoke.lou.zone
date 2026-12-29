@@ -5,6 +5,9 @@ import { CLOSED_Z, newYear, partyStreet, sinceMidnight, stripClosed, vegasClock 
 import { COLORS, fullShow, riseTime, SHAPES, shortShow, SITES, bestView } from '../../src/realMap/newYearShow.ts';
 import { closeBoulevard, partyGates } from '../../src/realMap/streetParty.ts';
 import { shapeTable, SLOTS, STARS } from '../../src/world/fireworks.ts';
+import { createLaneNet } from '../../src/streaming/laneGraph.ts';
+import { drive, makeSim } from './lib/traffic-run.mjs';
+import { graphOf, trafficTiles } from './lib/traffic-tiles.mjs';
 
 /** This moment on the wall in Las Vegas in winter (UTC-8). */
 const vegas = (y, m, d, h, min = 0, s = 0) => Date.UTC(y, m - 1, d, h + 8, min, s);
@@ -86,6 +89,41 @@ test('barriers stand across each lane where the closed stretch ends, and nowhere
   assert.equal(gates.length, 5);
   for (const g of gates) assert.ok(g.dz > 0 ? S - g.z < 13 : g.z - N < 18, `one at ${g.x}, ${g.z}`);
 });
+
+// (at both ends, where cars come up to the barriers, and at a crossing in the middle, where the cross street goes on)
+for (const [name, x, z] of [['Russell Road', -10, CLOSED_Z[1]], ['Sahara Avenue', 1290, CLOSED_Z[0]], ['Flamingo Road', 5, 0]]) {
+  test(`on the closed night no car goes into the street or through a barrier, and the rest go on driving: ${name}`, () => {
+    const net = createLaneNet(), gates = [];
+    for (const t of trafficTiles()) {
+      if (t.box[0] > x + 450 || t.box[2] < x - 450 || t.box[1] > z + 450 || t.box[3] < z - 450) continue;
+      const g = graphOf(t);
+      closeBoulevard(g);
+      gates.push(...partyGates(g));
+      net.add(g);
+    }
+    const near = gates.filter((g) => Math.abs(g.z - z) < 200);
+    if (name !== 'Flamingo Road') assert.ok(near.length >= 4, `${near.length} barriers`);
+    const shut = new Set(), through = new Set();
+    const p = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+    const run = drive(makeSim(net), x, z, 120, (t, sim) => {
+      if (Math.round(t * 30) % 6) return;
+      for (let c = 0; c < sim.cap; c++) {
+        const s = sim.segOf(c);
+        if (!s) continue;
+        if (s.closed) shut.add(s.id);
+        sim.pose(c, 0, p);
+        for (const g of near) {
+          const dx = p.x - g.x, dz = p.z - g.z;
+          if (Math.abs(dx * g.dx + dz * g.dz) < 0.6 && Math.abs(dx * g.dz - dz * g.dx) < g.width / 2) through.add(`${s.id} at ${g.x.toFixed(0)}, ${g.z.toFixed(0)}`);
+        }
+      }
+    });
+    assert.deepEqual([...shut], [], 'cars in the closed lanes');
+    assert.deepEqual([...through], [], 'cars in a barrier');
+    assert.ok(run.cars > 30 && run.speed > 3, `${run.cars} cars at ${run.speed.toFixed(1)} m/s`);
+    assert.ok(run.longest < 110, `one stood for ${run.longest.toFixed(0)} s`);
+  });
+}
 
 test('wherever he stands on the Strip or downtown the view turns to where the show is, and not out over its top', () => {
   const across = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
