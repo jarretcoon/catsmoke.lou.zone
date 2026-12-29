@@ -163,14 +163,14 @@ export class Blaze {
   }
 
   /** Water from a nozzle at `from` onto `to` for `dt` seconds. */
-  spray(from: THREE.Vector3, to: THREE.Vector3, dt: number): void {
+  spray(from: THREE.Vector3, to: THREE.Vector3, dt: number, thick = 1): void {
     const dx = to.x - from.x, dz = to.z - from.z, d = Math.max(1, Math.hypot(dx, dz)), t = 0.35 + d * 0.045, g = 9.8;
     const vy = (to.y - from.y + 0.5 * g * t * t) / t;
     const n = Math.min(6, Math.floor(dt * 130 + Math.random()));
     for (let i = 0; i < n; i++) {
       const u = Math.random() * dt, j = (): number => (Math.random() - 0.5) * 0.7;
       const vx = dx / t + j(), vz = dz / t + j(), w = vy + j();
-      this.puff('water', from.x + vx * u, from.y + w * u, from.z + vz * u, vx, w, vz, t * (0.96 + Math.random() * 0.08), 0.13, 0.42);
+      this.puff('water', from.x + vx * u, from.y + w * u, from.z + vz * u, vx, w, vz, t * (0.96 + Math.random() * 0.08), 0.13 * thick, 0.42 * thick);
     }
     if (Math.random() < dt * 9) this.puff('steam', to.x + (Math.random() - 0.5) * 2, to.y + 0.3, to.z + (Math.random() - 0.5) * 2, 0, 1.6, 0, 2.2, 0.7, 2.6);
   }

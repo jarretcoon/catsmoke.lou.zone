@@ -39,6 +39,10 @@ const onTiles = (x0: number, z0: number): boolean => {
 /** The squares read the map a block of this many metres at a time, not all of it for each. */
 const BLOCK = 4 * SQUARE;
 
+/** See `settled`: the squares' size, and the widest reach they answer for. */
+const SPOT = 16;
+const NEAR_M = 3;
+
 export interface Lanes {
   /** Works out the lanes and the pavement under a box (world metres) now, an area a step: for a district that will ask for them all through its build. */
   ready(x0: number, x1: number, z0: number, z1: number): Generator<string, void, void>;
@@ -105,17 +109,38 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
     index.add(paths.lanes);
     return true;
   };
+  const onTile = (x: number, z: number): boolean => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1);
   /** What has to be worked out for a box: a lane two metres over an edge still counts, so the box is asked with a margin. */
   const under = (x0: number, x1: number, z0: number, z1: number): [StripTile, number][] => {
     const [a, c, d, e] = [x0 - 2, x1 + 2, z0 - 2, z1 + 2];
     const out: [StripTile, number][] = tiles.filter((t) => a < t.x1 && c >= t.x0 && d < t.z1 && e >= t.z0).map((t) => [t, 0]);
-    const tiled = [a, c].every((x) => [d, e].every((z) => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1)));
+    const tiled = [a, c].every((x) => [d, e].every((z) => onTile(x, z)));
     if (tiled) return out;
     for (let i = Math.floor(a / SQUARE); i <= Math.floor(c / SQUARE); i++) {
       for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!tiles.length || !onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
     }
     return out;
   };
+  /**
+   * Small squares every area of which is worked out already, for points asked about with a reach of at most `NEAR_M`: a street asks about tens of thousands of points,
+   * and looking up which areas each one touches took longer than the answer.
+   */
+  const settled = (kept: Set<string>): ((x: number, z: number, reach: number) => boolean) => {
+    const seen = new Set<number>();
+    return (x, z, reach) => {
+      if (reach > NEAR_M) return false;
+      const [i, j] = [Math.floor(x / SPOT), Math.floor(z / SPOT)], k = (i + 32768) * 65536 + j + 32768;
+      if (seen.has(k)) return true;
+      const [x0, z0, far] = [i * SPOT - NEAR_M, j * SPOT - NEAR_M, SPOT + NEAR_M * 2];
+      const areas = under(x0, x0 + far, z0, z0 + far);
+      // (all four corners on road tiles: then all between them must be too, or a point in a gap between two tiles would be answered without its own square)
+      const gap = areas.every(([, over]) => !over) && tiles.length > 0 && [0, 1, 2, 3, 4].some((m) => [0, 1, 2, 3, 4].some((n) => !onTile(x0 + (far * m) / 4, z0 + (far * n) / 4)));
+      const all = !gap && areas.every(([area]) => kept.has(area.id));
+      if (all) seen.add(k);
+      return all;
+    };
+  };
+  const [lanesHere, asphaltHere] = [settled(done), settled(laid)];
   const lay = (area: StripTile, over: number): boolean => {
     if (laid.has(area.id)) return false;
     laid.add(area.id);
@@ -132,7 +157,7 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
       }
     },
     paved(x, z, reach = 0.3) {
-      for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
+      if (!asphaltHere(x, z, reach)) for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
       return asphalt.near(x, z, reach);
     },
     *keepClear(b) {
@@ -158,7 +183,7 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
       for (const c of kept) b.colliders.push(c);
     },
     blocks(x, z, radius = 0.3) {
-      for (const [area, over] of under(x - radius, x + radius, z - radius, z + radius)) work(area, over);
+      if (!lanesHere(x, z, radius)) for (const [area, over] of under(x - radius, x + radius, z - radius, z + radius)) work(area, over);
       return index.blocks(x, z, radius);
     },
   };

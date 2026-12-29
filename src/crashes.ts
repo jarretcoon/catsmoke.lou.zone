@@ -192,8 +192,7 @@ export class Crashes {
     const sway = Math.sin(this.clock * 1.9) * 0.5;
     if (best) this.aim.set(best.x + sway, best.y + 0.1, best.z);
     else this.aim.set(p.x + sn * 21 + cs * sway, p.y + 0.1, p.z + cs * 21 - sn * sway);
-    this.blaze.spray(this.muzzle, this.aim, dt);
-    this.blaze.spray(this.muzzle, this.aim, dt);
+    for (let i = 0; i < 3; i++) this.blaze.spray(this.muzzle, this.aim, dt, 2);
     if (!best) return;
     best.wet = Math.min(1, best.wet + dt / (2.4 + best.r * 1.5));
     if (best.wet >= 1) this.g.hero();

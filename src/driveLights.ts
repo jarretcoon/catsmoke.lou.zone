@@ -27,6 +27,9 @@ interface Rig {
   source: THREE.BufferGeometry | null;
   /** The brake lamps' brightness, 0..1: they come on at once and let go over a tenth of a second. */
   level: number;
+  /** 0 on its wheels, 1 in the air. */
+  air: number;
+  lamps: number;
 }
 
 const WARM = new THREE.Color(1, 0.93, 0.78);
@@ -69,6 +72,8 @@ function glowQuads(spots: LampSpot[], sx: number, sy: number, pad: number, dz: n
   return g;
 }
 
+/** The points of one lamp's cone in `beamGeometry`: they come first, the pools on the road after them. */
+const CONE_POINTS = 8 * 9;
 /** Headlight beams: a faint cone from each headlamp, and a pool of light on the road ahead that fades with the distance. */
 function beamGeometry(heads: LampSpot[]): THREE.BufferGeometry {
   const pos: number[] = [];
@@ -99,6 +104,8 @@ function beamGeometry(heads: LampSpot[]): THREE.BufferGeometry {
       ring(22, h.x + side * 0.9, h.y * 0.5 + 0.1, 2.8, 1.25, 0, j);
       ring(7, h.x + side * 0.2, h.y * 0.9, 0.9, 0.45, 0.018, j);
     }
+  }
+  for (const h of heads) {
     // the pool: rows 0.2, 2.5, 9, 17 and 27 m ahead (nothing at either end) of four points, bright at the middle, nothing at the edges and the far end
     const rows = [
       [0.2, 1.0, 0],
@@ -180,7 +187,7 @@ export class DriveLights {
       m.visible = false;
       group.add(m);
     }
-    return { group, brake, reverse, beams, source: mesh ? mesh.geometry : null, level: 0 };
+    return { group, brake, reverse, beams, source: mesh ? mesh.geometry : null, level: 0, air: 0, lamps: s.head.length };
   }
 
   update(dt: number, driving: PlayerDriving, night: number, sunset: number): void {
@@ -216,7 +223,11 @@ export class DriveLights {
     const reversing = d.forward < -0.6;
     this.reverseMat.opacity = 0.6 + 0.4 * dark;
     rig.reverse.visible = reversing;
-    this.beamMat.opacity = 0.9 * dark;
+    // off the ground there is no road for the pool to lie on (it hung before the Roadster as a white wedge), and nothing near for the cones to show against
+    const up = driving.craft !== null;
+    rig.air += ((up ? 1 : 0) - rig.air) * Math.min(1, dt * 5);
+    rig.beams.geometry.setDrawRange(0, rig.air > 0.5 ? rig.lamps * CONE_POINTS : Infinity);
+    this.beamMat.opacity = 0.9 * dark * (1 - 0.7 * rig.air);
     rig.beams.visible = dark > 0.04;
   }
 }
