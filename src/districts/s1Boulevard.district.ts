@@ -155,6 +155,8 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   b.floor(0, 0, w, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ map: ground, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' }), -0.04);
   b.zone('Las Vegas Boulevard South', -w / 2, w / 2, -d / 2, d / 2);
   yield 'ground';
+  // (the roads round it first, an area a step: asked for one by one further down they were a quarter of a second at once, and pushed this block's own network out of the few that are kept)
+  yield* road.ready(S1_X[0], S1_X[1], S1_Z[index], S1_Z[index + 1]);
 
   const cx0 = (S1_X[0] + S1_X[1]) / 2;
   const cz0 = (S1_Z[index] + S1_Z[index + 1]) / 2;

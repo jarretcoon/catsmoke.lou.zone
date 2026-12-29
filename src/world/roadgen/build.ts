@@ -81,6 +81,19 @@ export function goesOnTo(net: Net): Map<number, Ends> {
   return e;
 }
 
+/** Whether a way comes nowhere near a rectangle. Its line is never outside the points the map has for it: a rounded bend lies inside its corner. */
+function nowhereNear(pts: readonly XZ[], [x0, z0, x1, z1]: Rect): boolean {
+  const past = 2;
+  let [ax, az, bx, bz] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, z] of pts) {
+    if (x < ax) ax = x;
+    if (x > bx) bx = x;
+    if (z < az) az = z;
+    if (z > bz) bz = z;
+  }
+  return bx < x0 - past || ax > x1 + past || bz < z0 - past || az > z1 + past;
+}
+
 /**
  * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail
  * stays as mapped, and so do a freeway's curves, which are drawn finely already; it spreads like a street.
@@ -105,6 +118,8 @@ export function drawnLines(net: Net, knots: Net['knots'] = net.knots): (w: Chunk
     return cut(rounded(w.pts, w.cls === 'service' ? { ...ends, over: DRIVE_FLARE_M } : ends, held));
   };
   return (w, rect) => {
+    // (of the streets for miles round, which every block goes through, few come into it)
+    if (rect && nowhereNear(w.pts, rect)) return [];
     const pieces = drawn(w, rect);
     const ends = carried.get(w.id);
     if (!ends) return pieces;

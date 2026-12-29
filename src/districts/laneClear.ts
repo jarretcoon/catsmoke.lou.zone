@@ -10,7 +10,7 @@ import { createLaneIndex } from '../world/laneBoxes.ts';
 import * as R from '../world/realScale.ts';
 import type { Chunk } from '../world/roadGen.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
-import { pavedLines } from '../world/roadgen/build.ts';
+import { netOfSteps, pavedLines } from '../world/roadgen/build.ts';
 import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
 import { openLanes } from './laneOpenings.ts';
 import { createPavement } from './pavement.ts';
@@ -119,8 +119,11 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
   return {
     *ready(x0, x1, z0, z1) {
       for (const [area, over] of under(x0, x1, z0, z1)) {
-        near(area, over); // (the first square of a block sorts out the whole block's streets)
+        if (done.has(area.id) && laid.has(area.id)) continue;
+        const chunks = near(area, over); // (the first square of a block sorts out the whole block's streets)
         yield 'streets round it';
+        yield* netOfSteps([{ id: 'south', chunks }]); // (kept: the lanes and the pavement both start from it)
+        yield 'network round it';
         if (work(area, over)) yield 'lanes round it';
         if (lay(area, over)) yield 'pavement round it';
       }

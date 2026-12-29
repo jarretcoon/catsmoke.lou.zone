@@ -152,6 +152,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     const fw = S2_WEST_EDGE - t.x0;
     b.floor(fx, 0, fw, d, addGroundDetail(b.res.material(new THREE.MeshStandardMaterial({ color: 0xb09e7c, roughness: 1, polygonOffset: true, polygonOffsetFactor: GROUND_FLOOR_OFFSET, polygonOffsetUnits: GROUND_FLOOR_UNITS })), { kind: 'dirt' }), -0.04);
     yield 'ground';
+    yield* road.ready(t.x0, S2_WEST_EDGE, t.z0, t.z1); // (the roads round it first, an area a step, as in s1Boulevard.district.ts)
 
     const generated = yield* districtSteps(planOf(data.roads));
     yield 'road plan';
