@@ -15,8 +15,36 @@ export const carriageway = (m: string) => m === 'shoulder' || m === 'deck' || m 
 export const roadGrid = (d: District, take: (material: string) => boolean): OnRoad => gridOf(d, take).at;
 type OnRoad = (x: number, z: number) => boolean;
 
+/** Paint and people keep to one road where two lie over each other: the next one up or down is further off than this. */
+const LEVEL_M = 1;
+/**
+ * How high over the ground the carriageway is at a point: the one nearest `want` metres, undefined where none is within a step of it; or, by its number, that
+ * of one way alone, whatever its height. A junction up on its ramps had its crosswalks on the sand underneath, and the sidewalk over the airport's tunnel was
+ * painted for the road below it (12-28).
+ */
+export function roadLevels(d: District, ground: (x: number, z: number) => number): { near(x: number, z: number, want: number): number | undefined; of(x: number, z: number, way: number): number | undefined } {
+  const grid = gridOf(d, carriageway);
+  const wayOf = new Map(d.entities.map((e) => [e.id, e.way]));
+  return {
+    near(x, z, want) {
+      let best: number | undefined;
+      for (const [y] of grid.through(x, z)) {
+        const h = y - ground(x, z);
+        if (Math.abs(h - want) < LEVEL_M && (best === undefined || Math.abs(h - want) < Math.abs(best - want))) best = h;
+      }
+      return best;
+    },
+    of(x, z, way) {
+      const own = grid.through(x, z).filter(([, e]) => wayOf.get(e) === way);
+      return own.length ? Math.max(...own.map(([y]) => y)) - ground(x, z) : undefined;
+    },
+  };
+}
+
 interface Grid {
   at: OnRoad;
+  /** Each surface over or under a point: how high it is there and the entity it is of. The undersides of bridges are left out. */
+  through(x: number, z: number): [number, string][];
   /** Their corners, [ax, az, bx, bz, cx, cz] each, and where each begins that comes into the squares of a box. */
   t: Float64Array;
   within(x0: number, z0: number, x1: number, z1: number): number[];
@@ -30,15 +58,21 @@ function gridOf(d: District, take: (material: string) => boolean): Grid {
   const had = take === carriageway ? roadways.get(d.parts) : undefined;
   if (had) return had;
   const parts = d.parts.filter((p) => take(p.material));
-  const t = new Float64Array(parts.reduce((n, p) => n + Math.floor(p.indices.length / 3), 0) * 6);
+  const size = parts.reduce((n, p) => n + Math.floor(p.indices.length / 3), 0);
+  const t = new Float64Array(size * 6);
+  // the heights of their corners, and the part each is of
+  const high = new Float32Array(size * 3);
+  const of = new Int32Array(size);
   const cells = new Map<number, number[]>();
   let k = 0;
-  for (const p of parts) {
+  for (const [own, p] of parts.entries()) {
     const v = p.positions;
     const ix = p.indices;
     for (let n = 0; n + 2 < ix.length; n += 3, k += 6) {
       let [x0, z0, x1, z1] = [Infinity, Infinity, -Infinity, -Infinity];
+      of[k / 6] = own;
       for (let o = 0; o < 3; o++) {
+        high[k / 2 + o] = v[ix[n + o] * 3 + 1];
         const x = (t[k + o * 2] = v[ix[n + o] * 3]);
         const z = (t[k + o * 2 + 1] = v[ix[n + o] * 3 + 2]);
         if (x < x0) x0 = x;
@@ -68,6 +102,22 @@ function gridOf(d: District, take: (material: string) => boolean): Grid {
         if (!((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))) return true;
       }
       return false;
+    },
+    through(x, z) {
+      const out: [number, string][] = [];
+      for (const a of cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? []) {
+        const p = parts[of[a / 6]];
+        if (p.material === 'deck') continue;
+        const [ax, az, bx, bz, cx, cz] = [t[a], t[a + 1], t[a + 2], t[a + 3], t[a + 4], t[a + 5]];
+        const all = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+        if (Math.abs(all) < 1e-9) continue;
+        const f = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / all;
+        const g = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / all;
+        if (f < 0 || g < 0 || f + g > 1) continue;
+        const h = a / 2;
+        out.push([high[h] + (high[h + 1] - high[h]) * f + (high[h + 2] - high[h]) * g, p.entity]);
+      }
+      return out;
     },
     within(x0, z0, x1, z1) {
       const out: number[] = [];

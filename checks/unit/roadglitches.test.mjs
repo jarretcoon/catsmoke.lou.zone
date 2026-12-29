@@ -117,8 +117,30 @@ function holes(parts) {
   return out.size * S * S;
 }
 const wayOf = (id) => Number.parseInt(id.split('/')[1], 10);
+/** For points: whether a carriageway goes by there at a height, 0.2 m up or down. */
+function roadAt(parts) {
+  const S = 8;
+  const cells = new Map();
+  for (const p of parts) {
+    if (!/^(road|corner|shoulder)/.test(p.material)) continue;
+    const v = p.positions;
+    for (let n = 0; n < p.indices.length; n += 3) {
+      const q = [p.indices[n] * 3, p.indices[n + 1] * 3, p.indices[n + 2] * 3];
+      const [x, z] = [q.map((i) => v[i]), q.map((i) => v[i + 2])];
+      for (let i = Math.floor(Math.min(...x) / S); i <= Math.floor(Math.max(...x) / S); i++) for (let j = Math.floor(Math.min(...z) / S); j <= Math.floor(Math.max(...z) / S); j++) {
+        const l = cells.get(i * 100003 + j);
+        if (l) l.push([p, n]);
+        else cells.set(i * 100003 + j, [[p, n]]);
+      }
+    }
+  }
+  return (x, y, z) => (cells.get(Math.floor(x / S) * 100003 + Math.floor(z / S)) ?? []).some(([p, n]) => {
+    const hit = under([{ positions: p.positions, indices: p.indices.slice(n, n + 3) }], x, z);
+    return hit && Math.abs([0, 1, 2].reduce((s, e) => s + hit[2][e] * p.positions[p.indices[n + e] * 3 + 1], 0) - y) < 0.2;
+  });
+}
 
-const found = { lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
+const found = { paint: 0, raised: 0, off: [], lanes: 0, wrongSide: [], onLine: [], walks: 0, inLane: [], corners: 0, out: 0, far: [], rows: 0, twice: [], lines: 0, nobody: [], bars: 0, lined: [], rings: [], fills: 0, slits: [], palms: 0, stray: [], grey: 0, one: 0, holes: 0, open: [] };
 test('every tile of the map is drawn once, and looked over', () => {
   for (const t of TILES) {
     const { cx, cz, roads, life, marked, mouths, args } = drawn(t);
@@ -175,6 +197,13 @@ test('every tile of the map is drawn once, and looked over', () => {
     for (const [top, ...under] of stacks(roads.parts).values()) {
       if (top[2] === 'shoulder' && under.some((q) => q[2].startsWith('road/') && top[0] - q[0] < 0.4)) found.grey++;
       else if (top[0] > 1 && under.length && top[0] - under[0][0] < 1e-4 && wayOf(top[1]) !== wayOf(under[0][1]) && top[2] !== under[0][2]) found.one++;
+    }
+    // the paint lies on a road, up on its ramps too
+    const roadBy = roadAt(roads.parts);
+    for (const s of [...marked, ...mouths]) {
+      found.paint++;
+      if (s.y) found.raised++;
+      if (!roadBy(s.x, R.y(s.x + cx, s.z + cz) + (s.y ?? 0), s.z)) found.off.push(at(s.x + cx, s.z + cz));
     }
     // the rows of bars and the stop lines
     const bars = marked.filter((s) => !s.len);
@@ -274,6 +303,11 @@ test('one row of bars over a road at a time, a stop line only where a junction i
   assert.ok(found.fills > 1000 && found.slits.length < found.fills * 0.01, `slits of sand round it: ${say(found.slits)} of ${found.fills}`);
 });
 
+test('crosswalks and stop lines lie on the road, at its height: none on the ground under a bridge or on the walk over a tunnel', () => {
+  assert.ok(found.paint > 40000 && found.raised > 500, `${found.paint} pieces of paint, ${found.raised} of them on raised roads`);
+  assert.ok(found.off.length < found.paint * 0.002, say(found.off)); // (the last bar of a row can reach over the curb)
+});
+
 test('where a ramp joins a freeway its shoulder does not lie across the lanes, and on a bridge the two roads are not in one plane (they flickered)', () => {
   assert.ok(found.grey < 3000, `${found.grey} m2 of lanes lie under a shoulder`);
   assert.ok(found.one < 100, `${found.one} m2 of two roads in one plane`);
@@ -312,7 +346,7 @@ test('the palms of a median stand in it, and not in the junction that was opened
   assert.deepEqual(found.stray, [], say(found.stray));
 });
 
-test('a street that goes on into a wider one, or splits into two halves, spreads to their curbs: the curb does not jump out', () => {
+test('a street or a freeway that goes on into a wider one, or splits into two halves, spreads to their edges: the curb does not jump out', () => {
   const jumps = [];
   const done = new Set();
   for (const t of TILES) {
@@ -320,7 +354,7 @@ test('a street that goes on into a wider one, or splits into two halves, spreads
     const lines = drawnLines(net);
     for (const [id, e] of goesOnTo(net)) {
       const w = net.byId.get(id);
-      if (w.cls === 'service' || /^(motorway|trunk)/.test(w.cls)) continue; // (a drive's mouth is a dropped curb; a freeway's lanes begin at their marks)
+      if (w.cls === 'service' || w.tags.tunnel === 'yes') continue; // (a drive's mouth is a dropped curb)
       const drawn = lines(w, undefined);
       for (const [other, last] of [[e.beforeHalf, false], [e.afterHalf, true]]) {
         if (other === undefined || done.has(`${id}/${last}`) || !drawn.length) continue;

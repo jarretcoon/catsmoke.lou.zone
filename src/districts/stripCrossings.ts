@@ -2,7 +2,9 @@
 // mouths. Plain geometry (no three, no page), so checks/unit can hold every walker to it.
 import { crossingAxis, crossingMove, goneCrossing, paintedCrossing } from '../world/crossingAxes.ts';
 import type { Chunk, District } from '../world/roadGen.ts';
-import { carriageway, roadGrid } from './stripClip.ts';
+import { CURB_H } from '../world/roadgen/consts.ts';
+import * as R from '../world/realScale.ts';
+import { carriageway, roadGrid, roadLevels } from './stripClip.ts';
 
 export interface Stripe {
   x: number;
@@ -12,6 +14,19 @@ export interface Stripe {
   w: number;
   /** How long along `yaw`: a crosswalk's bar unless given. */
   len?: number;
+  /** How high the road is there over the ground (0 unless given), and how much it climbs for each metre of `w`. */
+  y?: number;
+  rise?: number;
+}
+
+/** Lays paint on the road that is `want` metres over the ground there, up its slope. On the ground it stays as it is. */
+function laid(levels: ReturnType<typeof roadLevels>): (s: Stripe, want: number) => Stripe {
+  return (s, want) => {
+    const at = levels.near(s.x, s.z, want) ?? want; // (a road next door has its own tile's height; it goes on at this one's)
+    const [ex, ez] = [(Math.cos(s.yaw) * s.w) / 2, (-Math.sin(s.yaw) * s.w) / 2];
+    const [a, b] = [levels.near(s.x - ex, s.z - ez, at) ?? at, levels.near(s.x + ex, s.z + ez, at) ?? at];
+    return Math.max(Math.abs(a), Math.abs(b), Math.abs(at)) < 0.06 ? s : { ...s, y: (a + b) / 2, rise: (b - a) / s.w };
+  };
 }
 
 /**
@@ -31,6 +46,8 @@ interface Marked {
   /** Metres of road to either side, along the crosswalk. */
   left: number;
   right: number;
+  /** How high its road is over the ground. */
+  level: number;
   way: Chunk['ways'][number];
 }
 
@@ -67,6 +84,7 @@ const isSignal = (n: Chunk['nodes'][number]): boolean => n.tags?.highway === 'tr
 function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Marked[] {
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
+  const levels = roadLevels(d, (x, z) => R.y(x + ox, z + oz));
   const at = boxed(chunks.flatMap((c) => c.ways).filter((w) => w.k === 'road'));
   const out: Marked[] = [];
   for (const n of chunks.flatMap((c) => c.nodes)) {
@@ -102,7 +120,7 @@ function markedCrossings(d: District, chunks: readonly Chunk[], box: readonly [n
     };
     const right = reach(1);
     const left = reach(-1);
-    if (right + left >= 4) out.push({ id: n.id, x, z, ux, uz, nx, nz, cx, cz, left, right, way });
+    if (right + left >= 4) out.push({ id: n.id, x, z, ux, uz, nx, nz, cx, cz, left, right, way, level: levels.of(x, z, way.id) ?? 0 });
   }
   return out;
 }
@@ -212,6 +230,8 @@ function lightsOf(chunks: readonly Chunk[]): Lights {
 function lightLines(d: District, chunks: readonly Chunk[], { about, arms, faces }: Lights, all: readonly Marked[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
   const own = roadGrid(d, carriageway);
   const onCar = (x: number, z: number): boolean => own(x, z) || !!nextDoor?.(x, z);
+  const levels = roadLevels(d, (x, z) => R.y(x + ox, z + oz));
+  const lay = laid(levels);
   const out: Stripe[] = [];
   const seen = new Set<number>();
   for (const n of chunks.flatMap((c) => c.nodes)) {
@@ -259,7 +279,7 @@ function lightLines(d: District, chunks: readonly Chunk[], { about, arms, faces 
     if (oneway) while (from > -16 && mine(from - 0.4)) from -= 0.4;
     if (to - from < 2) continue;
     const mid = (from + to) / 2;
-    out.push({ x: lx + nx * mid, z: lz + nz * mid, yaw: Math.atan2(ux, uz), w: to - from, len: 0.45 });
+    out.push(lay({ x: lx + nx * mid, z: lz + nz * mid, yaw: Math.atan2(ux, uz), w: to - from, len: 0.45 }, levels.of(lx + nx * mid, lz + nz * mid, on[0].id) ?? 0));
   }
   return out;
 }
@@ -274,6 +294,8 @@ const BAR_APART_M = 0.8;
 export function junctionPaint(d: District, chunks: readonly Chunk[], box: readonly [number, number, number, number], ox: number, oz: number, nextDoor?: (x: number, z: number) => boolean): Stripe[] {
   const roads = lightsOf(chunks);
   // (a crossing that is itself the signal for its walkers has no traffic of its own to face: it stands for the junction it is at)
+  const levels = roadLevels(d, (x, z) => R.y(x + ox, z + oz));
+  const lay = laid(levels);
   const signals = chunks.flatMap((c) => c.nodes).filter(isSignal).map((q) => ({ x: q.x, z: q.z, faces: q.tags?.highway === 'traffic_signals' ? roads.faces(q.x, q.z) : null }));
   const out: Stripe[] = [];
   const all = markedCrossings(d, chunks, [box[0] - PAST_M, box[1] - PAST_M, box[2] + PAST_M, box[3] + PAST_M], ox, oz, nextDoor);
@@ -290,7 +312,7 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
     // where the rows of the two halves of a street meet, the last bar of the one stood on the first of the other
     const onOther = (b: Stripe): boolean => rows.some(([m, other]) => m.id < mark.id && Math.abs(m.x - x) < 60 && Math.abs(m.z - z) < 60
       && other.some((o) => Math.abs(Math.cos(o.yaw - b.yaw)) > 0.8 && Math.hypot(o.x - b.x, o.z - b.z) < BAR_APART_M));
-    out.push(...row.filter((b) => !onOther(b)));
+    out.push(...row.filter((b) => !onOther(b)).map((b) => lay(b, mark.level)));
     // stop lines: for the traffic with the way (and, on a two-way road, the traffic against it, on its own half)
     const oneway = way.tags?.oneway === 'yes' || way.tags?.junction === 'roundabout';
     for (const dir of oneway ? [1] : [1, -1]) {
@@ -312,7 +334,7 @@ export function junctionPaint(d: District, chunks: readonly Chunk[], box: readon
       if (to - from < 1.5) continue;
       if (hi - to < 0.5) to = hi;
       const mid = (from + to) / 2;
-      out.push({ x: x + cx * mid - ux * dir * LINE_M, z: z + cz * mid - uz * dir * LINE_M, yaw: Math.atan2(cz, -cx), w: to - from - 0.3, len: 0.45 });
+      out.push(lay({ x: x + cx * mid - ux * dir * LINE_M, z: z + cz * mid - uz * dir * LINE_M, yaw: Math.atan2(cz, -cx), w: to - from - 0.3, len: 0.45 }, mark.level));
     }
   }
   const lines = out.filter((s) => s.len);
@@ -429,8 +451,10 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
     const row: [number, number][] = [...start];
     const name = m.id;
     let last: [number, number][] = [];
+    let up = false;
     for (;;) {
       done.add(m.id);
+      up ||= Math.abs(m.level) > 0.5;
       row.push(end(m, from), end(m, 1 - from));
       const next = mate.get(`${m.id}/${1 - from}`);
       if (!next || done.has(next[0].id)) {
@@ -440,7 +464,7 @@ export function crossingWalks(d: District, chunks: readonly Chunk[], box: readon
       m = next[0];
       from = next[1];
     }
-    if (!start.length || !last.length) continue; // no sidewalk to come from
+    if (!start.length || !last.length || up) continue; // no sidewalk to come from (and none climbs to a junction up on its ramps: people crossed underneath it)
     row.push(...last);
     const points: number[] = [];
     for (const [x, z] of row) if (!points.length || Math.hypot(x + ox - points[points.length - 2], z + oz - points[points.length - 1]) > 0.3) points.push(Math.round((x + ox) * 1000) / 1000, Math.round((z + oz) * 1000) / 1000);
@@ -468,9 +492,9 @@ const hasCrosswalk = (marked: readonly Stripe[], s: Stripe): boolean => {
 /**
  * Painted bars where a walkers' route crosses a carriageway, so that nobody crosses bare asphalt. `routes` are flat [x, z, ...] world polylines. Only a
  * stretch with pavement or ground at both ends that goes across the traffic is a crossing; a route that runs along a road is left unpainted. `marked`: the
- * bars there are already; a row that is half one of them or more is not painted again.
+ * bars there are already; a row that is half one of them or more is not painted again. `y` of a route: the height of its sidewalk in the world.
  */
-export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number }>, lanes: ReadonlyArray<{ points: readonly number[] }>, ox: number, oz: number, marked: readonly Stripe[] = []): Stripe[] {
+export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly number[]; width: number; y?: number }>, lanes: ReadonlyArray<{ points: readonly number[] }>, ox: number, oz: number, marked: readonly Stripe[] = []): Stripe[] {
   // whether the nearest lane to a sample runs across the way the walker goes (within 35 degrees of square)
   const across = (s: { x: number; z: number; yaw: number }): boolean => {
     let best = 8;
@@ -491,10 +515,14 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
     return dot < 0.57;
   };
   const onCar = roadGrid(d, carriageway);
+  const levels = roadLevels(d, (x, z) => R.y(x + ox, z + oz));
+  const lay = laid(levels);
   const out: Stripe[] = [];
   const done = new Set<string>();
   for (const route of routes) {
     const p = route.points;
+    // (a road under the walker's feet or over his head is none he crosses)
+    const level = route.y === undefined ? 0 : route.y - CURB_H - R.y(p[0], p[1]);
     let run: { x: number; z: number; yaw: number }[] = [];
     let started = false; // the route was off the road before this run
     let off = false;
@@ -508,7 +536,7 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
       for (; s < len; s += 0.6) {
         const x = p[i] + (dx * s) / len - ox;
         const z = p[i + 1] + (dz * s) / len - oz;
-        if (onCar(x, z)) {
+        if (onCar(x, z) && levels.near(x, z, level) !== undefined) {
           if (!run.length) started = off;
           run.push({ x, z, yaw });
           continue;
@@ -520,7 +548,7 @@ export function crosswalks(d: District, routes: ReadonlyArray<{ points: readonly
           const left = row.filter((s) => !hasCrosswalk(marked, s));
           for (const s of left.length * 2 > row.length ? left : []) {
             const key = `${Math.round(s.x)},${Math.round(s.z)}`;
-            if (!done.has(key)) out.push(s);
+            if (!done.has(key)) out.push(lay(s, level));
             done.add(key);
           }
         }
