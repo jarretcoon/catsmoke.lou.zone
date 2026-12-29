@@ -574,13 +574,57 @@ export interface StoreShop {
   hint: string;
 }
 
+/** One thing on a shop's shelf, a foot high at most: a mug, a box, a cap, a bottle, a cat of plush, folded shirts, a ball of glass. `thin`: for a window hardly deeper than a hand. */
+export function trinket(k: Kit, goods: readonly number[], wood: number, i: number, u: number, y: number, n: number, thin = false): void {
+  const c = goods[(i * 5 + (i >> 2)) % goods.length];
+  const d = goods[(i * 3 + 1) % goods.length];
+  switch ((i * 7 + (i >> 3)) % 7) {
+    case 0: k.cyl(vcMat(0.35), c, u, y + 0.07, n, 0.055, 0.05, 0.14, 10); k.add(new THREE.TorusGeometry(0.04, 0.011, 5, 10), vcMat(0.35), c, u + 0.07, y + 0.07, n); break;
+    case 1: k.box(vcMat(0.7), c, u, y + 0.11, n, 0.2, 0.22, 0.12, thin ? 0 : 0.12); k.box(vcMat(0.7), 0xf0e8d6, u + 0.008, y + 0.12, n + 0.056, 0.13, 0.09, 0.02, thin ? 0 : 0.12); break;
+    case 2:
+      if (thin) { k.box(vcMat(0.6), wood, u, y + 0.12, n, 0.2, 0.24, 0.03); k.box(vcMat(0.6), c, u, y + 0.12, n + 0.017, 0.16, 0.2, 0.01); k.box(vcMat(0.6), d, u, y + 0.075, n + 0.024, 0.16, 0.07, 0.01); break; } // (a picture: a cap's peak would go through the glass)
+      k.cyl(vcMat(0.9), c, u, y + 0.07, n, 0.085, 0.1, 0.12, 12); k.box(vcMat(0.9), c, u, y + 0.03, n + 0.12, 0.15, 0.02, 0.12); break;
+    case 3: k.cyl(vcMat(0.2, 0.2), c, u, y + 0.09, n, 0.042, 0.046, 0.18, 10); k.cyl(vcMat(0.2, 0.2), c, u, y + 0.22, n, 0.016, 0.024, 0.1, 8); k.cyl(vcMat(0.6), 0xf0e8d6, u, y + 0.09, n, 0.047, 0.047, 0.07, 10); break;
+    case 4: k.add(new THREE.SphereGeometry(0.085, 10, 8), vcMat(0.95), d, u, y + 0.08, n); k.add(new THREE.SphereGeometry(0.06, 10, 8), vcMat(0.95), d, u, y + 0.2, n + 0.02); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.022, 0.05, 4), vcMat(0.95), d, u + s * 0.032, y + 0.265, n + 0.02); break;
+    case 5: for (let q = 0; q < 4; q++) k.box(vcMat(0.95), q % 2 ? c : d, u, y + 0.025 + q * 0.048, n, 0.26, 0.044, thin ? 0.14 : 0.2); break;
+    default: k.add(new THREE.SphereGeometry(0.075, 12, 8), vcMat(0.12, 0.2), c, u, y + 0.12, n); k.cyl(vcMat(0.6), wood, u, y + 0.025, n, 0.06, 0.07, 0.05, 10);
+  }
+}
+
+/** A colour with its light turned down. */
+const dimmed = (c: number, by: number): number => [16, 8, 0].reduce((out, s) => out | (Math.round(((c >> s) & 255) * by) << s), 0);
+/** What the figures in a dress shop's window wear: top, then skirt or trousers. */
+const WINDOW_LOOKS: readonly (readonly [number, number])[] = [[0x8a2438, 0x2a2430], [0x2c4a78, 0xc8b898], [0xd0a040, 0x3a2a24], [0x2f6a58, 0x1c1c22], [0xc86a7a, 0xc86a7a], [0x46403e, 0x8a2438], [0x6a4a86, 0x24222c], [0xe0d2b8, 0x5a3c2a]];
+/** A dressed figure in a window a hand deep: on a low block, in trousers or a skirt, one hand on its hip. */
+function figure(k: Kit, x: number, y: number, z: number, i: number, top?: number): void {
+  const [coat, below] = WINDOW_LOOKS[i % WINDOW_LOOKS.length], skin = 0xa89484, up = top ?? coat, flat = 0.55, side = i % 2 ? 1 : -1;
+  const round = (r0: number, r1: number, h: number, cx: number, cy: number, c: number, tilt = 0): void => {
+    const g = new THREE.CylinderGeometry(r0, r1, h, 10);
+    g.scale(1, 1, flat);
+    if (tilt) g.rotateZ(tilt);
+    k.add(g, vcMat(0.75), c, x + cx, y + cy, z);
+  };
+  k.box(vcMat(0.5), 0xe6dfd2, x, y - 0.12, z, 0.5, 0.24, 0.17);
+  if (i % 3 === 1) { for (const s of [-1, 1]) round(0.035, 0.03, 0.42, s * 0.06, 0.21, skin); round(0.1, 0.2, 0.48, 0, 0.62, below); }
+  else for (const s of [-1, 1]) round(0.075, 0.055, 0.82, s * 0.075, 0.41, below);
+  round(0.17, 0.115, 0.5, 0, 1.07, up);
+  round(0.045, 0.05, 0.12, 0, 1.37, skin);
+  round(0.045, 0.038, 0.52, -side * 0.2, 1.05, up, -side * 0.1);
+  round(0.045, 0.042, 0.3, side * 0.23, 1.19, up, side * 0.55);
+  round(0.04, 0.034, 0.28, side * 0.21, 0.98, up, -side * 0.75);
+  const head = new THREE.SphereGeometry(0.095, 10, 8);
+  head.scale(0.88, 1.22, 0.75);
+  k.add(head, vcMat(0.6), skin, x, y + 1.52, z);
+}
+
 /**
  * A storefront against a wall (local frame: wall at z = 0, mall side toward +z): pilasters, a lit
  * display window either side of the door, the name sign over the door, a glow strip at the floor.
  * With `shop` the door answers F: the spot stands 1 m out on the door's centre line, in this front's own frame.
+ * With `goods` (the colours of what it sells) the windows are shelves of small things, a gift shop's; without, dressed figures stand in them.
  * With `closed` (the reason) the store is shut for good: the glass and the doorway go dark and the door is scenery on purpose (usable.ts decor).
  */
-export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string, show?: (k: Kit, x: number, z: number, i: number) => void): void {
+export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: number, rot: number, w: number, h: number, frame: number, glass = 0xfff0d8, sales?: number, shop?: StoreShop, closed?: string, show?: (k: Kit, x: number, z: number, i: number) => void, goods?: readonly number[]): void {
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6, 0.2), frame, 0, h / 2, 0.05, w, h, 0.1);
     for (const s of [-1, 1]) k.box(vcMat(0.4, 0.5), frame, s * (w / 2 - 0.15), h / 2, 0.2, 0.3, h, 0.3);
@@ -588,7 +632,9 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
     const winW = (w - 2.4) / 2;
     for (const s of [-1, 1]) {
       const cx = s * (1.2 + winW / 2);
-      k.box(glowMat(), closed ? 0x2a2622 : glass, cx, 1.55, 0.12, winW, 2.3, 0.02);
+      const shelves = goods && !closed && !show;
+      if (shelves) k.box(vcMat(0.85), 0x4a4038, cx, 1.55, 0.12, winW, 2.3, 0.02);
+      else k.box(glowMat(), closed ? 0x2a2622 : dimmed(glass, show ? 1 : 0.62), cx, 1.55, 0.12, winW, 2.3, 0.02);
       k.box(glassMat(), 0xffffff, cx, 1.55, show ? 0.78 : 0.3, winW, 2.4, 0.02);
       if (show) {
         // a bay deep enough for dressed figures: a floor, two cheeks and a lid with a light
@@ -600,18 +646,42 @@ export function storefront(k: Kit, sheet: SignSheet, sign: Px, x: number, z: num
         for (let i = 0; i < n; i++) show(k, cx - winW / 2 + (winW * (i + 0.5)) / n, 0.44, s > 0 ? i + n : i);
         continue;
       }
-      // mannequin / display plinths
-      for (let i = 0; i < 2; i++) {
-        const px = cx - winW / 4 + (i * winW) / 2;
-        k.box(vcMat(0.5), 0xf4f0e8, px, 0.25, 0.22, 0.4, 0.5, 0.18);
-        k.cyl(vcMat(0.6), sales ?? 0x1a1a1a, px, 1.05, 0.22, 0.14, 0.2, 0.9, 8);
-        k.add(new THREE.SphereGeometry(0.12, 8, 6), vcMat(0.6), 0xe8e0d8, px, 1.62, 0.22);
+      if (closed) continue; // (cleared out)
+      if (shelves) {
+        // four boards, a lamp under each, things all along them
+        const n = Math.max(3, Math.round(winW / 0.3));
+        for (const [r, y] of [0.5, 1.05, 1.6, 2.15].entries()) {
+          k.box(vcMat(0.55), frame, cx, y - 0.02, 0.205, winW, 0.04, 0.15);
+          k.box(glowMat(), glass, cx, y + 0.47, 0.265, winW - 0.1, 0.015, 0.02);
+          for (let i = 0; i < n; i++) trinket(k, goods, frame, i + r * 17 + (s > 0 ? 40 : 0), cx - winW / 2 + ((i + 0.5) * winW) / n, y, 0.2, true);
+        }
+        continue;
       }
+      const n = Math.max(1, Math.min(3, Math.round(winW / 0.8)));
+      for (let i = 0; i < n; i++) figure(k, cx - winW / 2 + ((i + 0.5) * winW) / n, 0.64, 0.21, Math.abs(Math.round(x * 3 + z * 7)) + i + (s > 0 ? n : 0), sales);
     }
     // the open doorway: a darker lit interior
     kitDoor(k, 0, 0.11, 0, 1.5, 2, closed);
     if (shop) fixtureSpotLocal(shop.b, k, { catalog: shop.catalog, label: shop.label, hint: shop.hint, lx: 0, lz: 1.0, radius: 2.1 });
-    k.box(glowMat(), closed ? 0x1c1a16 : 0xb8a890, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
+    k.box(glowMat(), closed ? 0x1c1a16 : 0x5e4a34, 0, 1.4, 0.11, 2.2, 2.8, 0.02);
+    if (!closed) {
+      // the shop behind its doors: lit shelves on the far wall, a counter with a till; then two leaves of glass with a bar to pull
+      for (const [r, y] of [1.2, 1.66, 2.12].entries()) {
+        k.box(glowMat(), 0xc89a60, 0, y + 0.3, 0.124, 1.9, 0.02, 0.006);
+        for (let i = 0; i < 9; i++) k.box(vcMat(0.7), WINDOW_LOOKS[(i * 3 + r * 5) % WINDOW_LOOKS.length][i % 2], -0.86 + i * 0.215, y + 0.07 + ((i * 7 + r) % 3) * 0.025, 0.124, 0.13, 0.15 + ((i * 7 + r) % 3) * 0.05, 0.008);
+      }
+      k.box(vcMat(0.6), 0x3a2a1e, 0.2, 0.52, 0.126, 1.3, 1.0, 0.012);
+      k.box(vcMat(0.6), 0x8a7258, 0.2, 1.03, 0.13, 1.36, 0.04, 0.02);
+      k.box(vcMat(0.5), 0x22252a, 0.5, 1.13, 0.13, 0.26, 0.16, 0.012);
+      const bar = 0xb9b4a8;
+      for (const s of [-1, 1]) {
+        for (const u of [0.04, 1.06]) k.box(vcMat(0.35, 0.7), bar, s * u, 1.38, 0.17, 0.05, 2.76, 0.05);
+        for (const y of [0.07, 2.74]) k.box(vcMat(0.35, 0.7), bar, s * 0.55, y, 0.17, 1.06, y < 1 ? 0.14 : 0.06, 0.05);
+        k.box(glassMat(), 0xffffff, s * 0.55, 1.4, 0.165, 1.0, 2.6, 0.012);
+        k.cyl(vcMat(0.25, 0.85), 0xe4e0d6, s * 0.16, 1.15, 0.24, 0.016, 0.016, 0.7, 8);
+        for (const y of [0.86, 1.44]) k.box(vcMat(0.25, 0.85), 0xe4e0d6, s * 0.16, y, 0.215, 0.02, 0.02, 0.06);
+      }
+    }
     k.box(vcMat(0.4, 0.5), frame, 0, 3.0, 0.25, 2.6, 0.3, 0.3);
     // the name over the door; in a low front it hangs before the lintel, which would hide it
     if (h < 4.1) sheet.quad(k, sign, 0, h - 0.5, 0.42, Math.min(w - 0.8, 4), 0.62);

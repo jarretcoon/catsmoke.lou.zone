@@ -6,6 +6,7 @@ import type { Px } from './themedKit';
 import { uvTo } from './themedKit';
 import { fixtureSpot } from './walkinFixtures';
 import type { SignSheet } from './walkinKit';
+import { trinket } from './walkinKit';
 
 /*
  * What the floors of the neighborhood casinos share (southPointInterior.ts and the others): the passage behind a front door, a long vault over the pit, a
@@ -413,20 +414,7 @@ export function store(f: Fitout, x: number, z: number, rot: number, w: number, h
   const [[px0, pz0], [px1, pz1]] = [at(-w / 2 + 0.9, 2.4), at(w / 2 - 0.9, 2.4)];
   fixtureSpot(f.b, { ...spot, x: px0, z: pz0, ex: px1, ez: pz1, radius: 1.5 });
   const px = f.sheet.text(440, 66, sign.text, sign.fg, sign.bg, sign.family, sign.sub);
-  /** One thing on a shelf, `s` high at most: a mug, a box, a cap, a bottle, a cat of plush, folded shirts, a ball of glass. */
-  const thing = (k: Kit, i: number, u: number, y: number, n: number): void => {
-    const c = look.goods[(i * 5 + (i >> 2)) % look.goods.length];
-    const d = look.goods[(i * 3 + 1) % look.goods.length];
-    switch ((i * 7 + (i >> 3)) % 7) {
-      case 0: k.cyl(vcMat(0.35), c, u, y + 0.07, n, 0.055, 0.05, 0.14, 10); k.add(new THREE.TorusGeometry(0.04, 0.011, 5, 10), vcMat(0.35), c, u + 0.07, y + 0.07, n); break;
-      case 1: k.box(vcMat(0.7), c, u, y + 0.11, n, 0.2, 0.22, 0.12, 0.12); k.box(vcMat(0.7), 0xf0e8d6, u + 0.008, y + 0.12, n + 0.056, 0.13, 0.09, 0.02, 0.12); break;
-      case 2: k.cyl(vcMat(0.9), c, u, y + 0.07, n, 0.085, 0.1, 0.12, 12); k.box(vcMat(0.9), c, u, y + 0.03, n + 0.12, 0.15, 0.02, 0.12); break;
-      case 3: k.cyl(vcMat(0.2, 0.2), c, u, y + 0.09, n, 0.042, 0.046, 0.18, 10); k.cyl(vcMat(0.2, 0.2), c, u, y + 0.22, n, 0.016, 0.024, 0.1, 8); k.cyl(vcMat(0.6), 0xf0e8d6, u, y + 0.09, n, 0.047, 0.047, 0.07, 10); break;
-      case 4: k.add(new THREE.SphereGeometry(0.085, 10, 8), vcMat(0.95), d, u, y + 0.08, n); k.add(new THREE.SphereGeometry(0.06, 10, 8), vcMat(0.95), d, u, y + 0.2, n + 0.02); for (const s of [-1, 1]) k.add(new THREE.ConeGeometry(0.022, 0.05, 4), vcMat(0.95), d, u + s * 0.032, y + 0.265, n + 0.02); break;
-      case 5: for (let q = 0; q < 4; q++) k.box(vcMat(0.95), q % 2 ? c : d, u, y + 0.025 + q * 0.048, n, 0.26, 0.044, 0.2); break;
-      default: k.add(new THREE.SphereGeometry(0.075, 12, 8), vcMat(0.12, 0.2), c, u, y + 0.12, n); k.cyl(vcMat(0.6), look.wood, u, y + 0.025, n, 0.06, 0.07, 0.05, 10);
-    }
-  };
+  const thing = (k: Kit, i: number, u: number, y: number, n: number): void => trinket(k, look.goods, look.wood, i, u, y, n);
   f.draw((k, ppl, sheet) => k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.85), look.back, 0, h / 2, 0.06, w, h, 0.1);
     // the shelves between their cheeks, a lamp under each board
