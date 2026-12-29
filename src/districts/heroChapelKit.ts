@@ -55,6 +55,13 @@ export function sheetOf(f: Faces, F: Frame, bl: P3, br: P3, tr: P3, tl: P3, c: n
   f.quad(a, b, d, e, c, 0, len(a, b), bl[1], bl[1] + len(a, e));
 }
 
+/** The leaning back of a chair: from (height, out) at its foot to (height, out) at its top, seen from both sides. */
+export function leaning(f: Faces, F: Frame, u0: number, u1: number, [y0, v0]: P2, [y1, v1]: P2, c: number): void {
+  sheetOf(f, F, [u0, y0, v0], [u1, y0, v0], [u1, y1, v1], [u0, y1, v1], c);
+  sheetOf(f, F, [u1, y0, v0 - 0.05], [u0, y0, v0 - 0.05], [u0, y1, v1 - 0.05], [u1, y1, v1 - 0.05], c);
+  sheetOf(f, F, [u0, y1, v1], [u1, y1, v1], [u1, y1, v1 - 0.05], [u0, y1, v1 - 0.05], c);
+}
+
 /** An upright wall from (u0, v0), at the viewer's left, to (u1, v1). */
 export function wall(f: Faces, F: Frame, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, c: number): void {
   const along = Math.abs(u1 - u0) > Math.abs(v1 - v0) ? u0 : v0;

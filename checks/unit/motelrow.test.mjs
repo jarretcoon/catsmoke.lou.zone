@@ -1,10 +1,12 @@
-// The old motels of the Boulevard before Charleston (src/districts/motelRowPlan.ts, motelRow.district.ts): each stands where the map has it, its desk sells, and
+// The old motels of the Boulevard before Charleston and of Fremont Street (src/districts/motelRowPlan.ts, motelTownPlan.ts, motelRow.district.ts): each stands where the map has it, its desk sells, and
 // the stairs to its galleries can be climbed. (That none stands in a lane and that the way to every desk is open: lanesolids.test.mjs.)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { HERO_IDS, ownsGround } from '../../src/districts/heroIds.ts';
-import { MOTELS, STAIR, districtId } from '../../src/districts/motelRowPlan.ts';
+import { ALL_MOTELS } from '../../src/districts/motelRowIds.ts';
+import { STAIR, districtId } from '../../src/districts/motelRowPlan.ts';
+import { wordsPen } from '../../src/districts/signLetters.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const got = solidsOf(['motelRow'], '?map=real', ['shopCatalogs.ts']);
@@ -15,7 +17,7 @@ const hits = (solids, x, z, y, r = 0.27) => solids.filter((s) => Math.hypot(x - 
 
 test('MR1 every outline has a letter for each side and its outside on the right; the map no longer draws them', () => {
   const rows = fs.readFileSync('src/world/realShops.ts', 'utf8');
-  for (const m of MOTELS) {
+  for (const m of ALL_MOTELS) {
     for (const [n, q] of m.blocks.entries()) {
       assert.equal(q.sides.length, q.ring.length, `${m.key} block ${n}`);
       const area = q.ring.reduce((s, [x, z], i) => { const [a, c] = q.ring[(i + 1) % q.ring.length]; return s + x * c - a * z; }, 0);
@@ -32,7 +34,7 @@ test('MR1 every outline has a letter for each side and its outside on the right;
 
 test('MR2 every desk sells, before its wall and not inside it; every sign has its foot on the ground', { timeout: 120_000 }, async () => {
   const built = await got;
-  for (const m of MOTELS) {
+  for (const m of ALL_MOTELS) {
     const id = districtId(m);
     const [solids, b] = [built.get(id), built.builders.get(id)];
     assert.ok(solids?.length > 5, `${id} is not built`);
@@ -47,7 +49,7 @@ test('MR2 every desk sells, before its wall and not inside it; every sign has it
 test('MR3 he walks up every stair and along the gallery it leads to', { timeout: 120_000 }, async () => {
   const built = await got;
   let climbed = 0;
-  for (const m of MOTELS) for (const q of m.blocks) for (const [side, from] of q.stairs ?? []) {
+  for (const m of ALL_MOTELS) for (const q of m.blocks) for (const [side, from] of q.stairs ?? []) {
     const solids = built.get(districtId(m));
     const [a, c] = [q.ring[side], q.ring[(side + 1) % q.ring.length]];
     const l = Math.hypot(c[0] - a[0], c[1] - a[1]);
@@ -72,4 +74,15 @@ test('MR3 he walks up every stair and along the gallery it leads to', { timeout:
     climbed++;
   }
   assert.ok(climbed >= 5, `${climbed} stairs`);
+});
+
+test('MR4 a name fills its sign and is not cut off, whichever way its font gives the size', () => {
+  // (a canvas that measures: every letter as wide as half its size, as high as seven tenths of it)
+  const drawn = (font) => {
+    const size = (g) => Number(/([\d.]+)px/.exec(g.font)[1]);
+    const g = { font: '', measureText(t) { const s = size(g); return { actualBoundingBoxLeft: (t.length * s) / 4, actualBoundingBoxRight: (t.length * s) / 4, actualBoundingBoxAscent: s * 0.7, actualBoundingBoxDescent: 0 }; }, fillText(t) { g.wide = (t.length * size(g)) / 2; } };
+    wordsPen('Laughing', font)(g, 260, 60);
+    return g.wide;
+  };
+  for (const font of ['bold #px Arial', 'bold 100px Arial', "900 100px 'Arial Black', Arial", '900 #px Georgia']) assert.ok(drawn(font) > 200 && drawn(font) <= 260, `${font}: ${drawn(font)} of 260`);
 });
