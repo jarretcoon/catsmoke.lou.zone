@@ -3,4 +3,5 @@
 export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/472813789', 'way/747285316', // South Point: the casino and the hotel's tower
   'way/615298643', // the Paradise Pet Hospital
+  'way/822370127', 'way/370646056', // Tesla on West Sahara, Tesla on East Sahara
 ]);
