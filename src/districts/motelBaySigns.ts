@@ -25,14 +25,14 @@ const framed = (q: Front, m: Motel): Frame => { const [x, z] = q.at(0, 0); retur
 function motelEight(t: Tools): void {
   for (const u of [-1.1, 1.1]) column(t, u, 0.2, 0, 3.6, TEAL);
   tin(t, plate(3.6, 1.7), 0, 4.3, 0.4, 0xf1f0ea, { edge: TEAL });
-  paper(t, 3.4, 1.5, 0, 4.3, 0.21, face('#f1f0ea', '#fdf4dc', [['MOTEL 8', 0.38, 0.5, '#c8342a', SLAB], ['POOL • COLOR TV', 0.8, 0.2, '#1f7f78', SANS]]));
+  paper(t, 3.4, 1.5, 0, 4.3, 0.21, face('#f1f0ea', '#aca695', [['MOTEL 8', 0.38, 0.5, '#c8342a', SLAB], ['POOL • COLOR TV', 0.8, 0.2, '#1f7f78', SANS]]));
   tin(t, plate(2, 0.56), 0, 3.05, 0.16, TEAL);
   neon(t, 'VACANCY', 0, 3.05, 1.6, 0.3, 0.1, 0xff5a4a, { face: 0xf4f4ee, r: 0.014, d: 0.03 });
 }
 
 /** The Desert Oasis: cream over a red band, a palm in its corner, on three posts with an empty frame between them. */
 const desert: Paint = (g, w, h, dark) => {
-  fill(g, dark ? '#f6ecd0' : '#efe8d4', 0, 0, w, h * 0.68);
+  fill(g, dark ? '#ada692' : '#efe8d4', 0, 0, w, h * 0.68);
   fill(g, dark ? '#c03038' : '#a83238', 0, h * 0.68, w, h * 0.32);
   type(g, 'Desert Oasis', w * 0.42, h * 0.2, w * 0.66, h * 0.3, { font: SCRIPT, color: '#b8323a' });
   type(g, 'MOTEL', w * 0.46, h * 0.49, w * 0.66, h * 0.3, { font: SLAB, color: '#3a3a40' });
@@ -134,7 +134,7 @@ function laughing(t: Tools): void {
 
 /** The Travelodge's: a blue board high up on one blue leg, a line under the name. */
 const lodge: Paint = (g, w, h, dark) => {
-  fill(g, dark ? '#e8f0ff' : '#dfe6f0', 0, 0, w, h);
+  fill(g, dark ? '#a1a6b1' : '#dfe6f0', 0, 0, w, h);
   fill(g, dark ? '#2050c8' : '#1c4298', h * 0.05, h * 0.05, w - h * 0.1, h * 0.9);
   type(g, 'Travelodge', w / 2, h * 0.46, w * 0.88, h * 0.62, { font: SLAB, color: '#f6f8ff' });
   fill(g, '#f6f8ff', w * 0.1, h * 0.78, w * 0.8, h * 0.035);
@@ -192,7 +192,7 @@ const windowsUnder = (posters: readonly string[]): Paint => (g, w, h, dark) => {
 };
 const poker = (s: string): Paint => (g, w, h, dark) => {
   g.clearRect(0, 0, w, h);
-  g.fillStyle = dark ? '#ffc82a' : '#e0b020';
+  g.fillStyle = dark ? '#d4a623' : '#e0b020';
   g.beginPath(); g.roundRect(0, 0, w, h, h * 0.42); g.fill();
   g.fillStyle = dark ? '#7a4aa8' : '#8f7fae';
   g.beginPath(); g.roundRect(h * 0.12, h * 0.12, w - h * 0.24, h * 0.76, h * 0.34); g.fill();

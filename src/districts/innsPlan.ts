@@ -42,7 +42,7 @@ export const CHAIN_HOTELS: readonly Inn[] = [
     door: M.way(36.5, 1.1),
     wide: 7,
     porch: { v: [0.4, 14.2], w: 22, y: 5.1, thick: 0.9, c: 0xe9dfc9, post: 0xe6ddcc, posts: [1, 2], vault: [2.6, 0xb9a98c] },
-    pylons: [{ at: [1424.5, -1917.6, Math.PI], posts: [[0, 2.3, 1.2, 0x2a2a2e]], boards: [[0, 3.7, 2.5, 5, '#f4f2ee', '#fff6ea', [['M', 0.26, 0.24, '#c4162a', SERIF.replace('#px', '100px')], ['Marriott', 0.47, 0.11, '#1c1c20', SERIF.replace('#px', '100px')], ['LAS VEGAS', 0.6, 0.06, '#1c1c20']]]] }],
+    pylons: [{ at: [1424.5, -1917.6, Math.PI], posts: [[0, 2.3, 1.2, 0x2a2a2e]], boards: [[0, 3.7, 2.5, 5, '#f4f2ee', '#aba59d', [['M', 0.26, 0.24, '#c4162a', SERIF.replace('#px', '100px')], ['Marriott', 0.47, 0.11, '#1c1c20', SERIF.replace('#px', '100px')], ['LAS VEGAS', 0.6, 0.06, '#1c1c20']]]] }],
     palms: [[1364, -1916.8, 9.4], [1370.6, -1917.2, 10.2], [1411, -1917, 9.8], [1417.6, -1916.8, 10.4], [1435.2, -1893, 9], [1435.2, -1880, 9.6]],
     shrubs: [[1376, -1903.4, 0.8], [1410.6, -1903.2, 0.8], [1416, -1903, 0.7], [1370, -1903.6, 0.7]],
     folk: [[...M.at(31.4, 3.2), M.yaw + 0.7], [...M.at(42, 2.8), M.yaw - 0.5]],

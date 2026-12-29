@@ -135,7 +135,7 @@ export const PARADISE_PLACES: readonly Inn[] = [
     letters: [{ on: [0, 4, 15.3, 1.85], text: 'Residence', w: 3, h: 0.62, c: 0xa8281e, out: 0.1, font: SERIF }, { on: [0, 4, 15.3, 1.2], text: 'Inn', w: 1, h: 0.62, c: 0xa8281e, out: 0.1, font: SERIF }, { on: [0, 4, 15.3, 2.36], text: 'Marriott', w: 1.5, h: 0.32, c: 0xa8281e, out: 0.1, font: SERIF }],
     door: RG.way(8.2, 0),
     wide: 3.4,
-    pylons: [{ at: [1572.4, -1757.6, 0], posts: [[0, 0.8, 6.2, 0xb8aa9a]], boards: [[0, 8.4, 4.2, 3, '#7c2430', '#983040', [['Marriott', 0.16, 0.13, '#f6efe0', paper(SERIF)], ['Residence', 0.45, 0.28, '#f6efe0', paper(SERIF)], ['Inn', 0.77, 0.28, '#f6efe0', paper(SERIF)]]], [0, 6.2, 4.4, 1.1, '#efeade', '#c8bfae', [['WELCOME', 0.5, 0.5, '#8a2a30', SANS]]]] }],
+    pylons: [{ at: [1572.4, -1757.6, 0], posts: [[0, 0.8, 6.2, 0xb8aa9a]], boards: [[0, 8.4, 4.2, 3, '#7c2430', '#983040', [['Marriott', 0.16, 0.13, '#f6efe0', paper(SERIF)], ['Residence', 0.45, 0.28, '#f6efe0', paper(SERIF)], ['Inn', 0.77, 0.28, '#f6efe0', paper(SERIF)]]], [0, 6.2, 4.4, 1.1, '#efeade', '#ada596', [['WELCOME', 0.5, 0.5, '#8a2a30', SANS]]]] }],
     palms: [[...RG.at(12.4, 2.6), 9.6], [...RG.at(19.6, 3), 10.4], [...RG.at(24.6, 3.2), 9], [...RG.at(1.4, 3.4), 8.6]],
     leafy: [[1500, -1792, 7], [1508, -1789, 6.2], [1516, -1793, 7.4], [1523, -1788, 6.4], [1463, -1767.6, 6], [1478, -1767, 6.6], [1494.4, -1799, 6], [...RG.at(-1.8, 4), 5.4]],
     lawns: [[RG.at(10.8, 6.6), RG.at(27, 6.6), RG.at(27, 0.4), RG.at(10.8, 0.4)]],

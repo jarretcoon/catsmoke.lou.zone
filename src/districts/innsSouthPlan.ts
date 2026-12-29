@@ -246,7 +246,7 @@ export const SOUTH_HOTELS: readonly Inn[] = [
     door: BW.way(16, 0),
     wide: 4.4,
     porch: { v: [0.2, 10.4], w: 10.8, y: 4.6, thick: 1.8, c: 0x7b5a45, post: 0x6d5a4c, posts: [0.9, 2], inset: 1.8 },
-    pylons: [{ at: [...BW.at(33, 24), BW.yaw], posts: [[-0.75, 0.3, 7.4, 0x2456a8], [0.75, 0.3, 7.4, 0x2456a8]], boards: [[0, 10.15, 2.8, 1.2, '#f1f4f8', '#aebbd2', [['BW', 0.54, 0.74, '#1f4f9e', paper(SERIF)]]], [0, 8.5, 2.8, 2.1, '#1f4f9e', '#2a66c4', [['Best', 0.32, 0.3, '#ffffff', paper(SERIF)], ['Western.', 0.68, 0.3, '#ffffff', paper(SERIF)]]], [0, 4.2, 1.2, 5.8, '#f4f6f8', '#76809a', []]] }],
+    pylons: [{ at: [...BW.at(33, 24), BW.yaw], posts: [[-0.75, 0.3, 7.4, 0x2456a8], [0.75, 0.3, 7.4, 0x2456a8]], boards: [[0, 10.15, 2.8, 1.2, '#f1f4f8', '#9ba7bc', [['BW', 0.54, 0.74, '#1f4f9e', paper(SERIF)]]], [0, 8.5, 2.8, 2.1, '#1f4f9e', '#2a66c4', [['Best', 0.32, 0.3, '#ffffff', paper(SERIF)], ['Western.', 0.68, 0.3, '#ffffff', paper(SERIF)]]], [0, 4.2, 1.2, 5.8, '#f4f6f8', '#76809a', []]] }],
     palms: [[2127.6, 1660.6, 9.6], [2127.4, 1685.4, 9.2], [2127, 1690.6, 10], [2154.6, 1684, 8.4]],
     dates: [[2107.6, 1668, 4.6], [2107.8, 1684, 4.8]],
     shrubs: [[...BW.at(3, 1.8), 0.8], [...BW.at(27.6, 1.8), 0.8]],

@@ -189,7 +189,7 @@ const office = (s: Skin): Paint => (g, w, h, dark) => {
   for (let i = 0; i < 6; i++) {
     const [x, pw] = [(i * w) / 6 + 0.06 * m, w / 6 - 0.12 * m];
     const panel = i % 3 === 0;
-    fill(g, panel ? s.door[0] : dark ? '#ffd596' : '#5d7078', x, h - y1 * m, pw, (y1 - y0) * m);
+    fill(g, panel ? s.door[dark ? 1 : 0] : dark ? '#ffd596' : '#5d7078', x, h - y1 * m, pw, (y1 - y0) * m);
     if (panel) continue;
     if (!dark) fill(g, 'rgba(200,222,230,0.4)', x, h - y1 * m, pw, (y1 - y0) * 0.4 * m);
     fill(g, dark ? '#8a5a30' : '#3f4a4e', x, h - 1.25 * m, pw, 0.5 * m);

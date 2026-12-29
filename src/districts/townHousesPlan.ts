@@ -54,7 +54,7 @@ export const TOWN_HOUSES: readonly Inn[] = [
     folk: [[...B.at(4.6, 1.6), B.yaw + 0.5]],
     pylons: [{
       at: [...B.at(-0.75, 0.5), B.yaw + QUARTER], posts: [], light: 0xffe8d0,
-      boards: [[0, 12.4, 2.6, 1.3, '#f4efe4', '#f2dcc0', [['Bridger', 0.32, 0.5, '#5a1626', "italic bold 100px Georgia, serif"], ['Inn', 0.76, 0.42, '#5a1626', "italic bold 100px Georgia, serif"]]], [0, 11.05, 2.3, 0.86, '#f4efe4', '#f2dcc0', [['Hotel', 0.52, 0.78, '#1c1c20', "italic bold 100px Georgia, serif"]]]],
+      boards: [[0, 12.4, 2.6, 1.3, '#f4efe4', '#b3a38e', [['Bridger', 0.32, 0.5, '#5a1626', "italic bold 100px Georgia, serif"], ['Inn', 0.76, 0.42, '#5a1626', "italic bold 100px Georgia, serif"]]], [0, 11.05, 2.3, 0.86, '#f4efe4', '#b3a38e', [['Hotel', 0.52, 0.78, '#1c1c20', "italic bold 100px Georgia, serif"]]]],
     }],
   },
   {

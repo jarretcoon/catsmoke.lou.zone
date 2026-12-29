@@ -20,7 +20,7 @@ function downtowner(t: Tools): void {
   tin(t, plate(6, 1.75), 0, 9.6, 0.7, 0x1d3a5c, { edge: 0x15293f, tube: 0x7fc4ff, r: 0.022, power: 0.3 });
   neon(t, 'MOTEL', 0, 9.6, 5, 1.24, 0.35, 0xff5a4a, { font: BLOCK_FONT, face: WHITE, r: 0.03 });
   tin(t, plate(5.2, 0.86), 0.2, 8.24, 0.56, WHITE, { edge: 0x8a8e92 });
-  paper(t, 5, 0.74, 0.2, 8.24, 0.29, face('#f5f3ec', '#e4dcc4', [['Downtowner', 0.34, 0.6, '#1d3a5c', SCRIPT], ['A P T S .', 0.82, 0.28, '#c6262c', SANS]]));
+  paper(t, 5, 0.74, 0.2, 8.24, 0.29, face('#f5f3ec', '#aca694', [['Downtowner', 0.34, 0.6, '#1d3a5c', SCRIPT], ['A P T S .', 0.82, 0.28, '#c6262c', SANS]]));
   // the arrow bends off the box and points down at the door
   tin(t, there([-2.9, 10.7], [-3.6, 10.7], [-4.5, 9.9], [-4.5, 7.4], [-5.1, 7.4], [-4.2, 6.1], [-3.3, 7.4], [-3.9, 7.4], [-3.9, 9.6], [-3.45, 10.1], [-2.9, 10.1]), 0, 0, 0.3, 0xf4efe0, { edge: 0x1d3a5c, bulbs: 0.2 });
 }
@@ -46,7 +46,7 @@ function lucky(t: Tools): void {
   for (const [a, c] of [[0.4, 0.4], [-0.4, 0.4], [0.4, -0.4], [-0.4, -0.4]] as const) tin(t, there(...round(0.42, 16).map(([p, q]): P2 => [p + a * 0.8, q + c * 0.8])), -1.1, 6.95, 0.68, GREEN, { tube: 0x7affa8, r: 0.014, inset: 0.05, power: 0.4 });
   glass(t, [[[-1.1, 6.6], [-0.98, 6.2], [-0.7, 5.95]]], 0.37, 0.024, 0x7affa8);
   neon(t, 'MOTEL', 0.42, 6.86, 2.05, 0.7, 0.31, 0xff8a3a, { font: BLOCK_FONT, face: 0xe87a24, r: 0.022 });
-  paper(t, 3.5, 0.72, 0, 5.62, 0.32, face('#f3ead0', '#e0cfa0', [['AIR CONDITIONED', 0.3, 0.44, '#1f5a8c', HEAVY], ['KITCHENETTES • WEEKLY', 0.78, 0.36, '#c6262c', SANS]]));
+  paper(t, 3.5, 0.72, 0, 5.62, 0.32, face('#f3ead0', '#b3a680', [['AIR CONDITIONED', 0.3, 0.44, '#1f5a8c', HEAVY], ['KITCHENETTES • WEEKLY', 0.78, 0.36, '#c6262c', SANS]]));
   tin(t, plate(3.7, 0.72), 0, 4.72, 0.68, 0x1f7a4c);
   neon(t, 'TV', -1.3, 4.72, 0.6, 0.44, 0.34, 0xfff4d0, { r: 0.016, inset: 0.014 });
   neon(t, 'VACANCY', 0.45, 4.72, 2.1, 0.42, 0.34, 0xff6a4a, { r: 0.018, inset: 0.014 });
@@ -68,7 +68,7 @@ function alpine(t: Tools): void {
   tin(t, plate(1.5, 4.5), 0, 5.85, 0.4, 0xc4281f, { edge: 0x7a1712, tube: 0xff8a70, r: 0.018, power: 0.3 });
   neon(t, 'ALPINE', 0, 7.5, 1.3, 0.5, 0.2, 0xfff0dc, { font: BLOCK_FONT, r: 0.016 });
   down(t, 'MOTEL', 0, 6.82, 0.62, 0.46, 0.55, 0.2, 0xfff0dc, { font: SLAB_FONT, r: 0.016 });
-  paper(t, 1.34, 0.42, 0, 3.95, 0.21, face('#f5f1e6', '#d8cfb4', [['APARTMENTS', 0.5, 0.62, '#c4281f', SANS]]));
+  paper(t, 1.34, 0.42, 0, 3.95, 0.21, face('#f5f1e6', '#ada690', [['APARTMENTS', 0.5, 0.62, '#c4281f', SANS]]));
 }
 
 /** White letters on the band over the glass door. */
@@ -108,7 +108,7 @@ function travelersTown(t: Tools): void {
   tin(t, plate(3.5, 1.4), 0.95, 6.4, 0.44, WHITE, { edge: 0x7c241c });
   paper(t, 3.36, 1.26, 0.95, 6.4, 0.23, reader(['DAILY • WEEKLY', 'RENTAL', 'AIR COND. • TV'], 3));
   tin(t, plate(1.3, 0.5), 0, 4.9, 0.4, WHITE);
-  paper(t, 1.2, 0.42, 0, 4.9, 0.21, face('#f5f3ec', '#d8cfb4', [['1100', 0.5, 0.8, '#7c241c', HEAVY]]));
+  paper(t, 1.2, 0.42, 0, 4.9, 0.21, face('#f5f3ec', '#ada690', [['1100', 0.5, 0.8, '#7c241c', HEAVY]]));
 }
 
 function gables(t: Tools): void {
@@ -163,7 +163,7 @@ function fergusons(t: Tools): void {
 function goldSpikeOasis(t: Tools): void {
   for (const u of [-1.1, 1.1]) column(t, u, 0.16, 0, 1.6, 0x8c8d8c, 0.16);
   tin(t, plate(2.9, 1.15), 0, 1.7, 0.24, 0xe6e2d8);
-  paper(t, 2.7, 0.98, 0, 1.7, 0.13, face('#e6e2d8', '#d8c8a0', [['OASIS', 0.4, 0.56, '#e0962a', HEAVY], ['AT GOLD SPIKE', 0.82, 0.22, '#2f9a90', SANS]]));
+  paper(t, 2.7, 0.98, 0, 1.7, 0.13, face('#e6e2d8', '#b3a584', [['OASIS', 0.4, 0.56, '#e0962a', HEAVY], ['AT GOLD SPIKE', 0.82, 0.22, '#2f9a90', SANS]]));
 }
 
 /** The signs by their motels' names in the plan, and the light each throws on the road. */

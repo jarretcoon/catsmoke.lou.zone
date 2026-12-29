@@ -57,7 +57,7 @@ export const PARK_PLACES: readonly Inn[] = [
     hint: 'a room by the week',
     pylons: [{ at: [1039.2, -1945, SG.yaw + Math.PI / 2], posts: [[0, 0.6, 9.4, 0x85888e]], boards: [
       [0, 8.9, 2.9, 1.1, '#e8642a', '#ff7a34', [['WEEKLY', 0.52, 0.62, '#ffffff', SANS]]],
-      [0, 7, 2.9, 2.5, '#f2f1ee', '#cfc9bf', [['SIEGEL', 0.3, 0.27, '#3a3c42', SANS], ['SELECT', 0.62, 0.27, '#d23a22', SANS], ['Extended-Stay', 0.88, 0.12, '#3a3c42', SANS]]],
+      [0, 7, 2.9, 2.5, '#f2f1ee', '#aaa59d', [['SIEGEL', 0.3, 0.27, '#3a3c42', SANS], ['SELECT', 0.62, 0.27, '#d23a22', SANS], ['Extended-Stay', 0.88, 0.12, '#3a3c42', SANS]]],
     ], light: 0xffc8a0 }],
     shrubs: [[1024.4, -1945, 0.7], [1027.6, -1944.8, 0.6], [1031, -1945.2, 0.7], [1035, -1945, 0.6]],
     folk: [[1029.4, -1945.4, 0.4]],

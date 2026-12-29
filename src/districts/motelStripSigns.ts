@@ -42,7 +42,7 @@ function motelSix(t: Tools): void {
   shine(t, 0xffffff, 0.1);
   t.y.box(S, -1.7, 1.7, 11.6, 12.1, -0.65, 0.65, 0xf2f3f1);
   tin(t, plate(5.9, 1), 0, 12.6, 1.3, 0xf2f3f1);
-  paper(t, 5.7, 0.86, 0, 12.6, 0.66, face('#f4f5f2', '#fdf6e0', [['WI-FI • POOL', 0.5, 0.66, '#20242a', SANS]]));
+  paper(t, 5.7, 0.86, 0, 12.6, 0.66, face('#f4f5f2', '#aba697', [['WI-FI • POOL', 0.5, 0.66, '#20242a', SANS]]));
   tin(t, plate(6.4, 7.4), 0, 16.9, 1.3, 0xf2f3f1, { edge: 0xe2e4e2 });
   paper(t, 6.1, 7.1, 0, 16.9, 0.66, six);
 }
@@ -100,7 +100,7 @@ function elMirador(t: Tools): void {
 
 /** A white board with cut corners, a pink lotus, the grill's oval under it. */
 const lotus: Paint = (g, w, h, dark) => {
-  fill(g, dark ? '#fff6ea' : '#f5f5f3', 0, 0, w, h);
+  fill(g, dark ? '#aba59d' : '#f5f5f3', 0, 0, w, h);
   type(g, 'NIRVANA', w * 0.5, h * 0.3, w * 0.84, h * 0.34, { font: SERIF, color: '#1c1c1e' });
   type(g, 'HOTEL', w * 0.3, h * 0.72, w * 0.46, h * 0.34, { font: SERIF, color: '#1c1c1e' });
   for (const [i, a] of [-1.25, 1.25, -0.8, 0.8, -0.4, 0.4, 0].entries()) {
@@ -120,7 +120,7 @@ const grill: Paint = (g, w, h, dark) => {
   g.beginPath();
   g.ellipse(w / 2, h / 2, w * 0.5, h * 0.5, 0, 0, Math.PI * 2);
   g.fill();
-  g.fillStyle = dark ? '#fff2dc' : '#f5f5f3';
+  g.fillStyle = dark ? '#aea596' : '#f5f5f3';
   g.beginPath();
   g.ellipse(w / 2, h / 2, w * 0.48, h * 0.46, 0, 0, Math.PI * 2);
   g.fill();
@@ -132,7 +132,7 @@ function nirvana(t: Tools): void {
   for (const u of [-0.9, 0.9]) column(t, u, 0.26, 0, 5.2, 0xf0f0ee);
   tin(t, there([-2.1, -1.15], [2.1, -1.15], [2.35, -0.6], [2.1, 0], [2.35, 0.75], [1.5, 1.2], [0, 1.45], [-1.5, 1.2], [-2.35, 0.75], [-2.1, 0], [-2.35, -0.6]), 0, 6.95, 0.5, 0xf5f5f3, { edge: 0x26262a });
   paper(t, 3.9, 2.05, 0, 6.95, 0.26, lotus);
-  paper(t, 2.6, 0.5, 0, 5.35, 0.2, face('#f5f5f3', '#fff2dc', [['BREAKFAST SERVED', 0.52, 0.7, '#1c1c1e', SANS]]));
+  paper(t, 2.6, 0.5, 0, 5.35, 0.2, face('#f5f5f3', '#aea596', [['BREAKFAST SERVED', 0.52, 0.7, '#1c1c1e', SANS]]));
   tin(t, plate(2.7, 0.56), 0, 5.35, 0.36, 0x2a2a2c);
   tin(t, plate(3.4, 0.9), 0, 4.1, 0.3, 0xf0f0ee);
   paper(t, 4.5, 1.9, 0, 4.1, 0.18, grill);
@@ -151,7 +151,7 @@ function royale(t: Tools): void {
   for (const u of [-1.75, 1.75]) column(t, u, 0.18, 0, 5.8, 0xe9e7e0, 0.2);
   tin(t, plate(3.7, 3.3), 0, 4.1, 0.24, 0xe9e7e0);
   paper(t, 3.5, 0.75, 0, 5.3, 0.13, face('#3f5a50', '#3f6a5c', [['NOW RENTING', 0.53, 0.66, '#f4f1e6', SANS]]));
-  paper(t, 3.5, 1.7, 0, 4.05, 0.13, face('#d8dcd8', '#e8e2d2', [['PARADISE', 0.3, 0.38, '#3f5a50', HEAVY], ['Royale', 0.66, 0.42, '#c0384a', SCRIPT], ['APARTMENTS', 0.92, 0.1, '#3f5a50', SANS]]));
+  paper(t, 3.5, 1.7, 0, 4.05, 0.13, face('#d8dcd8', '#aaa69a', [['PARADISE', 0.3, 0.38, '#3f5a50', HEAVY], ['Royale', 0.66, 0.42, '#c0384a', SCRIPT], ['APARTMENTS', 0.92, 0.1, '#3f5a50', SANS]]));
   paper(t, 3.5, 0.66, 0, 2.83, 0.13, face('#3f5a50', '#3f6a5c', [['STUDIOS • 1 BEDROOM', 0.32, 0.36, '#f4f1e6', SANS], ['TOWNHOMES', 0.74, 0.36, '#f4f1e6', SANS]]));
   tin(t, plate(2.3, 1.2), 0, 1.75, 0.16, 0x8a2438);
   paper(t, 2.2, 1.1, 0, 1.75, 0.09, face('#8a2438', '#a02c44', [['STORAGE UNITS', 0.36, 0.3, '#f6e4b8', SANS], ['ASK INSIDE', 0.72, 0.2, '#f6e4b8', SANS]]));

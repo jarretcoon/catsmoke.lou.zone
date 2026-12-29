@@ -246,8 +246,10 @@ function* front(b: DistrictBuilder, m: Motel): Generator<string> {
   const low = home.eaves < 3.5;
   const [sy, sv] = low ? [home.eaves + 0.4, (home.over ?? 0.14) - 0.12] : [2.66, 0.5];
   if (!low) box(k.plain, D, -1.45, 1.45, 2.5, 2.62, 0, 0.95, new THREE.Color(accent).getHex());
-  box(k.metal, D, -0.98, 0.98, sy - 0.02, sy + 0.44, sv, sv + 0.1, 0x3a3a3c);
-  hangCell(k.art, k.art.cell(170, 40, plaque(['OFFICE'], '#f7f4ea', '#b0221c')), D, 0, sy, 1.9, 0.42, sv + 0.11);
+  if (!m.boards?.some((q) => q.lines?.join() === 'OFFICE')) {
+    box(k.metal, D, -0.98, 0.98, sy - 0.02, sy + 0.44, sv, sv + 0.1, 0x3a3a3c);
+    hangCell(k.art, k.art.cell(170, 40, plaque(['OFFICE'], '#f7f4ea', '#b0221c')), D, 0, sy, 1.9, 0.42, sv + 0.11);
+  }
   box(k.lamp, D, -0.3, 0.3, 2.44, 2.5, 0.35, 0.65, 0xffe8c0);
   b.light(0xffd9a0, 1.6, 7, ...D.p(0, 2.3, 0.9), 0);
   const [x, z] = D.g(0, 1.25);

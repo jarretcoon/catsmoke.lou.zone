@@ -110,7 +110,7 @@ export const SMALL_PLACES: readonly Inn[] = [
     menu: 'viva-chapel',
     hint: 'vows, with or without Elvis',
     pylons: [{ at: [2145.4, -4600.2, VV.yaw + QUARTER], posts: [[-1.5, 0.4, 5.2, 0xf0ece4], [1.5, 0.4, 5.2, 0xf0ece4]], boards: [
-      [0, 9.8, 4.2, 3, '#f7f4ec', '#fff6e0', [['Viva', 0.3, 0.44, '#b0204e', SCRIPT], ['Las Vegas', 0.72, 0.44, '#b0204e', SCRIPT]]],
+      [0, 9.8, 4.2, 3, '#f7f4ec', '#aca697', [['Viva', 0.3, 0.44, '#b0204e', SCRIPT], ['Las Vegas', 0.72, 0.44, '#b0204e', SCRIPT]]],
       [0, 7.6, 4.6, 1, '#b0182a', '#d02034', [['WEDDING CHAPEL', 0.52, 0.66, '#ffffff', SLAB]]],
       [0, 6.1, 4.2, 1.7, '#151517', '#101012', [['RENEW YOUR', 0.32, 0.32, '#ffb84a', SANS], ['WEDDING VOWS', 0.7, 0.32, '#ffb84a', SANS]]],
     ], light: 0xffb0a0 }],
