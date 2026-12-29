@@ -1062,7 +1062,7 @@ const circle = (spec, mph, secs = 5, dt = FRAME) => {
   return { ft: (sp / rate) * FT, slipDeg: (slip * 180) / Math.PI, mph: sp * MPH };
 };
 const FEEL_CLASSES = M.CLASSES;
-const CARS = ['sedan', 'taxi', 'suv', 'van', 'pickup', 'moto', 'sport', 'limo', 'cruiser', 'animal', 'cobra', 'gt40', 'gt500'];
+const CARS = ['sedan', 'taxi', 'suv', 'van', 'pickup', 'moto', 'sport', 'limo', 'cruiser', 'animal', 'cobra', 'gt40', 'gt500', 'roadster'];
 // [stop from 60 mph (feet), circle at 5 mph (feet), circle at 30 mph (feet) or null where the vehicle is too slow for it]
 const FEEL_WINDOW = {
   sedan: [[60, 140], [15, 26], [30, 75]],
@@ -1077,6 +1077,8 @@ const FEEL_WINDOW = {
   cobra: [[65, 140], [13, 24], [28, 70]],
   gt40: [[55, 125], [14, 25], [26, 68]],
   gt500: [[70, 150], [16, 27], [30, 78]],
+  // the new Tesla Roadster on its wheels: the best tyres and brakes of all
+  roadster: [[50, 115], [15, 26], [24, 64]],
   // the chase vehicles: the Metro cruiser is a quick sedan, the Animal Control van an SUV
   cruiser: [[55, 135], [15, 26], [28, 72]],
   animal: [[65, 150], [17, 28], [32, 80]],
