@@ -162,6 +162,14 @@ export class Minimap {
     const STREET = 'italic 11px system-ui, sans-serif';
     if (wide) this.valleyNames(at, free, taken, w, h);
     else if (whole) {
+      // (every line and dot first, then the names, so that none runs through one)
+      const texts: (() => void)[] = [];
+      const wideOf = (n: MapName, font: string): number => {
+        ctx.font = font;
+        return ctx.measureText(n.label).width;
+      };
+      /** How far the names along the Boulevard reach, to the west and to the east. */
+      const reach: [number, number] = [w, 0];
       for (const side of ['w', 'e'] as const) {
         const row = base.labels.filter((n) => n.side === side).sort((a, c) => a.z - c.z);
         const ys = spread(row.map((n) => at(0, n.z)[1]), 14);
@@ -175,7 +183,10 @@ export class Minimap {
           ctx.moveTo(road[0] + out * 3, road[1]);
           ctx.lineTo(px - out * 3, ys[i]);
           ctx.stroke();
-          write(n, px, ys[i], side === 'w' ? 'right' : 'left', NAME, '#fff4d6');
+          const end = px + out * wideOf(n, NAME);
+          if (out < 0) reach[0] = Math.min(reach[0], end);
+          else reach[1] = Math.max(reach[1], end);
+          texts.push(() => write(n, px, ys[i], side === 'w' ? 'right' : 'left', NAME, '#fff4d6'));
         });
       }
       // down the two edges: the streets, and the places that stand off the Boulevard, each with a line to its dot
@@ -184,7 +195,10 @@ export class Minimap {
         const off = far.filter((n) => Math.sign(n.x - boulevardX(n.z)) === out);
         const row = [...off, ...(out < 0 ? base.streets.filter((n) => n.side) : [])].sort((a, c) => a.z - c.z);
         const ys = spread(row.map((n) => at(0, n.z)[1]), 14);
-        const edge = at(out < 0 ? b.minX : b.maxX, 0)[0] + out * (out < 0 ? 26 : 6);
+        // clear of the names along the Boulevard, and with room for its own
+        const widest = Math.max(0, ...row.map((n) => wideOf(n, off.includes(n) ? NAME : STREET)));
+        const beside = at(out < 0 ? b.minX : b.maxX, 0)[0] + out * (out < 0 ? 26 : 6);
+        const edge = out < 0 ? Math.max(widest + 5, Math.min(beside, reach[0] - 9)) : Math.min(w - widest - 5, Math.max(beside, reach[1] + 9));
         row.forEach((n, i) => {
           const place = off.includes(n);
           if (place) {
@@ -198,9 +212,10 @@ export class Minimap {
             ctx.fillStyle = '#9fd8ff';
             ctx.fillRect(px - 2.5, py - 2.5, 5, 5);
           }
-          write(n, edge, ys[i], out < 0 ? 'right' : 'left', place ? NAME : STREET, place ? '#9fd8ff' : '#c9bda3');
+          texts.push(() => write(n, edge, ys[i], out < 0 ? 'right' : 'left', place ? NAME : STREET, place ? '#9fd8ff' : '#c9bda3'));
         });
       }
+      for (const text of texts) text();
     } else {
       // names round Lou, most important first, never on top of each other or of a mark
       for (const [names, font, color] of [[base.labels, NAME, '#fff4d6'], [base.streets, STREET, '#c9bda3']] as const) {
