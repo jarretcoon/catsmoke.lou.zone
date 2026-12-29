@@ -27,6 +27,31 @@ export const SITES: readonly Site[] = [
   { id: 'plaza', name: 'Plaza', x: 2224, y: 78, z: -6325 },
 ];
 
+/**
+ * Where to look from here to see the most of it: `x`, `z` the direction (length 1), `up` how far over the horizon (radians, never so far that he himself drops out of the picture). From most of the Boulevard every roof is off to
+ * one side of whatever he happens to be looking at, but several stand behind one another up or down the street. `half`: half the width of the picture (radians). Null when all
+ * of it is too far off to turn for.
+ */
+export function bestView(x: number, y: number, z: number, half = 0.75): { x: number; z: number; up: number } | null {
+  const seen = SITES.map((s) => {
+    const d = Math.hypot(s.x - x, s.z - z);
+    return { a: Math.atan2(s.x - x, z - s.z), up: Math.atan2(s.y + 135 - y, d), size: Math.min(0.35, 95 / Math.max(d, 1)) };
+  }).filter((s) => s.size > 0.02);
+  let best: { a: number; up: number; sum: number } | null = null;
+  for (let k = 0; k < 72; k++) {
+    const a = (k / 72) * Math.PI * 2;
+    let [sum, up] = [0, 0];
+    for (const s of seen) {
+      const off = Math.abs(Math.atan2(Math.sin(s.a - a), Math.cos(s.a - a)));
+      const w = s.size * Math.min(1, Math.max(0, (half - off) / (half * 0.4)));
+      sum += w;
+      up += w * s.up;
+    }
+    if (sum > 0 && (!best || sum > best.sum)) best = { a, up: up / sum, sum };
+  }
+  return best && { x: Math.sin(best.a), z: -Math.cos(best.a), up: Math.min(0.42, best.up) };
+}
+
 /** How a shell's stars fly: the rows of the shape table in world/fireworks.ts. */
 export const SHAPES = ['comet', 'peony', 'chrysanthemum', 'willow', 'ring', 'doubleRing', 'saturateRing', 'bowtieRing', 'palm', 'salute', 'seven', 'cat', 'heart'] as const;
 export type Shape = (typeof SHAPES)[number];
