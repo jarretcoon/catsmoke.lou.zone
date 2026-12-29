@@ -22,11 +22,14 @@ import type { PlatformBox } from './builder';
 import { movedFrame, placedFrame, withMovedFrame } from './movedFrame.ts';
 
 export type SeatKind = 'bench' | 'lounger' | 'cabana' | 'edge' | 'step' | 'stool' | 'chair';
+/** What the furniture of a room is called: a seat of its kind, in other words. */
+export type RoomSeat = 'bed' | 'sofa' | 'armchair' | 'tree';
 
 export interface SeatSpot {
   /** The rideable's id, set by `WorldBuilder.seat` (so a seat that turns out unusable can be taken back out). */
   id?: string;
   kind: SeatKind;
+  as?: RoomSeat;
   /** The floor under the seat (world metres; y is the floor, not the cushion). */
   x: number;
   y: number;
@@ -55,6 +58,25 @@ interface SeatWorld {
   colliders: PlatformBox[];
   waterZones: Array<{ minX: number; maxX: number; minZ: number; maxZ: number }>;
 }
+
+const ROOM_TEXT: Record<RoomSeat, { label: string; boardPrompt: string; ridingPrompt: string; board: string; off: string; state: string }> = {
+  bed: {
+    label: 'Bed', boardPrompt: 'Press [G] — flop on the bed', ridingPrompt: '🛏️ On the bed — [G] or walk off to get up',
+    board: 'Lou turns around three times and flops down.', off: 'Lou leaves a warm spot and some hair.', state: 'Flat out on a bed',
+  },
+  sofa: {
+    label: 'Sofa', boardPrompt: 'Press [G] — take the sofa', ridingPrompt: '🛋️ On the sofa — [G] or walk off to get up',
+    board: 'Lou takes the middle cushion. All of it.', off: 'Lou stretches, claws and all. Sorry, sofa.', state: 'Loafing on the sofa',
+  },
+  armchair: {
+    label: 'Armchair', boardPrompt: 'Press [G] — curl up in the armchair', ridingPrompt: '🪑 In the armchair — [G] or walk off to get up',
+    board: 'Lou curls up in the armchair. It was made for one cat.', off: 'Lou hops down and stretches.', state: 'Loafing in an armchair',
+  },
+  tree: {
+    label: 'Cat tree', boardPrompt: 'Press [G] — climb the cat tree', ridingPrompt: '🐈 Top of the cat tree — [G] or walk off to get down',
+    board: 'Top board. Everything down there is his.', off: 'Lou hops down the way he came up.', state: 'On top of his tree',
+  },
+};
 
 const TEXT: Record<SeatKind, { label: string; radius: number; boardPrompt: string; ridingPrompt: string; board: string; off: string; state: string }> = {
   bench: {
@@ -442,8 +464,8 @@ export function stoolRideable(s: SeatSpot, world: SeatWorld): Rideable {
 }
 
 export function seatRideable(s: SeatSpot, id: string, world: SeatWorld): Rideable {
-  const t = TEXT[s.kind];
-  const lie = s.kind === 'lounger' || s.kind === 'cabana';
+  const t = { ...TEXT[s.kind], ...(s.as && ROOM_TEXT[s.as]) };
+  const lie = s.as === 'bed' || s.kind === 'lounger' || s.kind === 'cabana';
   // a lounger is long: Lou lies on it a little toward the head end, looking out over the pool
   // (read from `s` each time: a seat on a revolving bar has x, z and yaw that move)
   const back = lie ? 0.12 : 0;

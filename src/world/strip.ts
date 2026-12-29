@@ -223,6 +223,8 @@ export interface TrafficCar {
   label?: string;
   /** Nobody is in it: no driver to yank out. */
   empty?: boolean;
+  /** Lou's own (garage.ts), by its id: taking it is no theft. */
+  owned?: string;
   /** Still part of the baked street (nothing of it moves yet): a wall for other cars until Lou takes it (see rig.ts spawnVehicle). */
   baked?: boolean;
   /** Where Lou sits, in the mesh's own frame, for a body that is not opened up. */

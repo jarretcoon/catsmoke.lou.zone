@@ -13,6 +13,7 @@ export interface Contact {
 }
 
 export const CONTACTS: Record<string, Contact> = {
+  bank: { name: 'Nine Lives Bank', avatar: '🏦', color: '#2fbf86' },
   mom: { name: 'Mom', avatar: '🐈', color: '#e98fb4' },
   lucky: { name: 'Lucky the Clown', avatar: '🤡', color: '#ff6a5a' },
   bellagio: { name: 'Bellagio Security', avatar: '🛡️', color: '#5a7cff' },
