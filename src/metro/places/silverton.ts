@@ -590,16 +590,16 @@ function* outdoorWorld(w: Works): Generator<string> {
   for (const u of [-24.4, -18.6, -12.8, 12.8, 18.6, 24.4]) post(w, F, u, -0.3, 3.3, red, 300 + Math.round(u), 0.9);
   solid(b, F, -25.4, 25.4, -7.2, 0.5, 3.35, 5.2);
   yield 'outdoor world porch';
-  // the gable over the bridge
-  const [half, eave, apex] = [7.6, 3.75, 6.9];
-  saddle(k, F, 0, { half, eave, apex, v1: 2.2, v0: -7, tile: SAGE, trim: RUST, under: BOARDS, thick: 0.4 });
-  truss(plain, F, 0, 6, 1.5, 4.5, apex - 0.2, 0.22, red);
-  for (const s of [-1, 1]) { pier(b, plain, F, s * 5.6, 0.9, 1.5, 1.2, 2.3, STONES, 330 + s); beam(plain, F, [s * 5.6, 2.3, 0.9], [s * 5.6, 4.7, 0.9], 0.27, red, 9); beam(plain, F, [s * 7.4, 3.9, 1.7], [0, apex - 0.15, 1.7], 0.2, red); lantern(k, F, s * 5.6, 2.9, 1.65, 1.3); }
-  hangCell(k.art, k.art.cell(420, 60, (g, x, y) => { g.fillStyle = '#8a1c1c'; g.beginPath(); g.moveTo(0, y * 0.62); g.quadraticCurveTo(x / 2, -y * 0.5, x, y * 0.62); g.lineTo(x - 14, y * 0.98); g.quadraticCurveTo(x / 2, -y * 0.02, 14, y * 0.98); g.closePath(); g.fill(); g.font = `bold ${y * 0.27}px Georgia, serif`; g.fillStyle = '#ffeccc'; g.textAlign = 'center'; const t = 'NEVADA’S GREAT AMERICAN OUTDOOR STORE'; for (let i = 0; i < t.length; i++) { const u = (i + 0.5) / t.length - 0.5; g.save(); g.translate(x / 2 + u * x * 0.84, y * (0.27 + u * u * 1.5)); g.rotate(u * 0.33); g.fillText(t[i], 0, y * 0.12); g.restore(); } }), F, 0, 4.75, 7.4, 1.06, 1.75);
-  solid(b, F, -half, half, -7, 2.2, eave, apex - 0.4);
+  // the gable over the bridge: low enough that the whole name shows over it from the lot
+  const [half, eave, apex] = [7.6, 3.35, 5.35];
+  saddle(k, F, 0, { half, eave, apex, v1: 1.8, v0: -7, tile: SAGE, trim: RUST, under: BOARDS, thick: 0.3 });
+  truss(plain, F, 0, 6, 1.3, 3.45, apex - 0.2, 0.2, red);
+  for (const s of [-1, 1]) { pier(b, plain, F, s * 5.6, 0.9, 1.5, 1.2, 2.3, STONES, 330 + s); beam(plain, F, [s * 5.6, 2.3, 0.9], [s * 5.6, 3.75, 0.9], 0.27, red, 9); beam(plain, F, [s * 7.4, 3.4, 1.5], [0, apex - 0.15, 1.5], 0.18, red); lantern(k, F, s * 5.6, 2.9, 1.65, 1.3); }
+  hangCell(k.art, k.art.cell(420, 60, (g, x, y) => { g.fillStyle = '#8a1c1c'; g.beginPath(); g.moveTo(0, y * 0.62); g.quadraticCurveTo(x / 2, -y * 0.5, x, y * 0.62); g.lineTo(x - 14, y * 0.98); g.quadraticCurveTo(x / 2, -y * 0.02, 14, y * 0.98); g.closePath(); g.fill(); g.font = `bold ${y * 0.27}px Georgia, serif`; g.fillStyle = '#ffeccc'; g.textAlign = 'center'; const t = 'NEVADA’S GREAT AMERICAN OUTDOOR STORE'; for (let i = 0; i < t.length; i++) { const u = (i + 0.5) / t.length - 0.5; g.save(); g.translate(x / 2 + u * x * 0.84, y * (0.27 + u * u * 1.5)); g.rotate(u * 0.33); g.fillText(t[i], 0, y * 0.12); g.restore(); } }), F, 0, 3.6, 6, 0.86, 1.58);
+  solid(b, F, -half, half, -7, 1.8, eave, apex - 0.4);
   // the word on its wall of logs
   logs(plain, F, -14.8, 14.8, 5, 11, -6.6, DARKS, { seed: 8 });
-  raised(k, F, words('Outdoor World', ROMAN_FONT, 19, 2.5, 0.05, 280), 0, 8.5, -6.4, 0.35, 0xd6c8b4, 0x9a2a1e);
+  raised(k, F, words('Outdoor World', ROMAN_FONT, 19, 2.5, 0.05, 280), 0, 8.65, -6.4, 0.35, 0xd6c8b4, 0x9a2a1e);
   for (const s of [-1, 1]) { const rack: P3[] = [[0, 9.6, -6], [s * 0.7, 9.9, -5.9], [s * 1.25, 10.6, -5.7], [s * 1.15, 11.3, -5.6]]; for (let i = 1; i < rack.length; i++) beam(plain, F, rack[i - 1], rack[i], 0.09 - i * 0.015, 0xe6dcc4, 5); for (const [a, c] of [[1, [s * 0.75, 10.7, -5.7]], [2, [s * 1.75, 11, -5.6]]] as const) beam(plain, F, rack[a], c as P3, 0.05, 0xe6dcc4, 5); }
   // the roof over it, its ridge along the front; the three gables
   const E = F.turn(17.4, -13.4, 1);
