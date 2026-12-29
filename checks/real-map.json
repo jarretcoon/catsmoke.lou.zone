@@ -8261,7 +8261,7 @@
       "props": 0,
       "usable": 16,
       "dead": 0,
-      "vertices": 70874
+      "vertices": 72106
     },
     "inside-circa": {
       "shops": 4,
@@ -8448,7 +8448,7 @@
       "props": 0,
       "usable": 221,
       "dead": 0,
-      "vertices": 104656
+      "vertices": 125806
     },
     "inside-excalibur": {
       "shops": 4,
@@ -8482,7 +8482,7 @@
       "props": 0,
       "usable": 58,
       "dead": 0,
-      "vertices": 90646
+      "vertices": 178992
     },
     "inside-flamingo": {
       "shops": 6,
@@ -8499,7 +8499,7 @@
       "props": 0,
       "usable": 356,
       "dead": 0,
-      "vertices": 99828
+      "vertices": 112378
     },
     "inside-flamingo-garden": {
       "shops": 0,
@@ -8601,7 +8601,7 @@
       "props": 0,
       "usable": 402,
       "dead": 0,
-      "vertices": 311329
+      "vertices": 321002
     },
     "inside-gold-spike": {
       "shops": 6,
@@ -8686,7 +8686,7 @@
       "props": 0,
       "usable": 494,
       "dead": 0,
-      "vertices": 288506
+      "vertices": 295331
     },
     "inside-harrahs": {
       "shops": 6,
@@ -8941,7 +8941,7 @@
       "props": 0,
       "usable": 214,
       "dead": 0,
-      "vertices": 230934
+      "vertices": 239394
     },
     "inside-mardi-gras": {
       "shops": 4,
@@ -9060,7 +9060,7 @@
       "props": 0,
       "usable": 577,
       "dead": 0,
-      "vertices": 401967
+      "vertices": 412599
     },
     "inside-oyo": {
       "shops": 8,
@@ -9077,7 +9077,7 @@
       "props": 0,
       "usable": 289,
       "dead": 0,
-      "vertices": 174737
+      "vertices": 185369
     },
     "inside-palace-station": {
       "shops": 27,
@@ -9094,7 +9094,7 @@
       "props": 0,
       "usable": 313,
       "dead": 0,
-      "vertices": 334579
+      "vertices": 337043
     },
     "inside-palazzo": {
       "shops": 7,
@@ -9111,7 +9111,7 @@
       "props": 0,
       "usable": 145,
       "dead": 0,
-      "vertices": 115518
+      "vertices": 132438
     },
     "inside-pandora-blvd": {
       "shops": 1,
@@ -9264,7 +9264,7 @@
       "props": 0,
       "usable": 487,
       "dead": 0,
-      "vertices": 177443
+      "vertices": 189034
     },
     "inside-resorts": {
       "shops": 10,
@@ -9332,7 +9332,7 @@
       "props": 0,
       "usable": 211,
       "dead": 0,
-      "vertices": 471539
+      "vertices": 496639
     },
     "inside-shark-reef": {
       "shops": 2,
@@ -9383,7 +9383,7 @@
       "props": 0,
       "usable": 259,
       "dead": 0,
-      "vertices": 314146
+      "vertices": 324778
     },
     "inside-slots": {
       "shops": 1,
@@ -9417,7 +9417,7 @@
       "props": 0,
       "usable": 436,
       "dead": 0,
-      "vertices": 260256
+      "vertices": 269929
     },
     "inside-sphere": {
       "shops": 16,
@@ -9485,7 +9485,7 @@
       "props": 0,
       "usable": 147,
       "dead": 0,
-      "vertices": 141612
+      "vertices": 160958
     },
     "inside-t1-baggage": {
       "shops": 9,
@@ -9502,7 +9502,7 @@
       "props": 0,
       "usable": 136,
       "dead": 0,
-      "vertices": 296816
+      "vertices": 314532
     },
     "inside-t3": {
       "shops": 28,
@@ -9519,7 +9519,7 @@
       "props": 0,
       "usable": 115,
       "dead": 0,
-      "vertices": 258396
+      "vertices": 260860
     },
     "inside-the-d": {
       "shops": 3,
@@ -9553,7 +9553,7 @@
       "props": 0,
       "usable": 246,
       "dead": 0,
-      "vertices": 260792
+      "vertices": 265022
     },
     "inside-tuscany": {
       "shops": 11,
@@ -9689,7 +9689,7 @@
       "props": 0,
       "usable": 240,
       "dead": 0,
-      "vertices": 175620
+      "vertices": 188310
     },
     "inside-wynn-lake": {
       "shops": 2,
