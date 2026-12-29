@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CAT_RADIUS, moveCat } from '../../src/catPhysics.ts';
 import { REAL_PLACES } from '../../src/realMap/places.ts';
-import { standingCarBoxes } from '../../src/realMap/standingCars.ts';
+import { standingCarBoxes, standingTraffic } from '../../src/realMap/standingCars.ts';
 
 const car = (x, z, yaw = Math.PI, o = {}) => ({ mesh: { position: { x, y: 0, z }, rotation: { y: yaw } }, speed: 0, halfLen: 2.6, ...o });
 
@@ -48,4 +48,20 @@ test('a car that drives, one he drives and one with solids of its own are left a
   assert.deepEqual(standingCarBoxes([car(0, 0)], { x: 0, y: 0, z: 1 }), []);
   assert.deepEqual(standingCarBoxes([car(100, 0)], p), [], 'far away');
   assert.ok(walk([car(0, 0)], [0, 0], [0, 6]).z > 5.8, 'he gets out');
+});
+
+test('the traffic that waits at a light is solid too, and a bus is as big as a bus; what drives, is parked or is not there is not', () => {
+  const stream = (o = {}) => ({ kind: 'taxi', halfLen: 2.64, x: 0, y: 0, z: 0, yaw: Math.PI, speed: 0, hidden: false, taken: false, parked: false, src: { live: true }, ...o });
+  const at = (cars, from, to) => {
+    const p = { x: from[0], y: 0, z: from[1] };
+    const d = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    for (let t = 0; t < d / 5; t += 1 / 60) {
+      const v = { x: ((to[0] - from[0]) / d) * 5, y: 0, z: ((to[1] - from[1]) / d) * 5 };
+      p.y = Math.max(0, moveCat(p, v, 1 / 60, standingCarBoxes(standingTraffic(cars, p), p)));
+    }
+    return p;
+  };
+  assert.ok(at([stream()], [0, 6], [0, -6]).z >= 2.34 + CAT_RADIUS - 0.01, 'he walks into the taxi');
+  assert.ok(at([stream({ kind: 'bus', halfLen: 6.4 })], [6, 0], [-6, 0]).x >= 1.28 + CAT_RADIUS - 0.01, 'he walks into the bus');
+  for (const o of [{ speed: 4 }, { hidden: true }, { taken: true }, { parked: true }, { src: { live: false } }, { x: 60 }]) assert.deepEqual(standingTraffic([stream(o)], { x: 0, z: 3 }), [], JSON.stringify(o));
 });

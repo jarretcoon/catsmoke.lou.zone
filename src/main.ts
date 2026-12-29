@@ -17,7 +17,7 @@ import type { NewYear } from './realMap/newYear.ts';
 import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
-import { standingCarBoxes } from './realMap/standingCars.ts';
+import { standingCarBoxes, standingTraffic } from './realMap/standingCars.ts';
 import { SIGN_X, SIGN_Z } from './realScale.ts';
 import { parseCoreAt, parseLoaderFlag } from './streaming/loaderFlag';
 import type { CoreReport } from './streaming/coreFirst';
@@ -3099,7 +3099,7 @@ function resolveCatPhysics(dt: number, moveDir: THREE.Vector3, sprinting: boolea
   const { x: beltX, z: beltZ } = viewer.belt;
   catVelocity.x += beltX;
   catVelocity.z += beltZ;
-  const cars = onRealMap ? standingCarBoxes(world.trafficVehicles, pos) : [];
+  const cars = onRealMap ? standingCarBoxes([...world.trafficVehicles, ...standingTraffic(farCars, pos)], pos) : [];
   const solids = nearSolids.along(world.colliders, pos.x, pos.z);
   const around = cars.length ? solids.concat(cars) : solids;
   const floorY = moveCat(pos, catVelocity, dt, around, playerGround(pos.x, pos.z, pos.y + CAT_STEP));
