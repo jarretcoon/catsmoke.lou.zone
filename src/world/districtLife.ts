@@ -141,7 +141,7 @@ export function plantLife(b: DistrictBuilder, source: LifePaths | (() => LifePat
   const habits: WalkerHabit[] = [];
   const stops: number[][] = []; // where each stops on the way: never in a traffic lane
   // each lane's box, a car's half width and a body out, so most are passed over at once
-  const laneBoxes = (paths.traffic?.segs ?? []).map((l) => {
+  const laneBoxes = (paths.traffic?.segs ?? []).filter((l) => !l.closed).map((l) => {
     const reach = l.width / 2 + 1;
     return { l, reach, x0: l.minX - reach, x1: l.maxX + reach, z0: l.minZ - reach, z1: l.maxZ + reach };
   });

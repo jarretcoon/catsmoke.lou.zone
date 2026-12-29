@@ -1825,3 +1825,12 @@
     animation: none !important;
   }
 }
+
+.lp-app-icon--party .lp-icon { background: linear-gradient(160deg, #6a4bff, #131a4a); }
+.lp-app-body--party { padding: 0.4rem 1rem 1.2rem; font: 500 0.92rem/1.45 system-ui, sans-serif; }
+.lp-app-body--party p { margin: 0 0 0.8rem; }
+.lp-app-body--party .lp-party-big { font: 800 1.35rem/1.2 system-ui, sans-serif; color: #cfe0ff; }
+.lp-party-go { appearance: none; width: 100%; border: 0; border-radius: 0.9rem; padding: 0.85rem 1rem; margin: 0.2rem 0 1rem; font: 700 1rem/1 system-ui, sans-serif; color: #fff; background: linear-gradient(160deg, #5a7bff, #2b36b8); cursor: pointer; }
+.lp-party-go:disabled { opacity: 0.6; cursor: default; }
+.lp-party-go:is(:hover, :focus-visible, .pad-focus):not(:disabled) { outline: 2px solid #fff; outline-offset: 2px; }
+.lp-app-body--party .lp-party-tip { opacity: 0.75; font-size: 0.84rem; }
