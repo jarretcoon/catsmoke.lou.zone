@@ -35,8 +35,9 @@ function laid(levels: ReturnType<typeof roadLevels>): (s: Stripe, want: number) 
     };
     const [from, to] = [end(s.x - ex, s.z - ez), end(s.x + ex, s.z + ez)];
     // (an end that reaches past the road's edge goes on up the slope of the other)
+    // (over a crest it lies on the top of it, not under the asphalt from end to end)
     const [a, b] = [from ?? 2 * at - (to ?? at), to ?? 2 * at - (from ?? at)];
-    return Math.max(Math.abs(a), Math.abs(b), Math.abs(at)) < 0.06 ? [s] : [{ ...s, y: (a + b) / 2, rise: (b - a) / s.w }];
+    return Math.max(Math.abs(a), Math.abs(b), Math.abs(at)) < 0.06 ? [s] : [{ ...s, y: Math.max((a + b) / 2, at), rise: (b - a) / s.w }];
   };
 }
 

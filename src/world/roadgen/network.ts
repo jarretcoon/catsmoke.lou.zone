@@ -3,7 +3,8 @@
 // ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
 import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, MEDIAN_MAX_M, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { depthAt, SUNK_TAG } from './sunk.ts';
-import { arcLengths, dir, dist } from './geom.ts';
+import { arcLengths, atT, dir, dist } from './geom.ts';
+import { levelled, type Knot } from './levels.ts';
 import type { Split } from './splits.ts';
 import type { ChunkNode, ChunkWay, Prim, XZ } from './types.ts';
 
@@ -32,6 +33,10 @@ export interface Net {
   atGrade: Set<number>;
   /** Where a two-way road becomes a pair of one-way ones (splits.ts). */
   splits?: Split[];
+  /** Places between a road's own nodes where its height is known as well, in their order along it (levels.ts). Their heights are in `h`. */
+  knots: Map<number, Knot[]>;
+  /** What the roads that were brought level with their neighbours had for heights by themselves, at their nodes: how far a bridge or a bank goes is told by these. */
+  alone: Map<number, number[]>;
   /** The ways as the map has them, before the halves of a split street were moved: the lights go by these. */
   mapped?: ChunkWay[];
 }
@@ -239,19 +244,20 @@ export function buildNet(rawWays: ChunkWay[], feats: ChunkNode[]): Net {
   const nodeWays = new Map<number, number[]>();
   for (const w of sorted) for (const n of new Set(w.nodes)) (nodeWays.get(n) ?? nodeWays.set(n, []).get(n)!).push(w.id);
   const under = new Set(rawWays.filter((o) => isCoveredService(o) && rawWays.some((b) => atGrade.has(b.id) && crossesInPlan(b, o))).map((o) => o.id));
-  const net: Net = { under, ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), level, flat: new Set(), atGrade };
+  const net: Net = { under, ways: sorted, byId, nodeWays, feats: new Map(feats.map((f) => [f.id, f])), h: new Map(), hr: new Map(), pair: new Map(), couplet: new Map(), level, flat: new Set(), atGrade, knots: new Map(), alone: new Map() };
   solveHeights(net);
   findPairs(net);
+  levelled(net);
   return net;
 }
 
 // ---------------------------------------------------------------- heights
 
 /** Steepest allowed grade of a way: ramps 6 percent, other roads 5, rail 1.2. */
-const gradeOf = (w: ChunkWay): number => (w.k === 'rail' ? RAIL_APPROACH_GRADE : isLink(w) ? MAX_RAMP_GRADE : MAX_APPROACH_GRADE);
+export const gradeOf = (w: ChunkWay): number => (w.k === 'rail' ? RAIL_APPROACH_GRADE : isLink(w) ? MAX_RAMP_GRADE : MAX_APPROACH_GRADE);
 
 /** A bridge's own way up to the next level, so that it does not hand the climb on to the street it crosses with. */
-const DECK_GRADE = 0.08;
+export const DECK_GRADE = 0.08;
 
 const RESORT_DRIVES = new Set(['service', 'unclassified']);
 
@@ -554,6 +560,31 @@ export const heightsOf = (net: Net, w: ChunkWay): number[] => {
   const m = w.k === 'rail' ? net.hr : net.h;
   return w.nodes.map((n) => m.get(n) ?? 0);
 };
+
+/** Every place of a way whose height is known, in order: its nodes, and its knots. */
+export function stationsOf(net: Net, w: ChunkWay): { n: number; t: number; p: XZ; h: number }[] {
+  const hs = heightsOf(net, w);
+  const out = w.nodes.map((n, i) => ({ n, t: i, p: w.pts[i], h: hs[i] }));
+  const knots = net.knots.get(w.id);
+  if (!knots?.length) return out;
+  return [...out, ...knots.map((k) => ({ ...k, h: net.h.get(k.n) ?? 0 }))].sort((a, b) => a.t - b.t);
+}
+/** How high a way is at a place along it, counted in its nodes. */
+export function heightAt(net: Net, w: ChunkWay): (t: number) => number {
+  if (!net.knots.get(w.id)?.length) {
+    const hs = heightsOf(net, w);
+    return (t) => atT(hs, t);
+  }
+  const at = stationsOf(net, w);
+  return (t) => {
+    let i = 0;
+    while (i < at.length - 2 && at[i + 1].t <= t) i++;
+    const [a, b] = [at[i], at[i + 1]];
+    return a.h + (b.h - a.h) * ((t - a.t) / (b.t - a.t));
+  };
+}
+/** Whether a way is off the ground anywhere, up or down. */
+export const offGround = (net: Net, w: ChunkWay): boolean => stationsOf(net, w).some((s) => Math.abs(s.h) > 0.05);
 
 // ---------------------------------------------------------------- pairs
 

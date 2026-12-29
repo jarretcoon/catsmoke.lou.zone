@@ -18,7 +18,7 @@
 import { CURB_H, SIDEWALK_M } from './consts.ts';
 import { atT, normalsOf, type Cuts } from './geom.ts';
 import { drawnLines, goesOnTo, netOf } from './build.ts';
-import { heightsOf, isUnderground, primOf } from './network.ts';
+import { heightAt, isUnderground, primOf } from './network.ts';
 import { specsOf } from './section.ts';
 import type { SegSpec } from './section.ts';
 import type { BuildInput, ChunkWay, Rect, XZ } from './types.ts';
@@ -126,7 +126,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
     if (!pieces.length) continue;
     const prim = primOf(w, net);
     const specs = specsOf(w, prim, net);
-    const hsAll = heightsOf(net, w);
+    const high = heightAt(net, w);
     for (const piece of pieces) {
       const base = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
       const pts = piece.pts;
@@ -144,7 +144,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         let lo = Infinity;
         let hi = -Infinity;
         for (let i = nodeFrom; i <= nodeTo; i++) {
-          const hn = hsAll[Math.min(hsAll.length - 1, Math.round(piece.t[i]))] ?? 0;
+          const hn = high(piece.t[i]);
           if (hn < lo) lo = hn;
           if (hn > hi) hi = hn;
         }
@@ -167,7 +167,7 @@ export function pathsOf(input: Pick<BuildInput, 'sets' | 'ground'> & { cut?: Rec
         const laneAt = (i: number): number => -a + (i + 0.5) * laneW;
         // the road's height at each node of the run (the ribbon's own rule: the ground there plus the way's height)
         const heights: number[] = [];
-        for (let i = nodeFrom; i <= nodeTo; i++) heights.push(round3(input.ground.y(pts[i][0], pts[i][1]) + atT(hsAll, piece.t[i])));
+        for (let i = nodeFrom; i <= nodeTo; i++) heights.push(round3(input.ground.y(pts[i][0], pts[i][1]) + high(piece.t[i])));
         const back2front = [...heights].reverse();
         const addLane = (name: string, o: number, reverse: boolean): void => {
           const whole = offsetFlat(pts, ms, nodeFrom, nodeTo, o, reverse);

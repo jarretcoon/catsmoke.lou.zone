@@ -3,10 +3,10 @@
 import { ADV_SIGN_1_M, ADV_SIGN_HALF_M, BALLAST_H, BARRIER_H, BARRIER_W, CROSSING_GATE_OFFSET_M, DECK_THICK_M, GANTRY_H_M, LANE_M, PARAPET_W, PIER_SPACING_M, PIER_W, POLE_H_M, POLE_SPACING_M, SHOULDER_IN_M, SHOULDER_OUT_M, SIGN_PANEL_H_M } from './consts.ts';
 import { SUNK_TAG } from './sunk.ts';
 import { buildCorners } from './corners.ts';
-import { DRIVE_FLARE_M, FREEWAY_FLARE_M, carriedOn, clipCurve, rounded, type CurvePiece, type Ends } from './curve.ts';
+import { DRIVE_FLARE_M, FREEWAY_FLARE_M, carriedOn, clipCurve, knotted, rounded, type Curve, type CurvePiece, type Ends } from './curve.ts';
 import { arcLengths, atT, dir, dist, left, pointAt, rowsOf, type Piece } from './geom.ts';
 import { bar, box, Out, panel, post, sweep, type Band, type Mesh } from './mesh.ts';
-import { buildNet, heightsOf, isDeck, isLink, isUnderground, primOf, type Net } from './network.ts';
+import { buildNet, heightAt, heightsOf, isDeck, isLink, isUnderground, offGround, primOf, stationsOf, type Net } from './network.ts';
 import { bandsOf, deckBands, extent, medianReach, specsOf, wallBands, type SegSpec } from './section.ts';
 import { SIGNAL_HEAD, SIGNAL_PLATE, signalPhases } from './signals.ts';
 import { splitsApart } from './splits.ts';
@@ -83,20 +83,24 @@ export function goesOnTo(net: Net): Map<number, Ends> {
  * The one centre line of each way, which the road surface, its paint and the traffic lanes (paths.ts) all come from: a street's bends are rounded and it spreads to meet a wider road it carries on into. Rail
  * stays as mapped, and so do a freeway's curves, which are drawn finely already; it spreads like a street.
  */
-export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
+export function drawnLines(net: Net, knots: Net['knots'] = net.knots): (w: ChunkWay, rect: Rect | undefined) => CurvePiece[] {
   const halfOf = halfWidth(net);
   const carried = goesOnTo(net);
   const drawn = (w: ChunkWay, rect: Rect | undefined): CurvePiece[] => {
     if (w.k !== 'road' || isUnderground(w)) return clipCurve({ pts: w.pts, t: w.pts.map((_, i) => i), wide: w.pts.map(() => 0) }, rect, w.pts);
     const ends: Ends = carried.get(w.id) ?? { half: halfOf(w) };
-    if (/^(motorway|trunk)/.test(w.cls)) return clipCurve(rounded(w.pts, { ...ends, over: FREEWAY_FLARE_M }, () => true), rect, w.pts);
+    // (with a point where its height is worked out between the map's own: levels.ts)
+    const cut = (curve: Curve): CurvePiece[] => clipCurve(knotted(curve, knots.get(w.id)), rect, w.pts);
+    if (/^(motorway|trunk)/.test(w.cls)) return cut(rounded(w.pts, { ...ends, over: FREEWAY_FLARE_M }, () => true));
     // a bend is rounded where this road has the node to itself, or shares it only with the one way that carries it on; a signal, stop or
     // crossing holds its node, because what stands there is placed from the map's own point
     const n = w.pts.length;
     // (one that climbs is not rounded, for its grade is worked from the mapped points, and a parking aisle's corner is not worth its triangles, but they spread like the others)
-    const mapped = w.cls === 'service' || heightsOf(net, w).some((h) => Math.abs(h) > 0.05);
-    const held = (i: number): boolean => mapped || !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1);
-    return clipCurve(rounded(w.pts, w.cls === 'service' ? { ...ends, over: DRIVE_FLARE_M } : ends, held), rect, w.pts);
+    const mapped = w.cls === 'service' || offGround(net, w);
+    // (nor is its end, where the way that carries it on climbs and is not: they would meet beside each other)
+    const climbsOn = (i: number): boolean => (i === 0 || i === n - 1) && net.nodeWays.get(w.nodes[i])!.some((id) => id !== w.id && net.byId.get(id)!.k === 'road' && offGround(net, net.byId.get(id)!));
+    const held = (i: number): boolean => mapped || !!net.feats.get(w.nodes[i])?.tags.highway || (net.nodeWays.get(w.nodes[i])?.length ?? 0) > (i === 0 || i === n - 1 ? 2 : 1) || climbsOn(i);
+    return cut(rounded(w.pts, w.cls === 'service' ? { ...ends, over: DRIVE_FLARE_M } : ends, held));
   };
   return (w, rect) => {
     const pieces = drawn(w, rect);
@@ -114,11 +118,12 @@ export function drawnLines(net: Net): (w: ChunkWay, rect: Rect | undefined) => C
 export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number]): number[][] {
   const net = netOf(sets);
   const half = halfWidth(net);
-  const lines = drawnLines(net);
+  const lines = drawnLines(net, new Map());
   const out: number[][] = [];
   for (const w of net.ways) {
     if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w)) continue;
-    const hs = heightsOf(net, w);
+    // (by the heights the roads have by themselves: a street on its bank that was raised a little to the one beside it is no bridge)
+    const hs = net.alone.get(w.id) ?? heightsOf(net, w);
     for (const piece of lines(w, cut)) {
       for (let i = 0; i + 1 < piece.pts.length; i++) {
         if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
@@ -140,8 +145,8 @@ export function streetLines(sets: BuildInput['sets'], cut: [number, number, numb
   const out: Array<[number, number, number, number, number, number, number]> = [];
   for (const w of net.ways) {
     if (w.k !== 'road' || w.pts.length < 2 || isUnderground(w) || w.cls.startsWith('service')) continue;
-    const hs = heightsOf(net, w);
-    for (const p of lines(w, cut)) for (let i = 0; i + 1 < p.pts.length; i++) out.push([...p.pts[i], ...p.pts[i + 1], half(w), w.id, (atT(hs, p.t[i]) + atT(hs, p.t[i + 1])) / 2]);
+    const high = heightAt(net, w);
+    for (const p of lines(w, cut)) for (let i = 0; i + 1 < p.pts.length; i++) out.push([...p.pts[i], ...p.pts[i + 1], half(w), w.id, (high(p.t[i]) + high(p.t[i + 1])) / 2]);
   }
   return out;
 }
@@ -201,17 +206,16 @@ function leftTurning(w: ChunkWay): boolean {
 }
 
 /** Whether a road leaves the ground upwards somewhere. */
-const climbs = (net: Net, w: ChunkWay): boolean => w.k === 'road' && !isUnderground(w) && !w.tags[SUNK_TAG] && heightsOf(net, w).some((h) => h > 0.05);
+const climbs = (net: Net, w: ChunkWay): boolean => w.k === 'road' && !isUnderground(w) && !w.tags[SUNK_TAG] && stationsOf(net, w).some((s) => s.h > 0.05);
 
 /** A way where it is drawn, for what stands under and beside it. */
 function courseOf(net: Net, w: ChunkWay, piece: CurvePiece): Course {
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
-  const hsAll = heightsOf(net, w);
   return {
     w,
     piece,
-    hs: piece.t.map((t) => atT(hsAll, t)),
+    hs: piece.t.map(heightAt(net, w)),
     deck: isDeck(w),
     tilt: prim === 'P6' ? (leftTurning(w) ? -LOOP_BANK : LOOP_BANK) : 0,
     edges: (j) => {
@@ -249,8 +253,7 @@ function buildPiece(out: Out, net: Net, w: ChunkWay, piece: CurvePiece, seed: nu
   const id = piece.whole ? `way/${w.id}` : `way/${w.id}#${piece.first}`;
   const prim = primOf(w, net);
   const specs = specsOf(w, prim, net);
-  const hsAll = heightsOf(net, w);
-  const hs = piece.t.map((t) => atT(hsAll, t));
+  const hs = piece.t.map(heightAt(net, w));
   const segSpec = (j: number): SegSpec => specs[Math.min(specs.length - 1, Math.floor(Math.min(piece.t[j], piece.t[j + 1]) + 1e-9))];
   const rows = rowsOf(piece.pts, undefined, piece);
   for (const seg of rows) for (const r of seg) r.wide = atT(piece.wide, r.t);
