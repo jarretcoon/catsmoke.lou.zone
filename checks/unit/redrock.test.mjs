@@ -7,6 +7,7 @@ import { RED_ROCK as P } from '../../src/metro/places/redRockPlan.ts';
 import { BOOK, CASINO, DOOR, PASSAGE, TO_BOOK, TO_CASINO } from '../../src/realMap/redRockFacts.ts';
 import { reach } from './lib/reach.mjs';
 import { smallCasino } from './lib/small-casino.mjs';
+import { gaps } from './lib/walls-stand.mjs';
 
 const box = [-14630, -14290, -4740, -4360];
 const { hero, room, open, there } = await smallCasino(test, {
@@ -34,6 +35,10 @@ test('6 the hotel is 198 feet tall, and no floor of it is higher than a room and
   const top = Math.max(...hero.colliders.filter((c) => c.minX > -14384 && c.maxX < -14356 && c.maxZ < -4524 && c.minZ > -4543).map((c) => c.topY));
   assert.ok(top > 58, `${top}`);
   assert.equal(there.name, 'c-5_-2');
+});
+
+test('6b a wall all the way round the casino, the hotel and the block with the name, up to the top', () => {
+  for (const [ring, o] of [[P.casino, { deep: 7 }], [P.row, { deep: 7 }], [P.tower, { deep: 7, heights: [3, 20, 45] }], [P.pier, { heights: [57] }]]) assert.deepEqual(gaps(there.built, hero, ring, o), []);
 });
 
 test('7 he can run all the way round the bar in the middle', () => {

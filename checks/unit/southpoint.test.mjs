@@ -7,6 +7,7 @@ import { SOUTH_POINT as P } from '../../src/metro/places/southPointPlan.ts';
 import { BOOK, CASINO, DOOR, LOBBY, TO_BOOK, TO_CASINO } from '../../src/realMap/southPointFacts.ts';
 import { reach } from './lib/reach.mjs';
 import { smallCasino } from './lib/small-casino.mjs';
+import { gaps } from './lib/walls-stand.mjs';
 
 const box = [-440, -100, 11370, 11640];
 const { hero, room, open, there } = await smallCasino(test, {
@@ -36,6 +37,7 @@ test('6 the hotel is as tall as it is, on 25 floors, and nothing generic stands 
   const top = Math.max(...hero.colliders.filter((c) => c.minX < T.x + 6 && c.maxX > T.x - 6 && c.minZ < T.z + 6 && c.maxZ > T.z - 6).map((c) => c.topY));
   assert.ok(top > 60, `${top}`);
   assert.equal(there.name, 'c-1_3');
+  assert.deepEqual(gaps(there.built, hero, P.casino, { deep: 7 }), [], 'a wall all the way round');
 });
 
 test('7 the tables stand in two rows along an aisle wide enough to run down', () => {

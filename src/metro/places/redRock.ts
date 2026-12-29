@@ -173,7 +173,7 @@ function* tower(w: Works): Generator<string> {
   yield 'red rock pool front';
   // ---- the south end
   const S = near([W.tower[18], W.tower[19]], O);
-  const Sf = new Walk(S, -1).seg(0, Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1]));
+  const Sf = new Walk(S, 1).seg(0, Math.hypot(S[1][0] - S[0][0], S[1][1] - S[0][1]));
   ashlar(w.lit, Sf.F, -Sf.half, Sf.half, 0, CROWN + 2.6, 0.1, SPLIT, { h: 1.25, w: 2.4, seed: 9 });
   for (const y of FLOORS.slice(0, -1)) hangCell(k.art, small(k), Sf.F, 0, y + 0.7, 1.5, 1.7, 0.14);
   // ---- the block at the north end, taller than the rest; the name on both of its long sides
@@ -181,14 +181,20 @@ function* tower(w: Works): Generator<string> {
   footprintColliders(b, P, 0, U.top);
   for (let i = 0; i < 4; i++) {
     const [p, q] = [P[i], P[(i + 1) % 4]];
-    const { F, half } = new Walk([p, q], -1).seg(0, Math.hypot(q[0] - p[0], q[1] - p[1]));
+    const { F, half } = new Walk([p, q], 1).seg(0, Math.hypot(q[0] - p[0], q[1] - p[1]));
     const out = i === 3 ? 0.9 : 0.35;
     ashlar(w.lit, F, -half - 0.35, half + 0.35, i === 3 ? CROWN - 2 : 0, U.top, out, SPLIT, { h: 1.2, w: 2.3, seed: i * 3 });
     box(w.lit, F, -half - 0.5, half + 0.5, U.top - 0.2, U.top + 0.25, -0.4, out + 0.15, CREAM);
     if (i === 0) name(k, F, 0, 54.6, 10.4);
     if (i === 2) name(k, F, 0, 54.6, 11.4);
-    if (i === 1) for (const y of FLOORS.slice(1, -1)) hangCell(k.art, small(k), F, 7.6, y + 0.8, 1.3, 1.6, out + 0.04);
+    if (i === 1) for (const y of FLOORS.slice(1, -1)) hangCell(k.art, small(k), F, -7.6, y + 0.8, 1.3, 1.6, out + 0.04);
   }
+  // the hotel's own end wall, where it looks out on both sides of that block
+  for (const line of [[near(W.east, O)[0], P[3]], [P[0], near(W.west, O)[0]]]) {
+    const { F, half } = new Walk(line, -1).seg(0, Math.hypot(line[1][0] - line[0][0], line[1][1] - line[0][1]));
+    ashlar(w.lit, F, -half, half, 0, CROWN, 0.02, SPLIT, { h: 1.25, w: 2.2, seed: 5 });
+  }
+  post(0, 1.52, 0.6, CROWN, false);
   w.plain.prism(P, U.top - 1, U.top - 0.6, 0xb8b1a2);
   // ---- the terrace on top, set back, its glass, and the white plates of the roof over it
   const mid = Array.from({ length: 15 }, (_, i) => { const t = 0.03 + (i / 14) * 0.95; const [p, q] = [east.point(t * L), west.point(t * M)]; return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2] as P2; });
