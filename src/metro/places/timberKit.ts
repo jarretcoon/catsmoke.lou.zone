@@ -1,9 +1,12 @@
 // What a lodge and a western street are built with: round logs, log walls, stacked ledgestone, piers of it, roofs that lean and roofs with a gable whose boards show under
 // the eaves, trusses, lanterns, boulders. In a front's own numbers (Frame: u along it, v out of it, y up), like the walls of valleyKit.ts.
 import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
-import { Frame, box, plate, sheetOf } from '../../districts/heroChapelKit.ts';
+import { Frame, box, hangCell, plate, sheetOf, solid } from '../../districts/heroChapelKit.ts';
 import type { Kit } from '../../districts/heroChapelKit.ts';
 import type { Faces, P2, P3 } from '../../districts/heroFaces.ts';
+import { fill, type } from '../../districts/placeKit.ts';
+import { standers } from '../../districts/standers.ts';
+import type { Works } from './valleyKit.ts';
 
 /** A number between 0 and 1 that is the same every time for the same three. */
 export const chance = (i: number, j: number, s: number): number => { const q = Math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453; return q - Math.floor(q); };
@@ -161,4 +164,40 @@ export function dormer(k: Kit, F: Frame, u: number, y: number, v: number, half: 
   saddle(k, F, u, { half: half + 0.3, eave: y - 0.1, apex: y + rise, v1: v + 0.3, v0: v - back, tile, trim, thick: 0.16 });
   gableWall(k.plain, F, u, v, half, y, y + rise - 0.1, dark);
   for (let i = 1; i < 4; i++) { const w = half * (1 - i / 4) * 0.86; box(k.plain, F, u - w, u + w, y + (rise * i) / 4 - 0.06, y + (rise * i) / 4, v, v + 0.06, trim, false); }
+}
+
+// ---- what stands on a porch
+
+/** A counter under a roof: wood in front, bottles behind, its keeper, a board with its name; what it sells is one of the shops. */
+export function counter(w: Works, F: Frame, u: number, wide: number, o: { front: number; top: number; name: string; sub: string; bg: string; catalog: string; label: string; hint: string; y?: number; stools?: number; v?: number }): void {
+  const { b, k, plain } = w;
+  const v = o.v ?? 1.1;
+  const h = wide / 2;
+  box(plain, F, u - h, u + h, 0, 1.02, v, v + 0.5, o.front);
+  for (let i = 0; i < wide * 2; i++) box(plain, F, u - h + 0.06 + i * 0.5, u - h + 0.44 + i * 0.5, 0.12, 0.92, v + 0.5, v + 0.53, i % 2 ? o.front : (o.front & 0xfefefe) >> 1, false);
+  box(plain, F, u - h - 0.14, u + h + 0.14, 1.02, 1.1, v - 0.08, v + 0.7, o.top);
+  solid(b, F, u - h, u + h, v, v + 0.52, 0, 1.08);
+  for (const y of [1.25, 1.75]) box(plain, F, u - h * 0.7, u + h * 0.7, y, y + 0.05, 0.02, 0.28, o.top);
+  for (let i = 0; i < 18; i++) { const x = u - h * 0.66 + (i % 9) * h * 0.165; const y = i < 9 ? 1.3 : 1.8; box(plain, F, x - 0.05, x + 0.05, y, y + 0.24 + (i % 3) * 0.05, 0.1, 0.2, [0x3f7a4a, 0xb8862c, 0x8c2f2a, 0xd8d4c4, 0x2a5a8a][(i * 3) % 5], false); }
+  hangCell(k.art, k.art.cell(230, 50, (g, x, y, dark) => { fill(g, '#2a1a10', 0, 0, x, y); fill(g, o.bg, 4, 4, x - 8, y - 8); type(g, o.name, x / 2, y * 0.38, x * 0.84, y * 0.44, { color: dark ? '#fff2c8' : '#ffe6ae', font: "'Rockwell Extra Bold', Rockwell, Georgia, serif" }); type(g, o.sub, x / 2, y * 0.78, x * 0.84, y * 0.19, { color: '#ffe6ae' }); }), F, u, o.y ?? 2.45, Math.min(wide * 0.86, 3.6), Math.min(wide * 0.86, 3.6) / 4.6, v + 0.1);
+  for (let i = 0; i < (o.stools ?? 0); i++) {
+    const [x, z] = F.g(u - h + (wide * (i + 0.5)) / o.stools!, v + 1.02);
+    plain.post(x, z, 0.05, 0, 0.72, 0x4a3a30, 6);
+    plain.post(x, z, 0.2, 0.72, 0.8, o.top, 12);
+    b.seat({ kind: 'stool', x, y: 0, z, h: 0.8, yaw: F.yaw + Math.PI, furniture: true, reach: 1.4 });
+  }
+  const at = (p: number, q: number): [number, number, number] => { const [x, z] = F.g(p, q); return [x, 0, z]; };
+  b.shopSpots.push({ kind: 'bar', catalog: o.catalog, position: b.toWorld(...at(u - h * 0.6, v + 1.7)), end: b.toWorld(...at(u + h * 0.6, v + 1.7)), radius: 2, label: o.label, hint: o.hint });
+  const [x, y, z] = at(u + 0.4, v - 0.5);
+  standers(b, o.catalog, [{ x, y, z, yaw: F.yaw, pose: 'talk' }]);
+}
+/** A rocking chair of bent wood; he may have it. */
+export function rocker(w: Works, F: Frame, u: number, v: number, turn: number, c = 0x7a4c2c): void {
+  const G = F.at(u, v, turn);
+  const p = w.plain;
+  box(p, G, -0.27, 0.27, 0.42, 0.48, -0.25, 0.27, c);
+  for (let i = 0; i < 5; i++) box(p, G, -0.24 + i * 0.105, -0.18 + i * 0.105, 0.48, 1.2, -0.3 - 0.02 * (i % 2), -0.25, c, false);
+  box(p, G, -0.29, 0.29, 1.14, 1.26, -0.33, -0.25, c);
+  for (const s of [-0.27, 0.27]) { beam(p, G, [s, 0.07, -0.5], [s, 0.03, 0], 0.03, c, 4); beam(p, G, [s, 0.03, 0], [s, 0.08, 0.45], 0.03, c, 4); for (const q of [-0.24, 0.24]) beam(p, G, [s, 0.05, q], [s, 0.68, q], 0.028, c, 4); box(p, G, s - 0.05, s + 0.05, 0.66, 0.7, -0.28, 0.32, c, false); }
+  w.b.seat({ kind: 'chair', x: G.x, y: 0, z: G.z, h: 0.48, yaw: G.yaw, furniture: true });
 }

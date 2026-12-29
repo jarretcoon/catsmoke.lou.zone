@@ -11,6 +11,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'relation/7651719', 'way/532572299', 'way/532600879', 'way/1524454141', 'way/1524454142', 'way/27504103', 'way/532552145', 'way/532552146', 'way/532552147',
   'way/27523549', 'way/27523551', // Gold Coast: the hotel and casino in one, the low car park by Flamingo
   'way/196508099', 'way/196508094', 'way/1420110079', // Silverton: the casino and hotel in one, the Bass Pro Shops, the roof over the drive
+  'way/1165210719', 'way/248977618', 'way/89471737', // Sam's Town: the casino, hotel and depot in one, the cinema, the bridge to the car park
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -22,6 +23,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [-1980, -1682, -266, -86],
   // Silverton: the plaza, the olive trees and the rows of stalls before the front, the walk and the bridge south of the shop, the hotel's court
   [-1120, -1064, 8160, 8236], [-1064, -946, 8160, 8292], [-946, -780, 8160, 8316], [-938, -880, 8099, 8146],
+  // Sam's Town: the drives, the sign and the gate before the front, the street of old fronts and the bridge on the northwest side, the pool behind the cinema
+  [9812, 9992, 236, 368], [9992, 10034, 330, 372], [9790, 9836, 108, 246], [9836, 9886, 92, 140], [10052, 10092, 268, 304],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
 ];

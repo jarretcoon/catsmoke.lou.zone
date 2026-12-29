@@ -43,6 +43,7 @@ import * as GVR from '../realMap/greenValleyFacts.ts';
 import * as ORL from '../realMap/orleansFacts.ts';
 import * as GCO from '../realMap/goldCoastFacts.ts';
 import * as SIL from '../realMap/silvertonFacts.ts';
+import * as STN from '../realMap/samsTownFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -57,7 +58,7 @@ export interface InsideRow extends Inside {
 const HOUSE: Readonly<Record<string, number>> = {
   'inside-fashion': 0.35, 'inside-forum-shops': 0.3, 'inside-palazzo': 0.6, 'inside-venetian': 0.6, 'inside-fontainebleau': 0.7, 'inside-miracle-mile-shops': 0.2,
   'inside-crystals': 0.3, 'inside-shark-reef': 0, 'inside-adventuredome': 0.3, 'inside-brooklyn-bowl': 0.4, 'inside-category10': 0.45, 'inside-nyny': 0.7,
-  'inside-area15': 0.12, 'inside-stadium': 0.9,
+  'inside-area15': 0.12, 'inside-stadium': 0.9, 'inside-samstown': 0.75,
 };
 /** The ones under the open sky: he is not indoors there. */
 const OUTDOORS: ReadonlySet<string> = new Set(['inside-wynn-lake', 'inside-flamingo-garden', 'inside-grand-bazaar', 'inside-cabana']);
@@ -1001,6 +1002,18 @@ export const SILVERTON = row('inside-silverton', HERE, [
   ...askew(SIL.DOOR, -SIL.DOOR.half, SIL.DOOR.half, -0.25, 0.06, 0.02, SIL.DOOR.h - 0.02, 0.33), // the shut leaves
   ...askew(SIL.DOOR, -SIL.DOOR.half, SIL.DOOR.half, -4.6, 1.6, 0.02, SIL.DOOR.h - 0.02, 0.33, 'solids'), // and what is solid behind and before them
 ]);
+/** Sam's Town: the hall with the wagon, the floor, Mystic Falls Park under the glass, the short ways between them; the doors stand askew under the roof over the drive (samsTownFacts.ts). */
+export const SAMS_TOWN = row('inside-samstown', HERE, [
+  inFull(STN.HALL, 0.1, 0.4),
+  inFull(STN.CASINO, 0.7, 0.4),
+  inFull(STN.PARK, 0.1, 8),
+  [STN.HALL_TO_CASINO.x - STN.HALL_TO_CASINO.half, STN.HALL_TO_CASINO.x + STN.HALL_TO_CASINO.half, STN.CASINO.z1 - 0.1, STN.HALL.z0 + 0.1, -0.3, 4.4],
+  [STN.HALL_TO_PARK.x - STN.HALL_TO_PARK.half, STN.HALL_TO_PARK.x + STN.HALL_TO_PARK.half, STN.PARK.z1 - 0.1, STN.HALL.z0 + 0.1, -0.3, 4.4],
+  [STN.CASINO.x1 - 0.1, STN.PARK.x0 + 0.1, STN.CASINO_TO_PARK.z - STN.CASINO_TO_PARK.half, STN.CASINO_TO_PARK.z + STN.CASINO_TO_PARK.half, -0.3, 4.4],
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, 0, -0.2, -0.3, STN.PASSAGE.h + 0.1, 0.5, undefined, STN.PASSAGE.x1), // the passage
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -0.25, 0.2, 0.02, STN.DOOR.h - 0.02, 0.5), // the shut leaves
+  ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -4.6, 1.6, 0.02, STN.DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
 /** The Orleans: the hall behind the portico, the floor with its street of houses, Big Al's oysters (orleansFacts.ts). */
 export const ORLEANS = row('inside-orleans', HERE, [inFull(ORL.HALL, 0.1, 0.4), inFull(ORL.CASINO, 0.7, 0.4), inFull(ORL.TABLE, 0.1, 0.4), ...straight(ORL.DOOR, ORL.DOOR.z - ORL.HALL.z1 + 0.1)]);
 
@@ -1106,4 +1119,5 @@ export const INSIDES: readonly InsideRow[] = [
   ORLEANS,
   GOLD_COAST,
   SILVERTON,
+  SAMS_TOWN,
 ];
