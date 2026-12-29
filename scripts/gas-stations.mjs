@@ -53,11 +53,14 @@ export function signSpot({ id, x, z, o }, areas, ways) {
   return best ? [r1(best.px), r1(best.pz), Math.round(Math.atan2(best.way[0], best.way[1]) * 1000) / 1000] : null;
 }
 
+/** Roofs over the pumps that the map calls houses. */
+const ROOFS = new Set(['way/457939125']);
+
 export function gasStations() {
   const { areas, ways } = cityMap();
   const out = [];
   for (const a of [...areas.values()].sort((p, q) => (p.id < q.id ? -1 : 1))) {
-    if (a.cls !== 'roof' || a.tags.amenity !== 'fuel') continue;
+    if ((a.cls !== 'roof' && !ROOFS.has(a.id)) || a.tags.amenity !== 'fuel') continue;
     const o = a.polys[0].o;
     // the roof as a box: its longest wall gives the way it runs
     let [len, ux, uz] = [0, 1, 0];

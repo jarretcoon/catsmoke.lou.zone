@@ -5,8 +5,9 @@ export type P = readonly [number, number];
 
 /** What a side is. `.` a bare wall; `w` windows; `b` windows with small balconies; `d` rooms with their doors at the ground; `g` rooms behind a gallery, every
  * floor; `u` a gallery from the first floor up over arched windows; `a` arched windows between stone piers; `o` an office all of glass; `k` black glass;
- * `s` shops under dark arches; `x` nothing: another block stands there. */
-export type Side = '.' | 'w' | 'b' | 'd' | 'g' | 'u' | 'a' | 'o' | 'k' | 's' | 'x';
+ * `s` shops under dark arches; `x` nothing: another block stands there; `v` a gallery from the first floor up over a screen of pierced blocks; `q` such a
+ * screen alone; `l` a lobby's glass with windows over it; `h` a gallery every floor, all glass behind the lowest. */
+export type Side = '.' | 'w' | 'b' | 'd' | 'g' | 'u' | 'a' | 'o' | 'k' | 's' | 'x' | 'v' | 'q' | 'l' | 'h';
 
 export interface Block {
   /** World metres, the outside on the right of whoever walks it; a letter for the side from each corner to the next. */
@@ -19,6 +20,8 @@ export interface Block {
   /** How far the roof hangs over, and a roof of tiles instead of a flat one: how far it leans in, how high. */
   readonly over?: number;
   readonly hip?: readonly [number, number];
+  /** A box of four corners under a ridge roof this much higher than its eaves; its first side is a gable. */
+  readonly gable?: number;
   /** Floors whose posts carry arches. */
   readonly arched?: readonly number[];
   /** A stair up to the gallery of this side, along its front from this many metres on. */
@@ -30,6 +33,8 @@ export interface Skin {
   /** What lamps throw up it at night. */
   readonly wash: string;
   readonly brick?: boolean;
+  /** Brown brick up to this height, by day and by night. */
+  readonly base?: readonly [number, string, string];
   readonly door: readonly [string, string];
   readonly frame: string;
 }
@@ -47,6 +52,30 @@ export interface WallBoard {
   readonly paint?: 'hibiscus' | 'cactus' | 'doodles';
 }
 
+/** Letters that stand off a wall: block, side, metres along it to their middle, the height of their middle. */
+export interface Letters {
+  readonly on: readonly [number, number, number, number];
+  readonly text: string;
+  readonly w: number;
+  readonly h: number;
+  readonly c: number;
+  readonly font?: string;
+  readonly out?: number;
+  /** Dark after sunset. */
+  readonly dead?: boolean;
+  /** The colour of a line round every letter. */
+  readonly rim?: number;
+}
+/** A flat roof over a way in: block, side, from and to along it; its under side, how thick, how far out, its colour, posts of another at its front. */
+export interface Canopy {
+  readonly on: readonly [number, number, number, number];
+  readonly y: number;
+  readonly thick: number;
+  readonly out: number;
+  readonly c: number;
+  readonly posts?: number;
+}
+
 export interface Motel {
   readonly key: string;
   /** The map's building, and others that go with it. */
@@ -59,7 +88,7 @@ export interface Motel {
   /** The gallery's floors and roof edge, its posts, its rail, the roof. */
   readonly slab: number;
   readonly post: number;
-  readonly rail: 'bars' | 'crossed' | 'boards' | 'lattice';
+  readonly rail: 'bars' | 'crossed' | 'boards' | 'lattice' | 'lines';
   readonly iron: string;
   readonly roof: number;
   /** The office door: its middle on the wall, the way it looks. */
@@ -69,6 +98,18 @@ export interface Motel {
   /** More signs of its own: where, the way they look, which (motelRowSigns.ts). */
   readonly more?: readonly (readonly [number, number, number, string])[];
   readonly boards?: readonly WallBoard[];
+  readonly letters?: readonly Letters[];
+  /** Belts: block, side, foot, top, how far out, colour, and from and to along the side if not all of it. */
+  readonly bands?: readonly (readonly [number, number, number, number, number, number, number?, number?])[];
+  /** Piers: block, side, metres along it to the first, the step to the next, how many, width, foot, top, how far out, colour. */
+  readonly piers?: readonly (readonly [number, number, number, number, number, number, number, number, number, number])[];
+  readonly canopies?: readonly Canopy[];
+  /** Low walls and iron fences: the line, the height, the colour. */
+  readonly lows?: readonly (readonly [readonly P[], number, number])[];
+  readonly fences?: readonly (readonly [readonly P[], number, number])[];
+  readonly hedges?: readonly (readonly P[])[];
+  /** Tall cactus: x, z, height. */
+  readonly cacti?: readonly (readonly [number, number, number])[];
   /** Rows of bulbs along the eaves: block, side. */
   readonly bulbs?: readonly (readonly [number, number])[];
   /** The colour of the tiles along the edge of its high roofs. */
@@ -263,7 +304,7 @@ export const MOTELS: readonly Motel[] = [
     door: [2162.96, -4709.58, -0.351],
     sign: [2164.4, -4707, DOWN_THE_ROAD],
     cars: [[2066.8, -4690.6, 1.36, -2.62, 7, -2.073], [2080.8, -4717, 1.36, -2.62, 8, -2.073]],
-    palms: [[2104.4, -4724.4, 11], [2106.4, -4731.4, 12.5], [2099.6, -4711.4, 10]],
+    palms: [[2103.2, -4724.4, 11], [2106.4, -4731.4, 12.5], [2101.9, -4710.6, 10]],
     shrubs: [[2158.9, -4697.4, 0.7], [2168.9, -4712.4, 0.7], [2170.6, -4716.4, 0.7]],
     folk: [[2161.4, -4707.9, -0.2], [2101.6, -4720.4, 1.2], [2150, -4711.6, 0.4]],
   },
@@ -337,8 +378,8 @@ export const MOTELS: readonly Motel[] = [
       { on: [0, 6, 3.9, 2.72], w: 6.6, h: 0.62, lines: ['RENT A SCOOTER • 1735'], back: '#f4f1ea', ink: '#3a3a44' },
       { on: [2, 3, 7.6, 2.3], w: 4.4, h: 0.5, lines: ['SMOKE SHOP'], back: '#f5d32a', ink: '#c0221c' },
     ],
-    palms: [[1812.4, -3888.6, 9], [1826.8, -3880.8, 10.5], [1841, -3873.4, 9.5], [1846.2, -3884, 11]],
-    folk: [[1773.6, -3916.6, -2], [1764.8, -3900.4, -2.2]],
+    palms: [[1812.1, -3886.1, 9], [1826.8, -3878, 10.5], [1840.4, -3870.1, 9.5], [1846.2, -3884, 11]],
+    folk: [[1775.3, -3916.4, -2], [1766.2, -3900, -2.2]],
   },
   {
     key: 'gateway',
