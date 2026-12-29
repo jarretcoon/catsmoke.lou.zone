@@ -159,6 +159,8 @@ export const tiles = (b: DistrictBuilder) => look(b, 'hofbrau tiles', 256, 256, 
 /** Dressed stone, two metres by two. */
 export const stone = (b: DistrictBuilder) => look(b, 'hofbrau stone', 128, 128, (g, w, h, dark) => {
   rect(g, dark ? '#3a342a' : '#bdb6a6', 0, 0, w, h);
-  for (let i = 0; i < 260; i++) rect(g, i % 2 ? 'rgba(60,52,40,0.12)' : 'rgba(255,255,255,0.12)', (i * 53) % w, (i * 97) % h, 4, 3);
+  let q = 11; // (a real shuffle: two plain steps put the specks in a slanting row)
+  const r = (n: number): number => { q = (q * 16807) % 2147483647; return Math.floor((q / 2147483647) * n); };
+  for (let i = 0; i < 260; i++) rect(g, i % 2 ? 'rgba(60,52,40,0.12)' : 'rgba(255,255,255,0.12)', r(w), r(h), 4, 3);
   for (let j = 0; j < 4; j++) { rect(g, 'rgba(50,44,34,0.5)', 0, j * 32, w, 2); for (let i = 0; i < 2; i++) rect(g, 'rgba(50,44,34,0.5)', i * 64 + (j % 2) * 32, j * 32, 2, 32); }
 }, { rough: 0.95, night: 0.5 });
