@@ -6,6 +6,7 @@ import { hashString, makeRng } from '../streaming/rng.ts';
 import { mallStore } from '../world/mallCatalogs.ts';
 import { Yard } from './boneyardKit.ts';
 import { flats, flatsPaint } from './flatsKit.ts';
+import { COLS } from './heroAllureArt.ts';
 import type { Flats } from './flatsKit.ts';
 import { Faces, tint } from './hallKit.ts';
 import { Frame, Kit, box, hangCell, house, local, plate, sheetOf, solid } from './heroChapelKit.ts';
@@ -108,7 +109,9 @@ function* houses(b: DistrictBuilder, m: Inn): Generator<string> {
       const mid = (u0 + u1) / 2;
       const rows = Math.max(1, Math.round((to - from) / 3));
       const cols = Math.max(1, Math.round(w / 2.6));
-      glass.quad(F.p(mid - w / 2, from, q.out + 0.03), F.p(mid + w / 2, from, q.out + 0.03), F.p(mid + w / 2, to, q.out + 0.03), F.p(mid - w / 2, to, q.out + 0.03), 0xffffff, 0, cols * 8 + 1, 0, rows);
+      // (the sheet has walls and windows beside its glass: a pane at a time, so only the glass is seen)
+      const [g0, gw] = COLS.G;
+      for (let i = 0; i < cols; i++) { const [a, c] = [mid - w / 2 + (w * i) / cols, mid - w / 2 + (w * (i + 1)) / cols]; glass.quad(F.p(a, from, q.out + 0.03), F.p(c, from, q.out + 0.03), F.p(c, to, q.out + 0.03), F.p(a, to, q.out + 0.03), 0xffffff, i * 8 + g0, i * 8 + g0 + gw, 0, rows); }
       for (let i = 0; i <= cols; i++) { const u = mid - w / 2 + (w * i) / cols; box(plain, F, u - 0.06, u + 0.06, from, to, q.out, q.out + 0.1, q.c); }
     }
     if (q.hat) {

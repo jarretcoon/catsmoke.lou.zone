@@ -27,7 +27,7 @@ export const CORNER = { ring: [[1417.3, 1282.3], [1410.1, 1289.5], [1410.1, 1304
 /** La Quinta's lobby, its door side; the bell tower at its left end. */
 export const LQ = front([1625.81, -239.01], [1632.31, -215.79]);
 /** The Candlewoods: the court side of the old one, the west side of the new one. */
-const CA = front([1702.17, -122.2], [1702.13, -81.81]);
+export const CA = front([1702.17, -122.2], [1702.13, -81.81]);
 const CT = front([671.98, 1840.54], [671.98, 1860.67]);
 
 const MGM_TAN = 0xcfb18e;
@@ -77,7 +77,7 @@ export const STRIP_PLACES: readonly Inn[] = [
     piers: [[0, 1, 4.9, 5.05, 16, 0.2, 0, 7.6, 0.1, 0xd4d7d6], [0, 3, 4.9, 5.05, 16, 0.2, 0, 7.6, 0.1, 0xd4d7d6], [0, 2, 8.4, 8.6, 5, 0.2, 0, 7.6, 0.1, 0xd4d7d6]],
     door: CN.way(27, 3.7),
     wide: 3.4,
-    dates: [[656, 158.4, 5.6], [710, 160, 5.8]],
+    dates: [[657.8, 158.4, 5.6], [710, 160, 5.8]],
     shrubs: [[...CN.at(3, 2.4), 0.7], [...CN.at(48, 2.2), 0.7]],
     folk: [[...CN.at(23, 6.4), CN.yaw + 0.4], [...CN.at(31, 6), CN.yaw - 0.6]],
     menu: 'caesars-studios',
@@ -157,8 +157,8 @@ export const STRIP_PLACES: readonly Inn[] = [
     bays: [{ on: [0, 0, 0.3, 9.88], y: [5.2, 21.6], out: 2.7, c: 0xdad3c5, drum: 3 }],
     glow: [[1, 0, 5.1, 0x7a86ff], [1, 1, 5.1, 0x7a86ff], [0, 1, 5.1, 0xffc44a], [3, 0, 5.1, 0xffc44a], [0, 4, 5.1, 0xffc44a], [3, 3, 5.1, 0x58d8ff], [4, 3, 5.1, 0x58d8ff]],
     // the red roof over the doors on the court
-    bands: [[2, 5, 3.7, 4.9, 1.5, 0xb02a2c], [2, 4, 3.7, 4.9, 0.6, 0xb02a2c], [1, 0, 4.7, 5.1, 0.42, 0xdfae38], [3, 0, 4.7, 5.1, 0.42, 0xdfae38]],
-    letters: [{ on: [2, 5, 5.5, 4.3], text: 'BLUEGREEN VACATIONS', w: 8.4, h: 0.6, c: 0xffffff, out: 1.54 }],
+    bands: [[2, 5, 4.55, 5.75, 1.5, 0xb02a2c], [2, 4, 4.55, 5.75, 0.6, 0xb02a2c], [1, 0, 4.7, 5.1, 0.42, 0xdfae38], [3, 0, 4.7, 5.1, 0.42, 0xdfae38]],
+    letters: [{ on: [2, 5, 5.5, 5.15], text: 'BLUEGREEN VACATIONS', w: 8.4, h: 0.6, c: 0xffffff, out: 1.54 }],
     door: KD.way(13.4, 0.3),
     wide: 5,
     palms: [18, 27, 36, 45, 54, 63].map((u) => [...K36.at(u, 2.6), 7 + (u % 4) * 0.4] as const),
@@ -205,14 +205,14 @@ export const STRIP_PLACES: readonly Inn[] = [
     at: { x: 1735, z: -98 },
     paint: { wall: '#ffffff', glass: [64, 72, 78], frame: '#efece2' },
     pier: 0xe3dccd,
-    skins: [{ ...STUCCO, wall: ['#e3dccd', '#48443c'], base: [1.1, '#a4664c', '#34201a'] }],
-    blocks: [{ ring: [[1660.95, -123.01], [1702.17, -122.2], [1702.13, -81.81], [1689.63, -81.66], [1689.14, -64.82], [1819.4, -62.54], [1819.52, -81.33], [1717.7, -82.08], [1718.57, -138.06], [1661.14, -139.47]], foot: 3.2, floor: 2.85, top: 11.75, low: 'wwwwwwwwww', walls: 'P1.5 [W2.7 P2.1]', hip: [4.6, 2.6, 0x7d8082], caps: [[-0.25, 0.05, 0.5, 0xf2eee4], [-8.7, -8.45, 0.08, 0xc9bfaa]] }],
-    bays: [{ on: [0, 1, 14, 26.4], y: [0, 13.6], out: 1.2, c: 0x8fa9ba, glass: [5.4, 5, 11] }, { on: [0, 4, 6, 14], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }, { on: [0, 4, 60, 68], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }, { on: [0, 4, 114, 122], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }],
-    crests: [{ on: [0, 1, 20.2, 13.4], shape: 'peak', w: 13.4, h: 3.6, c: 0x8fa9ba, out: 1.3, deep: 3, edge: 0xf2eee4 }, { on: [0, 1, 20.2, 9.4], shape: 'arch', w: 7, h: 4.6, c: 0xf2eee4, out: 1.26, deep: 0.1 }],
-    letters: [{ on: [0, 1, 20.2, 14.7], text: 'CANDLEWOOD SUITES', w: 8, h: 0.7, c: 0x7a1f2c, out: 1.36, font: SERIF }],
-    door: CA.way(20.2, 1.2),
+    skins: [{ ...STUCCO, wall: ['#e3dccd', '#48443c'], base: [1.1, '#5e6062', '#222325'] }],
+    blocks: [{ ring: [[1660.95, -123.01], [1702.17, -122.2], [1702.13, -81.81], [1689.63, -81.66], [1689.14, -64.82], [1819.4, -62.54], [1819.52, -81.33], [1717.7, -82.08], [1718.57, -138.06], [1661.14, -139.47]], foot: 3.2, floor: 2.85, top: 11.75, low: 'wwwwwwwwww', walls: Array.from({ length: 10 }, (_, i) => (i === 9 ? 'P11.6 W2.7 P2.2' : 'P1.5 [W2.7 P2.1]')), hip: [4.6, 2.6, 0x7d8082], caps: [[-0.25, 0.05, 0.5, 0xf2eee4], [-8.7, -8.45, 0.08, 0xc9bfaa]] }],
+    // the blue arch before the door: innStripExtras.ts
+    bays: [{ on: [0, 4, 6, 14], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }, { on: [0, 4, 60, 68], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }, { on: [0, 4, 114, 122], y: [0, 12.4], out: 0.6, c: 0xcfc3ac, glass: [2.6, 3.8, 11] }],
+    letters: [{ on: [0, 9, 6, 10.4], text: 'CANDLEWOOD', w: 8, h: 0.95, c: 0xc8342c, out: 0.36, font: SERIF }, { on: [0, 9, 6, 9.3], text: 'SUITES', w: 3.4, h: 0.6, c: 0x3ab8b4, out: 0.36, font: SERIF }],
+    door: CA.way(20.2, 0),
     wide: 4,
-    porch: { v: [0.2, 3.6], w: 7, y: 4.2, thick: 0.4, c: 0xf2eee4, post: 0xf2eee4, posts: [0.5, 1], inset: 1.4, gable: [1.3, 0x7d8082] },
+    porch: { v: [0.2, 4.4], w: 7, y: 4.2, thick: 0.4, c: 0xf2eee4, post: 0xf2eee4, posts: [0.5, 1], inset: 1.2, gable: [1.3, 0x7d8082] },
     dates: [[...CA.at(9, 5.2), 7.2], [...CA.at(13, 7), 7.8], [...CA.at(27.4, 7), 7.6], [...CA.at(31.4, 5.2), 7]],
     shrubs: [[...CA.at(6, 1.8), 0.7], [...CA.at(12, 1.8), 0.7], [...CA.at(28.4, 1.8), 0.7], [...CA.at(35, 1.8), 0.7]],
     folk: [[...CA.at(24.8, 4), CA.yaw - 0.5]],

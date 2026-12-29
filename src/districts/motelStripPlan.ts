@@ -128,7 +128,7 @@ export const STRIP_MOTELS: readonly Motel[] = [
     letters: [{ on: [0, 4, 12.4, 3.7], text: 'TATTOOS', w: 4.2, h: 0.56, c: 0xb4242a, out: 0.52 }],
     boards: [{ on: [1, 0, 9, 2.95], w: 3.4, h: 0.6, lines: ['EL MIRADOR'], back: '#f1efe9', ink: '#5a2a1c' }],
     cars: [EY.cars(26, 6, 4, 3)],
-    palms: [[1397, -3329, 9.4], [1361, -3330, 8.8]],
+    palms: [[1397.6, -3328.2, 9.4], [1361.4, -3328.6, 8.8]],
     hedges: [[EY.at(4.6, 1.2), EY.at(7, 1.2)], [EY.at(11, 1.2), EY.at(13.4, 1.2)]],
     folk: [[...EM.at(6, 1.6), EM.yaw - 0.5], [...EY.at(20, 3.2), EY.yaw]],
   },
@@ -172,7 +172,7 @@ export const STRIP_MOTELS: readonly Motel[] = [
     ],
     slab: 0x232427, post: 0x2a2b2e, rail: 'lines', iron: '#1d1e20', roof: 0xc4c4be,
     door: DP.way(4.6, 0),
-    sign: [1621.2, -1280.4, DP.yaw + QUARTER],
+    sign: [1622.5, -1280.4, DP.yaw + QUARTER],
     boards: [{ on: [1, 1, 4.6, 2.95], w: 3.2, h: 0.6, lines: ['THE DIPLOMAT'], back: '#1d1e20', ink: '#f6f2e6' }],
     lawns: [[[1642, -1290], [1684, -1283.2], [1730, -1292.4], [1734, -1268], [1734.6, -1244.6], [1685, -1253.6], [1642, -1244.4], [1643.4, -1268]]],
     hedges: [[DP.at(-0.4, 0.9), DP.at(2.6, 0.9)], [DP.at(6.8, 0.9), DP.at(9, 0.9)]],
@@ -218,7 +218,7 @@ export const STRIP_MOTELS: readonly Motel[] = [
     // the short house with the desk toward the avenue, the long one behind it
     blocks: [
       { ring: [[603.09, 1732.76], [639.45, 1732.45], [639.31, 1716.89], [628.47, 1716.98], [628.17, 1681.09], [612.5, 1681.22], [612.8, 1717.22], [602.96, 1717.3]], sides: 'g.og.gw.', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.9, hip: [5.4, 1.9], stairs: [[0, 14], [3, 22], [5, 22]] },
-      { ring: [[629.63, 1916.91], [629.19, 1785.8], [639.96, 1785.71], [639.84, 1770.15], [603.36, 1770.44], [603.48, 1786], [613.19, 1785.92], [613.66, 1917.11], [603.81, 1917.11], [603.93, 1932.58], [640.32, 1932.3], [640.2, 1916.83]], sides: 'gw.w.wgw.w.w', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.9, hip: [5.4, 1.9], stairs: [[0, 60], [6, 60]] },
+      { ring: [[629.63, 1916.91], [629.19, 1785.8], [639.2, 1785.72], [639.08, 1770.16], [603.36, 1770.44], [603.48, 1786], [613.19, 1785.92], [613.66, 1917.11], [603.81, 1917.11], [603.93, 1932.58], [640.32, 1932.3], [640.2, 1916.83]], sides: 'gw.w.wgw.w.w', floors: [0, 2.8], eaves: 5.6, skin: 0, over: 0.9, hip: [5.4, 1.9], stairs: [[0, 60], [6, 60]] },
     ],
     slab: 0xb9502e, post: 0xf4f4f0, rail: 'bars', iron: '#f2f3f1', roof: 0xb58a62,
     door: HJ.way(3, 0),

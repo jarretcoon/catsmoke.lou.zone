@@ -159,9 +159,16 @@ function fergusons(t: Tools): void {
   neon(t, 'KITCHENS', 2, 3.48, 1.7, 0.24, 0.22, 0x8affc0, { r: 0.012, inset: 0.012 });
 }
 
+/** A low slab by the walk, the same five yellow discs on it as on the wall. */
+function goldSpikeOasis(t: Tools): void {
+  for (const u of [-1.1, 1.1]) column(t, u, 0.16, 0, 1.6, 0x8c8d8c, 0.16);
+  tin(t, plate(2.9, 1.15), 0, 1.7, 0.24, 0xe6e2d8);
+  paper(t, 2.7, 0.98, 0, 1.7, 0.13, face('#e6e2d8', '#d8c8a0', [['OASIS', 0.4, 0.56, '#e0962a', HEAVY], ['AT GOLD SPIKE', 0.82, 0.22, '#2f9a90', SANS]]));
+}
+
 /** The signs by their motels' names in the plan, and the light each throws on the road. */
 export const RAISE_TOWN: Readonly<Record<string, readonly [(t: Tools) => void, number]>> = {
   downtowner: [downtowner, 0xffc8b0], 'city-center': [cityCenter, 0xffa080], lucky: [lucky, 0xc8ffb0], alicia: [alicia, 0xffd870], alpine: [alpine, 0xff9a80],
   dragon: [dragon, 0xffb8a0], 'lucky-lady': [luckyLady, 0xffc080], 'travelers-fremont': [travelersTown, 0xff9a80], gables: [gables, 0xffc070], 'villa-inn': [villaInn, 0xd0ffc0],
-  fergusons: [fergusons, 0xb0d8ff],
+  fergusons: [fergusons, 0xb0d8ff], 'gold-spike-oasis': [goldSpikeOasis, 0xffd890],
 };

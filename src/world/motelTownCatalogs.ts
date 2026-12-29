@@ -159,6 +159,15 @@ Object.assign(CATALOGS, {
       smokes('mdi-pack', 'Pack From the Gardener', 'He was going to quit.'),
     ],
   },
+  'motel-gold-spike-oasis': {
+    title: 'Oasis at Gold Spike', sub: 'North 6th Street • rooms round the pool', greeting: 'Records in the lobby, towels by the gate', bye: 'The gate to the Gold Spike is at the back',
+    items: [
+      keep('mgo-key', 'Room on the Third Gallery', 'Teal rail, orange chair, the pool below. He will jump.', 36, [16, 'Third Gallery']),
+      keep('mgo-lp', 'A Record From the Lobby', 'You may take one. He took the cover.', 6),
+      drink('mgo-spritz', 'Paper Cup Spritz', 'Glass is not allowed at the pool. 🍹 for 55 s.', 8, 55, {}, 'LOU’S PICK'),
+      smokes('mgo-pack', 'Pack From the Deck', 'Dry. Mostly.'),
+    ],
+  },
   'motel-howard-johnson': {
     title: 'Howard Johnson', sub: 'East Tropicana Avenue • rooms from the yard', greeting: 'Upstairs or down?', bye: 'Ice is under the stairs',
     items: [

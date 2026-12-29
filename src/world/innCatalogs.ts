@@ -158,6 +158,51 @@ Object.assign(CATALOGS, {
       keep('sts-cards', 'Deck of Cards', 'From the shelf with the board games. The queen is missing.', 5),
     ],
   },
+  'cabana-suites': {
+    title: 'El Cortez Cabana Suites', sub: 'Ogden Avenue • across from the El Cortez', greeting: 'Green tile, pink neon, clean towels', bye: 'The casino is right across the street',
+    items: [
+      keep('cbs-key', 'Cabana Key', 'Third floor, the balcony behind the palm. He can climb down.', 39, [16, 'Cabana Cat']),
+      keep('cbs-robe', 'Pink Robe', 'It drags behind him like a train.', 19),
+      drink('cbs-fizz', 'Lobby Fizz', 'Gin, lime, one small umbrella. 🍹 for 60 s.', 9, 60, {}, 'LOU’S PICK'),
+      item('cbs-pack', 'Smokes', 'Pack From the Night Desk', '+20 smokes. She slides it over without a word.', 12, { smokes: 20 }),
+    ],
+  },
+  'the-venue': {
+    title: 'The Venue', sub: '750 Fremont Street • show tonight', greeting: 'Stamp on the paw, or on the ear?', bye: 'Coat check closes at two',
+    items: [
+      drink('vnu-tall', 'Tall Pour at the Loggia', 'You drink it over the street. 🍹 for 70 s.', 12, 70, {}, 'LOU’S PICK'),
+      drink('vnu-water', 'Water, Six Dollars', 'It is water. 🍹 for 30 s.', 6, 30, {}),
+      food('vnu-slider', 'Three Sliders', 'He takes the middle ones out and leaves the bread. Tips ×1.4 for 2 min.', 13, 1.4, 1, 120, '🍔'),
+      keep('vnu-pass', 'All Access Pass', 'On a string. Nobody asks a cat for one anyway.', 45, [20, 'All Access']),
+    ],
+  },
+  'eleventh-street-records': {
+    title: '11th Street Records', sub: '1023 Fremont Street • new, used and loud', greeting: 'Paws off the sleeves, please', bye: 'Side B is better',
+    items: [
+      keep('esr-lp', 'Lounge Record, Used', 'One scratch. It is not from him.', 8, [8, 'Crate Digger']),
+      keep('esr-first', 'First Pressing', 'Songs for Smoking Cats, volume one. Sealed.', 60, [24, 'First Pressing']),
+      keep('esr-45', 'A 45 With No Label', 'Nobody knows what is on it. Somebody hums it anyway.', 3),
+      item('esr-booth', 'An Hour in the', 'Listening Booth', '+18 smokes. The ashtray is by the headphones.', 10, { smokes: 18 }, 'LOU’S PICK'),
+    ],
+  },
+  'grand-desert': {
+    title: 'Wyndham Grand Desert', sub: 'East Harmon Avenue • two pools, one waterfall', greeting: 'Checking in, or just wet?', bye: 'Towels go in the bin by the gate',
+    items: [
+      drink('gds-blend', 'Blended Thing, Blue', 'From the bar at the pool. His tongue stays blue. 🍹 for 70 s.', 11, 70, {}, 'LOU’S PICK'),
+      food('gds-tacos', 'Poolside Tacos', 'Three. Fish. He does not share. Tips ×1.5 for 2 min.', 12, 1.5, 1, 120, '🌮'),
+      keep('gds-towel', 'Pool Towel', 'Property of the resort. It says so four times.', 15),
+      keep('gds-week', 'A Week in February', 'One seventh of a sofa, for life. He signed with a claw.', 99, [26, 'Owner, Week Six']),
+    ],
+  },
+  'desert-blue': {
+    title: 'Wyndham Desert Blue', sub: 'West Twain Avenue • the tower that bends', greeting: 'City side or mountain side?', bye: 'The blue lights stay on till four',
+    items: [
+      keep('dbl-key', 'Key to the Glass Floors', 'Up where the wall turns blue. He sees the whole Strip.', 49, [18, 'High Roller, Low Cat']),
+      drink('dbl-spritz', 'Blue Hour Spritz', 'It matches the building. 🍹 for 65 s.', 12, 65, {}, 'LOU’S PICK'),
+      food('dbl-flat', 'Flatbread by the Fire Pit', 'Thin, hot, gone. Tips ×1.45 for 2 min.', 13, 1.45, 1, 120, '🍕'),
+      item('dbl-pack', 'Smokes', 'Pack From the Lobby Shop', '+20 smokes. Next to the sunscreen and the tiny bottles.', 13, { smokes: 20 }),
+    ],
+  },
   marriage: {
     title: 'Marriage License Bureau', sub: '201 East Clark • open till midnight', greeting: 'Both of you here? Good. Names, please', bye: 'Congratulations! The chapels are that way',
     items: [

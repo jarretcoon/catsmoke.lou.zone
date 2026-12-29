@@ -2,12 +2,12 @@
 // the Ahern, SpringHill's upright name, the columns under Club 36's corner and the blade with its name. Every sign is drawn here, after photographs.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
-import type { P2 } from './heroFaces.ts';
-import { Frame, box, hangCell, sheetOf, solid } from './heroChapelKit.ts';
+import type { P2, P3 } from './heroFaces.ts';
+import { Frame, arc, box, hangCell, plate, sheetOf, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
 import type { InnExtra } from './innKit.ts';
 import type { Inn } from './innPlan.ts';
-import { AS, AW, CN, CORNER, K36, MR, MS, SE, TENT } from './innsStripPlan.ts';
+import { AS, AW, CA, CN, CORNER, K36, MR, MS, SE, TENT } from './innsStripPlan.ts';
 import type { Front } from './motelTownPlan.ts';
 import { HEAVY, SANS, SERIF, fill, type } from './placeKit.ts';
 import type { Paint } from './placeKit.ts';
@@ -215,4 +215,25 @@ function club(b: DistrictBuilder, k: Kit, m: Inn): void {
   b.light(0xffb040, 5, 14, ...W.p(7, 9, 4.4), 0);
 }
 
-export const STRIP_EXTRA: Readonly<Record<string, InnExtra>> = { 'mgm-conference': mgm, 'caesars-studios': tent, ahern, 'springhill-convention': springhill, 'club-36': club };
+/** The Candlewood's blue arch: two piers and a peak, three metres before the wall; through it you see the wall and its windows. */
+function candlewood(b: DistrictBuilder, k: Kit, m: Inn): void {
+  const [F, u, d] = [framed(CA, m).at(20.2, 0), 6.3, 3];
+  const [blue, trim] = [0x7da2bc, 0xf2eee4];
+  plate(k.plain, F, [[-u, 0], [-4.15, 0], ...arc(0, 8, 4.15, 4.15, Math.PI, 0, 14), [4.15, 0], [u, 0], [u, 13.2], [0, 16.2], [-u, 13.2]], d, blue, d + 0.4, 0x6a8fab);
+  for (const s of [-1, 1]) {
+    solid(b, F, s > 0 ? 4.15 : -u, s > 0 ? u : -4.15, 0, d, 0, 13);
+    const [a, y] = [s * (u + 0.35), 13.05];
+    // the peak's pale edge, and the roof behind it
+    for (const [v0, v1, h, c] of [[d + 0.3, d - 0.1, 0.45, trim], [d - 0.1, -4, 0.2, 0x7d8082]] as const) {
+      const [p, q] = [[a, y] as const, [0, 16.22] as const];
+      const top: P3[] = s > 0 ? [[p[0], p[1] + h, v0], [p[0], p[1] + h, v1], [q[0], q[1] + h, v1], [q[0], q[1] + h, v0]] : [[q[0], q[1] + h, v0], [q[0], q[1] + h, v1], [p[0], p[1] + h, v1], [p[0], p[1] + h, v0]];
+      sheetOf(c === trim ? k.plain : k.roof, F, ...(top as [P3, P3, P3, P3]), c);
+      if (c === trim) sheetOf(k.plain, F, ...(((s > 0 ? [[q[0], q[1], v0], [p[0], p[1], v0], [p[0], p[1] + h, v0], [q[0], q[1] + h, v0]] : [[p[0], p[1], v0], [q[0], q[1], v0], [q[0], q[1] + h, v0], [p[0], p[1] + h, v0]]) as P3[]) as [P3, P3, P3, P3]), c);
+    }
+    box(k.plain, F, s * u - 0.25, s * u + 0.25, 12.9, 13.3, -0.4, d + 0.2, trim);
+  }
+  plate(k.plain, F, arc(0, 14.4, 0.62, 0.62, 0, Math.PI * 2, 16).slice(0, 16), d + 0.05, 0x54748c, 0.04, trim);
+  b.light(0xbfdcff, 5, 12, ...F.p(0, 9, 2), 0);
+}
+
+export const STRIP_EXTRA: Readonly<Record<string, InnExtra>> = { 'mgm-conference': mgm, 'caesars-studios': tent, ahern, 'springhill-convention': springhill, 'club-36': club, 'candlewood-convention': candlewood };

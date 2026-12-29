@@ -1,0 +1,177 @@
+// Five more houses in numbers, after the map's outlines (OpenStreetMap), aerial photographs and photographs from the street: round Fremont Street the El Cortez Cabana
+// Suites, The Venue and 11th Street Records; a block or two off the Strip the two Wyndham towers, the Grand Desert round its pools and the bent Desert Blue. How they
+// are written down: innPlan.ts; what only they have (the Venue's stone front, the records' black board, the arcade, the blue fin): innTownExtras.ts.
+import type { Inn, Mass } from './innPlan.ts';
+import type { P } from './motelRowPlan.ts';
+import { front } from './motelTownPlan.ts';
+
+const wash = 'rgba(255,214,150,0.24)';
+const long = (a: P, c: P): number => Math.hypot(c[0] - a[0], c[1] - a[1]);
+const each = (ring: readonly P[], f: (l: number, i: number) => string): string[] => ring.map((p, i) => f(long(p, ring[(i + 1) % ring.length]), i));
+
+/** The Cabana Suites: Ogden Avenue, and the end with the name down its corner. */
+export const CB = front([3108.11, -6088.91], [3144.93, -6070.4]);
+export const CBW = front([3113.83, -6100.99], [3108.11, -6088.91]);
+/** Its balconies hang in a field this far in, from here to here along Ogden Avenue. */
+export const FIELD = [9, 36.4, 1.3] as const;
+export const TEAL = 0x46b0b8;
+/** The Venue on Fremont Street, and its side on 8th Street. */
+export const VN = front([3144.62, -5905.36], [3179.5, -5888.12]);
+export const VS = front([3182.92, -5889.53], [3202.46, -5927.72]);
+/** 11th Street Records, its shop window on Fremont Street. */
+export const ES = front([3458.09, -5710.59], [3443.06, -5718.13]);
+
+/** The Grand Desert's outer corner, cut off, with the drive before it. */
+export const GD = front([1019.89, 802.1], [990.41, 830.97]);
+const OCHRE = 'e8c284';
+const PANES = `P1.7/${OCHRE} [W1.9/${OCHRE} P1.9/${OCHRE}] P0.6/${OCHRE}`;
+/** A corner of the Grand Desert that comes forward and stands higher under a roof of its own. */
+const pavilion = (x: number, z: number, w: number, d: number): Mass => ({
+  ring: [[x - w / 2, z + d / 2], [x + w / 2, z + d / 2], [x + w / 2, z - d / 2], [x - w / 2, z - d / 2]], foot: 4.2, floor: 3, top: 46.2, low: 'wwww', skin: 0,
+  walls: `P2.4/${OCHRE} [W1.9/${OCHRE} P1.9/${OCHRE}] P0.6/${OCHRE}`, caps: [[-33.2, -32.7, 0.24, 0xf4e6c8], [-0.5, 0.3, 1.2, 0xf6ecd6]], hip: [Math.min(w, d) / 2 - 0.4, 2.8, 0xb4694e], clean: true,
+});
+
+/** The Desert Blue's bent tower, and the low hall inside the bend. */
+const BLUE: readonly P[] = [
+  [-1034.78, -822.85], [-1024.16, -821.4], [-1013.05, -818.4], [-1002, -814.2], [-991.4, -808.6], [-981.3, -801.32], [-973.33, -794.04], [-967.18, -786.72], [-964.64, -788.7], [-948.58, -802.16], [-956.91, -812.37], [-967.29, -822.59],
+  [-980.81, -831.37], [-996.14, -838.47], [-1009.66, -842.44], [-1034.17, -844.12],
+];
+export const DB = front([-1002, -814.2], [-991.4, -808.6]);
+/** The flat roof over the drive before it: its outline, its outer edge. */
+export const ROOF: readonly P[] = [[-1013.6, -817], [-1014.51, -808.94], [-1016.19, -800.06], [-992.28, -788.17], [-986.85, -794.68], [-982, -801], [-991.4, -807.6], [-1002, -813.2]];
+export const DBF = front([-1016.19, -800.06], [-992.28, -788.17]);
+const [BONE, CLAY] = ['e6dccb', 'a8644c'];
+const small = (c: string) => each(BLUE, (l) => (l < 5 ? `P1/${c}` : `P1/${c} [W1.9/${c} P1.5/${c}] P0.2/${c}`));
+
+export const TOWN_PLACES: readonly Inn[] = [
+  {
+    key: 'cabana-suites',
+    ids: ['way/207127678'],
+    name: 'El Cortez Cabana Suites',
+    zone: 'Ogden Avenue',
+    at: { x: 3129, z: -6086 },
+    paint: { wall: '#ffffff', glass: [46, 60, 68], frame: '#d8e6e4' },
+    pier: 0xe2dccd,
+    slab: TEAL,
+    rail: 0x9adfe0,
+    deep: 1.15,
+    skins: [{ wall: ['#46b0b8', '#1a4a52'], wash, door: ['#e8e4d6', '#4a4638'], frame: '#d8e6e4' }],
+    blocks: [
+      {
+        ring: [CB.at(0, 0), CB.at(FIELD[0], 0), CB.at(FIELD[0], -FIELD[2]), CB.at(FIELD[1], -FIELD[2]), CB.at(FIELD[1], 0), [3144.93, -6070.4], [3151.09, -6082.76], [3113.83, -6100.99]],
+        foot: 3.2, floor: 2.9, top: 14.8, low: '..d..ww.', roof: 0xeceae4,
+        walls: ['P3.2 W1.5 P0.8 W1.5 P2', 'P1/46b0b8', '[B3.8/46b0b8 P0.75/46b0b8]', 'P1/46b0b8', 'P1.4 P3.4/46b0b8', 'P2/46b0b8 [W1.9/46b0b8 P2.3/46b0b8]', 'P2/46b0b8 [W1.9/46b0b8 P2.3/46b0b8]', 'P4.6/46b0b8 W1.4/46b0b8 P7.4'], caps: [[-0.1, 0.85, 0.36, 0xe2dccd]],
+      },
+      { ring: [CBW.at(0.05, 0.05), CBW.at(4.6, 0.05), CBW.at(4.6, -5.4), CBW.at(0.05, -5.4)], from: 14.8, foot: 14.8, floor: 1.9, top: 16.7, walls: 'P1/46b0b8', clean: true, caps: [[-0.1, 0.12, 0.36, TEAL]] },
+    ],
+    // brown stone round the corner at the foot
+    bands: [[0, 0, 0, 3.05, 0.38, 0x4a3a30], [0, 7, 0, 3.05, 0.38, 0x4a3a30, 9.9, 13.4], [0, 7, 0, 3.05, 0.38, 0x4a3a30, 4.7, 6.3]],
+    door: CBW.way(8.1, 0),
+    wide: 2.6,
+    canopies: [{ on: [0, 7, 4.7, 13.4], y: 3.05, thick: 0.3, out: 1.1, c: 0xe2dccd }],
+    palms: [[...CB.at(8.4, 1.9), 9.6], [...CB.at(13.6, 1.8), 12.4], [...CB.at(16.8, 1.9), 11.6], [...CB.at(22, 1.8), 12.8], [...CB.at(30.6, 1.8), 8.4], [...CB.at(36.8, 1.9), 11.8]],
+    shrubs: [[...CBW.at(6, 1.4), 0.6], [...CBW.at(10.6, 1.3), 0.7]],
+    folk: [[...CBW.at(9.9, 2.2), CBW.yaw - 0.6]],
+    menu: 'cabana-suites',
+    hint: 'a green tile bath and a key',
+    size: 18,
+  },
+  {
+    key: 'the-venue',
+    ids: ['way/755562454'],
+    name: 'The Venue',
+    at: { x: 3172, z: -5914 },
+    paint: { wall: '#ffffff', glass: [40, 46, 52], frame: '#2c2a28' },
+    pier: 0xe0cfae,
+    skins: [{ wall: ['#e0cfae', '#4a3f2c'], wash, base: [0.6, '#c9b48c', '#3c321f'], door: ['#2c2a28', '#0e0d0c'], frame: '#2c2a28' }],
+    blocks: [{ ring: [[3144.62, -5905.36], [3163.09, -5896.23], [3179.5, -5888.12], [3181.48, -5888.12], [3182.92, -5889.53], [3202.46, -5927.72], [3165.13, -5945.98]], foot: 10.2, floor: 1, top: 10.2, low: '.......', walls: 'P1', caps: [[-0.35, 0.25, 0.55, 0xf0e6d0]], roof: 0xeae6dc }],
+    door: VN.way(21.8, 1.12),
+    wide: 3.4,
+    leafy: [[...VN.at(12.6, 3.4), 4.6], [...VN.at(30.6, 3.4), 4.4]],
+    shrubs: [[...VS.at(8, 1.2), 0.6], [...VS.at(20, 1.2), 0.6]],
+    folk: [[...VN.at(18.6, 3.4), VN.yaw + 0.7], [...VN.at(19.6, 3.9), VN.yaw - 2.4], [...VN.at(26.6, 3.2), VN.yaw]],
+    menu: 'the-venue',
+    hint: 'a bar upstairs, a ballroom down',
+    size: 20,
+  },
+  {
+    key: 'eleventh-street-records',
+    ids: ['way/357091295'],
+    name: '11th Street Records',
+    at: { x: 3444, z: -5701 },
+    paint: { wall: '#ffffff', glass: [54, 62, 70], frame: '#e9e9e6' },
+    pier: 0xd9d9d6,
+    skins: [{ wall: ['#d9d9d6', '#44454a'], wash: 'rgba(255,224,170,0.24)', brick: true, base: [0.55, '#2b2c30', '#141518'], door: ['#2b2c30', '#101114'], frame: '#e9e9e6' }],
+    blocks: [{ ring: [[3443.06, -5718.13], [3429.87, -5692.07], [3444.89, -5684.53], [3458.09, -5710.59]], foot: 4.3, floor: 1, top: 4.3, low: '...x', walls: 'P1', caps: [[-0.12, 0.05, 0.1, 0x2b2c30]], roof: 0xd8d8d4 }],
+    door: ES.way(8.9, 0.1),
+    wide: 1.3,
+    ownDoor: true,
+    leafy: [[...ES.at(1.4, 3.2), 5], [...ES.at(15.2, 3.2), 5.4]],
+    folk: [[...ES.at(6.6, 2.6), ES.yaw + 2.8], [...ES.at(12.4, 2.2), ES.yaw - 0.4]],
+    menu: 'eleventh-street-records',
+    hint: 'records, new and scratched',
+    size: 10,
+  },
+  {
+    key: 'grand-desert',
+    ids: ['relation/6138879'],
+    name: 'Wyndham Grand Desert',
+    zone: 'Harmon Avenue',
+    at: { x: 1045, z: 865 },
+    paint: { wall: '#ffffff', glass: [58, 66, 76], frame: '#f4ead2' },
+    pier: 0xe8c284,
+    skins: [{ wall: ['#cf8f54', '#46301a'], wash: 'rgba(255,206,130,0.3)', base: [0.8, '#a8683e', '#38220f'], door: ['#5a3a28', '#1f140c'], frame: '#f4ead2' }],
+    blocks: [
+      {
+        ring: [[1087.3, 802.18], [1019.89, 802.1], [990.41, 830.97], [989.47, 899.25], [1007.58, 899.25], [1008.17, 839.46], [1027.52, 821.39], [1078.88, 821.18], [1087.4, 821.07]],
+        foot: 4.2, floor: 3, top: 43.2, low: 'wlwwwwwww', walls: PANES, caps: [[-30.2, -29.7, 0.2, 0xf4e6c8], [-3.4, -3, 0.2, 0xf4e6c8], [-0.5, 0.3, 0.9, 0xf6ecd6]], hip: [5, 2.2, 0xb4694e], roof: 0xcfc6b4,
+      },
+      {
+        ring: [[986.99, 904.99], [986.89, 923.75], [1083.18, 923.53], [1090.67, 930.6], [1104.36, 930.75], [1104.43, 917.02], [1097.02, 909.68], [1097.18, 830.59], [1078.82, 830.59], [1078.53, 884.64], [1060.83, 900.32], [1055.78, 904.79]],
+        foot: 4.2, floor: 3, top: 43.2, low: 'wwwwwwwwwwww', walls: PANES, caps: [[-30.2, -29.7, 0.2, 0xf4e6c8], [-3.4, -3, 0.2, 0xf4e6c8], [-0.5, 0.3, 0.9, 0xf6ecd6]], hip: [5, 2.2, 0xb4694e], roof: 0xcfc6b4,
+      },
+      pavilion(1080.9, 811.6, 13.6, 20), pavilion(998.6, 892.4, 19.4, 14.2), pavilion(993.4, 914.3, 13.8, 20), pavilion(1088, 837.4, 19.6, 14.2),
+    ],
+    crests: [{ on: [0, 1, 20.6, 43.2], shape: 'flat', w: 9.4, h: 5.4, c: 0xe8c284, out: 0.7, deep: 5, edge: 0xf6ecd6 }],
+    letters: [{ on: [0, 1, 20.6, 44.4], text: 'WYNDHAM', w: 6.4, h: 1, c: 0x24407c, out: 0.78 }],
+    door: GD.way(20.6, 0),
+    wide: 4.6,
+    dates: [[...GD.at(9.4, 13.4), 6.4], [...GD.at(31.6, 13.4), 6.6], [...GD.at(5, 4.4), 7.4], [...GD.at(36.4, 4.4), 7.2]],
+    palms: [[989, 835, 11], [987.4, 852, 12], [987, 868, 11.4], [1030, 800, 11.6], [1046, 799.8, 12.4], [1062, 800, 11.8], [1104.4, 880, 11], [1104, 862, 12], [1104, 846, 11.6], [1012, 926, 11.6], [1034, 926, 12.2], [1056, 926, 11.4]],
+    shrubs: [[...GD.at(12, 13.2), 0.8], [...GD.at(16, 13.6), 0.8], [...GD.at(25, 13.6), 0.8], [...GD.at(29, 13.2), 0.8]],
+    folk: [[...GD.at(24.6, 6), GD.yaw - 0.6]],
+    menu: 'grand-desert',
+    hint: 'a pool bar, two pools, a towel',
+    size: 40,
+  },
+  {
+    key: 'desert-blue',
+    ids: ['way/568622622'],
+    name: 'Wyndham Desert Blue',
+    zone: 'West Twain Avenue',
+    at: { x: -1000, z: -815 },
+    paint: { wall: '#ffffff', glass: [40, 92, 142], frame: '#d8e2ea' },
+    pier: 0xe6dccb,
+    skins: [{ wall: ['#a8644c', '#3a2018'], wash, brick: true, door: ['#3a4a5c', '#121820'], frame: '#e6dccb' }],
+    blocks: [
+      { ring: BLUE, foot: 4.8, floor: 3.1, top: 14.1, low: each(BLUE, (l, i) => (i === 3 ? 'l' : l < 5 ? '.' : 'w')).join(''), walls: small(CLAY), caps: [[-0.4, 0.1, 0.4, 0xd8b8a0]], clean: true },
+      { ring: BLUE, from: 14.1, foot: 14.1, floor: 3.1, top: 45.1, walls: small(BONE), clean: true, caps: [[-0.2, 0.15, 0.4, 0xf2ebdc]] },
+      { ring: BLUE, from: 45.1, foot: 45.1, floor: 3.1, top: 60.6, walls: each(BLUE, (_, i) => (i === 0 || i > 13 ? `P1/${BONE} [W1.9/${BONE} P1.5/${BONE}] P0.2/${BONE}` : 'P0.2/2c5a86 [G2.6 P0.16/2c5a86]')), caps: [[-0.2, 1.5, 0.4, 0xe6dccb]], roof: 0xdcd8ce },
+      { ring: [[-1047.7, -822.85], [-1047.9, -808.22], [-1042.88, -808.3], [-1042.75, -818.34], [-1040.6, -818.36], [-1040.6, -822.85]], foot: 4.2, floor: 1, top: 4.2, low: 'wwww..', walls: 'P1', caps: [[-0.3, 0.4, 0.4, 0xe6dccb]], roof: 0xdcd8ce, clean: true },
+    ],
+    // a fin of tan stone where the bend begins, glass down its middle
+    bays: [{ on: [0, 1, 1.4, 7.6], y: [0, 66.4], out: 3.2, c: 0xb8987a, glass: [2.8, 8, 63.8] }],
+    glow: [2, 3, 4, 5, 6].map((i) => [2, i, 60.5, 0x3a5cff] as const),
+    letters: [{ on: [2, 2, 6.2, 61.2], text: 'WYNDHAM', w: 9.4, h: 1.5, c: 0xf4f6fa, out: 0.5 }],
+    door: DB.way(6, 0),
+    wide: 5,
+    // the garden inside the turn of the drive
+    dates: [[-1015, -793, 8], [-1009, -788.6, 8.6], [-1002.2, -787.2, 8.2], [-1012, -780, 7.8], [-1004, -776, 8.4], [-998, -779.6, 8]],
+    leafy: [[-1017.2, -785.4, 4.6], [-1007, -782.4, 5], [-1010, -772, 4.8]],
+    shrubs: [[-1012.4, -795.4, 0.8], [-1006, -791.8, 0.8], [-999.4, -788.6, 0.8], [-996, -784.6, 0.8]],
+    folk: [[...DB.at(9.4, 1.4), DB.yaw - 0.5]],
+    menu: 'desert-blue',
+    hint: 'a lobby bar, blue after dark',
+    size: 40,
+  },
+];

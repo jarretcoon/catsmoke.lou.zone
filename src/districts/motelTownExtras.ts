@@ -3,12 +3,14 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { P2, P3 } from './heroFaces.ts';
 import { Faces } from './hallKit.ts';
-import { Frame, box, bulbs, solid } from './heroChapelKit.ts';
+import { Frame, box, bulbs, hangCell, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
 import { clay } from './motelRowArt.ts';
 import type { Motel } from './motelRowPlan.ts';
-import { AL, COURT, LL, STRINGS, TRAILERS, V } from './motelTownPlan.ts';
+import { AL, COURT, LL, OA, OT, STRINGS, TRAILERS, V } from './motelTownPlan.ts';
 import type { Front } from './motelTownPlan.ts';
+import { SCRIPT, SLAB, disc, fill, type } from './placeKit.ts';
+import type { Paint } from './placeKit.ts';
 
 export type Extra = (b: DistrictBuilder, k: Kit, m: Motel) => void;
 
@@ -49,7 +51,53 @@ function trailer(b: DistrictBuilder, k: Kit, m: Motel, x: number, z: number, l: 
   solid(b, F, -l / 2, l / 2, -half, half, 0, y0 + tall * 0.95);
 }
 
+/** Five yellow discs with the letters of the name, a small green star over them. */
+const oasis: Paint = (g, w, h, dark) => {
+  fill(g, dark ? '#a89c80' : '#e2ddd1', 0, 0, w, h);
+  const [y, r] = [h * 0.5, w * 0.082];
+  [...'OASIS'].forEach((c, i) => {
+    const x = w * (0.16 + i * 0.17);
+    if (dark) disc(g, '#ffd86a', x, y, r * 1.12);
+    disc(g, dark ? '#ffb52e' : '#f0ab2c', x, y, r);
+    type(g, c, x, y + r * 0.06, r * 1.3, r * 1.3, { font: SLAB, color: dark ? '#fff6e0' : '#efe9dc' });
+  });
+  g.fillStyle = dark ? '#3ad0b8' : '#2a9484';
+  g.beginPath();
+  for (let i = 0; i < 8; i++) { const [a, s] = [(i * Math.PI) / 4, i % 2 ? 0.026 : i % 4 ? 0.06 : 0.09]; g.lineTo(w / 2 + Math.sin(a) * h * s * 2, h * 0.14 - Math.cos(a) * h * s * 1.4); }
+  g.fill();
+  type(g, 'AT GOLD SPIKE', w * 0.56, h * 0.88, w * 0.44, h * 0.15, { font: SCRIPT, color: dark ? '#4ae0c8' : '#2a9484' });
+};
+/** The stair's end wall: boards of teal, orange and grey, no two rows the same. */
+const patches: Paint = (g, w, h, dark) => {
+  fill(g, dark ? '#3a3b3e' : '#8d8f92', 0, 0, w, h);
+  const r = makeRng(hashString('oasis-boards'));
+  const hues = dark ? ['#1d6a6c', '#9a4a1c', '#4a4c50', '#2a2c30', '#247c7c', '#6a6c6e'] : ['#3fb4b2', '#d9743a', '#8d8f92', '#55585c', '#56c4c0', '#b9bab8'];
+  const cols = 9;
+  for (let i = 0; i < cols; i++) for (let y = -r() * h * 0.14; y < h;) { const l = h * (0.1 + r() * 0.14); fill(g, hues[Math.floor(r() * hues.length)], (i * w) / cols + 1.5, y + 1.5, w / cols - 3, l - 3); y += l; }
+};
+function goldSpikeOasis(b: DistrictBuilder, k: Kit, m: Motel): void {
+  const [A, T] = [framed(OA, m), framed(OT, m)];
+  // the front with the name stands higher than its roof, washed by lamps on the canopy
+  box(k.plain, A, 0.1, 8.1, 3.1, 7.3, -0.2, 0.12, 0xe2ddd1);
+  hangCell(k.art, k.art.cell(620, 320, oasis), A, 4.1, 3.15, 7.9, 4.05, 0.14);
+  for (const u of [1.4, 3.2, 5, 6.8]) box(k.metal, A, u - 0.1, u + 0.1, 3.1, 3.24, 0.9, 1.2, 0x3a3c3e, false);
+  b.light(0xffd890, 6, 11, ...A.p(4.1, 4.2, 2.6), 0);
+  hangCell(k.art, k.art.cell(400, 380, patches), T, 4.36, 0.05, 8.6, 8.6, 0.06);
+  // tall white fins between the boards and the galleries
+  for (const u of [9.3, 10.3, 11.3, 12.3]) { box(k.plain, T, u - 0.16, u + 0.16, 0, 8.4, -1.5, -0.2, 0xf0efec); solid(b, T, u - 0.16, u + 0.16, -1.5, -0.2, 0, 8.4); }
+  // long chairs on the deck, orange and white
+  const D = framed(OA, m).at(-6.4, -5.6);
+  for (let i = 0; i < 5; i++) {
+    const c = i % 2 ? 0xd9743a : 0xf0efec;
+    box(k.plain, D, -0.95, 0.35, 0.3, 0.38, i * 1.25 - 0.3, i * 1.25 + 0.3, c);
+    k.plain.bar(D.p(0.35, 0.34, i * 1.25), D.p(0.9, 0.8, i * 1.25), 0.5, c);
+    solid(b, D, -0.95, 0.6, i * 1.25 - 0.3, i * 1.25 + 0.3, 0, 0.4, false);
+  }
+  b.light(0x6ae0e0, 5, 16, ...framed(OA, m).p(-12, 1.6, -7), 0);
+}
+
 export const TOWN_EXTRA: Readonly<Record<string, Extra>> = {
+  'gold-spike-oasis': goldSpikeOasis,
   /** Two storeys of orange tiles that lean back over a brown foot, three windows let into them. */
   alpine: (b, k, m) => {
     const F = framed(AL, m);
