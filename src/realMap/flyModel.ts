@@ -2,6 +2,8 @@
 // it is told and holds its height; a plane keeps its power where he left it, needs speed to lift off, levels out when he lets go and flares by itself near the
 // ground. Walls are the game's solid boxes. Pure (no three.js, no DOM): checks/unit/flying.test.mjs flies all three.
 export type AircraftKind = 'heli' | 'jet' | 'liner';
+/** The Tesla Roadster off its wheels (driving.ts) flies by the helicopter's rules, quicker and smaller. */
+export type CraftKind = AircraftKind | 'car';
 /** -1 to 1 each: forward (W) and back (S), left (A, +1) and right (D), up (Space) and down (Shift). */
 export interface FlyKeys {
   ahead: number;
@@ -17,8 +19,8 @@ export interface Solid {
   topY: number;
 }
 export type WayOut = 'W' | 'A' | 'D' | 'S';
-export interface Craft {
-  readonly kind: AircraftKind;
+export interface Craft<K extends CraftKind = CraftKind> {
+  readonly kind: K;
   readonly scale: number;
   x: number;
   y: number;
@@ -37,6 +39,11 @@ export interface Craft {
   /** A plane's power, 0 to 1; a helicopter's rotor, 0 still to 1 full. */
   power: number;
   spin: number;
+  /** Where the stick is: the keys are on or off, and it follows them (STICK). */
+  readonly stick: FlyKeys;
+  /** How a helicopter gathers way just now, m/s²: that builds up and dies away too. */
+  ax: number;
+  az: number;
   /** A plane's angle of climb. */
   climb: number;
   ground: boolean;
@@ -58,9 +65,28 @@ export interface Took {
 }
 
 export const G = 9.81;
-/** The city that is there to fly over. */
-export const SKY = { minX: -9000, maxX: 11000, minZ: -13000, maxZ: 12000, high: 760 } as const;
-export const HELI_FLY = { top: 62, back: 16, up: 10, down: 9, spool: 2.4, reach: 3, tall: 3.7 } as const;
+/** The city that is there to fly over: the whole valley, from the foot of Red Rock to Lake Las Vegas and from the Speedway road down to Sloan (data/metro). */
+export const SKY = { minX: -20500, maxX: 21000, minZ: -23500, maxZ: 18000, high: 760 } as const;
+interface HoverFly {
+  readonly top: number;
+  readonly back: number;
+  readonly up: number;
+  readonly down: number;
+  readonly spool: number;
+  /** How far out it is solid, and how high. */
+  readonly reach: number;
+  readonly tall: number;
+  /** How hard it goes for the speed it is told, 1/s; its hardest push with a key down and without one, m/s²; how fast that builds up, 1/s; how fast it turns. */
+  readonly keen: number;
+  readonly push: readonly [number, number];
+  readonly build: number;
+  readonly turn: number;
+}
+export const HELI_FLY: HoverFly = { top: 62, back: 16, up: 10, down: 9, spool: 2.4, reach: 3, tall: 3.7, keen: 1.2, push: [12, 9], build: 4.5, turn: 1.7 };
+/** Its thrusters: 0 to 60 in under two seconds, 180 mph, 50 feet a second up. */
+export const CAR_FLY: HoverFly = { top: 80, back: 18, up: 15, down: 13, spool: 0.05, reach: 1.25, tall: 1.4, keen: 1.5, push: [23, 14], build: 6, turn: 2 };
+const hoverOf = (c: { kind: CraftKind }): HoverFly => (c.kind === 'car' ? CAR_FLY : HELI_FLY);
+const hovers = (c: { kind: CraftKind }): boolean => c.kind === 'heli' || c.kind === 'car';
 interface PlaneFly {
   readonly rotate: number;
   readonly stall: number;
@@ -76,18 +102,22 @@ export const PLANE_FLY: Readonly<Record<'jet' | 'liner', PlaneFly>> = {
   liner: { rotate: 58, stall: 49, top: 128, thrust: 5.5, brake: 8, bank: 0.76, body: [[0, 3.2, 17.8, 1.3], [0, 3.5, 13.6, 1.85], [0, 3.5, 8.6, 1.85], [0, 3.5, 3.6, 1.85], [0, 3.5, -1.4, 1.85], [0, 3.5, -6.4, 1.85], [0, 4, -12.4, 1.5], [0, 4.6, -17.4, 0.9], [0, 10.5, -19.4, 0.7], [7, 2.9, 1.1, 0.6], [-7, 2.9, 1.1, 0.6], [12, 3.3, -1.9, 0.5], [-12, 3.3, -1.9, 0.5], [17.4, 3.9, -4.4, 0.5], [-17.4, 3.9, -4.4, 0.5]] },
 };
 const TAXI_BACK = 4;
+/** How fast the stick follows the keys, 1/s: a key is pressed in no time, and what obeyed it at once twitched. */
+const STICK = 5;
 /** On its wheels: below `hands` m/s a plane does not run into what stands before it (it brakes `stop` m/s² so that `gap` m are left) and swings round on the spot
  *  at `pivot` of its full turn. Faster than that it is his own doing. */
 const ROLL = { hands: 22, stop: 6, gap: 3.5, pivot: 0.6, see: 70, out: 40, further: 7 } as const;
 /** Harder than this and it is over at once, m/s. */
-const WRECK = { heli: 34, plane: 20, sink: 9.5 } as const;
+const WRECK = { heli: 34, car: 46, plane: 20, sink: 9.5 } as const;
 
-export function newCraft(kind: AircraftKind, x: number, y: number, z: number, yaw: number, scale = 1): Craft {
-  return { kind, scale, x, y, z, yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, speed: 0, power: 0, spin: 0, climb: 0, ground: true, hurt: 0, way: null, pass: new Set() };
+export function newCraft<K extends CraftKind>(kind: K, x: number, y: number, z: number, yaw: number, scale = 1): Craft<K> {
+  return { kind, scale, x, y, z, yaw, pitch: 0, roll: 0, vx: 0, vy: 0, vz: 0, speed: 0, power: 0, spin: 0, stick: { ahead: 0, turn: 0, lift: 0 }, ax: 0, az: 0, climb: 0, ground: true, hurt: 0, way: null, pass: new Set() };
 }
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
+/** 0 at `a`, 1 at `b`, in between in between: what used to switch at a line shook when it flew along that line. */
+const part = (v: number, a: number, b: number): number => clamp((v - a) / (b - a), 0, 1);
 const near = (c: Craft, s: Solid, r: number): boolean => s.minX < c.x + r && s.maxX > c.x - r && s.minZ < c.z + r && s.maxZ > c.z - r;
 
 /** The nearest point of a box's side to (x, z): how far it reaches in past `r`, and the way out. */
@@ -170,7 +200,7 @@ function wayOut(c: Craft, solids: readonly Solid[], further = 0): WayOut {
   [c.x, c.z, c.yaw] = [x, z, yaw];
   return key;
 }
-const heliIn = (c: Craft, s: Solid): boolean => s.topY > c.y + 0.7 && s.minY < c.y + HELI_FLY.tall && sideOut(s, c.x, c.z, HELI_FLY.reach) !== null;
+const heliIn = (c: Craft, s: Solid): boolean => s.topY > c.y + 0.7 && s.minY < c.y + hoverOf(c).tall && sideOut(s, c.x, c.z, hoverOf(c).reach) !== null;
 
 /** Call it when he takes it: what it touches now it may pass until it is clear. */
 export function clearOf(c: Craft, solids: readonly Solid[]): void {
@@ -179,30 +209,33 @@ export function clearOf(c: Craft, solids: readonly Solid[]): void {
 }
 /** What it is in the middle of now (a building that has only just been read) it may pass as well. */
 export function passBy(c: Craft, solids: readonly Solid[]): void {
-  const balls = c.kind === 'heli' ? [] : ballsOf(c);
-  for (const s of solids) if (near(c, s, 45) && (c.kind === 'heli' ? heliIn(c, s) : balls.some((b) => ballIn(s, b)))) c.pass.add(s);
+  const balls = hovers(c) ? [] : ballsOf(c);
+  for (const s of solids) if (near(c, s, 45) && (hovers(c) ? heliIn(c, s) : balls.some((b) => ballIn(s, b)))) c.pass.add(s);
 }
 function forget(c: Craft): void {
   if (!c.pass.size) return;
-  const balls = c.kind === 'heli' ? [] : ballsOf(c);
-  for (const s of c.pass) if (c.kind === 'heli' ? !heliIn(c, s) : !balls.some((b) => ballIn(s, b))) c.pass.delete(s);
+  const balls = hovers(c) ? [] : ballsOf(c);
+  for (const s of c.pass) if (hovers(c) ? !heliIn(c, s) : !balls.some((b) => ballIn(s, b))) c.pass.delete(s);
 }
 
 function heli(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor: (x: number, z: number, top: number) => number, flown: boolean, out: Took): void {
-  const F = HELI_FLY;
+  const F = hoverOf(c);
   c.power = flown ? Math.min(1, c.power + dt / F.spool) : Math.max(c.ground ? 0 : 0.8, c.power - dt / 6);
   const lift = !flown ? -0.75 : c.power < 0.86 ? 0 : k.lift;
   const ahead = c.ground && lift <= 0 ? 0 : k.ahead;
   const [fx, fz] = [Math.sin(c.yaw), Math.cos(c.yaw)];
   const want = ahead * (ahead > 0 ? F.top : F.back);
-  let [dx, dz] = [fx * want - c.vx, fz * want - c.vz];
-  const d = Math.hypot(dx, dz);
-  const most = (c.ground ? 20 : ahead ? 12 : 9) * dt;
-  if (d > most) [dx, dz] = [(dx / d) * most, (dz / d) * most];
-  c.vx += dx;
-  c.vz += dz;
+  // it gathers way and loses it as something heavy does: the push builds up, and dies away as the speed is reached. What slides sideways is held by a push of its own.
+  const most = c.ground ? 20 : F.push[ahead ? 0 : 1];
+  const on = clamp((want - (c.vx * fx + c.vz * fz)) * F.keen, -most, most);
+  const side = clamp((c.vx * fz - c.vz * fx) * -2.4, -14, 14);
+  const [dx, dz] = [fx * on + fz * side, fz * on - fx * side];
+  c.ax += (dx - c.ax) * ease(F.build, dt);
+  c.az += (dz - c.az) * ease(F.build, dt);
+  c.vx += c.ax * dt;
+  c.vz += c.az * dt;
   const fast = Math.min(1, Math.hypot(c.vx, c.vz) / F.top);
-  c.spin += ((c.ground ? 0 : k.turn * (1.7 - 0.9 * fast)) - c.spin) * ease(4, dt);
+  c.spin += ((c.ground ? 0 : k.turn * (F.turn - 0.9 * fast)) - c.spin) * ease(5, dt);
   c.yaw += c.spin * dt;
   // most of its way comes round with the nose, so a turn at speed is a turn and not a slide
   const [cy, sy] = [Math.cos(c.spin * dt * 0.8), Math.sin(c.spin * dt * 0.8)];
@@ -215,7 +248,7 @@ function heli(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor:
   if (c.ground && lift > 0) c.ground = false;
   // it leans into what it is doing
   const along = c.vx * fx + c.vz * fz;
-  c.pitch += ((c.ground ? 0 : (along / F.top) * 0.2 + ((dx * fx + dz * fz) / Math.max(dt, 1e-4)) * 0.013) - c.pitch) * ease(3, dt);
+  c.pitch += ((c.ground ? 0 : (along / F.top) * (c.kind === 'car' ? 0.05 : 0.2) - (c.kind === 'car' ? clamp(c.vy / 60, -0.2, 0.2) : 0) + (c.ax * fx + c.az * fz) * 0.013) - c.pitch) * ease(3, dt);
   c.roll += ((c.ground ? 0 : -c.spin * (0.08 + 0.32 * fast)) - c.roll) * ease(4, dt);
   c.speed = along;
 
@@ -228,7 +261,7 @@ function heli(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor:
       if (c.pass.has(s) || s.topY <= c.y + 0.7 || s.minY >= c.y + F.tall) continue;
       const hit = sideOut(s, c.x, c.z, F.reach);
       if (!hit) continue;
-      if (s.minY > c.y + 2 && c.x > s.minX && c.x < s.maxX && c.z > s.minZ && c.z < s.maxZ) {
+      if (s.minY > c.y + F.tall * 0.54 && c.x > s.minX && c.x < s.maxX && c.z > s.minZ && c.z < s.maxZ) {
         // up against something overhead
         out.impact = Math.max(out.impact, c.vy);
         c.y = s.minY - F.tall;
@@ -242,6 +275,7 @@ function heli(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor:
         out.impact = Math.max(out.impact, into);
         c.vx += hit.nx * into * 1.3;
         c.vz += hit.nz * into * 1.3;
+        c.ax = c.az = 0;
       }
     }
     const g = standOn(c, solids, floor, 0.7);
@@ -254,7 +288,7 @@ function heli(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor:
   }
   if (out.impact > 5) c.hurt += (out.impact - 5) / 32;
   if (out.landed > 7) c.hurt += (out.landed - 7) / 10;
-  if (out.impact > WRECK.heli) c.hurt = 1;
+  if (out.impact > (c.kind === 'car' ? WRECK.car : WRECK.heli)) c.hurt = 1;
 }
 
 function plane(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor: (x: number, z: number, top: number) => number, flown: boolean, out: Took): void {
@@ -296,23 +330,23 @@ function plane(c: Craft, k: FlyKeys, dt: number, solids: readonly Solid[], floor
       c.climb = 0.05;
     }
   } else {
-    const slow = c.speed < P.stall;
     acc -= G * Math.sin(c.climb) * (c.climb > 0 ? 0.55 : 0.55 * c.power); // (with the power off its flaps hold it: coming down does not make it too fast to land)
     if (k.ahead < 0 && c.power <= 0.01) acc -= 3.5;
     c.speed = Math.max(P.stall * 0.6, c.speed + acc * dt);
-    const bank = flown ? k.turn * P.bank * (slow ? 0.4 : 1) : 0;
-    c.roll += (-bank - c.roll) * ease(2.4, dt);
+    const sinks = 1 - part(c.speed, P.stall * 0.97, P.stall * 1.03);
+    const bank = flown ? k.turn * P.bank * (1 - 0.6 * sinks) : 0;
+    c.roll += (-bank - c.roll) * ease(3, dt);
     c.spin = (G * Math.tan(-c.roll) * 1.8) / Math.max(c.speed, 40);
-    const high = c.y - standOn(c, solids, floor, 0.7);
+    const high = c.y - floor(c.x, c.z, c.y + 0.7); // (over the street: the roofs it passes over are nothing to land on, and it bucked at every one)
     let to = k.lift > 0 ? 0.34 * k.lift : k.lift < 0 ? 0.36 * k.lift : 0;
     if (!flown) to = -0.22;
     if (c.y > SKY.high) to = Math.min(to, -0.02);
-    if (slow) to = Math.min(to, -0.12 - (P.stall - c.speed) * 0.02);
+    to += (Math.min(to, -0.12 - Math.max(0, P.stall - c.speed) * 0.02) - to) * sinks;
     // near the ground it flares by itself at a landing's speed; much faster than that it cannot any more
     const flat = -(0.034 + Math.max(0, high) * 0.011);
-    const flares = flown && !slow && high < 26 && to < flat && c.speed < P.stall * 1.9;
-    c.climb += ((flares ? flat : to) - c.climb) * ease(flares ? 5 : 1.7, dt);
-    c.pitch += (-(c.climb + (high < 12 && c.climb < 0 ? 0.09 : 0.02)) - c.pitch) * ease(4, dt);
+    const flares = flown && to < flat ? (1 - part(high, 20, 30)) * (1 - part(c.speed, P.stall * 1.85, P.stall * 1.95)) * (1 - sinks) : 0;
+    c.climb += (to + (flat - to) * flares - c.climb) * ease(1.9 + 3.1 * flares, dt);
+    c.pitch += (-(c.climb + 0.02 + 0.07 * (1 - part(high, 8, 16)) * part(-c.climb, 0, 0.03)) - c.pitch) * ease(4, dt);
   }
   c.yaw += c.spin * dt;
   const [cc, sc] = [Math.cos(c.climb), Math.sin(c.climb)];
@@ -371,9 +405,16 @@ export function stepCraft(c: Craft, k: FlyKeys, dt: number, solids: readonly Sol
     // out of town: it is turned round
     out.edge = true;
     const off = Math.atan2(Math.sin(Math.atan2(ox, oz) - c.yaw), Math.cos(Math.atan2(ox, oz) - c.yaw));
-    keys = { ...k, turn: clamp(off * 2, -1, 1), ahead: c.kind === 'heli' ? (Math.abs(off) < 1 ? 1 : 0) : k.ahead };
+    keys = { ...k, turn: clamp(off * 2, -1, 1), ahead: hovers(c) ? (Math.abs(off) < 1 ? 1 : 0) : k.ahead };
   }
-  (c.kind === 'heli' ? heli : plane)(c, keys, dt, solids, floor, flown, out);
+  const s = c.stick;
+  for (const q of ['ahead', 'turn', 'lift'] as const) {
+    s[q] += (keys[q] - s[q]) * ease(STICK, dt);
+    if (Math.abs(keys[q] - s[q]) < 0.02) s[q] = keys[q];
+  }
+  // (a plane's power has a rate of its own, and on its wheels it is steered by the keys themselves)
+  if (hovers(c)) heli(c, s, dt, solids, floor, flown, out);
+  else plane(c, c.ground ? keys : { ahead: keys.ahead, turn: s.turn, lift: s.lift }, dt, solids, floor, flown, out);
   forget(c);
   if (c.hurt >= 1) {
     c.hurt = 1;

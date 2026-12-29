@@ -43,6 +43,7 @@ export const CAPTIONS = {
   puff: '[A puff of smoke]',
   rip: '[A big rip]',
   fountains: '[The fountains roar]',
+  fireworks: '[Fireworks boom]',
   sphereShow: '[The Sphere show: wind and rumble]',
   'music:day': '[Soft lounge music]',
   'music:night': '[Night-time synth music]',

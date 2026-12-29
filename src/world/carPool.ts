@@ -60,7 +60,7 @@ export interface FarCar {
 }
 
 /** A full car's length (props.car) by kind; the far models are close enough that reach and the prompt use these. */
-const LENGTH: Record<CarKind, number> = { sedan: 4.58, suv: 4.78, taxi: 4.68, limo: 7.6, sport: 4.52, van: 5.4, bus: 12.2, pickup: 5.58, truck: 6.9, moto: 2.35, cobra: 3.9, gt40: 4.18, gt500: 4.72 };
+const LENGTH: Record<CarKind, number> = { sedan: 4.58, suv: 4.78, taxi: 4.68, limo: 7.6, sport: 4.52, van: 5.4, bus: 12.2, pickup: 5.58, truck: 6.9, moto: 2.35, cobra: 3.9, gt40: 4.18, gt500: 4.72, roadster: 4.25 };
 
 export const farCars: FarCar[] = [];
 
@@ -293,6 +293,7 @@ export function openUpCar(tc: TrafficCar): void {
   for (const ch of [...tc.mesh.children]) tc.mesh.remove(ch);
   for (const ch of [...built.group.children]) tc.mesh.add(ch);
   tc.mesh.userData.wheelRig = built.group.userData.wheelRig;
+  tc.mesh.userData.wing = built.group.userData.wing;
   if (open) tc.opened = true;
 }
 

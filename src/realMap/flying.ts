@@ -17,6 +17,7 @@ import { districtParts } from '../streaming/partCull.ts';
 import { DrawnMass } from './drawnMass.ts';
 import { HELI_FLY, PLANE_FLY, clearOf, newCraft, passBy, stepCraft } from './flyModel.ts';
 import type { Craft, Solid } from './flyModel.ts';
+import { sky } from './airSpace.ts';
 
 /** What a kind is like from the outside: how near he has to be, the camera's distance and height, the seat, the camera in the cockpit. */
 const KINDS: Readonly<Record<AircraftKind, { reach: number; from: number; to: number; dist: number; look: number; seat: readonly [number, number, number]; eye: readonly [number, number, number]; gear: number; side: number }>> = {
@@ -36,7 +37,7 @@ const FORGET_M = 260;
 const KEEP = 2;
 
 interface Flown {
-  readonly craft: Craft;
+  readonly craft: Craft<AircraftKind>;
   readonly paint: number;
   readonly name: string;
   readonly group: THREE.Group;
@@ -167,6 +168,24 @@ export function addFlying(b: WorldBuilder): void {
   };
   const floor = (x: number, z: number, top: number): number => Math.max(0, raisedRoads.floor(x, z, top));
 
+  sky.space = {
+    near: (c, lou) => {
+      if (lou && !now) {
+        if (roofs.length) takeOut(new Set(roofs));
+        roofs = [];
+        aloft = false;
+      }
+      readAhead(c);
+      return solids(c);
+    },
+    floor,
+    aloft: () => {
+      aloft = true;
+      roofAge = 99;
+    },
+    blast: (...at) => blast.at(...at),
+  };
+
   // ---- which one [G] would take
   let [found, foundAt]: [ParkedAircraft | Flown | null, number] = [null, -1];
   const offOf = (kind: AircraftKind, x: number, z: number, yaw: number, scale: number, y = 0): number => {
@@ -178,7 +197,7 @@ export function addFlying(b: WorldBuilder): void {
     return Math.hypot(dx - Math.sin(yaw) * along, dz - Math.cos(yaw) * along) - k.reach;
   };
   /** The nose wheel of one he flew (a parked one is given by it). */
-  const noseOf = (c: Craft): [number, number] => {
+  const noseOf = (c: Craft<AircraftKind>): [number, number] => {
     const g = KINDS[c.kind].gear * c.scale;
     return [c.x - Math.sin(c.yaw) * g, c.z - Math.cos(c.yaw) * g];
   };
@@ -223,10 +242,14 @@ export function addFlying(b: WorldBuilder): void {
     b.scene.add(group);
     return { craft, paint: a.paint, name: nameOf(a.kind, a.paint), group, rotor: shape.rotor, fan: shape.fan, disc: shape.disc, beacon, boxes: [], still: false };
   };
-  const pose = (f: Flown, dt: number, t: number): void => {
+  const place = (f: Flown): void => {
     const c = f.craft;
     f.group.position.set(c.x, c.y, c.z);
     f.group.rotation.set(c.pitch, c.yaw, c.roll);
+  };
+  const pose = (f: Flown, dt: number, t: number): void => {
+    const c = f.craft;
+    place(f);
     f.beacon.visible = c.power > 0.02 && t % 1.1 < 0.12;
     if (f.rotor && c.kind === 'heli') {
       const w = c.power * c.power * 34;
@@ -249,7 +272,7 @@ export function addFlying(b: WorldBuilder): void {
   // ---- what it sounds like; quiet as soon as the game stops
   let hum: Array<{ loop: Loop; level: number; by: 'power' | 'air' }> = [];
   let heard = 0;
-  const sound = (c: Craft): void => {
+  const sound = (c: Craft<AircraftKind>): void => {
     heard = performance.now();
     if (!bus.audible) return;
     if (!hum.length) {
@@ -347,6 +370,7 @@ export function addFlying(b: WorldBuilder): void {
           now = null;
           return out;
         }
+        place(now); // now, and not with the world's next step: the camera goes by where it is, and it hung a frame's flight behind and shook with every frame that took longer
         if (c.y < 2.2 && Math.hypot(c.vx, c.vz) > 3) {
           const f = c.kind === 'heli' ? 0.5 : (c.kind === 'jet' ? 5 : 1) - KINDS[c.kind].gear;
           low.at.set(c.x + Math.sin(c.yaw) * f, c.y, c.z + Math.cos(c.yaw) * f);

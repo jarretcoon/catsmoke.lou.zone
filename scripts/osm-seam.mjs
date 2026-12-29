@@ -25,8 +25,6 @@ export function seam() {
   const had = ['south', 'strip', 'strat'].flatMap(cells);
   const ways = new Set(had.flatMap(({ c }) => c.ways.map((w) => w.id)));
   const nodes = new Set(had.flatMap(({ c }) => c.nodes.map((n) => n.id)));
-  // (the freeway's link to downtown is with the roads that leave the map: scripts/edge-roads.mjs)
-  for (const id of JSON.parse(fs.readFileSync(`${ROOT}data/street/edge-roads.json`, 'utf8')).inner) ways.add(id);
   const from = cells('downtown');
   const mine = from.flatMap(({ c }) => c.ways).filter((w) => !ways.has(w.id) && reaches(w)).sort((p, q) => p.id - q.id);
   const on = new Set(mine.flatMap((w) => w.nodes));

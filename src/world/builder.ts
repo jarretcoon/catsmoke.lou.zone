@@ -18,6 +18,8 @@ export interface PlatformBox {
   isWall?: boolean;
   /** A bridge approach or deck slab: cars drive up it rather than into it. */
   ramp?: boolean;
+  /** It is meant to stand in a lane (the barriers of a closed road): nothing cuts it out of one. */
+  inLane?: boolean;
   /** A row of slot machines: solid, but the camera goes through it, because a machine between the camera and Lou is drawn see-through (sightLine.ts). */
   see?: boolean;
   /** A shelf or a rack that opens a window round Lou (sightWindow.ts): the camera takes it for this much of its height only, and so looks down over it. */

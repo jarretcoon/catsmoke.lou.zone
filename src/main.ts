@@ -12,6 +12,8 @@ import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
 import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
 import type { Door } from './realMap/doors.ts';
 import type { DoorLight } from './realMap/doorLight.ts';
+import type { NewYear } from './realMap/newYear.ts';
+import { partyStreet, sinceMidnight } from './realMap/newYearClock.ts';
 import { isRealMap, mapSwitch, nearestPlace } from './realMap/places.ts';
 import { loadWater, type WaterGuard } from './realMap/water.ts';
 import { standingCarBoxes } from './realMap/standingCars.ts';
@@ -55,6 +57,8 @@ import { IntroComic } from './intro';
 import { warmScreen } from './warmScreen';
 import { MissionCtx, MissionEvent, MissionManager } from './missions';
 import { PlayerDriving } from './driving';
+import { sky } from './realMap/airSpace.ts';
+import { RoadsterFx } from './world/roadsterFx';
 import { CabFares } from './cabFares';
 import { pedals, steerKeys } from './driveModel';
 import { padDrive } from './padDrive';
@@ -1036,6 +1040,26 @@ function runInto(at: THREE.Vector3, velocity: THREE.Vector3, speed: number, reac
 }
 
 /** A frame at the controls of a helicopter or a plane (src/realMap/flying.ts): the keys and the controller to it, and what came of them. False when that was the end of it: he is out. */
+/** What he does with the car just now: the Roadster's gas and wing go by it (world/roadsterFx.ts). */
+const carKeys = { throttle: 0, steer: 0, lift: 0 };
+const roadsterFx = new RoadsterFx();
+/** He flew the Roadster into something at more than a hundred miles an hour. */
+function wreckRoadster(): void {
+  const { x, y, z } = driving.car!.mesh.position;
+  sky.space?.blast(x, y, z, 7, driving.velocity.x, driving.velocity.z);
+  driving.scrap();
+  sfx.playCrash();
+  sfx.stopEngine();
+  btnBus.innerHTML = 'Ride <kbd>G</kbd>';
+  degen.add(500, 'Unscheduled Landing');
+  viewer.noises.push({ x, z, kind: 'crash' });
+  crime(1);
+  sky.space?.aloft();
+  catHolder.position.set(x, y + 0.6, z);
+  startRagdoll(new THREE.Vector3((Math.random() - 0.5) * 6, 7, (Math.random() - 0.5) * 6));
+  showToast('That was one of his nine lives, and all of the Roadster.');
+}
+
 function flyOn(craft: NonNullable<Rideable['fly']>, dt: number): boolean {
   const live = started && !anyDialogOpen();
   const held = (a: string, b: string): number => (live && (keys.has(a) || keys.has(b)) ? 1 : 0);
@@ -1394,6 +1418,7 @@ function startGame(fresh: boolean, carry?: { perks: string[]; legacy: number }):
   }
   missions.refreshMarkers();
   started = true;
+  window.setTimeout(sayParty, 6000);
   titleScreen.hidden = true;
   sfx.playBusBell();
   updateHUD();
@@ -2002,6 +2027,7 @@ function carName(kind: string | undefined, halfLen: number): string {
   if (kind === 'cobra') return 'Cobra';
   if (kind === 'gt40') return 'GT40';
   if (kind === 'gt500') return 'GT500';
+  if (kind === 'roadster') return 'Tesla Roadster';
   if (kind === 'suv') return 'SUV';
   if (kind === 'van') return 'van';
   if (kind === 'bus') return 'bus';
@@ -2383,6 +2409,7 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+let camBehind = 0; // how long something has stood between him and the camera (s)
 /** Dev and check builds only (`__game.camFree`): a camera put at a world position, for the Sphere likeness rig. */
 let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
@@ -2720,6 +2747,7 @@ const phone = new Phone({
     world.setTimePreset(p);
     updateMoodButton();
   },
+  party: { start: () => startParty(false), left: () => party?.left ?? null },
   scene,
   photo: {
     canvas,
@@ -3034,6 +3062,7 @@ function updatePrompt(): void {
   const foodPrompt = restaurants.promptFor(catHolder.position);
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
+  else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
   else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
@@ -3232,6 +3261,39 @@ function tick(now: number): void {
   onFirstFrame?.();
 }
 
+// ---- New Year's Eve (realMap/newYear.ts): the real one at midnight in Las Vegas, and one of his own from the phone on any night
+let party: NewYear | null = null;
+let partyComing = false;
+let partyLook = 0;
+function startParty(real: boolean): void {
+  if (party || partyComing) return;
+  partyComing = true;
+  void import('./realMap/newYear.ts')
+    .then((m) => {
+      party = new m.NewYear({ scene, camera, height: () => renderer.domElement.height, toast: showToast, calm: reduceMotion, night: () => { if (world.getTimePreset() !== 'night') { world.setTimePreset('night'); updateMoodButton(); } }, struck: (year) => { degen.add(year, 'Happy New Year'); soundscape.crowd.react(9); } }, real);
+    })
+    .catch(() => showToast('No fireworks right now. Try again in a moment.'))
+    .finally(() => (partyComing = false));
+}
+function tickParty(dt: number): void {
+  party?.tick(dt);
+  if (party?.over) {
+    party.dispose();
+    party = null;
+  }
+  if (!onRealMap || !started || (partyLook += dt) < 1) return;
+  partyLook = 0;
+  const s = sinceMidnight(Date.now());
+  if (s !== null && s > -75 && s < 470) startParty(true);
+}
+/** What the night is, for whoever starts to play on it. */
+function sayParty(): void {
+  const s = onRealMap ? sinceMidnight(Date.now()) : null;
+  if (s === null || s > -80 || !partyStreet(location.search)) return;
+  const min = Math.ceil(-s / 60);
+  showToast(`New Year’s Eve: the Boulevard is closed to cars tonight. Fireworks at midnight, in ${min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`}.`, 7000);
+}
+
 function step(now: number, render = true): void {
   // The menu pauses the game: the world still draws (settings show live) but its clock stands still.
   const dt = menuOpen() ? 0 : Math.max(0, Math.min(0.05, (now - lastTime) * 0.001));
@@ -3264,6 +3326,7 @@ function step(now: number, render = true): void {
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   const lastNoise = viewer.noises.at(-1);
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
+  tickParty(dt);
   // everybody has heard these now; what was knocked over just now is heard in the next frame
   if (lastNoise) viewer.noises.splice(0, viewer.noises.indexOf(lastNoise) + 1);
   scoreStreetKnocks();
@@ -3290,10 +3353,19 @@ function step(now: number, render = true): void {
     const throttle = started && !anyDialogOpen() ? pedals(keys.has('KeyW') || keys.has('ArrowUp'), keys.has('KeyS') || keys.has('ArrowDown'), driving.speed) - stick.y + (started && !anyDialogOpen() ? padPedals(padDrive.gas, padDrive.brake, driving.speed) : 0) : 0;
     // the controller's stick and triggers are analog (half a push, half a turn): src/padDrive.ts, added to the keys and the touch stick here, so driveModel.ts is as it was
     const steer = started && !anyDialogOpen() ? steerKeys(keys, ['KeyA', 'ArrowLeft'], ['KeyD', 'ArrowRight']) - stick.x - padDrive.steer : 0;
+    const held = (...k: string[]): number => (started && !anyDialogOpen() && k.some((q) => keys.has(q)) ? 1 : 0);
+    const lift = driving.spec.hover ? held('Space') - held('ShiftLeft', 'ShiftRight') : 0;
+    if (lift) jumpQueued = false;
+    Object.assign(carKeys, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), lift });
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
-    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
+    const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') && !driving.spec.hover, lift }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
     if (driving.governor.reading.announce) showToast(`Road ahead is still loading: top speed ${toMph(driving.governor.reading.cap)} mph for now`, 3600); // the toast is a polite live region
+    if (res.wrecked) return void wreckRoadster();
+    if ((res.landed ?? 0) > 1.5) {
+      sfx.playWhoosh(0.5);
+      if (!reduceMotion()) camShake = Math.max(camShake, Math.min(0.3, res.landed! * 0.04));
+    }
     if (res.crashed) {
       sfx.playCrash();
       world.panicTraffic(catHolder.position.x, catHolder.position.z);
@@ -3399,7 +3471,9 @@ function step(now: number, render = true): void {
     carryProps.root.position.set(catModel.position.x, 0, catModel.position.z);
   }
   catHolder.rotation.y = catYaw;
-  catHolder.rotation.z = driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it
+  catHolder.rotation.order = 'YXZ';
+  catHolder.rotation.x = driving.craft ? driving.craft.pitch : 0;
+  catHolder.rotation.z = driving.craft ? driving.craft.roll : driving.active && driving.spec.rollMax ? driving.d.roll : 0; // on a bike he leans with it, and in the air
   props.update(dt, world.colliders);
   rideshare.update(dt);
   // Moving things live outside the baked world, so the world's distance culling never sees them.
@@ -3417,6 +3491,7 @@ function step(now: number, render = true): void {
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
+  roadsterFx.update(dt, driving, carKeys, scene, world.atmosphere.night);
   trafficBrakes.update(dt, world.trafficVehicles, camera, THREE.MathUtils.clamp(world.atmosphere.night + world.atmosphere.sunset * 0.5, 0, 1));
   driving.tickAbandoned(dt, catHolder.position, world.colliders, world.trafficVehicles);
   stepRigs(dt, driving.active && driving.car!.rig ? { car: driving.car!, fwd: driving.d.forward, lat: driving.d.lateral + (driving.d.yawRate + driving.d.spin) } : null);
@@ -3451,7 +3526,8 @@ function step(now: number, render = true): void {
   const pose = motion.update(dt, motionMode, isGrounded, catVelocity, catYaw, catHolder.position.y);
   soundscape.frame(dt, started, motionMode, isGrounded, catVelocity, catHolder.position, zoneNow, viewer.indoors, motion.gaitPhase, world.getNight(), -camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10]); // footsteps, doors, places, water (src/sound/)
   if (motionMode === 'eat') stateEl.textContent = 'Eating';
-  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
+  else if (motionMode === 'drive' && driving.craft) stateEl.textContent = `Flying ${Math.round((driving.craft.y * 3.281) / 5) * 5} ft · ${Math.round(Math.abs(driving.speed) * 2.237)} mph${driving.craft.hurt > 0.04 ? ` · damage ${Math.round(driving.craft.hurt * 100)}%` : ''}`;
+  else if (motionMode === 'drive') stateEl.textContent = `Driving ${Math.round(Math.abs(driving.speed) * 2.237)} mph · ${driving.speed < -0.5 ? 'reverse' : `gear ${driving.d.gear}`}${keys.has('Space') && !driving.spec.hover ? ' · handbrake' : ''}${driving.governor.reading.show ? ` · LIMIT ${toMph(driving.governor.reading.cap)} (road ahead is loading)` : ''}`;
   else if (motionMode === 'rag') stateEl.textContent = 'Ragdolling';
   else if (pose === 'action') {
     const cur = motion.current;
@@ -3617,14 +3693,19 @@ function step(now: number, render = true): void {
   // Never closer than ~1.1 m: with a wall right behind Lou it's better to see through the wall's back
   // face (it's culled) than to put the camera inside the cat.
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
+  const inAir = !!riding?.fly || !!driving.craft;
+  camBehind = fit < camClip ? camBehind + dt : 0;
   // Pulling in is a quick ease on a mouse or pad (a boom hitting a kiosk or a corner used to jump the camera a metre in one frame: it goes through
   // the wall's culled back face for about a tenth of a second instead); out is slower. A touch screen keeps the instant pull-in.
+  // In the air the masts, signs and roof edges he flies past go by between the two all the time: each used to yank the camera in and let it go again, which is
+  // what made low flying shake. Only what stays there for a third of a second is a wall, and then the camera glides in.
   if (fit < camClip) {
-    camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    if (!inAir) camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    else if (camBehind > 0.33) camClip = THREE.MathUtils.lerp(camClip, fit, damp(3.5 * Math.min(1, (camBehind - 0.33) / 0.4), dt));
     if (camClip - fit < 0.01) camClip = fit;
-  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : 3, dt));
+  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : inAir ? 1.4 : 3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
+  if (camSpeedFrac > 0.6 && !driving.craft) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;
@@ -3945,6 +4026,12 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     },
     /** Dev-only: the touch stick (x, y in -1..1, y < 0 = forward), for in-between speeds. */
     stick,
+    /** The fireworks, `at` seconds into the show. */
+    party: (at?: number) => {
+      if (at !== undefined && party) party.jump(at);
+      else startParty(false);
+      return party?.left ?? null;
+    },
     /** Every aircraft that can be taken now, and the one he flies put somewhere else, standing. */
     aircraft: () => [...parkedAircraft].map(({ kind, x, z, yaw, scale, paint }) => ({ kind, x, z, yaw, scale, paint })),
     flyTo: (x: number, z: number, yaw: number, y?: number) => (riding as { place?(x: number, z: number, yaw: number, y?: number): void } | null)?.place?.(x, z, yaw, y),

@@ -45,7 +45,10 @@ import { adopt, buildSignPark, signParkKeepOut, signWalkKeepOut } from './s1Welc
 import { ROAD_POOL, plantLightPools } from './s1Pools.ts';
 import { treesIn } from './s1TreeSelect.ts';
 import { plantTrees } from './s1Trees.ts';
+import { partyStreet } from '../realMap/newYearClock.ts';
 import { underRail } from '../realMap/railLines.ts';
+import { closeBoulevard, partyGates } from '../realMap/streetParty.ts';
+import { plantGates } from './partyEnds.ts';
 import { pinsIn, stopSigns, stopsIn } from './s1StopSelect.ts';
 import { plantPins, plantStops } from './s1Stops.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
@@ -350,7 +353,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const crossings = stripes.filter((s) => !s.len).map((s) => ({ x: s.x + cx0, z: s.z + cz0, w: s.w }));
   const walkways = offLanes([...past, ...over], life.lanes, crossings);
   yield 'walks off the lanes';
-  plantLife(b, { walkways, traffic });
+  const party = partyStreet(location.search) ? closeBoulevard(traffic) : [];
+  if (party.length) plantGates(b, partyGates(traffic), b.frame.x, b.frame.z);
+  plantLife(b, { walkways: [...walkways, ...party], traffic });
   yield 'life';
 
   if (hasSign) {
