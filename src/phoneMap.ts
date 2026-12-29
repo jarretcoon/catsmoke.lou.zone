@@ -21,8 +21,8 @@ const MIN_MPP = 0.12;
 const MAX_MPP = 6;
 /** Zoomed all the way out when a layer shows the valley beyond the Strip (a phone screen then shows about 50 km). */
 const MAX_MPP_LAYER = 120;
-/** Zoomed all the way out on a drawn base (`?map=real`: miles of Strip). */
-const MAX_MPP_BASE = 24;
+/** Zoomed all the way out on a drawn base (`?map=real`: the whole valley). */
+const MAX_MPP_BASE = 100;
 
 export class StripMap {
   /** Centre of the view (world metres) and the zoom (metres per CSS pixel). */
@@ -199,7 +199,8 @@ export class StripMap {
     };
     // beyond the Strip: the streamed valley, under the Strip's own shapes (nothing here while the layer is idle)
     const layer = this.activeLayer();
-    let labels = this.labelled;
+    // (so far out that the Strip is a finger wide: the names of the valley)
+    let labels = this.base?.farNames(k)?.map((n): MapFeature => ({ kind: 'building', x: n.x, z: n.z, w: 0, d: 0, color: '', label: n.label })) ?? this.labelled;
     let layerMarkers: ReadonlyArray<MapMarker> = [];
     if (layer) {
       const view = { minX: x0, maxX: x1, minZ: z0, maxZ: z1, mpp: this.mpp };
@@ -237,6 +238,8 @@ export class StripMap {
 
     // markers: a fixed size on screen whatever the zoom
     const scale = opts.compact ? 0.8 : 1.15;
+    // (with the whole valley on it: where he is led to, his missions and his homes, not every door on the Strip)
+    if (this.base?.farNames(k)) markers = markers.filter((m) => m.pin || m.glyph === '◆' || m.glyph === '🏠' || m.shape === 'diamond');
     for (const m of layerMarkers.length ? [...layerMarkers, ...markers] : markers) {
       const px = ox + m.x * k;
       const py = oz + m.z * k;
@@ -314,7 +317,7 @@ export class StripMap {
 
     if (!opts.compact) {
       // scale bar
-      const metres = this.mpp > 2.5 ? 500 : this.mpp > 0.9 ? 200 : this.mpp > 0.4 ? 50 : 20;
+      const [metres, says] = this.base ? this.base.scale(this.mpp) : ((m): [number, string] => [m, `${m} m`])(this.mpp > 2.5 ? 500 : this.mpp > 0.9 ? 200 : this.mpp > 0.4 ? 50 : 20);
       const len = metres * k;
       const y = this.h - 44; // clear of the phone's home bar
       g.fillStyle = 'rgba(10,8,6,0.65)';
@@ -324,7 +327,7 @@ export class StripMap {
       g.font = '600 11px system-ui, sans-serif';
       g.textAlign = 'left';
       g.textBaseline = 'middle';
-      g.fillText(`${metres} m`, 22 + len, y + 1.5);
+      g.fillText(says, 22 + len, y + 1.5);
     }
   }
 }

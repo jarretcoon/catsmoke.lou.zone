@@ -19,10 +19,13 @@ export interface Door {
   readonly tells?: number;
   /** Its room is part of the landmark round it (`inside` is that landmark's district), not a row of insides.ts. */
   readonly landmark?: true;
+  /** Something else marks it on the maps (a home: src/homes.ts). */
+  readonly unmarked?: true;
 }
 
 export const DOORS: readonly Door[] = [
   { inside: 'inside-t1-baggage', x: 2114.4, z: 3345.8, glyph: '🧳', color: '#8fd0ff', name: 'Terminal 1 door' },
+  { inside: 'inside-lou-house', x: 3930, z: -916, glyph: '🔑', color: '#9fe0a8', name: 'Ottawa Drive house', tells: 200, unmarked: true },
   { inside: 'inside-pet-hospital', x: 2860.03, z: -9.9, glyph: '🐾', color: '#b9e08a', name: 'Paradise Pet Hospital', tells: 160 },
   { inside: 'inside-metro-station', x: -96, z: 3374.5, glyph: '🚓', color: '#7fa8ff', name: 'Metro station door', tells: 200 },
   { inside: 'hero-shelby', x: -633.3, z: 4726, glyph: '🏁', color: '#6f9bff', name: 'Shelby museum door', landmark: true },
@@ -134,7 +137,7 @@ export const DOORS: readonly Door[] = [
 
 /** The markers of the doors that no marker already on the map stands for (a loaded store brings its own). */
 export function doorMarkers(shown: readonly MapMarker[]): MapMarker[] {
-  return DOORS.filter((d) => !shown.some((m) => m.glyph === d.glyph && Math.hypot(m.x - d.x, m.z - d.z) < 20)).map((d) => ({ x: d.x, z: d.z, color: d.color, glyph: d.glyph, size: 2.6 }));
+  return DOORS.filter((d) => !d.unmarked).filter((d) => !shown.some((m) => m.glyph === d.glyph && Math.hypot(m.x - d.x, m.z - d.z) < 20)).map((d) => ({ x: d.x, z: d.z, color: d.color, glyph: d.glyph, size: 2.6 }));
 }
 
 const WAYS = ['east', 'southeast', 'south', 'southwest', 'west', 'northwest', 'north', 'northeast'];

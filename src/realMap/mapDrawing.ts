@@ -2,6 +2,7 @@
 // Erasable TypeScript only (Node imports this file as it is).
 import { StreetNames } from './streetNames.ts';
 import { townAt } from './towns.ts';
+import type { ValleyMap } from './valleySheet.ts';
 
 export interface RealMapData {
   /** The ground the whole-Strip view shows: [minX, minZ, maxX, maxZ], world metres. */
@@ -50,6 +51,10 @@ export interface MapBase {
   readonly labels: ReadonlyArray<MapName>;
   /** Names of the big streets, each at a point on the street; the ones with a side are for the whole-Strip map too. */
   readonly streets: ReadonlyArray<MapName>;
+  /** A round distance for the scale at the map's foot, [metres, in words]. */
+  scale(mpp: number): readonly [number, string];
+  /** The valley's names, for a map so far out (`k` pixels per metre) that the Strip is a finger wide; null for any other. */
+  farNames(k: number): ReadonlyArray<MapName> | null;
   /** What the ground at (x, z) is called where no place there has a name: its street. */
   nameAt(x: number, z: number): string;
   /** Paint the ground, roads and buildings that touch `view` (all of them without one). The context's transform is already world metres; `k` is canvas pixels per metre. */
@@ -64,6 +69,19 @@ export interface ValleySquare extends Pick<RealMapData, 'roads' | 'streets' | 'w
   box: MapView;
 }
 export const valleySquares = new Map<string, ValleySquare>();
+/** The whole valley as a map (valleySheet.ts), fetched the first time a map goes far enough out to show more than the hand-built part. */
+export const valley: { map: ValleyMap | null; want(): void } = {
+  map: null,
+  want() {
+    if (this.map || asking) return;
+    asking = true;
+    void import('./valleySheet.ts').then((m) => m.loadValley()).then((v) => { this.map = v; }, () => setTimeout(() => { asking = false; }, 20000)); // (asked for again in a while)
+  },
+};
+let asking = false;
+/** Pixels per metre: further out than the first the valley's picture lies under the streets, and further out than the second there is only the picture, the freeways and the names. */
+const UNDER_K = 0.2;
+const FAR_K = 0.03;
 /** A square's paths and names, made when it is first looked at. */
 const drawn = new WeakMap<ValleySquare, { fills: { squares: Squares; color: string }[]; roads: Map<number, Squares>; names: StreetNames }>();
 function drawnOf(s: ValleySquare): NonNullable<ReturnType<typeof drawn.get>> {
@@ -263,6 +281,13 @@ function paintRoads(g: CanvasRenderingContext2D, k: number, { roads }: Layers, v
   }
 }
 
+/** The true-size map's scale: the longest round distance that is no more than 90 pixels long there, [metres, in words]. */
+export function scaleBar(mpp: number): [number, string] {
+  const FEET = 0.3048, MILE = 1609.344;
+  const all: [number, string][] = [...[20, 50, 100, 200, 500, 1000].map((n): [number, string] => [n * FEET, `${n} ft`]), ...[0.5, 1, 2, 5, 10].map((n): [number, string] => [n * MILE, n === 0.5 ? '½ mi' : `${n} mi`])];
+  return all.filter(([m]) => m <= mpp * 90).pop() ?? all[0];
+}
+
 export function mapBase(data: RealMapData): MapBase {
   const layers = layersOf(data);
   let names: StreetNames | null = null;
@@ -277,6 +302,8 @@ export function mapBase(data: RealMapData): MapBase {
     frame: { minX, maxX, minZ, maxZ },
     labels: NAMES.map(([label, x, z, side]) => ({ x, z, label, side })),
     streets: STREETS.map(([label, x, z, side]) => ({ x, z, label, side })),
+    scale: scaleBar,
+    farNames: (k) => (k < FAR_K && valley.map ? valley.map.names : null),
     nameAt(x, z) {
       const here = inside(x, z) ? (names ??= new StreetNames(data)).at(x, z) : 'Las Vegas';
       if (here !== 'Las Vegas') return here;
@@ -290,9 +317,15 @@ export function mapBase(data: RealMapData): MapBase {
     paint(g, k, view) {
       g.lineCap = 'round';
       g.lineJoin = 'round';
+      if (k < UNDER_K) {
+        valley.want();
+        valley.map?.paint(g, k, k < FAR_K);
+        if (valley.map && k < FAR_K) return runways(g, k, data.runways);
+      }
+      const veil = !(valley.map && k < UNDER_K);
       const round = [...valleySquares.values()].filter(({ box: q }) => !view || (q.maxX > view.minX && q.minX < view.maxX && q.maxZ > view.minZ && q.minZ < view.maxZ));
       g.fillStyle = GROUND;
-      g.fillRect(x0, z0, x1 - x0, z1 - z0);
+      if (veil) g.fillRect(x0, z0, x1 - x0, z1 - z0);
       if (round.length) {
         // (the ground is a thin veil: never two of it over each other)
         g.save();
@@ -300,7 +333,7 @@ export function mapBase(data: RealMapData): MapBase {
         g.rect(-1e5, -1e5, 2e5, 2e5);
         g.rect(x0, z0, x1 - x0, z1 - z0);
         g.clip('evenodd');
-        for (const { box: q } of round) g.fillRect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ);
+        if (veil) for (const { box: q } of round) g.fillRect(q.minX, q.minZ, q.maxX - q.minX, q.maxZ - q.minZ);
         g.restore();
         for (const s of round) paintFills(g, drawnOf(s), view);
         for (const s of round) paintRoads(g, k, drawnOf(s), view);
