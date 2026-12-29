@@ -2406,6 +2406,7 @@ let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
 /** How far along the boom the camera may sit (1 = full distance), eased back out after a wall pulls it in. */
 let camClip = 1;
+let camBehind = 0; // how long something has stood between him and the camera (s)
 /** Dev and check builds only (`__game.camFree`): a camera put at a world position, for the Sphere likeness rig. */
 let camFree: { pos: THREE.Vector3; look: THREE.Vector3; fov: number } | null = null;
 /** Camera knock from a car crash (metres of jitter, fading fast). */
@@ -3654,15 +3655,19 @@ function step(now: number, render = true): void {
   // Never closer than ~1.1 m: with a wall right behind Lou it's better to see through the wall's back
   // face (it's culled) than to put the camera inside the cat.
   const fit = hit < 1 ? Math.max(Math.min(1, 1.1 / Math.max(dist, 0.5)), hit - 0.3 / Math.max(dist, 0.5)) : 1;
+  const inAir = !!riding?.fly || !!driving.craft;
+  camBehind = fit < camClip ? camBehind + dt : 0;
   // Pulling in is a quick ease on a mouse or pad (a boom hitting a kiosk or a corner used to jump the camera a metre in one frame: it goes through
   // the wall's culled back face for about a tenth of a second instead); out is slower. A touch screen keeps the instant pull-in.
+  // In the air the masts, signs and roof edges he flies past go by between the two all the time: each used to yank the camera in and let it go again, which is
+  // what made low flying shake. Only what stays there for a third of a second is a wall, and then the camera glides in.
   if (fit < camClip) {
-    const inAir = !!riding?.fly || !!driving.craft;
-    camClip = swingOk || inAir ? THREE.MathUtils.lerp(camClip, fit, damp(inAir ? 9 : 16, dt)) : fit; // (in the air a mast that goes by between the two is no wall)
+    if (!inAir) camClip = swingOk ? THREE.MathUtils.lerp(camClip, fit, damp(16, dt)) : fit;
+    else if (camBehind > 0.33) camClip = THREE.MathUtils.lerp(camClip, fit, damp(3.5 * Math.min(1, (camBehind - 0.33) / 0.4), dt));
     if (camClip - fit < 0.01) camClip = fit;
-  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : 3, dt));
+  } else camClip = THREE.MathUtils.lerp(camClip, fit, damp(swingOk ? 5 : inAir ? 1.4 : 3, dt));
   camera.position.lerpVectors(camTarget, camWant, camClip);
-  if (camSpeedFrac > 0.6) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
+  if (camSpeedFrac > 0.6 && !driving.craft) camShake = Math.max(camShake, (camSpeedFrac - 0.6) * 0.05); // the road at speed
   if (camShake > 0.002 && !reduceMotion()) {
     camera.position.x += (Math.random() - 0.5) * camShake;
     camera.position.y += (Math.random() - 0.5) * camShake * 0.6;

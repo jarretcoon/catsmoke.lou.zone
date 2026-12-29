@@ -11,4 +11,5 @@ export interface AirSpace {
   /** Fire and smoke, `big` metres of it. */
   blast(x: number, y: number, z: number, big: number, vx: number, vz: number): void;
 }
-export const sky: { space: AirSpace | null } = { space: null };
+/** `want`: he is in a car that flies, so flying.ts (which is only fetched when it is needed) is to come. */
+export const sky: { space: AirSpace | null; want: boolean } = { space: null, want: false };

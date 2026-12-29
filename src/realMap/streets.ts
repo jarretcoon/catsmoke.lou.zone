@@ -17,8 +17,11 @@ import { BAGGAGE_AT, TOUR_PAD } from './airportHallFacts.ts';
 import { buildDeuces } from './deuce.ts';
 import { buildShuttle } from './shuttle.ts';
 import { REAL_PLACES } from './places.ts';
+import { sky } from './airSpace.ts';
 import { addValley, valleyFrame } from './valley.ts';
 
+/** Where the car that stands ready for him is the new Tesla Roadster, and its paint: at the Welcome sign, where a new game starts, and in front of a few hotels. */
+const ROADSTERS: Readonly<Record<string, number>> = { sign: 0xeef0f2, cosmopolitan: 0x16171b, bellagio: 0xeef0f2, wynn: 0x9c1218, strat: 0xb9bec6, fremont: 0xeef0f2, townsquare: 0x16171b };
 const PAINT: ReadonlyArray<readonly [CarKind, number]> = [['sedan', 0x8a1c1c], ['taxi', 0xf4c430], ['suv', 0x1d1f24], ['sport', 0xc4161c], ['pickup', 0xf2f2f0], ['sedan', 0xe8e8ea]];
 
 export function buildRealStreets(b: WorldBuilder): StripResult {
@@ -49,11 +52,12 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
     void import('./heliTour.ts').then((m) => m.addHeliTour(b));
   });
 
-  // the helicopters and planes he can take, once he comes near one (flying.ts)
+  // the helicopters and planes he can take, and the car that flies, once he comes near one (flying.ts)
+  const roadsters: Array<{ x: number; z: number }> = [];
   let wings = false;
   b.every(() => {
     if (wings) return;
-    for (const a of parkedAircraft) {
+    for (const a of [...(sky.want ? [viewer.cat] : []), ...roadsters, ...parkedAircraft]) {
       if (Math.hypot(viewer.cat.x - a.x, viewer.cat.z - a.z) > 90) continue;
       wings = true;
       void import('./flying.ts').then((m) => m.addFlying(b));
@@ -62,7 +66,9 @@ export function buildRealStreets(b: WorldBuilder): StripResult {
   });
 
   const cars: TrafficCar[] = REAL_PLACES.map((p, i) => {
-    const [kind, color] = PAINT[i % PAINT.length];
+    const flies = ROADSTERS[p.id];
+    if (flies !== undefined) roadsters.push({ x: p.car[0], z: p.car[1] });
+    const [kind, color] = flies !== undefined ? (['roadster', flies] as const) : PAINT[i % PAINT.length];
     const c = buildCar(kind, color);
     bakeGroup(c.group);
     c.group.position.set(p.car[0], 0, p.car[1]);

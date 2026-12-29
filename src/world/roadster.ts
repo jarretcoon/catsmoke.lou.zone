@@ -2,7 +2,7 @@
 // a red bar across the back with four nozzles under it, and a wing that comes up. Measured off the photographs of the car on its stand (wheelbase 2.825 m, 2 m wide).
 // This file only makes the panels, in the car's own space (+z the nose, y 0 the road); vehicles.ts paints them, hangs the wheels and seats Lou in it.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type P2 = readonly [number, number];
 type P3 = readonly [number, number, number];
@@ -87,15 +87,15 @@ function mirror(g: THREE.BufferGeometry): THREE.BufferGeometry {
   }
   return m;
 }
-/** Turned so that its faces look away from the middle of the car. */
-function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
+/** Turned so that its faces look out to the side, or (`up`) at the sky: the slope from a fender down to the hood looks at the sky and at the middle of the car. */
+function outward(g: THREE.BufferGeometry, up: boolean): THREE.BufferGeometry {
   const one = g.index ? g.toNonIndexed() : g, p = one.attributes.position, n = one.attributes.normal;
   const [a, b, c, f] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let away = 0;
   for (let i = 0; i < p.count; i += 3) {
     a.fromBufferAttribute(p, i), b.fromBufferAttribute(p, i + 1), c.fromBufferAttribute(p, i + 2);
     f.crossVectors(b.clone().sub(a), c.clone().sub(a));
-    away += f.dot(a.setY(a.y - 0.5).setZ(a.z * 0.12));
+    away += up ? f.y : f.x;
   }
   if (away >= 0) return one;
   for (let i = 0; i < p.count; i += 3) for (const q of [p, n]) {
@@ -107,8 +107,8 @@ function outward(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return one;
 }
 /** Both sides of what is given for the left one (+x). */
-function both(g: THREE.BufferGeometry, out: THREE.BufferGeometry[]): void {
-  const one = outward(g);
+function both(g: THREE.BufferGeometry, out: THREE.BufferGeometry[], up = false): void {
+  const one = outward(g, up);
   out.push(one, mirror(one));
 }
 /** One flat panel through its corners, seen from the side `n` points to. */
@@ -137,18 +137,34 @@ function stops(from: number, to: number): number[] {
   return [...s].filter((z) => z <= from + 1e-9 && z >= to - 1e-9).sort((p, q) => q - p);
 }
 
+const railAt = (z: number): P3 => [at(RAIL_X, z), at(RAIL_Y, z), z];
+/** On the slope between the hood's crease and the fender's crest, `t` of the way up it, `lift` over the paint. */
+function onSlope(z: number, t: number, lift: number): P3 {
+  const [rx, ry] = railAt(z);
+  return [rx + (at(CREST_X, z) - rx) * t, ry + (at(CREST_Y, z) - ry) * t + lift, z];
+}
+/** The headlamps: a dark pane that starts as wide as the slope and runs to a point at the front corner. */
+const LAMP_Z = [1.74, 1.8, 1.86, 1.92, 1.98, 2.07] as const;
+const lampWide = (z: number): number => (0.94 * (2.09 - z)) / 0.35;
+/** Where the light in the left one lies: its middle and its two half sides. */
+export function roadsterLamp(): [P3, P3, P3] {
+  const z = 1.84, a = onSlope(z, 0.12, 0.011), b = onSlope(z, lampWide(z) * 0.82, 0.011), c = onSlope(1.9, 0.12, 0.011), d = onSlope(1.78, 0.12, 0.011);
+  return [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z], [(b[0] - a[0]) / 2, (b[1] - a[1]) / 2, 0], [0, (d[1] - c[1]) * 0.22, (d[2] - c[2]) * 0.22]];
+}
+
 export function roadsterPanels(open: boolean): RoadsterPanels {
   const out: RoadsterPanels = { paint: [], dark: [], glass: [], hollow: [], copper: [] };
   const all = stops(2.12, -1.95), n = all.length;
   const crest = (z: number): P3 => [at(CREST_X, z), at(CREST_Y, z), z];
   const rail = (z: number): P3 => [at(RAIL_X, z), at(RAIL_Y, z), z];
   const mid = (z: number): P3 => [0, at(MID_Y, z), z];
-  const fold = (z: number): P3 => [flankX(z, at(FOLD, z)), at(FOLD, z), z];
+  const foldY = (z: number): number => Math.max(at(FOLD, z), foot(z) + 0.012); // (it runs over the top of the wheel's arch)
+  const fold = (z: number): P3 => [flankX(z, foldY(z)), foldY(z), z];
 
   // the flank, in rows from its foot (or the wheel's arch) up to the fold
   const rows = 6, flank: number[] = [], idx: number[] = [];
   for (const z of all) {
-    const y0 = foot(z), y1 = at(FOLD, z);
+    const y0 = foot(z), y1 = foldY(z);
     for (let r = 0; r <= rows; r++) {
       const y = y0 + ((y1 - y0) * r) / rows;
       flank.push(flankX(z, y), y, z);
@@ -167,8 +183,12 @@ export function roadsterPanels(open: boolean): RoadsterPanels {
   both(sheet(all.map(fold), all.map(crest), false), out.paint);
   // the front: the fender's inner slope down to the hood, and the hood
   const nose = all.filter((z) => z >= COWL);
-  both(sheet(nose.map(crest), nose.map(rail), true), out.paint);
-  both(sheet(nose.map(rail), nose.map(mid), true), out.paint);
+  both(sheet(nose.map(crest), nose.map(rail), true), out.paint, true);
+  both(sheet(nose.map(rail), nose.map(mid), true), out.paint, true);
+  both(sheet(LAMP_Z.map((z) => onSlope(z, lampWide(z), 0.005)), LAMP_Z.map((z) => onSlope(z, 0.02, 0.005)), true), out.dark, true);
+  // the shut line round the hood: along both creases and across under the windshield
+  const shut = nose.filter((z) => z > COWL + 0.05);
+  both(sheet(shut.map((z) => onSlope(z, 0.014, 0.003)), shut.map((z): P3 => [rail(z)[0] - 0.006, rail(z)[1] + 0.003, z]), true), out.dark, true);
   // the canopy: side glass between the crest and the white arch, the dark roof between the arches
   const cabin = all.filter((z) => z <= COWL && z >= -1.0);
   // the arch itself is a band as wide as a hand: its lower edge is where the side glass ends
@@ -177,19 +197,25 @@ export function roadsterPanels(open: boolean): RoadsterPanels {
     return [rx + (cx - rx) * k + 0.004, ry + (cy - ry) * k, z];
   };
   both(sheet(cabin.map(crest), cabin.map(low), false), out.glass);
-  both(sheet(cabin.map(low), cabin.map(rail), false), out.paint);
+  both(sheet(cabin.map(low), cabin.map(rail), false), out.paint, true);
   const roof = all.filter((z) => z <= COWL && z >= DECK);
-  both(sheet(roof.map(rail), roof.map(mid), false), out.glass);
+  both(sheet(roof.map(rail), roof.map(mid), false), out.glass, true);
   // behind the doors: the white sails from the hip up to the rear window, and the deck
   const tail = all.filter((z) => z <= -1.0);
-  both(sheet(tail.map(crest), tail.map(rail), true), out.paint);
+  both(sheet(tail.map(crest), tail.map(rail), true), out.paint, true);
   const deck = all.filter((z) => z <= DECK);
-  both(sheet(deck.map(rail), deck.map(mid), true), out.paint);
+  both(sheet(deck.map(rail), deck.map(mid), true), out.paint, true);
 
   // the nose: the edge of the hood, the black bumper under it, and the splitter
   const [fx, , fz] = fold(2.12);
-  out.dark.push(panel([[-fx, 0.49, fz], [fx, 0.49, fz], [fx * 0.98, 0.3, fz + 0.015], [-fx * 0.98, 0.3, fz + 0.015]], [0, 0, 1]));
-  out.dark.push(box(1.72, 0.05, 0.36, 0, 0.2, 2.02), box(1.36, 0.1, 0.06, 0, 0.265, 2.12));
+  out.paint.push(panel([[-fx, 0.5, fz], [fx, 0.5, fz], [fx, 0.482, fz + 0.012], [-fx, 0.482, fz + 0.012]], [0, 0, 1]));
+  out.dark.push(panel([[-fx * 0.98, 0.474, fz], [fx * 0.98, 0.474, fz], [fx * 0.96, 0.375, fz + 0.022], [-fx * 0.96, 0.375, fz + 0.022]], [0, 0, 1]));
+  out.dark.push(panel([[-fx * 0.96, 0.375, fz + 0.022], [fx * 0.96, 0.375, fz + 0.022], [fx * 0.9, 0.36, fz - 0.14], [-fx * 0.9, 0.36, fz - 0.14]], [0, -1, 0]));
+  out.hollow.push(panel([[-fx * 0.96, 0.375, fz - 0.14], [fx * 0.96, 0.375, fz - 0.14], [fx * 0.96, 0.2, fz - 0.1], [-fx * 0.96, 0.2, fz - 0.1]], [0, 0, 1]));
+  // the mouth: two slats in it, and the lip of the splitter, which rises to the corners
+  for (const y of [0.33, 0.28]) out.dark.push(box(1.3, 0.012, 0.05, 0, y, 2.05));
+  out.dark.push(box(1.36, 0.035, 0.3, 0, 0.185, 2.03));
+  for (const k of [1, -1]) out.dark.push(panel([[k * 0.68, 0.2, 2.18], [k * 0.9, 0.235, 1.98], [k * 0.93, 0.2, 1.8], [k * 0.68, 0.17, 1.88]], [0, 1, 0]), panel([[k * 0.68, 0.2, 2.18], [k * 0.9, 0.235, 1.98], [k * 0.9, 0.2, 1.98], [k * 0.68, 0.165, 2.18]], [k * 0.7, 0, 0.7]));
   // the flat panel ahead of each wheel, and the black corner of the splitter under it
   for (const k of [1, -1]) out.dark.push(panel([[k * fx * 0.98, 0.31, fz], [k * 0.93, 0.275, 1.8], [k * 0.95, 0.16, 1.82], [k * 0.72, 0.16, 2.16]], [k, 0, 0.6]));
   // the sills: carbon, from arch to arch, with a blade along the foot
@@ -266,6 +292,22 @@ export function roadsterPanels(open: boolean): RoadsterPanels {
   for (const k of [1, -1]) out.dark.push(box(0.05, 0.05, 0.2, k * 0.962, 0.665, 0.77));
   if (!open) out.hollow.push(box(1.5, 0.3, 1.9, 0, 0.7, 0.1)); // (nothing to see through: the floor would show at the foot of the glass)
   return out;
+}
+/** What shows through the glass: two white shells of seats with black in the middle, a slab of a dash with a screen on it, the console, the yoke. `light` is the seats', `dark` the rest. */
+export function roadsterCabin(): { light: THREE.BufferGeometry[]; dark: THREE.BufferGeometry[] } {
+  const light: THREE.BufferGeometry[] = [], dark: THREE.BufferGeometry[] = [];
+  for (const x of [0.42, -0.42]) {
+    light.push(box(0.5, 0.12, 0.52, x, 0.27, -0.02, -0.14), box(0.5, 0.62, 0.1, x, 0.58, -0.42, -0.46), box(0.28, 0.16, 0.07, x, 0.93, -0.6, -0.4));
+    dark.push(box(0.3, 0.125, 0.5, x, 0.275, -0.015, -0.14), box(0.26, 0.54, 0.104, x, 0.57, -0.413, -0.46));
+    for (const k of [1, -1]) light.push(box(0.07, 0.42, 0.14, x + k * 0.235, 0.55, -0.35, -0.46), box(0.07, 0.1, 0.44, x + k * 0.235, 0.33, 0, -0.14));
+  }
+  dark.push(box(1.52, 0.05, 0.42, 0, 0.75, 0.92, 0.1), box(1.5, 0.3, 0.08, 0, 0.62, 1.05), box(0.2, 0.26, 1.2, 0, 0.3, 0.2));
+  for (const k of [1, -1]) dark.push(box(0.05, 0.4, 1.5, k * 0.84, 0.56, 0.2));
+  // the yoke, squared off, on its column
+  const [yx, yy, yz] = [0.42, 0.69, 0.45];
+  dark.push(box(0.3, 0.028, 0.03, yx, yy + 0.09, yz, 0.35), box(0.3, 0.028, 0.03, yx, yy - 0.09, yz + 0.03, 0.35), box(0.16, 0.07, 0.03, yx, yy, yz + 0.015, 0.35), box(0.05, 0.05, 0.4, yx, yy - 0.01, yz + 0.22));
+  for (const k of [1, -1]) dark.push(box(0.03, 0.2, 0.03, yx + k * 0.15, yy, yz + 0.015, 0.35));
+  return { light, dark };
 }
 export const ROADSTER_NOZZLES = [-0.42, -0.14, 0.14, 0.42] as const;
 

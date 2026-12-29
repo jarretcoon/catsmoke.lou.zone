@@ -145,6 +145,7 @@ export class PlayerDriving {
     car.parked = false;
     car.homeLane ??= car.laneX; // traffic judges a hijacked or ditched car by where it is, so it queues behind it
     this.spec = specOf(car);
+    if (this.spec.hover) sky.want = true;
     this.d.reset(car.mesh.rotation.y, car.speed * 0.5);
     this.governor.reset();
     this.slopePitch = 0;

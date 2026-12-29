@@ -7,7 +7,7 @@ import { rainOnPaint } from './carRain';
 import { cabinSeats, HEAD_FLOOR } from './cabinSeats';
 import { carPaintMaterial } from './carPaint';
 import { COBRA_BODY, GT40_BODY, GT500_BODY } from './classicCars.ts';
-import { ROADSTER, roadsterPanels, roadsterWheel, roadsterWing, WING_AT } from './roadster.ts';
+import { ROADSTER, roadsterCabin, roadsterLamp, roadsterPanels, roadsterWheel, roadsterWing, WING_AT } from './roadster.ts';
 import { BODIES, CAB_BODY, COUPE_BODY, CROSSOVER_BODY, CRUISER_BODY, PIECE_COLORS, cabinSide, driveParts, faceSpots, flankPatch, roofOver, screenAt, wheelPieces, type BodySpec } from './carShape';
 import { buildKitBody, wheelParts, archFlare, wellLiner, trapPrism, ridge } from './carKit';
 import { limoKit, truckKit, ojaiKit } from './carKitSpecs';
@@ -557,7 +557,7 @@ const SPECS: Record<BodyKind, Spec> = {
   gt40: streetSpec(GT40_BODY, { noBench: true }),
   gt500: streetSpec(GT500_BODY),
   // the new Tesla Roadster (roadster.ts): the driver sits low in the middle of a long dark canopy
-  roadster: { L: ROADSTER.L, W: ROADSTER.W, clear: 0.14, nose: 0.5, belt: 0.84, deck: 0.93, roof: ROADSTER.H - 0.02, ws0: 1.24, ws1: 0.35, rw1: -0.5, rw0: -1.5, wr: ROADSTER.wheelR, wf: ROADSTER.front, wb: ROADSTER.rear, tumble: 0.14, posts: [0.55, -0.46], taper: 0.4, noBench: true },
+  roadster: { L: ROADSTER.L, W: ROADSTER.W, clear: 0.14, nose: 0.5, belt: 0.84, deck: 0.93, roof: ROADSTER.H - 0.02, ws0: 1.24, ws1: 0.35, rw1: -0.5, rw0: -1.5, wr: ROADSTER.wheelR, wf: ROADSTER.front, wb: ROADSTER.rear, tumble: 0.14, posts: [0.55, -0.46], taper: 0.4, noBench: true, seat: [0.42, 0.13, -0.3] },
   // Animal Control: a pickup with a box of kennels on its bed
   van: streetSpec(BODIES[3]),
   // Waymo's Jaguar I-PACE: short nose, raked screen, coupé roof falling to a cut-off tail, big 22" wheels
@@ -916,7 +916,14 @@ function louBase(s: Spec, kind: BodyKind): [number, number] {
 
 /** Seats, dash, wheel (and a Waymo's rider screens); returns where a back-seat rider sits (rear right). */
 function cabinInterior(p: Parts, s: Spec, brand: RideBrand, kind: BodyKind, rider = false): THREE.Vector3 {
-  const seat = std(brand === 'waymo' ? 0x34363c : kind === 'roadster' ? 0xd9dbe0 : 0x26272c, 0.86);
+  if (kind === 'roadster') {
+    const c = roadsterCabin();
+    for (const g of c.light) p.raw(std(0xd9dbe0, 0.8), g);
+    for (const g of c.dark) p.raw(std(0x1a1b1f, 0.8), g);
+    p.raw(lampMat(), aquad(V(0, 0.78, 0.7), V(-0.16, 0, 0), V(0, 0.085, 0.03), R.screenMap));
+    return V(-0.42, 0.11, -0.3);
+  }
+  const seat = std(brand === 'waymo' ? 0x34363c : 0x26272c, 0.86);
   const dark = std(0x141518, 0.75);
   const lamps = lampMat();
   const lou = louSeatAt(s, ...louBase(s, kind));
@@ -1520,8 +1527,10 @@ function buildRoadsterBody(_s: Spec, open: boolean, apart: boolean): Parts {
   for (const q of g.glass) p.raw(open ? clearGlass() : GLASS(), q);
   for (const q of g.copper) p.raw(std(0xc08a52, 0.35, 0.5), q);
   // slim lamps in the fold of the front fenders, the red bar across the tail, the high brake lamp under the glass, the plate
+  const [lc, lu, lv] = roadsterLamp();
   for (const k of [1, -1]) {
-    p.raw(lamps, aquad(V(k * 0.7, 0.545, 2.06), ...FRONT(0.095, 0.022), R.head));
+    p.raw(lamps, aquad(V(k * lc[0], lc[1], lc[2]), V(lu[0], k * lu[1], 0), V(...lv), R.head));
+    p.raw(lamps, aquad(V(k * 0.33, 0.478, 2.126), ...FRONT(0.33, 0.0045), R.white));
     p.raw(lamps, aquad(V(k * 0.43, 0.868, -1.957), ...BACK(0.43, 0.012), R.tail));
     p.raw(lamps, aquad(V(k * 0.962, 0.665, 0.872), ...FRONT(0.022, 0.018), R.amber));
     p.raw(lamps, aquad(V(k * 0.93, 0.585, -1.87), V(-k * 0.02, 0, -0.1), V(0, 0.014, 0), R.tail));
@@ -1795,7 +1804,7 @@ function assemble(kind: BodyKind, color: number, color2?: number, wide = false, 
   if (g.paint2 && color2 !== undefined) list.push([paintMat(color2), g.paint2]);
   if (g.decal) list.push([decalMat(), g.decal]);
   for (const o of g.others) list.push(o);
-  addMeshes(group, list);
+  addMeshes(group, list.filter(([, q]) => q)); // (the Roadster has no chrome)
   if (kind === 'roadster') fitRoadster(group, color, apart);
   else if (apart) (kind === 'bus' ? fitBusWheels : kind === 'moto' ? fitMotoWheels : fitWheels)(group, SPECS[kind]);
   return group;
