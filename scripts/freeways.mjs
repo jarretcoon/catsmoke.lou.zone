@@ -46,7 +46,7 @@ function bends(p, off) {
   return [...keep].sort((a, b) => a - b).map((i) => p[i]);
 }
 const out = lines.map(([r, p]) => [r, bends(p, 15).flatMap(([x, z]) => [Math.round(x), Math.round(z)])]);
-fs.writeFileSync('data/street/freeways.json', `${JSON.stringify({ _source: 'scripts/freeways.mjs, from data/metro and data/osm (© OpenStreetMap contributors, ODbL)', lines: out }).replace(/\],\[(?=[01],)/g, '],\n[')}\n`);
+fs.writeFileSync('data/street/freeways.json', `${JSON.stringify({ _source: 'scripts/freeways.mjs, from the streets of the map (© OpenStreetMap contributors, ODbL)', lines: out }).replace(/\],\[(?=[01],)/g, '],\n[')}\n`);
 console.log(`${ways.length} ways, ${out.length} lines, ${out.reduce((s, l) => s + l[1].length / 2, 0)} points, ${(fs.statSync('data/street/freeways.json').size / 1024).toFixed(0)} KB`);
 // where the shields go: a point of each road every four miles or so
 if (process.argv.includes('--shields')) {
