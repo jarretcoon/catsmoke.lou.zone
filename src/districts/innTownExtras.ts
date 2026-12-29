@@ -65,7 +65,7 @@ function cabanas(b: DistrictBuilder, k: Kit, m: Inn): void {
   // plants in the two brown boxes by the door
   for (const u of [6.6, 9.6]) { box(k.plain, W, u - 0.45, u + 0.45, 0, 0.8, 0.45, 1.25, 0x5a4234); solid(b, W, u - 0.45, u + 0.45, 0.4, 1.25, 0, 0.8); }
   b.light(0xff7a9a, 5, 16, ...F.p(20, 9, 2.4), 0);
-  b.light(0xffe0b0, 5, 11, ...W.p(8, 2.6, 1.8), 0);
+  b.light(0xffe0b0, 1.6, 9, ...W.p(8, 2.6, 2.2), 0);
 }
 
 // ---------------------------------------------------------------- The Venue
@@ -410,7 +410,7 @@ function blairHouse(b: DistrictBuilder, k: Kit, m: Inn): void {
   hangCell(k.art, k.art.cell(360, 60, blairName), F, 0, 2.62, 5, 0.5, 2.7);
   box(k.plain, F, -2.5, 2.5, 2.6, 2.97, 2.58, 2.68, RED);
   for (const u of [-2.4, 2.4]) { box(k.metal, F, u - 0.05, u + 0.05, 0, 2.7, 2.5, 2.6, 0xd8b45a, false); solid(b, F, u - 0.08, u + 0.08, 2.46, 2.64, 0, 2.7); }
-  b.light(0xffd8a0, 6, 12, ...F.p(0, 2.5, 1.6), 0);
+  b.light(0xffd8a0, 2, 10, ...F.p(0, 2.3, 3.6), 0);
 }
 
 // ---------------------------------------------------------------- the two towers

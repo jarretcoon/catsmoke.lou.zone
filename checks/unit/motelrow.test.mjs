@@ -6,6 +6,7 @@ import test from 'node:test';
 import { HERO_IDS, ownsGround } from '../../src/districts/heroIds.ts';
 import { ALL_MOTELS } from '../../src/districts/motelRowIds.ts';
 import { STAIR, districtId } from '../../src/districts/motelRowPlan.ts';
+import { wordsPen } from '../../src/districts/signLetters.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const got = solidsOf(['motelRow'], '?map=real', ['shopCatalogs.ts']);
@@ -73,4 +74,15 @@ test('MR3 he walks up every stair and along the gallery it leads to', { timeout:
     climbed++;
   }
   assert.ok(climbed >= 5, `${climbed} stairs`);
+});
+
+test('MR4 a name fills its sign and is not cut off, whichever way its font gives the size', () => {
+  // (a canvas that measures: every letter as wide as half its size, as high as seven tenths of it)
+  const drawn = (font) => {
+    const size = (g) => Number(/([\d.]+)px/.exec(g.font)[1]);
+    const g = { font: '', measureText(t) { const s = size(g); return { actualBoundingBoxLeft: (t.length * s) / 4, actualBoundingBoxRight: (t.length * s) / 4, actualBoundingBoxAscent: s * 0.7, actualBoundingBoxDescent: 0 }; }, fillText(t) { g.wide = (t.length * size(g)) / 2; } };
+    wordsPen('Laughing', font)(g, 260, 60);
+    return g.wide;
+  };
+  for (const font of ['bold #px Arial', 'bold 100px Arial', "900 100px 'Arial Black', Arial", '900 #px Georgia']) assert.ok(drawn(font) > 200 && drawn(font) <= 260, `${font}: ${drawn(font)} of 260`);
 });
