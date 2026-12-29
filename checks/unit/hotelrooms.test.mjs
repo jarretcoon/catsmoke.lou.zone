@@ -120,7 +120,7 @@ test('HR6 the check-in machines stand in the open near the hotel’s door, and h
 
 test('HM1 every home is sold at a desk that stands in its tower, or at a machine by its door that he can get at', () => {
   const spots = [...built.builders.values()].flatMap((b) => b.shopSpots ?? []);
-  for (const h of HOMES) {
+  for (const h of HOMES.filter((q) => !q.walkIn)) { // (the house: louhouse.test.mjs)
     const spot = h.front ? spots.find((s) => s.label === h.front) : spots.find((s) => s.catalog === `kiosk-${h.id}`);
     assert.ok(spot, `${h.id}: nobody sells it`);
     assert.ok(Math.hypot(spot.position.x - h.at[0], spot.position.z - h.at[1]) < 80, `${h.id}: sold ${Math.hypot(spot.position.x - h.at[0], spot.position.z - h.at[1]).toFixed(0)} m away`);
@@ -159,7 +159,7 @@ test('HM2 paying for one, at once and by the month; missing it, selling it', () 
 });
 
 test('HM3 his tree by the glass: three boards, each a step or a jump over the last', () => {
-  for (const h of HOMES) {
+  for (const h of HOMES.filter((q) => !q.walkIn)) {
     const b = built.builders.get(h.id), [x, z] = H.inRoom(h, -(h.w / 2 - 0.85), 0.95);
     const boards = b.colliders.filter((c) => Math.abs((c.minX + c.maxX) / 2 - x) < 0.8 && Math.abs((c.minZ + c.maxZ) / 2 - z) < 0.8 && c.topY - h.floor > 0.4 && c.topY - h.floor < 1.6 && c.maxX - c.minX < 0.7).map((c) => +(c.topY - h.floor).toFixed(2)).sort();
     assert.deepEqual(boards, [0.52, 1.02, 1.48], h.id);

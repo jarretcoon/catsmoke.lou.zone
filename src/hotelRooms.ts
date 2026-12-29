@@ -72,7 +72,7 @@ export const HOTEL_ROOMS: readonly HotelRoom[] = [
   },
 ];
 /** Those and the homes he can buy (homes.ts). */
-export const ALL_ROOMS: readonly HotelRoom[] = [...HOTEL_ROOMS, ...HOMES];
+export const ALL_ROOMS: readonly HotelRoom[] = [...HOTEL_ROOMS, ...HOMES.filter((h) => !h.walkIn)];
 export const roomOf = (id: string): HotelRoom | undefined => ALL_ROOMS.find((r) => r.id === id);
 /** The rooms a front desk rents, by its catalog. */
 export const roomsAt = (catalog: string): HotelRoom[] => HOTEL_ROOMS.filter((r) => r.desk === catalog || `kiosk-${r.id}` === catalog);

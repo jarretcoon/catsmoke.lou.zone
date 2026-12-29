@@ -9,6 +9,7 @@ import { plantLotCars } from '../districts/s2LotCars.ts';
 import { COLORS } from '../districts/s2LotCarSelect.ts';
 import type { LotCar } from '../districts/s2LotCarSelect.ts';
 import { TILE_M, homesOf } from './cells.ts';
+import { keptGround } from './valleyIds.ts';
 import type { CellFile, Home } from './cells.ts';
 import { HOUSE_PARTS, houseMaterial, houseShadow, houseShape, putHouse, roll } from './houseKit.ts';
 import type { HouseBuffers } from './houseKit.ts';
@@ -166,7 +167,7 @@ export function blocksOf(homes: readonly Home[]): Block[] {
   return [...out.values()];
 }
 export function homeRows(file: CellFile): DistrictInput<DistrictBuilder>[] {
-  return blocksOf(homesOf(file)).flatMap((t) => {
+  return blocksOf(homesOf(file).filter((h) => !keptGround(h.x, h.z))).flatMap((t) => {
     const [x, z] = middle(t);
     const row = {
       bounds: { minX: t.i * TILE_M, maxX: (t.i + 1) * TILE_M, minZ: t.j * TILE_M, maxZ: (t.j + 1) * TILE_M },
