@@ -2493,7 +2493,11 @@ html[data-hand="left"] .title-touch .hand-l {
   letter-spacing: 0.03em;
 }
 .car-radio span {
-  grid-column: 1 / -1;
+  grid-area: 2 / 1 / 3 / -1;
+}
+.car-radio kbd {
+  grid-area: 1 / 2;
+  margin: 0;
 }
 .car-radio span:empty {
   display: none;
