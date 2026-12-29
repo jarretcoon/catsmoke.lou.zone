@@ -279,9 +279,9 @@ function nameSign(b: DistrictBuilder): THREE.MeshStandardMaterial {
   const paint = (dark: boolean) => (g: Ctx): void => {
     g.clearRect(0, 0, 768, 128);
     const ball = g.createLinearGradient(0, 8, 0, 120);
-    ball.addColorStop(0, dark ? '#ffffff' : '#e8f3f8');
+    ball.addColorStop(0, dark ? '#d3ecf8' : '#e8f3f8');
     ball.addColorStop(0.55, dark ? '#7ccaff' : '#4f9cc4');
-    ball.addColorStop(0.62, '#ffffff');
+    ball.addColorStop(0.62, dark ? '#dfe6ea' : '#ffffff');
     ball.addColorStop(1, dark ? '#ff6a2a' : '#c64a26');
     g.fillStyle = ball;
     g.beginPath();
@@ -293,7 +293,7 @@ function nameSign(b: DistrictBuilder): THREE.MeshStandardMaterial {
     fill(g, dark ? '#4aa8ff' : '#c64a26', 118, 104, 630, 6);
   };
   const [day, night] = [false, true].map((d) => picture(b, 768, 128, paint(d), false));
-  return lit(b, { map: day, emissiveMap: night, transparent: true, alphaTest: 0.35, roughness: 0.4 }, 0.12, 1.3);
+  return lit(b, { map: day, emissiveMap: night, transparent: true, alphaTest: 0.35, roughness: 0.4 }, 0.12, 0.85);
 }
 
 function* yard(b: DistrictBuilder, glow: Glow): Generator<string> {
