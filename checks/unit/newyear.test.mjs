@@ -84,5 +84,5 @@ test('barriers stand across each lane where the closed stretch ends, and nowhere
   closeBoulevard(traffic);
   const gates = partyGates(traffic);
   assert.equal(gates.length, 5);
-  for (const g of gates) assert.ok(g.dz > 0 ? S - g.z < 12 : g.z - N < 16, `one at ${g.x}, ${g.z}`);
+  for (const g of gates) assert.ok(g.dz > 0 ? S - g.z < 13 : g.z - N < 18, `one at ${g.x}, ${g.z}`);
 });

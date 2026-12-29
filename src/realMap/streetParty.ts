@@ -41,7 +41,7 @@ export interface Gate {
 /** The barriers stand this far inside the shut lane, clear of the crossing before it. */
 const BACK = 1.6;
 /** How far from the end of the closed stretch a lane's end still counts as it, metres. */
-const NEAR_END = 60;
+const NEAR_END = 40;
 export function partyGates(traffic: TileGraph | undefined): Gate[] {
   const best = new Map<string, Gate & { off: number }>();
   for (const s of traffic?.segs ?? []) {
