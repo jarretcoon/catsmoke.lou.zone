@@ -677,6 +677,17 @@ const stay = new Stay({
   },
   load: (id) => world.streaming.loader.ensureIds([id]),
   loaded: (id) => world.streaming.loader.state(id) === 'loaded',
+  lie: () => {
+    if (riding) return; // (in it already)
+    let bed: Rideable | null = null;
+    let near = 2.4;
+    for (const r of world.rideables) {
+      if (!r.casual || r.pose !== 'lounge') continue;
+      const d = r.boardPoint(tmpV).distanceTo(catHolder.position);
+      if (d < near) [bed, near] = [r, d];
+    }
+    if (bed) takeSeat(bed);
+  },
   fade: async (then) => {
     const veil = document.createElement('div');
     veil.className = 'stay-veil';

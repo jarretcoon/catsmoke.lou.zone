@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { INSIDES } from '../../src/gameplay/insides.ts';
 import * as H from '../../src/hotelRooms.ts';
+import { Stay } from '../../src/stay.ts';
 import { TOWER as BELLAGIO, TOWER_ROOF } from '../../src/districts/heroBellagioPlan.ts';
 import { newBank, openAccount } from '../../src/bank.ts';
 import { buyHome, HOMES, homesAt, homeWorth, mortgage, readHomes, sellHome } from '../../src/homes.ts';
@@ -177,4 +178,18 @@ test('a check-in machine in a hotel’s hall is still there when the hall is', a
     assert.equal(cuts([...INSIDES, ...H.ROOM_ROWS, ...H.KIOSK_ROWS], b), 0, `${row.id} is taken out of its own hall`);
     assert.ok(cuts([...INSIDES, ...H.ROOM_ROWS], b) > 0, `${row.id}: unlisted, it would be (or this asks nothing)`);
   }
+});
+
+test('HR7 he gets into the bed first, then it goes dark, and he sleeps while it is', async () => {
+  const did = [];
+  const game = {
+    lie: () => did.push('lies down'),
+    fade: async (then) => { did.push('dark'); await then(); did.push('light'); },
+    slept: () => (did.push('sleeps'), 'He slept.'),
+    toast: (m) => did.push(m),
+    save: () => did.push('saved'),
+  };
+  const stay = new Stay(game);
+  await Promise.all([stay.sleep(), stay.sleep()]); // (F twice: one night)
+  assert.deepEqual(did, ['lies down', 'dark', 'sleeps', 'light', 'He slept.', 'saved']);
 });

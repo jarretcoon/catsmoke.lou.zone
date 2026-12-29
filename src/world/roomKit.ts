@@ -138,7 +138,7 @@ export function kingBed(c: RoomCtx, bedZ: number): void {
   k.box(satin, DARK, x0 + 0.36, 0.585, bedZ - 1.24, 0.17, 0.04, 0.13);
   k.quad(art(r), 0xffffff, x0 + 0.075, 2.14, bedZ, 1.7, 0.85, Math.PI / 2);
   k.box(satin, DARK, x0 + 0.05, 2.14, bedZ, 0.04, 0.91, 1.76);
-  b.seat({ kind: 'bench', as: 'bed', x: x0 + 1.55, y: 0, z: bedZ, h: 0.62, yaw: Math.PI / 2, furniture: true, reach: 1.6 });
+  b.seat({ kind: 'bench', as: 'bed', x: x0 + 1.55, y: 0, z: bedZ, h: 0.62, yaw: Math.PI / 2, furniture: true, reach: 1.6, serves: 'The bed' });
   b.shopSpots.push({ kind: 'store', catalog: `stay-bed-${r.id}`, position: new THREE.Vector3(x0 + 2.55, 0, bedZ), radius: 1.0, label: 'The bed', hint: 'sleep till it is light, or till it is dark' });
 }
 
