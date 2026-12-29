@@ -232,7 +232,7 @@ export class WantedSystem {
     this.renderHud(false);
   }
 
-  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean; dark: number }): void {
+  update(dt: number, t: number, cat: THREE.Vector3, opts: { riding: boolean; inCar: boolean; indoors: boolean; dark: number; floor?: number }): void {
     this.squad?.update(dt, this.stars);
     // for the sound (sound/chase.ts): the sirens follow these
     this.heard.length = 0;
@@ -245,7 +245,7 @@ export class WantedSystem {
     }
     const stars = this.stars;
     if (stars === 0) {
-      if (this.crowd.pursuers.length || this.vehicles.length || this.heli) this.clearAll(false);
+      if (this.crowd.pursuers.length || this.vehicles.some((v) => v.state !== 'taken') || this.heli) this.clearAll(false);
       this.heat = Math.max(0, this.heat - dt * 0.05);
       this.renderHud(false);
       return;
@@ -380,7 +380,7 @@ export class WantedSystem {
       const pool = this.heli.getObjectByName('pool');
       if (pool) {
         this.heli.updateMatrixWorld();
-        pool.position.copy(this.heli.worldToLocal(this.tmp.set(cat.x, cat.y + 0.06, cat.z)));
+        pool.position.copy(this.heli.worldToLocal(this.tmp.set(cat.x, (opts.floor ?? cat.y) + 0.06, cat.z)));
         pool.quaternion.copy(this.heli.quaternion).invert(); // flat on the ground, however the helicopter hangs
       }
       // a search light shows against the dark: a clear cone at night, a trace of one by day (it was a beige slab across the road at noon)

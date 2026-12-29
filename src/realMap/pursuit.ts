@@ -14,6 +14,7 @@ import { buildChaseVehicle, chaseSeat } from '../world/vehicles';
 import type { Goal } from '../streaming/laneRoute.ts';
 import { blockAhead, comeFrom, Cruiser, hunt, type Other, type Quarry, type Streets } from './pursuitDrive.ts';
 import { glowPicture } from './rescue';
+import { limitOf, MPH, tooFast } from './speeding.ts';
 
 export interface PursuitGame {
   scene: THREE.Scene;
@@ -28,6 +29,9 @@ export interface PursuitGame {
   toast: (msg: string, ms?: number) => void;
   /** He is boxed in: that was it. */
   caught: () => void;
+  /** Caught by the radar gun: he pulled over, or he did not. */
+  ticket: (mph: number, limit: number) => void;
+  flee: (mph: number, limit: number) => void;
   night: () => number;
   ready: (o: THREE.Object3D) => Promise<unknown>;
 }
@@ -48,6 +52,8 @@ interface Unit extends ChaseSource {
   t: number;
   /** Where in its flashing it is. */
   beat: number;
+  /** Left standing, it is gone when he is this far off (m). */
+  keep: number;
 }
 
 /** How many come, by the stars he has: after a car, and after somebody on foot (Animal Control does most of that). */
@@ -72,6 +78,9 @@ export class Pursuit implements Squad {
   private planIn = 0;
   private sendIn = 2.5;
   private blockIn = 14;
+  /** The one with the radar gun: it waits for somebody who is too fast, and then it is right behind him. */
+  private trap: { u: Unit; road: number; t: number; pull: boolean; still: number; mph: number } | null = null;
+  private trapIn = 45 + Math.random() * 45;
   private clock = 0;
   private told = false;
   private readonly spare: { group: THREE.Group; lights: THREE.MeshBasicMaterial[]; flash: THREE.Mesh }[] = [];
@@ -155,7 +164,7 @@ export class Pursuit implements Squad {
   private into(drive: Cruiser): Unit {
     const body = this.spare.shift()!;
     const { group } = body;
-    const u = { ...body, kind: 'cop', state: 'drive', block: false, drive, far: [], full: [], lookIn: 0, t: 0, beat: Math.random() * 0.44 } as unknown as Unit;
+    const u = { ...body, kind: 'cop', state: 'drive', block: false, drive, far: [], full: [], lookIn: 0, t: 0, beat: Math.random() * 0.44, keep: FAR_M } as unknown as Unit;
     u.car = {
       mesh: group, laneX: 0, dir: 1, speed: drive.v, cruise: 19, halfLen: 2.75, halfWidth: 0.95, axis: 'z', scripted: true, spec: 'cruiser', label: 'Metro cruiser', seatAt: chaseSeat('cop'), homeLane: NaN,
       openUp: () => {
@@ -165,7 +174,7 @@ export class Pursuit implements Squad {
         while (o.group.children.length) group.add(o.group.children[0]);
         u.lights = o.lights;
       },
-      restoreWhen: (p) => p.distanceTo(group.position) > (u.block ? 480 : FAR_M),
+      restoreWhen: (p) => p.distanceTo(group.position) > u.keep,
       restore: () => this.drop(u),
     };
     this.g.scene.add(group);
@@ -180,11 +189,9 @@ export class Pursuit implements Squad {
     if (!net || this.spare.length < 2) return false;
     const b = blockAhead(net, q);
     if (!b) return false;
-    const seg = { seg: this.goal ? [...this.goal.from.keys()][0] : null, s: 0 };
-    if (!seg.seg) return false;
     const off = b.lanes < 3 ? 0 : Math.min(b.wide / 2 - 2.6, 3.1);
     for (const k of [-1, 1]) {
-      const d = new Cruiser(seg as { seg: NonNullable<typeof seg.seg>; s: number }, 0, 0);
+      const d = new Cruiser(b, 0, 0);
       const back = off ? 0 : k * 3.2;
       d.x = b.x - b.dz * off * k + b.dx * back;
       d.z = b.z + b.dx * off * k + b.dz * back;
@@ -193,6 +200,7 @@ export class Pursuit implements Squad {
       const u = this.into(d);
       this.put(u);
       u.block = true;
+      u.keep = 480;
       u.state = 'parked';
       Object.assign(u.car, { scripted: false, parked: true, empty: true, speed: 0 });
     }
@@ -221,6 +229,61 @@ export class Pursuit implements Squad {
     else u.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
   }
 
+  /** Once a frame while nobody is after him: a car with a radar gun somewhere ahead, and what comes of it. */
+  private radar(dt: number, q: Quarry & { up: number }): void {
+    const v = Math.hypot(q.vx, q.vz);
+    if (!this.trap) {
+      if (!q.car || q.up > 2 || v < 8 || (this.trapIn -= dt) > 0) return;
+      this.build(1);
+      this.trapIn = 3;
+      const b = this.spare.length ? blockAhead(this.streets.net, q, 190, 340) : null;
+      if (!b || b.speed < 11) return;
+      const d = new Cruiser(b, 0, 0);
+      const side = b.wide / 2 + 0.7;
+      [d.x, d.y, d.z, d.yaw] = [b.x - b.dz * side, b.y, b.z + b.dx * side, Math.atan2(b.dx, b.dz) + 0.2];
+      const [sn, cs] = [Math.sin(d.yaw), Math.cos(d.yaw)];
+      for (const a of [-2.4, 0, 2.4]) for (const c of [-0.8, 0.8]) if (this.g.solid(d.x + sn * a - cs * c, d.y + 0.5, d.z + cs * a + sn * c)) return;
+      const u = this.into(d);
+      this.put(u);
+      u.state = 'parked';
+      u.keep = 420;
+      Object.assign(u.car, { scripted: false, parked: true, speed: 0 });
+      this.trap = { u, road: b.speed, t: 0, pull: false, still: 0, mph: 0 };
+      return;
+    }
+    const t = this.trap;
+    const { u } = t;
+    const d = Math.hypot(u.group.position.x - q.x, u.group.position.z - q.z);
+    if (!this.units.includes(u) || u.state === 'taken' || (!t.pull && u.car.dmg)) {
+      this.trap = null; // (he passed it by, he has it, or he ran into it)
+      this.trapIn = 90 + Math.random() * 80;
+      return;
+    }
+    if (!t.pull) {
+      if (!q.car || q.up > 2 || d > 42 || !tooFast(v, t.road)) return;
+      t.pull = true;
+      t.mph = Math.round(v * MPH);
+      u.state = 'drive';
+      u.keep = FAR_M;
+      Object.assign(u.car, { scripted: true, parked: false });
+      u.drive.mode = 'free';
+      this.planIn = 0;
+      this.g.toast(`Metro, on the loudspeaker: “${t.mph} in a ${limitOf(t.road)}. Pull over.” Stop, or run for it.`, 5200);
+      return;
+    }
+    t.t += dt;
+    t.still = v < 1.5 ? t.still + dt : 0;
+    const over = (fled: boolean): void => {
+      this.trap = null;
+      this.trapIn = 150 + Math.random() * 90;
+      if (!fled) u.state = 'leave';
+      u.t = 0;
+      this.g[fled ? 'flee' : 'ticket'](t.mph, limitOf(t.road));
+    };
+    if (t.still > 1.1 && d < 17) over(false);
+    else if (!q.car || d > 170 || (t.t > 13 && v > 5) || t.t > 40) over(true);
+  }
+
   /** They let go of him: at once (he is on his way to a cell), or they drive on. */
   clear(now: boolean): void {
     this.sees = false;
@@ -229,6 +292,7 @@ export class Pursuit implements Squad {
     this.goal = null;
     this.sendIn = 2.5;
     this.blockIn = 14;
+    this.trap = null;
     for (const u of [...this.units]) {
       if (u.state === 'taken') continue;
       if (now && u.state !== 'parked') this.drop(u);
@@ -248,13 +312,14 @@ export class Pursuit implements Squad {
       q.indoors = true;
     } else Object.assign(q, lou);
     const tone = 1 - this.g.night();
-    if (net && stars > 0) {
-      this.streets.net = net;
+    if (net) this.streets.net = net;
+    if (net && !stars) this.radar(dt, q);
+    if (net && (stars > 0 || this.trap?.pull)) {
       if ((this.planIn -= dt) <= 0) {
         this.planIn = 0.9;
         this.goal = hunt(net, q);
       }
-      const want = (q.car ? BY_CAR : ON_FOOT)[Math.min(5, stars)];
+      const want = stars ? (q.car ? BY_CAR : ON_FOOT)[Math.min(5, stars)] : 0;
       if (want) this.build(stars >= BLOCK_STARS ? MOST + 3 : MOST + 1);
       if (stars >= BLOCK_STARS && q.car && q.up < 2 && (this.blockIn -= dt) <= 0) this.blockIn = this.shut(q) ? BLOCK_S : 2;
       this.sendIn -= dt;
@@ -289,6 +354,7 @@ export class Pursuit implements Squad {
       if (u.block && Math.hypot(m.position.x - q.x, m.position.z - q.z) < 60) {
         // he is there: the officer comes out from behind it
         u.block = false;
+        u.keep = FAR_M;
         this.g.officer(m.position.x + Math.cos(m.rotation.y) * 1.7, m.position.z - Math.sin(m.rotation.y) * 1.7);
       }
       if (u.state === 'taken' || u.state === 'parked') continue;
@@ -316,6 +382,7 @@ export class Pursuit implements Squad {
       }
       if (u.state === 'leave') continue;
       if (d.sees && !q.indoors) this.sees = true;
+      if (!stars) continue; // (a man with a radar gun, and that is all)
       if (!q.car && far < 11 && Math.abs(d.v) < 1.6) {
         this.stop(u, false);
         continue;

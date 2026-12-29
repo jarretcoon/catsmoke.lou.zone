@@ -116,6 +116,10 @@ export interface Block {
   dz: number;
   wide: number;
   lanes: number;
+  /** The lane it was measured on, and how fast that road is (m/s). */
+  seg: Seg;
+  s: number;
+  speed: number;
 }
 export function blockAhead(net: LaneNet, q: Quarry, from = 210, to = 380): Block | null {
   const near: Seg[] = [];
@@ -149,7 +153,7 @@ export function blockAhead(net: LaneNet, q: Quarry, from = 210, to = 380): Block
         for (let a = g.lane.left; a && l < 6; a = a.left) l++;
         const w = g.lane.width || 3.5;
         const side = ((r - l) / 2) * w;
-        return { x: at.x - at.dz * side, y: heightAt(g, lo), z: at.z + at.dx * side, dx: at.dx, dz: at.dz, wide: (r + l + 1) * w, lanes: r + l + 1 };
+        return { x: at.x - at.dz * side, y: heightAt(g, lo), z: at.z + at.dx * side, dx: at.dx, dz: at.dz, wide: (r + l + 1) * w, lanes: r + l + 1, seg: g, s: lo, speed: g.speed };
       }
     }
     gone += g.len;

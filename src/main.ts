@@ -107,6 +107,7 @@ import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
 import type { SkipTarget } from './realMap/rideSkip.ts';
 import { SERVE_S, SQUEEZE_STARS, bailFor, jail } from './realMap/arrest.ts';
+import { fineFor } from './realMap/speeding.ts';
 import { VetCare } from './vetCare';
 import { CarCare, nextPaint, type CareCar } from './carCareGame';
 import { VET_ID } from './realMap/vetFacts.ts';
@@ -1036,7 +1037,7 @@ const wanted = new WantedSystem(scene, crowd, STRIP.laneCenters, {
   },
 }, () => world.trafficVehicles);
 if (isRealMap(location.search)) void import('./realMap/boulevard').then((m) => (wanted.road = m.kerbLane));
-/** Metro's cruisers (realMap/pursuit.ts): their code comes with his first star. */
+/** Metro's cruisers (realMap/pursuit.ts): their code comes with his first star, or the first time he drives. */
 let squadAsked = false;
 function callSquad(): void {
   if (squadAsked) return;
@@ -1056,6 +1057,22 @@ function callSquad(): void {
       officer: (x, z) => void crowd.spawnPursuer('cop', x, z),
       toast: showToast,
       caught: () => impound('cop'),
+      ticket: (mph, limit) => {
+        if (!money.ofCar(driving.car)) {
+          showToast('The officer reads the plate twice. “This car was reported stolen. By a man with a cat allergy.” Drive!', 5200);
+          return crime(2.2);
+        }
+        const fine = Math.min(money.purse(), fineFor(mph, limit));
+        money.setPurse(money.purse() - fine, 'Speeding ticket');
+        sfx.playCash();
+        showToast(`“${mph} in a ${limit}. License?” Lou looks at him for a long time. The ticket is $${fine}, and nobody will believe this at the station.`, 6000);
+        updateHUD();
+        save();
+      },
+      flee: () => {
+        crime(2.2);
+        showToast('He did not pull over. Metro is after him now.', 3600);
+      },
       night: () => world.getNight(),
       ready: (o) => renderer.compileAsync(o, camera, scene),
     });
@@ -3942,6 +3959,7 @@ function step(now: number, render = true): void {
   crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
   const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
   sfx.setSiren(wail > 0.02, wail);
+  if (onRealMap && driving.active && !squadAsked) callSquad();
   tickNews(dt);
   radio?.frame(started ? dt : 0, driving.active ? driving.car : null, !!money.ofCar(driving.car), newsDesk);
   driveLights.update(dt, driving, world.atmosphere.night, world.atmosphere.sunset);
@@ -3973,6 +3991,7 @@ function step(now: number, render = true): void {
     inCar: driving.active || !!riding?.fly,
     indoors: viewer.indoors,
     dark: world.getNight(),
+    floor: driving.active ? onFoot.ground(catHolder.position.x, catHolder.position.z, catHolder.position.y) : catHolder.position.y,
   });
   ambience.update(dt, soundscape.places.mix.casino, soundscape.places.street, world.getNight());
 
