@@ -3,7 +3,18 @@ import { ATM_FEE, cardOffer, CARD_APR, deposit, MONTH, offer, openAccount, owedO
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
 
 /** The windows money goes through: a cash machine, a branch, a dealer, and the wallet on his phone. The rules are bank.ts and garage.ts; this only shows them and passes on what he presses. */
-export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet';
+export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet' | 'hotel';
+/** A hotel's rooms, as its desk shows them. */
+export interface Desk {
+  rooms(): readonly { id: string; hotel: string; name: string; say: string; price: number; look: { accent: number; runner: number } }[];
+  /** Until when he has the key, in words; empty without one. */
+  until(id: string): string;
+  /** Null, or why not. */
+  rent(id: string, nights: number): string | null;
+  up(id: string): void;
+  /** What else the desk sells; not every one does. */
+  shop?: () => void;
+}
 export interface MoneyHooks {
   bank(): Bank;
   cars(): OwnedCar[];
@@ -19,6 +30,8 @@ export interface MoneyHooks {
   deliver(id: string): { say: string; show: boolean };
   /** As new again. */
   mend(id: string): void;
+  /** The keys he has: hotel, and until when. */
+  roomKeys(): readonly { hotel: string; until: string }[];
   /** Something changed that a save should have. */
   changed(): void;
 }
@@ -30,6 +43,7 @@ const btn = (act: string, label: string, more = ''): string => `<button type="bu
 
 interface Look {
   view: MoneyView;
+  desk?: Desk;
   title: string;
   /** What he was told last. */
   say: string;
@@ -40,8 +54,8 @@ interface Look {
 }
 
 /** Fills `el` with a view and keeps it up to date with what he presses in it. */
-export function mountMoney(el: HTMLElement, view: MoneyView, title: string, h: MoneyHooks): void {
-  const s: Look = { view, title, say: '', model: null, color: 0, down: 0.1, months: 48 };
+export function mountMoney(el: HTMLElement, view: MoneyView, title: string, h: MoneyHooks, desk?: Desk): void {
+  const s: Look = { view, title, desk, say: '', model: null, color: 0, down: 0.1, months: 48 };
   const draw = (): void => {
     const at = el.scrollTop, had = (document.activeElement as HTMLElement | null)?.dataset.act;
     el.innerHTML = page(s, h);
@@ -60,9 +74,10 @@ export function mountMoney(el: HTMLElement, view: MoneyView, title: string, h: M
 function page(s: Look, h: MoneyHooks): string {
   const b = h.bank(), say = `<p class="mn-say" aria-live="polite">${esc(s.say)}</p>`;
   if (s.view === 'dealer') return dealer(s, h) + say;
+  if (s.view === 'hotel') return hotel(s, h) + say;
   const cash = h.cash();
   if (!b.open)
-    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? near(h) : ''}${say}`;
+    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? stays(h) + near(h) : ''}${say}`;
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
@@ -82,7 +97,7 @@ function page(s: Look, h: MoneyHooks): string {
     <section class="mn-card"><h3>Credit card</h3>${card}</section>
     <section class="mn-card"><h3>Loans</h3>${loans ? `<ul>${loans}</ul><p><small>Next payments in ${Math.max(1, Math.ceil((MONTH - b.t) / 60))} min of play, out of checking.</small></p>` : '<p>None. Car dealers and the bank work it out together.</p>'}</section>
     <section class="mn-card"><h3>Credit score</h3><div class="mn-score" style="--at:${((b.score - 300) / 550) * 100}%"><strong>${b.score}</strong><span>${grade(b.score)}</span></div></section>
-    ${s.view === 'wallet' ? garage(h) + near(h) : ''}
+    ${s.view === 'wallet' ? stays(h) + garage(h) + near(h) : ''}
     ${b.history.length ? `<section class="mn-card"><h3>Lately</h3><ul class="mn-log">${b.history.slice(0, 8).map(([w, n]) => `<li><span>${esc(w)}</span><span${n > 0 ? ' class="mn-in"' : ''}>${n ? (n > 0 ? '+' : '-') + usd(Math.abs(n)) : ''}</span></li>`).join('')}</ul></section>` : ''}${say}`;
 }
 
@@ -90,6 +105,23 @@ function till(b: Bank, cash: number, fee: number): string {
   const out = [20, 60, 100, 500].map((n) => btn(`out:${n}`, usd(n), b.checking >= n + fee ? '' : ' disabled')).join('') + btn('out:all', 'All', b.checking > fee ? '' : ' disabled');
   const into = [20, 100, 500].map((n) => btn(`in:${n}`, usd(n), cash >= n ? '' : ' disabled')).join('') + btn('in:all', 'All', cash > 0 ? ' data-pad-first' : ' disabled');
   return `<section class="mn-card"><h3>Put in</h3><div class="mn-row">${into}</div><h3>Take out${fee ? ` <small>${usd(fee)} fee</small>` : ''}</h3><div class="mn-row">${out}</div></section>`;
+}
+
+/** What the front desk has. */
+function hotel(s: Look, h: MoneyHooks): string {
+  const d = s.desk!, have = purse(h.bank(), h.cash());
+  return `<p class="mn-have">He can spend ${usd(have)}</p>${d.rooms().map((r, i) => {
+    const until = d.until(r.id);
+    return `<section class="mn-card mn-room" style="--a:${hex(r.look.accent)};--b:${hex(r.look.runner)}"><div class="mn-view" aria-hidden="true"></div><h3>${esc(r.name)}</h3><p>${esc(r.say)}</p>${
+      until ? `<p><b>He has the key until ${esc(until)}.</b></p>${btn(`up:${r.id}`, 'Up to the room', i === 0 ? ' data-pad-first' : '')}<h3>Stay longer</h3>` : ''
+    }<div class="mn-row">${[1, 3, 7].map((n) => btn(`rent:${r.id}:${n}`, `${n} night${n > 1 ? 's' : ''} ${usd(r.price * n)}`, have < r.price * n ? ' disabled' : !until && i === 0 && n === 1 ? ' data-pad-first' : '')).join('')}</div></section>`;
+  }).join('')}${d.shop ? btn('desk', 'A map, mints and a sign for the door') : ''}`;
+}
+
+/** The keys in his wallet. */
+function stays(h: MoneyHooks): string {
+  const k = h.roomKeys();
+  return k.length ? `<section class="mn-card"><h3>Hotel keys</h3><ul>${k.map((q) => `<li><span><b>${esc(q.hotel)}</b><small>until ${esc(q.until)}, up from the front desk</small></span></li>`).join('')}</ul></section>` : '';
 }
 
 /** Where to go for more. */
@@ -182,6 +214,17 @@ function act(a: string, s: Look, h: MoneyHooks): void {
       s.color = modelOf(arg)!.colors[0];
       return done('', 'tap');
     }
+    case 'rent': {
+      const [, id, n] = a.split(':'), no = s.desk!.rent(id, Number(n));
+      return no ? done(no, 'no') : done('Two key cards, in case he loses one. He will.');
+    }
+    case 'up':
+    case 'desk':
+      done('', 'tap');
+      (document.getElementById('money-dialog') as HTMLDialogElement | null)?.close();
+      if (verb === 'up') s.desk!.up(arg);
+      else s.desk!.shop?.();
+      return;
     case 'back':
       s.model = null;
       return done('', 'tap');
@@ -225,7 +268,7 @@ function act(a: string, s: Look, h: MoneyHooks): void {
 }
 
 /** The window for a machine, a branch or a dealer. */
-export function openMoney(view: MoneyView, title: string, h: MoneyHooks): void {
+export function openMoney(view: MoneyView, title: string, h: MoneyHooks, desk?: Desk): void {
   let d = document.getElementById('money-dialog') as HTMLDialogElement | null;
   if (!d) {
     d = document.createElement('dialog');
@@ -238,8 +281,8 @@ export function openMoney(view: MoneyView, title: string, h: MoneyHooks): void {
       if (e.target === d) d!.close();
     });
   }
-  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : 'Cars to own, not to steal';
+  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : 'Cars to own, not to steal';
   d.innerHTML = `<div class="casino-header"><div><h1 id="money-title">${esc(title)}</h1><p class="casino-sub">${sub}</p></div></div><div class="mn-body"></div><form method="dialog" class="casino-footer"><button type="submit" class="action-btn">${view === 'dealer' ? 'Just looking' : 'Done'}</button></form>`;
-  mountMoney(d.querySelector<HTMLElement>('.mn-body')!, view, title, h);
+  mountMoney(d.querySelector<HTMLElement>('.mn-body')!, view, title, h, desk);
   if (!d.open) d.showModal();
 }

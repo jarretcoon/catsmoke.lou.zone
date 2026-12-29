@@ -1,5 +1,6 @@
 import { newBank, readBank, type Bank } from './bank.ts';
 import { readCars, type OwnedCar } from './garage.ts';
+import { readKeys, type RoomKey } from './gameplay/hotelRooms.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
 import { type MigratedFrom, positionLimit, readMigratedFrom, readWorld, SAVE_KEY_PREVIEW } from './saveMigrate';
 import { FLAVOR_COLORS, type VapeFlavor } from './smoke';
@@ -93,6 +94,8 @@ export interface GameState {
   /** His account, cards and loans (bank.ts), and the cars he owns (garage.ts). */
   bank: Bank;
   cars: OwnedCar[];
+  /** The hotel rooms he has a key to. */
+  rooms: RoomKey[];
   savedAt: number;
   /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
   world?: 2;
@@ -166,6 +169,7 @@ export function defaultState(): GameState {
     mission: null,
     bank: newBank(),
     cars: [],
+    rooms: [],
     savedAt: 0,
   };
 }
@@ -298,6 +302,7 @@ function migrate(raw: unknown): GameState | null {
     mission: missionSave(r.mission),
     bank: readBank(r.bank),
     cars: readCars(r.cars),
+    rooms: readKeys(r.rooms, Date.now()),
     savedAt: num(r.savedAt, 0, 0),
     ...(world === 2 ? { world: 2 as const } : {}),
     ...(moved ? { migratedFrom: moved } : {}),

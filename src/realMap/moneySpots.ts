@@ -41,12 +41,12 @@ const NEAR = 170, FAR = 230;
 
 export class MoneySpots {
   private readonly up = new Map<MoneyPlace, { group: THREE.Group; spots: ShopSpot[]; art: { dispose(): void }[] }>();
-  private readonly mats: Record<'frame' | 'glass' | 'lamp' | 'mat', THREE.Material>;
+  private readonly mats: Record<'frame' | 'rail' | 'lamp' | 'mat', THREE.Material>;
   private wait = 0;
   constructor(private readonly scene: THREE.Scene, private readonly shops: ShopSpot[]) {
     this.mats = {
       frame: new THREE.MeshStandardMaterial({ color: 0x39424c, roughness: 0.45, metalness: 0.5 }),
-      glass: new THREE.MeshStandardMaterial({ color: 0x6f98a8, roughness: 0.12, metalness: 0.4, emissive: 0xffe2b0, emissiveIntensity: 0.28 }),
+      rail: new THREE.MeshStandardMaterial({ color: 0xc9d0d4, roughness: 0.25, metalness: 0.8 }),
       lamp: new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d8, emissiveIntensity: 0.9 }),
       mat: new THREE.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.95 }),
     };
@@ -81,15 +81,12 @@ export class MoneySpots {
       art.push(g);
       group.add(o);
     };
-    const { frame, glass, lamp, mat } = this.mats;
+    const { frame, rail, lamp, mat } = this.mats;
     // two leaves of glass in a dark frame, a lit canopy over them, a mat before them
     box(2.7, 2.62, 0.1, 0, 1.31, 0.05, frame);
-    for (const s of [-1, 1]) {
-      box(1.14, 2.34, 0.04, s * 0.62, 1.25, 0.11, glass);
-      box(0.05, 1.1, 0.07, s * 0.14, 1.2, 0.17, lamp);
-    }
-    box(3.6, 0.2, 1.1, 0, 2.86, 0.55, frame);
-    box(3.2, 0.03, 0.8, 0, 2.75, 0.55, lamp);
+    for (const s of [-1, 1]) box(0.045, 1.1, 0.07, s * 0.14, 1.2, 0.17, rail);
+    box(3.6, 0.34, 1.1, 0, 2.86, 0.55, frame);
+    box(3.2, 0.03, 0.8, 0, 2.68, 0.55, lamp);
     box(2.4, 0.03, 1.1, 0, 0.16, 0.72, mat);
     const picture = (w: number, h: number, wide: number, tall: number, x: number, y: number, z: number, draw: (g: CanvasRenderingContext2D) => void, glow: number): void => {
       const c = document.createElement('canvas');
@@ -104,15 +101,74 @@ export class MoneySpots {
       group.add(o);
     };
     const back = p.bank ? '#12324f' : '#7c1420';
-    picture(768, 128, 4.8, 0.8, 0, 3.42, 0.62, (g) => {
+    // the building carries its own name (buildingGen.ts): the canopy says what the door is
+    picture(768, 72, 3.56, 0.33, 0, 2.86, 1.105, (g) => {
       g.fillStyle = back;
-      g.fillRect(0, 0, 768, 128);
+      g.fillRect(0, 0, 768, 72);
       g.fillStyle = '#ffffff';
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      fitText(g, p.name.toUpperCase(), 384, 68, 72, 720);
-    }, 0.55);
-    box(4.9, 0.9, 0.56, 0, 3.42, 0.32, frame);
+      fitText(g, p.bank ? 'BANK  •  ATM DAY AND NIGHT' : 'SHOWROOM  •  OPEN LATE', 384, 38, 44, 720);
+    }, 0.5);
+    // two leaves of glass with the lobby behind them
+    picture(512, 512, 2.42, 2.36, 0, 1.25, 0.112, (g) => {
+      const sky = g.createLinearGradient(0, 0, 512, 512);
+      sky.addColorStop(0, '#27424d');
+      sky.addColorStop(0.5, '#15262e');
+      sky.addColorStop(1, '#1c3038');
+      g.fillStyle = sky;
+      g.fillRect(0, 0, 512, 512);
+      // lamps in its ceiling, a counter with two at work or a car on the floor
+      g.fillStyle = '#ffe9c4';
+      for (let i = 0; i < 5; i++) g.fillRect(48 + i * 92, 74 + (i % 2) * 14, 46, 6);
+      g.globalAlpha = 0.8;
+      if (p.bank) {
+        g.fillStyle = '#6b4c30';
+        g.fillRect(40, 330, 432, 74);
+        g.fillStyle = '#c9a56a';
+        g.fillRect(40, 322, 432, 10);
+        for (const x of [150, 352]) {
+          g.fillStyle = '#0d1418';
+          g.beginPath();
+          g.arc(x, 262, 17, 0, Math.PI * 2);
+          g.fill();
+          g.fillRect(x - 26, 280, 52, 44);
+        }
+      } else {
+        g.fillStyle = '#a8242c';
+        g.beginPath();
+        g.moveTo(66, 384);
+        g.quadraticCurveTo(80, 330, 160, 322);
+        g.quadraticCurveTo(210, 268, 290, 270);
+        g.quadraticCurveTo(352, 276, 384, 322);
+        g.quadraticCurveTo(446, 330, 452, 384);
+        g.fill();
+        g.fillStyle = '#0d1418';
+        for (const x of [146, 372]) {
+          g.beginPath();
+          g.arc(x, 384, 30, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+      g.globalAlpha = 0.13;
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.moveTo(60, 512);
+      g.lineTo(300, 0);
+      g.lineTo(390, 0);
+      g.lineTo(150, 512);
+      g.fill();
+      g.globalAlpha = 1;
+      g.fillStyle = '#20272d';
+      g.fillRect(250, 0, 12, 512);
+      g.fillRect(0, 0, 512, 10);
+      g.fillRect(0, 486, 512, 26);
+      g.fillStyle = '#e9edf0';
+      g.font = '600 19px Arial, sans-serif';
+      g.textAlign = 'center';
+      g.fillText('PULL', 312, 232);
+      g.fillText('NO DOGS', 128, 452);
+    }, 0.42);
     const out = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(p.x + Math.cos(p.yaw) * x + Math.sin(p.yaw) * z, 0.15, p.z - Math.sin(p.yaw) * x + Math.cos(p.yaw) * z);
     const spots: ShopSpot[] = [{ kind: 'store', position: out(0, 1.2), radius: 2, label: p.name, catalog: p.bank ? 'bank' : 'dealer', hint: p.bank ? 'an account, cards, loans' : 'cars to buy, or to pay by the month' }];
     if (p.bank) {

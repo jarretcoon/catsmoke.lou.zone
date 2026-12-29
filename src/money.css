@@ -41,3 +41,19 @@
 .mn-terms b { font-size: 1.1rem; color: #6ef58f; }
 .money-dialog :is(button):focus-visible { outline: 2px solid #ffe14d; outline-offset: 2px; }
 @media (max-width: 30rem) { .mn-one { grid-template-columns: 1fr; } }
+
+/* a hotel room on the desk's card: the window as it looks from the bed */
+.mn-view {
+  height: 4.6rem;
+  margin: -0.2rem -0.2rem 0.6rem;
+  border-radius: 0.6rem;
+  background:
+    linear-gradient(90deg, var(--a) 0 9%, transparent 9% 91%, var(--a) 91%),
+    linear-gradient(90deg, transparent 49.4%, #14171c 49.4% 50.6%, transparent 50.6%),
+    radial-gradient(circle at 24% 74%, #ffd98a 0 2px, transparent 3px),
+    radial-gradient(circle at 37% 82%, #ff7ab8 0 2px, transparent 3px),
+    radial-gradient(circle at 63% 78%, #7fd8ff 0 2px, transparent 3px),
+    radial-gradient(circle at 76% 70%, #ffe9c0 0 2px, transparent 3px),
+    linear-gradient(180deg, #131a3c 0 48%, #7a3f52 66%, #1b1420 67%);
+  box-shadow: inset 0 -0.35rem 0 var(--b);
+}

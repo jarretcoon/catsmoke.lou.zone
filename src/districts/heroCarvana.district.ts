@@ -124,7 +124,7 @@ function* tower(b: DistrictBuilder): Generator<string> {
     let [nx, nz] = [(c[1] - a[1]) / len, -(c[0] - a[0]) / len];
     if ((mx - MID[0]) * nx + (mz - MID[1]) * nz < 0) [nx, nz] = [-nx, -nz];
     const [rx, rz] = [nz, -nx]; // to the reader's right
-    if (len > 5) words(s, O, 'CARVANA', [mx, TOP + 0.95, mz] as V, rx, rz, 1.25, { px: 110 });
+    if (len > 5) words(s, O, 'CARVANA', [mx, TOP + 1.1, mz] as V, rx, rz, 1.05, { px: 110 });
     else {
       const r = 1.12, y = (TOP + CROWN) / 2, q = (u: number, h: number): V => [X(mx + rx * u), y + h, Z(mz + rz * u)];
       s.quad(badge, q(-r, r), q(r, r), q(r, -r), q(-r, -r));

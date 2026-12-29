@@ -89,6 +89,8 @@ import { reduceMotion } from './access';
 import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
+import { roomOf } from './gameplay/hotelRooms.ts';
+import { Stay } from './stay';
 import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';
 import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
@@ -555,6 +557,9 @@ function save(): void {
     S.position = [catHolder.position.x, Math.max(0.2, catHolder.position.y), catHolder.position.z];
     S.yaw = catYaw;
   }
+  // a game saved up in a hotel room goes on before the hotel's door
+  const door = stay.outside();
+  if (door) [S.position, S.yaw] = [[door[0], 0.3, door[1]], door[2]];
   // a game saved in the cell goes on before the station's door
   if (jail.shut) [S.position, S.yaw] = [[CELL_OUT[0], 0.2, CELL_OUT[1]], PAVEMENT.yaw];
   S.timePreset = world.getTimePreset();
@@ -637,6 +642,47 @@ const money = new Money({
   hud: () => updateHUD(),
   save: () => save(),
   doors: onRealMap ? world.shopSpots : null,
+  roomKeys: () => stay.keys().filter((k) => stay.has(k.id)).map((k) => ({ hotel: roomOf(k.id)!.hotel, until: untilText(k.until) })),
+});
+const untilText = (t: number): string => new Date(t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+/** A hotel room of his own (stay.ts). */
+const stay = new Stay({
+  state: () => S,
+  cat: () => catHolder.position,
+  place: (x, y, z, yaw) => {
+    if (riding) exitRide();
+    catHolder.position.set(x, y, z);
+    catVelocity.set(0, 0, 0);
+    catYaw = yaw;
+    camYaw = yaw + Math.PI;
+    landedAt(x, z);
+  },
+  load: (id) => world.streaming.loader.ensureIds([id]),
+  loaded: (id) => world.streaming.loader.state(id) === 'loaded',
+  fade: async (then) => {
+    const veil = document.createElement('div');
+    veil.className = 'stay-veil';
+    document.body.append(veil);
+    await new Promise((o) => setTimeout(o, 380));
+    try {
+      await then();
+      await new Promise((o) => setTimeout(o, 420));
+    } finally {
+      veil.classList.add('stay-veil--off');
+      setTimeout(() => veil.remove(), 500);
+    }
+  },
+  slept: () => {
+    const day = world.getNight() < 0.5;
+    world.setTimePreset(day ? 'night' : 'day');
+    updateMoodButton();
+    wanted.clearAll();
+    return day ? 'He slept till dark. The city is just getting up.' : 'He slept till the sun was in his face. It is noon somewhere.';
+  },
+  toast: (m, ms) => showToast(m, ms),
+  sound: (k) => (k === 'cash' ? sfx.playCash() : k === 'no' ? sfx.playBusted() : sfx.playPhone('tap')),
+  hud: () => updateHUD(),
+  save: () => save(),
 });
 const casino = new CasinoController(sfx, {
   getCash: () => S.cash,
@@ -2262,6 +2308,13 @@ function triggerInteract(): void {
     }
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store' && shop.catalog?.startsWith('atm-')) return money.open('atm', shop.label);
+    if (shop.kind === 'store' && shop.catalog?.startsWith('stay-door-')) return void stay.down();
+    if (shop.kind === 'store' && shop.catalog?.startsWith('stay-bed-')) return void stay.sleep();
+    if (shop.kind === 'store' && shop.catalog && stay.offers(shop.catalog).length) {
+      const catalog = shop.catalog;
+      const until = (id: string): string => (stay.has(id) ? untilText(stay.keys().find((k) => k.id === id)!.until) : '');
+      return money.open('hotel', shop.label, { rooms: () => stay.offers(catalog), until, rent: (id, n) => stay.rent(id, n), up: (id) => void stay.up(id), ...(catalog.startsWith('desk-') ? { shop: () => abcShop.open(shop.label, catalogById(catalog)) } : {}) });
+    }
     if (shop.kind === 'store' && (shop.catalog === 'bank' || shop.catalog === 'dealer')) return money.open(shop.catalog, shop.label);
     if (shop.kind === 'store') return abcShop.open(shop.label, catalogById(shop.catalog));
     if (shop.kind === 'bowling') return bowling.open(shop.label);
@@ -3092,11 +3145,11 @@ function interactPrompt(shop: ReturnType<typeof pickInteract>['shop'], game: Ret
 function updatePrompt(): void {
   let text = '';
   promptUse = null;
-  const foodPrompt = restaurants.promptFor(catHolder.position);
+  const foodPrompt = restaurants.promptFor(catHolder.position), own = driving.active ? money.ofCar(driving.car) : undefined;
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
-  else if (driving.active) text = cab?.prompt() ?? 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail';
+  else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {
@@ -3542,7 +3595,10 @@ function step(now: number, render = true): void {
     camTarget.set(hx, 0.75, hz);
     showToast('VIP Host: "Members only, kitty. This way."', 3200);
   }
-  if (started) money.tick(dt);
+  if (started) {
+    money.tick(dt);
+    stay.tick(dt);
+  }
   wanted.update(dt, elapsed, catHolder.position, {
     riding: !!riding && riding.kind === 'deuce',
     inCar: driving.active || !!riding?.fly,

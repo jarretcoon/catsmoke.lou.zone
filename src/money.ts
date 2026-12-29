@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { MONTH, pay, purse, tick } from './bank.ts';
 import { modelOf, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
-import type { MoneyHooks, MoneyView } from './moneyUi';
+import type { Desk, MoneyHooks, MoneyView } from './moneyUi';
 import type { OwnCars } from './ownCars';
 import type { MoneySpots } from './realMap/moneySpots.ts';
 import type { GameState } from './state';
@@ -23,6 +23,8 @@ export interface MoneyGame {
   text(msg: string): void;
   hud(): void;
   save(): void;
+  /** The keys he has, for the wallet. */
+  roomKeys(): readonly { hotel: string; until: string }[];
   /** Where doors to walk up to are kept; null on a map without the real banks. */
   doors: ShopSpot[] | null;
 }
@@ -60,6 +62,7 @@ export class Money {
       sound: g.sound,
       bring: (id) => this.bring(id),
       deliver: (id) => this.deliver(id),
+      roomKeys: () => g.roomKeys(),
       way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
       mend: (id) => {
         const c = g.state().cars.find((q) => q.id === id);
@@ -72,8 +75,8 @@ export class Money {
       },
     };
   }
-  open(view: MoneyView, title: string): void {
-    void Promise.all([import('./moneyUi'), this.cars()]).then(([m]) => m.openMoney(view, title, this.hooks()), () => this.g.toast('Closed for a moment. Try again.'));
+  open(view: MoneyView, title: string, desk?: Desk): void {
+    void Promise.all([import('./moneyUi'), this.cars()]).then(([m]) => m.openMoney(view, title, this.hooks(), desk), () => this.g.toast('Closed for a moment. Try again.'));
   }
   /** The wallet on his phone. */
   wallet(el: HTMLElement): void {
