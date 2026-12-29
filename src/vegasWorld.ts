@@ -125,6 +125,8 @@ export interface VegasWorldContext {
   streaming: Streaming;
   /** Milliseconds the last frame worked: what is left of it is time to build in. */
   worked: (ms: number) => void;
+  /** Builds as fast as it can until all within so many metres stands, for so many milliseconds at most: behind a dark screen, when nobody sees the frames it costs. */
+  settle: (withinM: number, mostMs: number) => Promise<void>;
   /** Settles when the `?district=` files have registered their districts (resolved at once without the flag; rejects if the chunk would not load). `?loader=core` asks which are near the start only after this. */
   heroesLoaded: Promise<unknown>;
 }
@@ -201,6 +203,8 @@ const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 
  */
 const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
 const BUILD_FAR = { share: 0.1, leastMs: 2 };
+/** Behind a dark screen (`settle`). */
+const HURRY_MS = 90;
 /** While a building's shaders are linked on the graphics card the next one is worked on; this many wait at a time. */
 const WAITING_BUILDS = 3;
 /** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
@@ -228,6 +232,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // `?map=real` (src/realMap/): the true-size map on its own. The old map is not built, and the districts load from miles away.
   const real = isRealMap(location.search);
   const buildPace = new BuildPace();
+  let hurryUntil = 0;
   let [frameWork, builtFor] = [0, 0]; // milliseconds the last frame worked, and built
   let streamedAt = performance.now(); // (`?map=real`) when the last frame handed the loader its turn
   // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
@@ -539,7 +544,8 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     if (real) {
       const now = performance.now(); // (the time the last frame really took: `dt` is capped)
       const pace = streaming.loader.waitingWithin(BUILD_NEAR.withinM) ? BUILD_NEAR : BUILD_FAR;
-      streaming.loader.setBudget({ budgetMs: buildPace.budget(now - streamedAt, frameWork, builtFor, pace) });
+      const budgetMs = buildPace.budget(now - streamedAt, frameWork, builtFor, pace);
+      streaming.loader.setBudget({ budgetMs: now < hurryUntil ? HURRY_MS : budgetMs });
       streamedAt = now;
     }
     metro?.update(focus.x, focus.z);
@@ -628,6 +634,13 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
     streaming,
     worked: (ms) => {
       frameWork = ms;
+    },
+    settle: async (withinM, mostMs) => {
+      if (!real) return;
+      hurryUntil = performance.now() + mostMs;
+      do await new Promise((done) => setTimeout(done, 90));
+      while (performance.now() < hurryUntil && streaming.loader.waitingWithin(withinM));
+      hurryUntil = 0;
     },
     heroesLoaded,
   };
