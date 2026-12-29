@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Pile, board, canvasTexture, solid, words } from './heroNynyKit.ts';
 import { SPHERE_ASPHALT } from './heroSphereLot.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
 
 const TAU = Math.PI * 2;
 
@@ -43,7 +44,7 @@ export function* sphereGrounds(b: DistrictBuilder, y0: number, blocked: (x: numb
   tar.wrapS = tar.wrapT = THREE.RepeatWrapping;
   tar.repeat.set(1 / 9, 1 / 9); // the shape's uv is in metres
   tar.anisotropy = 8;
-  const mat = b.res.material(new THREE.MeshStandardMaterial({ map: tar, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+  const mat = b.res.material(addGroundDetail(new THREE.MeshStandardMaterial({ map: tar, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), { kind: 'asphalt', wear: 0.6 }));
   const asphalt = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(SPHERE_ASPHALT.map(([x, z]) => new THREE.Vector2(x, -z)))), mat);
   asphalt.rotation.x = -Math.PI / 2;
   asphalt.position.y = y0 + 0.004;

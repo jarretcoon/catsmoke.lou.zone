@@ -65,6 +65,30 @@ function leafTexture(b: DistrictBuilder): THREE.Texture {
   return t;
 }
 
+/** Bark mulch: chips of a few browns, every way round, with the dark between them. */
+function mulchTexture(b: DistrictBuilder): THREE.Texture {
+  const canvas = b.res.canvas(128, 128);
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  g.fillStyle = '#4c3a2c';
+  g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 420; i++) {
+    const [x, y] = [b.rand() * 128, b.rand() * 128];
+    g.fillStyle = ['#a07a5a', '#7a5a42', '#8c6a4e', '#5e4634', '#b8906c'][i % 5];
+    for (const [dx, dy] of [[0, 0], [128, 0], [0, 128], [-128, 0], [0, -128]]) {
+      if (x + dx < -8 || x + dx > 136 || y + dy < -8 || y + dy > 136) continue;
+      g.save();
+      g.translate(x + dx, y + dy);
+      g.rotate(i * 2.4);
+      g.fillRect(-4 - (i % 3), -1.3, 8 + (i % 3) * 2, 2.6);
+      g.restore();
+    }
+  }
+  const t = b.res.texture(new THREE.CanvasTexture(canvas));
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
 function materials(b: DistrictBuilder): Mats {
   const leaves = leafTexture(b);
   const std = (color: number, roughness = 0.95) => b.res.material(new THREE.MeshStandardMaterial({ color, roughness, flatShading: true }));
@@ -74,8 +98,8 @@ function materials(b: DistrictBuilder): Mats {
     hedge: GREENS.map((color) => b.res.material(soft(new THREE.MeshStandardMaterial({ color, map: leaves, roughness: 1 })))),
     cypress: b.res.material(new THREE.MeshStandardMaterial({ color: CYPRESS_GREEN, map: leaves, roughness: 1 })),
     bark: std(0x5b4632),
-    kerb: std(0xcbbca6, 0.8),
-    soil: std(0x3a2c20),
+    kerb: b.res.material(new THREE.MeshStandardMaterial({ color: 0xcbbca6, roughness: 0.8 })),
+    soil: b.res.material(new THREE.MeshStandardMaterial({ map: mulchTexture(b), color: 0xb9a898, roughness: 1 })),
     bloom: b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide })),
   };
 }
@@ -114,10 +138,21 @@ function hedgeInto(mg: Merger, m: Mats, x: number, z: number, yaw: number, seed:
   }
 }
 
+/** The bed a clump of shrubs stands in, one metre across half of it: a stone edge as high as a hand, and mulch heaped a little toward the middle. */
+const EDGE = [[1, 0], [0.99, 0.115], [0.9, 0.125], [0.88, 0.04]].map(([r, y]) => new THREE.Vector2(r, y));
+const MULCH = [[0.9, 0.07], [0.02, 0.17]].map(([r, y]) => new THREE.Vector2(r, y));
+/** Turned once round and laid with its picture by the metre, not wound round the middle. */
+function turned(profile: readonly THREE.Vector2[], rx: number, rz: number): THREE.BufferGeometry {
+  const g = new THREE.LatheGeometry(profile as THREE.Vector2[], 14).scale(rx, 1, rz);
+  const [at, uv] = [g.attributes.position, g.attributes.uv];
+  for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) * 1.6, at.getZ(i) * 1.6);
+  return g;
+}
+
 /** A clump of garden shrubs about `r` across, the green layer under the palms and pines. */
 function shrubInto(mg: Merger, m: Mats, x: number, z: number, r: number, seed: number): void {
-  // a mound of mulch: it stands in the sidewalk or in a lawn
-  mg.add(new THREE.SphereGeometry(1, 11, 2, 0, Math.PI * 2, 0, Math.PI / 2).scale(r * 1.35, 0.24, r * 1.25).rotateY(seed).translate(x, 0, z), m.soil);
+  // (it stands in the sidewalk or in a lawn: a bed of its own)
+  for (const [profile, mat] of [[EDGE, m.kerb], [MULCH, m.soil]] as const) mg.add(turned(profile, r * 1.35, r * 1.25).rotateY(seed).translate(x, 0, z), mat);
   for (let i = 0; i < 3; i++) {
     const a = seed + i * 2.1;
     const k = i === 0 ? 1 : 0.7;
