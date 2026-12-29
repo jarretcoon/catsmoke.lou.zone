@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { HELI_FLY, PLANE_FLY, SKY, clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
+import { CAR_FLY, HELI_FLY, PLANE_FLY, SKY, clearOf, newCraft, stepCraft } from '../../src/realMap/flyModel.ts';
 import { DrawnMass } from '../../src/realMap/drawnMass.ts';
 import { TOUR_S, newTourPose, tourAt } from '../../src/realMap/heliTourPath.ts';
 
@@ -42,7 +42,7 @@ test('the helicopter winds up, rises, holds its height, goes ahead, and lands so
 });
 
 test('left is left: A turns the nose to +x when it looks along +z, and the left side goes down', () => {
-  for (const kind of ['heli', 'jet', 'liner']) {
+  for (const kind of ['heli', 'car', 'jet', 'liner']) {
     const c = newCraft(kind, 0, 200, 0, 0);
     Object.assign(c, { ground: false, power: 1, speed: 80, vz: 60 });
     fly(c, { ahead: 1, turn: 1 }, 1.5);
@@ -63,6 +63,49 @@ test('a helicopter stops at a tower: slowly it is a bump, flat out it is the end
   Object.assign(roof, { ground: false, power: 1 });
   const r = fly(roof, { lift: -1 }, 20, [tower]);
   assert.ok(roof.ground && roof.y === 150 && !r.crashed, `on the roof (${roof.y})`);
+});
+
+test('the Roadster springs off the ground, is quicker than a helicopter, holds its height and sets down on a roof without a scratch', () => {
+  const c = newCraft('car', 0, 0, 0, 0);
+  c.power = 1;
+  fly(c, { lift: 1 }, 1.5);
+  assert.ok(c.y > 8 && !c.ground, `up at once (${c.y})`);
+  fly(c, {}, 2);
+  const y = c.y;
+  fly(c, { ahead: 1 }, 3);
+  assert.ok(c.speed > 40, `90 mph in three seconds (${c.speed})`);
+  fly(c, { ahead: 1 }, 7);
+  assert.ok(Math.abs(c.y - y) < 0.5 && c.speed > CAR_FLY.top * 0.95, 'holds its height at full speed');
+  assert.ok(Math.abs(c.pitch) < 0.15, 'nearly level: he sees the road ahead');
+  const stop = c.z;
+  fly(c, {}, 8);
+  assert.ok(Math.abs(c.speed) < 1 && c.z - stop < 330, `hangs still when he lets go (${c.z - stop} m on)`);
+  const roof = newCraft('car', 0, 175, 230, 0);
+  Object.assign(roof, { ground: false, power: 1 });
+  const r = fly(roof, { lift: -1 }, 15, [tower]);
+  assert.ok(roof.ground && roof.y === 150 && r.landed < 3 && roof.hurt === 0, `on the roof (${roof.y}, ${r.landed})`);
+});
+
+test('the Roadster takes a knock at town speed, ends at the wall flat out, fits where a helicopter does not, and lands itself when he is gone', () => {
+  const at = (z) => Object.assign(newCraft('car', 0, 40, z, 0), { ground: false, power: 1 });
+  const slow = at(180);
+  const bump = fly(slow, { ahead: 0.25 }, 8, [tower]);
+  assert.ok(!bump.crashed && slow.z <= 200 - CAR_FLY.reach + 0.01 && bump.impact > 0, `stopped at ${slow.z}`);
+  assert.ok(fly(at(-300), { ahead: 1 }, 20, [tower]).crashed, 'flat out');
+  // a gap of ten feet between two walls
+  const gap = [{ ...tower, maxX: -1.6 }, { ...tower, minX: 1.6 }];
+  const through = at(150);
+  const g = fly(through, { ahead: 0.5 }, 9, gap);
+  assert.ok(through.z > 262 && g.impact === 0, `through (${through.z})`);
+  // under a footbridge, and not up through it
+  const deck = { minX: -20, maxX: 20, minZ: 40, maxZ: 48, minY: 5.4, topY: 7 };
+  const low = Object.assign(at(44), { y: 1 });
+  fly(low, { lift: 1 }, 3, [deck]);
+  assert.ok(low.y <= 5.4 - CAR_FLY.tall + 0.01, `held under the deck (${low.y})`);
+  const left = at(0);
+  left.vz = 40;
+  const down = fly(left, {}, 25, [], false);
+  assert.ok(left.ground && left.y === 0 && down.landed < 4 && !down.crashed, `down by itself (${left.y}, ${down.landed})`);
 });
 
 for (const kind of ['jet', 'liner']) {
