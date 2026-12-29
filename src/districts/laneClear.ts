@@ -49,9 +49,8 @@ export interface Lanes {
   keepClear(b: DistrictBuilder): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
-  /** Whether pavement (any road on the ground, car park aisles too, whichever district draws it) comes within `reach` of (x, z), world metres. `but`: a road
-   *  tile's id, for the tile that asks what its neighbours draw: it has its own streets to the inch, and the lines here are a hand wider than those in places. */
-  paved(x: number, z: number, reach?: number, but?: string): boolean;
+  /** Whether pavement (any road on the ground, car park aisles too, whichever district draws it) comes within `reach` of (x, z), world metres. */
+  paved(x: number, z: number, reach?: number): boolean;
 }
 
 function lanesFrom(sets: Chunk[]): Lanes {
@@ -90,7 +89,7 @@ function lanesFrom(sets: Chunk[]): Lanes {
   const lay = (area: StripTile, over: number): boolean => {
     if (laid.has(area.id)) return false;
     laid.add(area.id);
-    asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]), area.id);
+    asphalt.add(pavedLines([{ id: 'south', chunks: near(area, over) }], [area.x0 - over, area.z0 - over, area.x1 + over, area.z1 + over]));
     return true;
   };
   return {
@@ -102,9 +101,9 @@ function lanesFrom(sets: Chunk[]): Lanes {
         if (lay(area, over)) yield 'pavement round it';
       }
     },
-    paved(x, z, reach = 0.3, but) {
+    paved(x, z, reach = 0.3) {
       for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
-      return asphalt.near(x, z, reach, but);
+      return asphalt.near(x, z, reach);
     },
     *keepClear(b) {
       for (const c of b.colliders) for (const [area, over] of under(c.minX, c.maxX, c.minZ, c.maxZ)) if (work(area, over)) yield 'lanes';

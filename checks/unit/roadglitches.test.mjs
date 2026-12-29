@@ -7,7 +7,7 @@ import test from 'node:test';
 import { ROAD_TILES } from '../../src/districts/downtownPlan.ts';
 import { innerWays } from '../../src/districts/edgePlan.ts';
 import { openJunctions } from '../../src/districts/openJunctions.ts';
-import { createPavement } from '../../src/districts/pavement.ts';
+import { besideOwn, createPavement } from '../../src/districts/pavement.ts';
 import { medianPalms } from '../../src/districts/s1Median.ts';
 import { clipAcross, roadGrid, roadLevels } from '../../src/districts/stripClip.ts';
 import { crosswalks, junctionPaint } from '../../src/districts/stripCrossings.ts';
@@ -376,7 +376,9 @@ test('every tile of the map is drawn once, and looked over', () => {
     for (const [x, z, piece] of shards(step.value.parts, 'median', /^(road|corner)/)) if (Math.max(Math.abs(x) - (t.box[2] - t.box[0]) / 2, Math.abs(z) - (t.box[3] - t.box[1]) / 2) < -8 && piece.reduce((s, k) => s + (brick.get(k) ?? 0), 0) > 1.2) found.crumbs.push(at(x + cx, z + cz));
     // near a border the game asks the lines of the map where asphalt lies, and cuts the brick and the curbs there: where a road ends, they end
     const map = createPavement();
-    map.add(pavedLines(args.sets, t.box), t.id);
+    const its = pavedLines(args.sets, t.box);
+    map.add(its);
+    const beside = besideOwn(its, map.near, 0, 0);
     const brickAt = roadGrid(step.value, (m) => m === 'median');
     const laid = roadGrid(roads, (m) => /^(road|corner|shoulder|deck)/.test(m));
     for (let x = t.box[0] + 0.5; x < t.box[2]; x++) for (let z = t.box[1] + 0.5; z < t.box[3]; z++) {
@@ -384,7 +386,7 @@ test('every tile of the map is drawn once, and looked over', () => {
       found.asked++;
       if (!laid(x - cx, z - cz)) found.notThere++;
       if (brickAt(x - cx, z - cz)) found.ownLines++;
-      if (map.near(x, z, -0.25, t.id)) found.ownAsked++;
+      if (beside(x, z)) found.ownAsked++;
     }
     const near = pavedNear(roads.parts);
     const bricks = roadGrid(step.value, (m) => m === 'median');
@@ -472,7 +474,7 @@ test('the map of the pavement ends where a road ends: past it the median was cut
 test('a piece of the map asks its neighbours alone where to cut its medians: its own lines there are wider than its streets in places, and left strips of sand', () => {
   assert.ok(found.ownLines > 50, `${found.ownLines} m2 of median lie under the lines of their own streets`);
   assert.equal(found.ownAsked, 0);
-  for (const f of ['stripRoads', 's1Boulevard']) assert.ok(!/paved\([^()]*-0\.25\)/.test(fs.readFileSync(new URL(`../../src/districts/${f}.district.ts`, import.meta.url), 'utf8')), `${f} asks its own lines too`);
+  for (const f of ['stripRoads', 's1Boulevard']) assert.match(fs.readFileSync(`src/districts/${f}.district.ts`, 'utf8'), /nextDoor = .*theirs\(x, z\)/, `${f} asks its own lines too`);
 });
 
 test('two floors that lie over each other are not in one plane: the paving of Town Square over the sand of the Boulevard showed it through in stripes', () => {

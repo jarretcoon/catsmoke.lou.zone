@@ -28,7 +28,8 @@ import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
 import { clipAcross, clipSteps, onSidewalkSteps, roadGrid } from './stripClip.ts';
 import { openJunctions } from './openJunctions.ts';
-import { streetLines } from '../world/roadgen/build.ts';
+import { pavedLines, streetLines } from '../world/roadgen/build.ts';
+import { besideOwn } from './pavement.ts';
 import type { LifePaths } from '../world/roadgen/paths.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
 import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes, signMeshes } from '../world/buildingKit.ts';
@@ -156,8 +157,9 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   const plan = planOf(index, data.roads);
   yield 'road plan';
   const border = (x: number, z: number, r = 0): boolean => Math.abs(x) > w / 2 - 26 - r || Math.abs(z) > d / 2 - 26 - r;
-  const nextDoor = (x: number, z: number): boolean => border(x, z) && road.paved(x + cx0, z + cz0, -0.25, `s1-${index}`); // (its id in laneClear.ts)
-  const generated = yield* clipSteps(plan, nextDoor, (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r, `s1-${index}`));
+  const theirs = besideOwn(pavedLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0], S1_Z[index], S1_X[1], S1_Z[index + 1]]), road.paved, cx0, cz0);
+  const nextDoor = (x: number, z: number): boolean => border(x, z) && theirs(x, z);
+  const generated = yield* clipSteps(plan, nextDoor, (x, z, r) => !border(x, z, r) || !road.paved(x + cx0, z + cz0, r));
   yield 'road clip';
   const lines = streetLines([{ id: 'south', chunks: withWalks(data.roads) }], [S1_X[0] - 26, S1_Z[index] - 26, S1_X[1] + 26, S1_Z[index + 1] + 26]);
   yield 'streets';

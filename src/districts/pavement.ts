@@ -3,16 +3,15 @@
 // three, no page), so that the Node tests can check it.
 
 export interface Pavement {
-  /** Lines in the order a road goes: the end of one is the start of the next. `from`: the piece of the map they are of. */
-  add(lines: readonly (readonly number[])[], from?: string): void;
-  /** Whether pavement comes within `reach` of a point; with less than nothing, whether the point lies that far inside it. `but`: the piece of the map whose
-   *  own lines do not count. */
-  near(x: number, z: number, reach: number, but?: string): boolean;
+  /** Lines in the order a road goes: the end of one is the start of the next. */
+  add(lines: readonly (readonly number[])[]): void;
+  /** Whether pavement comes within `reach` of a point; with less than nothing, whether the point lies that far inside it. */
+  near(x: number, z: number, reach: number): boolean;
 }
 
 const CELL = 40;
-/** The thick line, whether the same road goes on past its start and its end, and the piece of the map it is of. */
-type Line = readonly [ax: number, az: number, bx: number, bz: number, half: number, before: boolean, after: boolean, from: string | undefined];
+/** The thick line and whether the same road goes on past its start and its end. */
+type Line = readonly [ax: number, az: number, bx: number, bz: number, half: number, before: boolean, after: boolean];
 
 /** Thick lines filed under the squares they can reach (no road is wider than a square). */
 export function createPavement(): Pavement {
@@ -20,9 +19,9 @@ export function createPavement(): Pavement {
   const key = (i: number, j: number): number => i * 65536 + j;
   const joins = (p: readonly number[] | undefined, q: readonly number[] | undefined): boolean => !!p && !!q && p[2] === q[0] && p[3] === q[1];
   return {
-    add(lines, from) {
+    add(lines) {
       lines.forEach((l, n) => {
-        const s: Line = [l[0], l[1], l[2], l[3], l[4], joins(lines[n - 1], l), joins(l, lines[n + 1]), from];
+        const s: Line = [l[0], l[1], l[2], l[3], l[4], joins(lines[n - 1], l), joins(l, lines[n + 1])];
         const [ax, az, bx, bz, half] = s;
         for (let i = Math.floor((Math.min(ax, bx) - half - 2) / CELL); i <= Math.floor((Math.max(ax, bx) + half + 2) / CELL); i++) {
           for (let j = Math.floor((Math.min(az, bz) - half - 2) / CELL); j <= Math.floor((Math.max(az, bz) + half + 2) / CELL); j++) {
@@ -33,10 +32,9 @@ export function createPavement(): Pavement {
         }
       });
     },
-    near(x, z, reach, but) {
+    near(x, z, reach) {
       return !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some((s) => {
-        const [ax, az, bx, bz, half, before, after, from] = s;
-        if (but !== undefined && from === but) return false;
+        const [ax, az, bx, bz, half, before, after] = s;
         const r = half + reach;
         if ((ax < x - r && bx < x - r) || (ax > x + r && bx > x + r) || (az < z - r && bz < z - r) || (az > z + r && bz > z + r)) return false; // well off it
         const dx = bx - ax;
@@ -49,4 +47,17 @@ export function createPavement(): Pavement {
       });
     },
   };
+}
+
+/** How far inside the thick lines a point must be to count as asphalt that a neighbour draws, in metres. */
+const WELL_IN = 0.25;
+/**
+ * What the pieces of the map next to one draw on it, district-local: the brick and the curbs of this one are cut away there. `own`: its own roads as thick
+ * lines (pavedLines), which do not count. It has its own asphalt to the inch, and where a street narrows or splits the lines are wider than that: the medians
+ * were cut back too far, and strips of bare sand lay along them within 26 metres of every border (12-28).
+ */
+export function besideOwn(own: readonly (readonly number[])[], anyRoad: (x: number, z: number, reach: number) => boolean, cx: number, cz: number): (x: number, z: number) => boolean {
+  const mine = createPavement();
+  mine.add(own);
+  return (x, z) => anyRoad(x + cx, z + cz, -WELL_IN) && !mine.near(x + cx, z + cz, -WELL_IN);
 }
