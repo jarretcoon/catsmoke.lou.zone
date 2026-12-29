@@ -84,7 +84,8 @@ function pavementIndex() {
   };
 }
 
-function lanesFrom(sets: Chunk[]): Lanes {
+/** `tiles`: the road tiles the lanes are worked out by, where there are any (none in the valley round the hand-built map: src/metro/). */
+function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
   const index = createLaneIndex();
   const done = new Set<string>();
   const asphalt = pavementIndex();
@@ -109,11 +110,11 @@ function lanesFrom(sets: Chunk[]): Lanes {
   /** What has to be worked out for a box: a lane two metres over an edge still counts, so the box is asked with a margin. */
   const under = (x0: number, x1: number, z0: number, z1: number): [StripTile, number][] => {
     const [a, c, d, e] = [x0 - 2, x1 + 2, z0 - 2, z1 + 2];
-    const out: [StripTile, number][] = TILES.filter((t) => a < t.x1 && c >= t.x0 && d < t.z1 && e >= t.z0).map((t) => [t, 0]);
-    const tiled = [a, c].every((x) => [d, e].every((z) => TILES.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1)));
+    const out: [StripTile, number][] = tiles.filter((t) => a < t.x1 && c >= t.x0 && d < t.z1 && e >= t.z0).map((t) => [t, 0]);
+    const tiled = [a, c].every((x) => [d, e].every((z) => tiles.some((t) => x >= t.x0 && x < t.x1 && z >= t.z0 && z < t.z1)));
     if (tiled) return out;
     for (let i = Math.floor(a / SQUARE); i <= Math.floor(c / SQUARE); i++) {
-      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
+      for (let j = Math.floor(d / SQUARE); j <= Math.floor(e / SQUARE); j++) if (!tiles.length || !onTiles(i * SQUARE, j * SQUARE)) out.push([{ id: `square-${i},${j}`, x0: i * SQUARE, x1: (i + 1) * SQUARE, z0: j * SQUARE, z1: (j + 1) * SQUARE }, OVER]);
     }
     return out;
   };
@@ -160,6 +161,9 @@ function lanesFrom(sets: Chunk[]): Lanes {
     },
   };
 }
+
+/** The lanes of a piece of the valley round the hand-built map, from its own streets. */
+export const lanesOf = (sets: Chunk[]): Lanes => lanesFrom(sets, []);
 
 let loaded: Promise<Lanes> | null = null;
 /** The one set of lanes every district shares: await it in `register`, before a district that uses it is added. */

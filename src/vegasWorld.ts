@@ -40,6 +40,7 @@ import { buildWalkIns } from './world/walkins';
 import { buildWestSide } from './world/westSide';
 import { createLightPool, poolSizeFromSearch, type LightPool } from './streaming/lightPool';
 import type { DistrictOpenings } from './streaming/districtHost.ts';
+import type { Metro } from './metro/keeper';
 import { createStreaming, type Streaming } from './streaming/streaming';
 import { MILE_M } from './realScale.ts';
 import { isRealMap, placeFor } from './realMap/places.ts';
@@ -230,6 +231,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
+  let metro: Metro | null = null; // `?map=real`: the valley round the hand-built map, square by square
   if (real) {
     // every district file there is: downloaded all together, registered one after another (one may register another's ids first)
     heroesLoaded = Promise.all([
@@ -243,6 +245,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       const heroes = m.createHeroes(streaming.registry);
       heroes.fetchAll();
       for (const name of heroes.names()) await heroes.load(name);
+      metro = await (await import('./metro/metro')).openMetro(streaming.registry);
     });
     heroesLoaded.catch((e: unknown) => console.error('Streaming: ?map=real:', e));
   } else if (districtFlag === 'test') heroesLoaded = streaming.registerTestField();
@@ -533,6 +536,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
       streaming.loader.setBudget({ budgetMs: Math.min(100, Math.max(pace.leastMs, (now - streamedAt) * pace.share)) });
       streamedAt = now;
     }
+    metro?.update(focus.x, focus.z);
     streaming.update(dt, focus, vehicle); // before the pool: a district that just mounted brings its lights with it
     lightPool?.update(dt, [camera]); // after every light has its intensity for this frame (applyAtmosphere and the updaters above)
   };
