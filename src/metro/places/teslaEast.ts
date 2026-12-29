@@ -1,7 +1,7 @@
 // The Tesla store on East Sahara Avenue, after photographs: a white parapet on stone pillars with the glass set back behind them, the name under a round-topped rise with a brown
 // metal roof running back from it, a red plaque at the left end, the grey wing with its awnings behind on the right, one tall palm, cars along the front and the new Roadster.
 import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import { Frame, arc, box, hangCell, plate, sheetOf, solid, wall } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2 } from '../../districts/heroFaces.ts';
@@ -10,7 +10,7 @@ import { fill, shop } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
 import { FAN, SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
-import { RED, doorway, nameOn, onShow, shell, showroom } from './teslaKit.ts';
+import { CURB, RED, doorway, nameOn, onShow, showroom } from './teslaKit.ts';
 import { TESLA_EAST as P } from './teslaEastPlan.ts';
 import { Works, plantRoom } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
@@ -128,10 +128,27 @@ function* wing(w: Works): Generator<string> {
   yield 'tesla east wing';
 }
 
+/** The flat roof over the service lane on the left side, on four posts and the wall. */
+function service(w: Works): void {
+  const { b, plain, k } = w;
+  const C = new Frame(6179.6 - O.x, -3352.2 - O.z, 0.044);
+  box(plain, C, -9.2, 8.9, 3.2, 3.6, -4.5, 4.5, EDGE);
+  box(plain, C, -9.25, 8.9, 3.3, 3.42, -4.56, 4.56, 0xd9dadb, false);
+  solid(b, C, -9.2, 8.9, -4.5, 4.5, 3.2, 3.6, false);
+  for (const u of [-8.8, -0.6]) for (const v of [-4.1, 4.1]) {
+    const [x, z] = C.g(u, v);
+    plain.post(x, z, 0.12, 0, 3.2, 0x8c9095, 10);
+    b.collider(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 0, 3.2, true);
+  }
+  for (const u of [-6, 0, 6]) box(k.lamp, C, u - 0.6, u + 0.6, 3.16, 3.2, -0.08, 0.08, 0xfff4e0);
+}
+
 function* yard(w: Works, blocked: Blocked): Generator<string> {
   const { b, plain } = w;
+  service(w);
   const walk = new Faces();
-  sheetOf(walk, F, [-U, PAVED_Y, 1.4], [U + 1.2, PAVED_Y, 1.4], [U + 1.2, PAVED_Y, SIDE_END], [-U, PAVED_Y, SIDE_END], 0xffffff);
+  sheetOf(walk, F, [-U, CURB, 1.4], [U + 1.2, CURB, 1.4], [U + 1.2, CURB, SIDE_END], [-U, CURB, SIDE_END], 0xffffff);
+  for (const [u0, u1, v0, v1] of [[-U, U + 1.35, 1.4, 1.55], [-U - 0.15, -U, GV, 1.55], [U + 1.2, U + 1.35, SIDE_END, 1.4]] as const) box(plain, F, u0, u1, 0, CURB, v0, v1, 0xb9b7b1, false);
   walk.mesh(b, forecourt(b, '#c59a6c', '#a87f55'), false);
   // the rail beside the ramp to the side door
   for (const v of [-6.4, -8, -9.6, -11.2]) plain.post(...F.g(U - 0.9, v), 0.03, 0, 1, 0x6a6d72, 6);
@@ -154,11 +171,10 @@ function* all(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   yield* yard(w, blocked);
   yield* w.lay({ up: { glow: 0xf6f2ff, night: 0.4, y: 0, reach: 7 }, night: 0.22 });
   for (const [u, v] of PILLARS) solid(b, F, u - 0.5, u + 0.5, v - 0.5, v + 0.5, 0, H.porch);
-  shell(b, F, -U, GU, -P.deep, GV + 0.02, H.porch);
-  shell(b, F, GU - 1, EAST, WING_END, SIDE_END + 0.02, H.wing);
-  // the parapet and the roofs: over his head on the walk, under his feet up there
-  for (let i = 0; i < 8; i++) solid(b, F, -U + (i * U) / 4, -U + ((i + 1) * U) / 4, -P.deep, 0, H.porch, 6.05, false);
-  for (let i = 0; i < 4; i++) solid(b, F, U - 1, EAST, WING_END + ((SIDE_END - WING_END) * i) / 4, WING_END + ((SIDE_END - WING_END) * (i + 1)) / 4, H.wing - 0.8, H.wing - 0.4, false);
+  solid(b, F, -U, GU, -P.deep, GV + 0.02, 0, H.porch);
+  solid(b, F, GU - 1, EAST, WING_END, SIDE_END + 0.02, 0, H.wing - 0.4);
+  // the parapet and its roof: over his head on the walk, under his feet up there
+  solid(b, F, -U, U, -P.deep, 0, H.porch, 6.05, false);
   const [x, z] = F.g(0, -P.deep / 2);
   b.building(x, z, U * 2, P.deep, '#e2e3e4', 'Tesla');
   const [dx, dz] = F.g(P.door, GV + 1);
@@ -167,7 +183,7 @@ function* all(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   yield* w.k.finish();
 }
 
-const SITE = { x0: 6178, x1: 6242, z0: -3370, z1: -3308 } as const;
+const SITE = { x0: 6169, x1: 6242, z0: -3370, z1: -3308 } as const;
 export function site(road: Lanes): Site {
   const blocked: Blocked = (x, z, r) => road.blocks(x, z, r) || road.paved(x, z, 0.4);
   return { id: 'valley-tesla-east', zone: 'Tesla', origin: O, site: SITE, seenFrom: 500, paving: null, estimate: { vertices: 26000, geometryMB: 2, canvasMB: 6 }, pieces: [(b: DistrictBuilder) => all(b, blocked)] };

@@ -34,7 +34,7 @@ import { carCare } from './carCare.ts';
 import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
-import { VALLEY_IDS } from './valleyIds.ts';
+import { VALLEY_IDS, keptGround } from './valleyIds.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -65,7 +65,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const inBox = (x: number, z: number): boolean => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1;
   const inLane = (x: number, z: number): boolean => road.blocks(x + ox, z + oz, 0.3) || road.paved(x + ox, z + oz, 0.4) || drivenAt(x + ox, z + oz, 0.4);
   const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
-  const clear = (x: number, z: number): boolean => !d.walls(x, z) && !d.wet(x, z);
+  const clear = (x: number, z: number): boolean => !d.walls(x, z) && !d.wet(x, z) && !keptGround(x, z);
   const drivenAt = carWays(box);
   const solid = (list: readonly { poly: AreaPoly; top: number; from?: number }[]): void => {
     for (const { poly, top, from } of list) for (const [x0, x1, z0, z1] of footprintBoxes(poly)) b.collider(x0, x1, z0, z1, from ?? 0, top, true);

@@ -1,6 +1,6 @@
 // What the two Tesla stores share: the name in letters that stand off the wall, showroom glass with cars behind it, the solid shell, and the cars put out before the door.
 import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
-import { Frame, box, solid } from '../../districts/heroChapelKit.ts';
+import { Frame, box } from '../../districts/heroChapelKit.ts';
 import { showCars } from '../../districts/exhibitCars.ts';
 import type { ShownCar } from '../../districts/exhibitCars.ts';
 import type { Faces } from '../../districts/heroFaces.ts';
@@ -9,6 +9,8 @@ import type { Paint } from '../../districts/placeKit.ts';
 import type { Blocked, Spot } from './valleyKit.ts';
 
 export const RED = 0xc4161f;
+/** How high the walk before a store lies: a curb over the car park. */
+export const CURB = 0.11;
 type Stroke = readonly [x0: number, x1: number, y0: number, y1: number];
 /** Its letters, each one wide and 0.78 high, in strokes. */
 const T = 0.17;
@@ -81,13 +83,6 @@ export const doorway = (cols: number, at: number): Paint => (g, w, h, dark) => {
     fill(g, dark ? '#8d9195' : '#c3c8cc', s < 0 ? x - 13 : x + 8, top + (h - top) * 0.35, 4, (h - top) * 0.34);
   }
 };
-
-/** Shells of walls stand a little askew to the map: solid in pieces, or one long thin box would leave its ends open. */
-export function shell(b: DistrictBuilder, F: Frame, u0: number, u1: number, v0: number, v1: number, y1: number, piece = 4): void {
-  const n = Math.ceil((u1 - u0) / piece), m = Math.ceil((v1 - v0) / piece);
-  for (let i = 0; i < n; i++) for (const v of [v0, v1 - 0.4]) solid(b, F, u0 + ((u1 - u0) * i) / n, u0 + ((u1 - u0) * (i + 1)) / n, v, v + 0.4, 0, y1);
-  for (let i = 0; i < m; i++) for (const u of [u0, u1 - 0.4]) solid(b, F, u, u + 0.4, v0 + ((v1 - v0) * i) / m, v0 + ((v1 - v0) * (i + 1)) / m, 0, y1);
-}
 
 const PAINTS = [0xe9ebee, 0x15161a, 0xa3131c, 0x1f3f7a, 0x6f757d] as const;
 /** The cars put out along the front, noses to the avenue, where no aisle runs; and the Roadster by the door on its low white stage. */

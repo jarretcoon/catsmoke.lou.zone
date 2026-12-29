@@ -1,7 +1,7 @@
 // The Tesla store on West Sahara Avenue, after photographs: a long pale house, the white block with the name before it, beside that the dark front over the glass doors with its
 // red steel canopy, grey louvres in the wings, the number on the right end, the white board with two red bands high on its pole, cars along the front and the new Roadster by the door.
 import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
-import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
+import { forecourt } from '../../districts/hallKit.ts';
 import { Frame, box, hangCell, sheetOf, solid, wall } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2 } from '../../districts/heroFaces.ts';
@@ -10,7 +10,7 @@ import { SANS, fill, shop, type } from '../../districts/placeKit.ts';
 import type { Paint } from '../../districts/placeKit.ts';
 import { SHRUB, plant } from '../../districts/plantingKit.ts';
 import type { Site } from '../../districts/rowKit.ts';
-import { RED, doorway, namePaint, nameOn, onShow, shell, showroom } from './teslaKit.ts';
+import { CURB, RED, doorway, namePaint, nameOn, onShow, showroom } from './teslaKit.ts';
 import { TESLA_WEST as P } from './teslaWestPlan.ts';
 import { Works, plantRoom } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
@@ -111,7 +111,8 @@ function* house(w: Works): Generator<string> {
 function* yard(w: Works, blocked: Blocked): Generator<string> {
   const { b, plain, k } = w;
   const walk = new Faces();
-  sheetOf(walk, F, [-U, PAVED_Y, 4.4], [U, PAVED_Y, 4.4], [U, PAVED_Y, 0], [-U, PAVED_Y, 0], 0xffffff);
+  sheetOf(walk, F, [-U, CURB, 4.4], [U, CURB, 4.4], [U, CURB, 0], [-U, CURB, 0], 0xffffff);
+  for (const [u0, u1, v0, v1] of [[-U, U, 4.4, 4.55], [-U - 0.15, -U, 0, 4.55], [U, U + 0.15, 0, 4.55]] as const) box(plain, F, u0, u1, 0, CURB, v0, v1, 0xb9b7b1, false);
   walk.mesh(b, forecourt(b, '#bdbab3', '#96928b'), false);
   const green: number[] = [];
   for (const u of [-24, -20.6, -16.2, -5.4, 15, 18, 21.4, 24.4]) {
@@ -141,11 +142,11 @@ function* all(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   yield* house(w);
   yield* yard(w, blocked);
   yield* w.lay({ up: { glow: 0xf2f0ff, night: 0.4, y: 0, reach: 6 }, night: 0.2 });
-  shell(b, F, -U, U, -P.deep, 0.02, H.wing);
+  solid(b, F, -U, U, -P.deep, 0.02, 0, 5.55);
   solid(b, F, B.u0, B.u1, 0, B.out, 0, H.block);
   solid(b, F, E.u0, E.u1, 0, E.out, 0, H.dark);
-  for (let i = 0; i < 12; i++) solid(b, F, -U + (i * U) / 6, -U + ((i + 1) * U) / 6, -P.deep, 0, 5.15, 5.55, false);
-  solid(b, F, B.u0, E.u1, -7, 0, 5.55, H.dark);
+  solid(b, F, B.u0, B.u1, -7, 0, 5.55, H.block);
+  solid(b, F, E.u0, E.u1, -7, 0, 5.55, H.dark);
   const [x, z] = F.g(0, -P.deep / 2);
   b.building(x, z, U * 2, P.deep, '#dfe1e3', 'Tesla');
   const [dx, dz] = F.g(P.door, E.out + 1);

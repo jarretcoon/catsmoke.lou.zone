@@ -3,5 +3,21 @@
 export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/472813789', 'way/747285316', // South Point: the casino and the hotel's tower
   'way/615298643', // the Paradise Pet Hospital
-  'way/822370127', 'way/370646056', // Tesla on West Sahara, Tesla on East Sahara
+  'way/822370127', 'way/370646056', 'way/1165138626', // Tesla on West Sahara; Tesla on East Sahara and the roof over its service lane
+  'way/316302064', 'way/316302063', 'way/316302058', 'way/1554621443', // Red Rock: the casino, the row on its north side, the hotel, the roof over the drive
+  // Green Valley Ranch: the casino, the hotel's two wings (and the pair of them as one), the pavilion over the drive, the grill by the pool
+  'way/341326765', 'way/341326766', 'way/341326770', 'relation/23150239', 'way/341326772', 'way/341343465',
+  // The Orleans: the hotel and casino in one, its towers, the covered way by the garage and its bridge, the arena, the small houses by the pools
+  'relation/7651719', 'way/532572299', 'way/532600879', 'way/1524454141', 'way/1524454142', 'way/27504103', 'way/532552145', 'way/532552146', 'way/532552147',
 ]);
+
+/** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
+ *  stands no lamps and trees on it. */
+export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [
+  // The Orleans: the street along its houses, the drive from Tropicana with its two strips of green, the drive under the roof on the east side, the walk on the west side, the sign, the garden
+  [-2794, -2488, 1420, 1451.5], [-2614.5, -2587.5, 1451.5, 1546], [-2530, -2502, 1288, 1420], [-2752, -2743, 1270, 1420], [-2645, -2623, 1525, 1542], [-2662, -2586, 1100, 1262],
+  // The two Tesla stores: the walk and the row of cars before each
+  [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
+];
+/** Whether a landmark keeps the ground at x, z for itself. */
+export const keptGround = (x: number, z: number): boolean => VALLEY_KEPT.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);

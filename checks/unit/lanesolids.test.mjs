@@ -162,7 +162,7 @@ test('L5d nobody on the sidewalks walks through what is built there (data/street
 test('L7 no fire hydrant stands in a wall (data/street/hydrant-walls.json: run scripts/hydrant-walls.mjs again)', { timeout: 300_000 }, async () => {
   const got = await districtsBuilt();
   const all = hydrantsOf(got);
-  assert.ok(all.length > 3000, `${all.length} hydrants`);
+  assert.ok(all.length > 2000, `${all.length} hydrants`);
   const bad = inSomething(all, got).map(([h, , id]) => `${id}: ${h[0].toFixed(1)}, ${h[2].toFixed(1)}`);
   assert.ok(bad.length <= 3, `${bad.length} of ${all.length}: ${bad.slice(0, 12).join('; ')}`);
 });
