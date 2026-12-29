@@ -82,7 +82,7 @@ export const STRIP_MOTELS: readonly Motel[] = [
     door: M6.way(30.5, 0),
     sign: M6.way(10, 11, QUARTER),
     bands: [[0, 5, 3.3, 4, 0.52, 0x2456b0], [0, 0, 3.3, 4, 0.52, 0x2456b0]],
-    boards: [{ on: [0, 5, 30.5, 2.95], w: 3.6, h: 0.6, lines: ['OFFICE'], back: '#2456b0', ink: '#ffffff' }],
+    boards: [{ on: [0, 5, 30.5, 2.7], w: 3.4, h: 0.54, lines: ['OFFICE'], back: '#2456b0', ink: '#ffffff' }],
     cars: [MB.cars(16, -82, 6, 3), MB.cars(16, -48, 5, 3), MB.cars(18, -14, 6, 3)],
     palms: [[...M6.at(3, 7), 9.4], [724, 1593, 8.8], [709, 1604, 8.4], [774, 1622, 9]],
     shrubs: [[...M6.at(13, 1.6), 0.8], [...M6.at(6, 1.6), 0.7], [...M6.at(21, 1.4), 0.6]],

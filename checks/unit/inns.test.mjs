@@ -4,8 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { HERO_IDS, ownsGround } from '../../src/districts/heroIds.ts';
+import { forecourtArea } from '../../src/districts/forecourts.ts';
 import { ALL_INNS, innId } from '../../src/districts/innIds.ts';
 import { machines, postsOf, shown } from '../../src/districts/innPlan.ts';
+import { ALL_MOTELS } from '../../src/districts/motelRowIds.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const got = solidsOf(['heroInns'], '?map=real', ['shopCatalogs.ts']);
@@ -106,4 +108,19 @@ test('IN6 the machines on a flat roof have roof under all four corners, never a 
     for (const s of [-2.2, 2.2]) for (const t of [-2.2, 2.2]) assert.ok(inside(q.ring, x + s, z + t) || inside(q.ring, x + s * 0.7, z + t * 0.7), `${m.key}: a machine at ${x.toFixed(1)}, ${z.toFixed(1)} hangs over the edge`);
   }
   assert.ok(n >= ALL_INNS.length, `only ${n} machines in all`);
+});
+
+test('IN7 no car park of ours (scripts/forecourts.mjs) lies over the garden of a hotel or a motel', () => {
+  const lots = ['forecourts', 'forecourts-downtown', 'forecourts-south'].flatMap((d) => JSON.parse(fs.readFileSync(`data/street/${d}.json`, 'utf8'))).map((l) => forecourtArea(l).polys[0].o);
+  assert.ok(lots.length > 1000, `${lots.length} car parks`);
+  let gardens = 0;
+  for (const m of [...ALL_INNS, ...ALL_MOTELS]) for (const lawn of m.lawns ?? []) {
+    gardens++;
+    const [xs, zs] = [lawn.map((p) => p[0]), lawn.map((p) => p[1])];
+    const near = lots.filter((o) => Math.hypot(o[0][0] - xs[0], o[0][1] - zs[0]) < 250);
+    let on = 0;
+    for (let x = Math.min(...xs) + 0.5; x < Math.max(...xs); x++) for (let z = Math.min(...zs) + 0.5; z < Math.max(...zs); z++) if (inside(lawn, x, z) && near.some((o) => inside(o, x, z))) on++;
+    assert.equal(on, 0, `${m.key}: ${on} square metres of its garden are a car park`);
+  }
+  assert.ok(gardens >= 10, `${gardens} gardens`);
 });

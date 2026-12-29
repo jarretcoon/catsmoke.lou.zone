@@ -14,6 +14,8 @@ import { BY_HAND_LATER, DOWNTOWN_BOX, STRIP_EDGE_X, STRIP_EDGE_Z, downtownOwns }
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
 import { DEPTHS, MIN_LENGTH_M } from '../src/districts/forecourts.ts';
+import { ALL_INNS } from '../src/districts/innIds.ts';
+import { ALL_MOTELS } from '../src/districts/motelRowIds.ts';
 import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
 import { REAL_PLACES } from '../src/realMap/places.ts';
 import { SOUTH_BOX, inSouth } from '../src/districts/southPlan.ts';
@@ -58,6 +60,8 @@ for (const a of [...areas.values(), ...ADDED_LOTS, ...ADDED_LAWNS, ...DOWNTOWN_D
   const r = a.k === 'building' || a.k === 'part' ? (ownsGround(a.id) || BY_HAND_LATER.has(a.id) ? 24 : APRON) : 2.6;
   for (const p of a.polys) ring(p.o, r);
 }
+// the gardens of the hotels and motels built by hand
+for (const m of [...ALL_INNS, ...ALL_MOTELS]) for (const lawn of m.lawns ?? []) ring(lawn, 1);
 // the airfield's own concrete, its helicopter pads among it
 const field = JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8'));
 for (const o of field.aprons) ring(o, 2.6);

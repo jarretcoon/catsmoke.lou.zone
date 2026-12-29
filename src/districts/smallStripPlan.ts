@@ -170,7 +170,7 @@ export const SMALL_PLACES: readonly Inn[] = [
     pier: 0xd8c4a0,
     skins: [{ wall: ['#d8c4a0', '#4a4030'], wash, door: ['#7a5a3c', '#2e2014'], frame: '#7a5a3c' }],
     blocks: [plain([[1767.31, -3961.23], [1784.8, -3994.56], [1783.89, -3995.03], [1746.05, -3994.12], [1746.15, -3991.51], [1746.57, -3970.1], [1759.08, -3970.38], [1759.14, -3962.39], [1764.63, -3962.66]], 's........', 0, 0xd8c4a0, 3.8, 5)],
-    letters: [{ on: [0, 0, 18.8, 4.42], text: 'NATIVE AMERICAN JEWELRY', w: 13.4, h: 0.78, c: 0x1d8a94, rim: 0x5a3e28, out: 0.34, font: SLAB }],
+    letters: [{ on: [0, 0, 18.8, 4.42], text: 'NATIVE AMERICAN JEWELRY', w: 13.4, h: 0.78, c: 0x13707a, out: 0.34, font: SLAB }],
     door: NJ.way(18.8, 0),
     wide: 2,
     menu: 'street-jewelry',
