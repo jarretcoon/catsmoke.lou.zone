@@ -172,13 +172,15 @@ function garage(h: MoneyHooks): string {
 function dealer(s: Look, h: MoneyHooks): string {
   const b = h.bank(), cash = h.cash(), have = purse(b, cash), cars = h.cars();
   const m = s.model ? modelOf(s.model) : undefined;
+  // Tesla sells its own and nothing else
+  const sold = s.title.startsWith('Tesla') ? MODELS.filter((q) => q.name.startsWith('Tesla')) : MODELS;
   if (!m) {
     const mine = cars.map((c) => {
       const fix = repairPrice(c), owed = owedOn(b, c.id), w = worth(c);
       return `<li><i class="mn-dot" style="background:${hex(c.color)}"></i><span><b>${esc(modelOf(c.model)!.name)}</b><small>worth ${usd(w)}${owed ? `, ${usd(owed)} of it the bank’s` : ''}</small></span>${fix ? btn(`fix:${c.id}`, `Repair ${usd(fix)}`, have >= fix ? '' : ' disabled') : ''}${btn(`sell:${c.id}`, `Sell`, cash + w - owed >= 0 ? '' : ' disabled')}</li>`;
     });
     return `<p class="mn-have">He can spend ${usd(have)}${b.open ? '' : '. With a bank account he could pay the rest by the month.'}</p>
-      <div class="mn-lot">${MODELS.map((q, i) => `<button type="button" class="mn-model" data-act="see:${q.id}"${i === 0 ? ' data-pad-first' : ''}>${side(q, q.colors[0])}<b>${esc(q.name)}</b><em>${usd(q.price)}</em></button>`).join('')}</div>
+      <div class="mn-lot">${sold.map((q, i) => `<button type="button" class="mn-model" data-act="see:${q.id}"${i === 0 ? ' data-pad-first' : ''}>${side(q, q.colors[0])}<b>${esc(q.name)}</b><em>${usd(q.price)}</em></button>`).join('')}</div>
       ${mine.length ? `<section class="mn-card"><h3>Lou’s cars</h3><ul>${mine.join('')}</ul></section>` : ''}`;
   }
   const o = offer(b, 'auto', m.price, Math.ceil(m.price * s.down), s.months);

@@ -15,9 +15,17 @@ export interface MoneyPlace {
   /** It stands in the map already (the car tower). */
   own?: boolean;
 }
-export const PLACES: readonly MoneyPlace[] = [
-  ...(file.spots as [number, string, number, number, number][]).map(([k, name, x, z, yaw]) => ({ bank: k === 0, name, x, z, yaw })),
+/** Dealers that stand in the map with a door of their own (src/metro/places), and the car tower: no lit entrance is put on another wall of theirs. */
+const OWN: readonly MoneyPlace[] = [
   { bank: false, name: 'Carvana', x: -778.7, z: -812.6, yaw: 0, own: true },
+  { bank: false, name: 'Tesla', x: -6681.88, z: -3193.36, yaw: -3.11155, own: true },
+  { bank: false, name: 'Tesla', x: 6214.82, z: -3330.57, yaw: 0.2953, own: true },
+];
+export const PLACES: readonly MoneyPlace[] = [
+  ...(file.spots as [number, string, number, number, number][])
+    .map(([k, name, x, z, yaw]) => ({ bank: k === 0, name, x, z, yaw }))
+    .filter((p) => p.bank || !OWN.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 60)),
+  ...OWN,
 ];
 
 /** The nearest bank or dealer, and how far, metres. */
