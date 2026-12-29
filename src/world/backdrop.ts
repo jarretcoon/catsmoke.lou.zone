@@ -148,6 +148,9 @@ const RANGES: Range[] = [
   { a0: 55, a1: 140, r: 1340, depth: 120, peak: 84, rock: 0x5e5250, haze: 0.56, seed: 7 }, // McCullough Range
 ];
 
+/** How far below the ground the ranges begin: from a plane half a mile up there was sky to be seen between their feet and the edge of the desert floor. */
+const FOOT = -240;
+
 function valueNoise(seed: number): (x: number) => number {
   const R = rng(seed * 977 + 13);
   const table = Array.from({ length: 256 }, () => R());
@@ -237,17 +240,17 @@ export function buildMountains(b: WorldBuilder): void {
             r = rg.r - rg.depth / 2 + rg.depth * 0.55 * t + (j > 0 && j < rows ? (n2(i * 0.31 + j * 7.1) - 0.5) * rg.depth * 0.16 : 0);
             // concave slope with gullies cut into the middle rows
             const gully = j > 0 && j < rows ? (n2(i * 0.47 + j * 3.3) - 0.5) * 0.18 : 0;
-            y = j === 0 ? -35 : top * (Math.pow(t, 1.35) + gully);
+            y = j === 0 ? FOOT : top * (Math.pow(t, 1.35) + gully);
           } else {
             // the slope: gentle where the gravel fans out at the foot, steep under the crest; a spur stands out of it, the gully between two is cut in
             const cut = Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.94 + 0.03)), 0.7);
             const s = spur(t);
             r = rg.r - rg.depth / 2 + rg.depth * 0.55 * t - (s - 0.45) * rg.depth * 0.24 * cut;
-            y = j === 0 ? -35 : top * Math.pow(t, 1.3) * (1 + (s - 0.55) * 0.5 * cut) + (n2(i * 0.9 + j * 5.7) - 0.5) * top * 0.03 * cut;
+            y = j === 0 ? FOOT : top * Math.pow(t, 1.3) * (1 + (s - 0.55) * 0.5 * cut) + (n2(i * 0.9 + j * 5.7) - 0.5) * top * 0.03 * cut;
           }
         } else {
           r = rg.r + rg.depth / 2;
-          y = -35;
+          y = FOOT;
         }
         pos.push(ca * r, y, sa * r);
         const low = j <= rows ? 1 - (j / rows) * (full ? 1 : 3.4) : 0; // the haze lies in the valley
