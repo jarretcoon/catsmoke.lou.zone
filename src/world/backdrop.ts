@@ -364,7 +364,7 @@ export function buildMountains(b: WorldBuilder): void {
         }
         // night: a dark silhouette; a moon above the horizon edges the faces that look toward it
         float moonUp = smoothstep(-0.02, 0.16, uMoonDir.y);
-        float ml = max(dot(n, uMoonDir), 0.0) * moonUp * uMoonLit;
+        float ml = max(dot(n, uMoonDir), 0.0) * moonUp * uMoonLit * smoothstep(-40.0, 14.0, vY); // (not on what lies below the ground)
         vec3 night = uNightCol * (0.7 + 1.6 * lum) + uHaze * hz * 0.12 + vec3(0.2, 0.23, 0.34) * ml * (0.25 + lum * 1.6);
         if (uWall > 0.01) {
           vec3 wd = normalize(vec3(vP.x, vP.y - cameraPosition.y, vP.z));
