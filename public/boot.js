@@ -77,7 +77,9 @@
             localStorage.setItem('cs-loop-try', String(Date.now()));
           } catch (e) {}
         }
-        location.reload();
+        // (a file that was missing is asked for afresh first: the browser may have kept the "not found")
+        if (shownKind === 'files' || shownKind === 'model') askAgain('', function () { location.reload(); });
+        else location.reload();
       });
     }
     if (reset) {
@@ -500,14 +502,49 @@
     }
   }
 
-  // A file of the game didn't download (or came back as the wrong type): reload once by itself (a deploy replaces the
-  // hashed files, so a page that was open across one needs the new page), then say so.
+  // Asks the server afresh for the game's files that were not there, past the browser's own memory, then calls `then`. While the site switches versions
+  // a page can ask for a file that this corner of the network does not have yet; a "not found" the browser kept (until 12-29 the site told it to keep one
+  // for a year) is read back by a plain reload, and the game stays broken until the next version.
+  function askAgain(url, then) {
+    var urls = url ? [url] : [];
+    try {
+      var seen = performance.getEntriesByType('resource');
+      for (var i = 0; i < seen.length; i++) {
+        var n = seen[i].name;
+        // (no status at all: an old browser, or no answer)
+        if ((!seen[i].responseStatus || seen[i].responseStatus >= 400) && ownFile(n) && /\/(assets|models)\//.test(n) && urls.indexOf(n) < 0) urls.push(n);
+      }
+    } catch (e) {}
+    var left = urls.length;
+    var over = false;
+    function done() {
+      if (over) return;
+      over = true;
+      then();
+    }
+    function one() {
+      if (--left <= 0) done();
+    }
+    if (!left || typeof fetch !== 'function') return done();
+    setTimeout(done, 10000);
+    for (var j = 0; j < urls.length; j++) fetch(urls[j], { cache: 'reload' }).then(one, one);
+  }
+
+  // A file of the game didn't download (or came back as the wrong type): reload by itself (a deploy replaces the hashed files, so a page that was open
+  // across one needs the new page), at once and then twice more with a wait (a deploy takes a moment to reach everywhere), then say so.
+  var RELOAD_WAITS = [0, 2500, 6000];
+  var reloading = false;
   function filesFailed(url) {
+    if (reloading) return;
     var online = navigator.onLine !== false;
     try {
-      if (online && sessionStorage.getItem('cs-reload') !== '1') {
-        sessionStorage.setItem('cs-reload', '1');
-        location.reload();
+      var tried = Number(sessionStorage.getItem('cs-reload')) || 0;
+      if (online && tried < RELOAD_WAITS.length) {
+        sessionStorage.setItem('cs-reload', String(tried + 1));
+        reloading = true;
+        setTimeout(function () {
+          askAgain(url, function () { location.reload(); });
+        }, RELOAD_WAITS[tried]);
         return;
       }
     } catch (e) {}

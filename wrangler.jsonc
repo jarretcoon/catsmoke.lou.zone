@@ -1,7 +1,7 @@
 {
   "name": "catsmoke-lou-zone",
   "compatibility_date": "2026-11-20",
-  // Only /api/* runs the Worker (anonymous game stats); everything else is the static game, served as before.
+  // Only /api/* (anonymous game stats) and addresses that are no file run the Worker; everything else is the static game.
   "main": "worker/index.ts",
   "workers_dev": false,
   "preview_urls": true,
@@ -9,9 +9,10 @@
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
-    // A real 404 (public/404.html) for addresses that are not files: the game is one page with no routes of its own,
-    // so there is nothing to fall back to, and a wrong URL should not look like a working page (robots.txt, say).
-    "not_found_handling": "404-page",
+    // Addresses that are not files get a real 404 (public/404.html) from the Worker (notHere), not from "404-page" here: the game is one page
+    // with no routes of its own, so there is nothing to fall back to. "404-page" puts public/_headers' rules for the path on the answer, and
+    // under /assets/ that is "keep this for a year": a file asked for in the middle of a deploy stayed missing in that browser.
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   // Anonymous game stats (Workers Analytics Engine, switched on for the account 11/26). The live site writes
