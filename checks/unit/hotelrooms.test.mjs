@@ -12,6 +12,7 @@ import { JOCKEY } from '../../src/districts/midTowersPlan.ts';
 import { PLATINUM } from '../../src/districts/kovalHotelsPlan.ts';
 import { NEWPORT, OGDEN } from '../../src/districts/downtownTowersPlan.ts';
 import { VEER, WALDORF } from '../../src/districts/cityTowersPlan.ts';
+import { createOpenings } from '../../src/gameplay/openings.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { reach } from './lib/reach.mjs';
 import { HOTEL as PARIS, HOTEL_HEIGHT } from '../../src/districts/heroParisPlan.ts';
@@ -163,5 +164,17 @@ test('HM3 his tree by the glass: three boards, each a step or a jump over the la
     const b = built.builders.get(h.id), [x, z] = H.inRoom(h, -(h.w / 2 - 0.85), 0.95);
     const boards = b.colliders.filter((c) => Math.abs((c.minX + c.maxX) / 2 - x) < 0.8 && Math.abs((c.minZ + c.maxZ) / 2 - z) < 0.8 && c.topY - h.floor > 0.4 && c.topY - h.floor < 1.6 && c.maxX - c.minX < 0.7).map((c) => +(c.topY - h.floor).toFixed(2)).sort();
     assert.deepEqual(boards, [0.52, 1.02, 1.48], h.id);
+  }
+});
+
+test('a check-in machine in a hotel’s hall is still there when the hall is', async () => {
+  const built = await solidsOf(['hotelRooms'], '?map=real');
+  const inHall = H.KIOSK_ROWS.filter((r) => { const [x, z] = r.of.kiosk; return INSIDES.some((i) => i.rooms.some((s) => !s.solids && x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1)); });
+  assert.ok(inHall.length >= 2, `${inHall.length} stand in a hall`);
+  const cuts = (list, b) => [...createOpenings(list).cut(b)].filter((s) => s?.startsWith?.('opened')).length;
+  for (const row of inHall) {
+    const b = built.builders.get(row.id);
+    assert.equal(cuts([...INSIDES, ...H.ROOM_ROWS, ...H.KIOSK_ROWS], b), 0, `${row.id} is taken out of its own hall`);
+    assert.ok(cuts([...INSIDES, ...H.ROOM_ROWS], b) > 0, `${row.id}: unlisted, it would be (or this asks nothing)`);
   }
 });
