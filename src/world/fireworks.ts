@@ -124,18 +124,20 @@ void main() {
     col = mix(mix(a, b, s < ${(STARS / 2).toFixed(1)} ? 0.0 : 1.0), b, smoothstep(life * 0.45, life * 0.75, q));
     col = mix(col, vec3(1.0), exp(-q * 5.5) * 0.85);
     light = out1 * (lag < 0.5 ? 1.0 : lag < 1.5 ? 0.42 : 0.2);
-    size = 2.7;
+    size = 3.3;
     if (fract(look.z) > 0.25 && q > life * 0.22) light *= step(0.6, fract(hash(id) + t * (5.0 + 4.0 * hash(id + 7.0)))) * 1.9; // (it twinkles)
     if (star == 0 && lag < 0.5) {
       // the flash it opens with lights the smoke round it
-      pos = open.xyz; size = R * 1.5; light = exp(-q * 7.0) * 0.5 * (1.0 - uCalm); vSoft = 1.0; col = mix(a, vec3(1.0), 0.5);
+      pos = open.xyz; size = R * 1.35; light = exp(-q * 7.0) * 0.3 * (1.0 - uCalm); vSoft = 1.0; col = mix(a, vec3(1.0), 0.5);
     }
   }
   vec4 mv = viewMatrix * vec4(pos, 1.0);
   if (mv.z > -1.0) return;
   float px = size * uPx / -mv.z;
-  gl_PointSize = clamp(px, 1.7, vSoft > 0.5 ? 420.0 : 26.0);
-  vCol = col * light * 1.55 * (vSoft > 0.5 ? 1.0 : clamp(0.45 + px * 0.35, 0.5, 1.0));
+  gl_PointSize = clamp(px, 1.7, vSoft > 0.5 ? 420.0 : 30.0);
+  // far off all of a shell's stars fall on a few pixels: they share the light instead of adding up to a white blot
+  float near1 = clamp(R * uPx / -mv.z / 60.0, 0.16, 1.0);
+  vCol = col * light * (vSoft > 0.5 ? near1 : 1.75 * clamp(0.45 + px * 0.35, 0.5, 1.0) * near1);
   gl_Position = projectionMatrix * mv;
   gl_Position.z = min(gl_Position.z, gl_Position.w * 0.99999); // the far ones stand beyond the end of the world
 }`;
@@ -186,6 +188,7 @@ export class Fireworks {
     g.setAttribute('position', new THREE.BufferAttribute(new Uint8Array(SLOTS * STARS * TRAIL), 1)); // (the shader counts the points itself)
     this.points = new THREE.Points(g, this.material);
     this.points.name = 'fireworks';
+    g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     this.points.frustumCulled = false;
     this.points.renderOrder = 50;
     scene.add(this.points);

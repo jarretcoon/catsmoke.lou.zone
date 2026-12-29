@@ -136,13 +136,15 @@ const DEFAULTS: Readonly<Record<Shape, { up: number; r: number; life: number }>>
   seven: { up: 130, r: 52, life: 3.6 }, cat: { up: 140, r: 66, life: 4.2 }, heart: { up: 110, r: 40, life: 3 },
 };
 
+/** Everything opens this much wider than its number says. */
+const BIG = 1.28;
 function make(parts: readonly Part[], seed: number): Show {
   const R = rng(seed), shells: Shell[] = [];
   let at = 0;
   for (const p of parts) {
     p.play(at, p.secs, (t, site, shape, a, b, o = {}) => {
       const d = DEFAULTS[shape];
-      shells.push({ t, site, shape, a, b, up: (o.up ?? d.up) * (0.92 + R() * 0.18), dx: (o.dx ?? 0) + (R() - 0.5) * 46, dz: (o.dz ?? 0) + (R() - 0.5) * 46, r: o.r ?? d.r * (0.88 + R() * 0.24), life: o.life ?? d.life, strobe: o.strobe ?? false });
+      shells.push({ t, site, shape, a, b, up: (o.up ?? d.up) * (0.92 + R() * 0.18), dx: (o.dx ?? 0) + (R() - 0.5) * 46, dz: (o.dz ?? 0) + (R() - 0.5) * 46, r: BIG * (o.r ?? d.r * (0.88 + R() * 0.24)), life: o.life ?? d.life, strobe: o.strobe ?? false });
     }, R);
     at += p.secs;
   }
