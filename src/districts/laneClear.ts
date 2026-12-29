@@ -15,6 +15,7 @@ import { ROAD_TILES as DOWNTOWN_TILES } from './downtownPlan.ts';
 import { innerWays } from './edgePlan.ts';
 import type { EdgeRoads } from './edgePlan.ts';
 import { openLanes } from './laneOpenings.ts';
+import { createPavement } from './pavement.ts';
 import { localChunks, oneOwner, stripTiles } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 
@@ -52,42 +53,10 @@ export interface Lanes {
   paved(x: number, z: number, reach?: number): boolean;
 }
 
-/** Thick lines filed under the squares they can reach (no road is wider than a square). */
-function pavementIndex() {
-  const CELL = 40;
-  const cells = new Map<number, number[][]>();
-  const key = (i: number, j: number): number => i * 65536 + j;
-  return {
-    add(lines: number[][]) {
-      for (const s of lines) {
-        const [ax, az, bx, bz, half] = s;
-        for (let i = Math.floor((Math.min(ax, bx) - half - 2) / CELL); i <= Math.floor((Math.max(ax, bx) + half + 2) / CELL); i++) {
-          for (let j = Math.floor((Math.min(az, bz) - half - 2) / CELL); j <= Math.floor((Math.max(az, bz) + half + 2) / CELL); j++) {
-            const list = cells.get(key(i, j));
-            if (list) list.push(s);
-            else cells.set(key(i, j), [s]);
-          }
-        }
-      }
-    },
-    near(x: number, z: number, reach: number): boolean {
-      return !!cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)))?.some((s) => {
-        const [ax, az, bx, bz, half] = s;
-        const r = half + reach;
-        if ((ax < x - r && bx < x - r) || (ax > x + r && bx > x + r) || (az < z - r && bz < z - r) || (az > z + r && bz > z + r)) return false; // well off it
-        const dx = bx - ax;
-        const dz = bz - az;
-        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-        return Math.hypot(x - ax - dx * t, z - az - dz * t) < half + reach;
-      });
-    },
-  };
-}
-
 function lanesFrom(sets: Chunk[]): Lanes {
   const index = createLaneIndex();
   const done = new Set<string>();
-  const asphalt = pavementIndex();
+  const asphalt = createPavement();
   const laid = new Set<string>();
   const blocks = new Map<string, Chunk[]>();
   /** The map around an area: a square's from its block's, which holds everything within the same reach of it. */
