@@ -21,7 +21,10 @@ export const FLARE_MAX_M = 5.5;
 const STREET_FLARE_MAX_M = 15;
 /** A drive does it over a car's length or two: what stands beside it (a hotel's columns, a hedge) was set out by the width it has. */
 export const DRIVE_FLARE_M = 9;
+/** A freeway and its ramps take longer: where a lane was added or dropped the shoulder and the barrier jumped aside by half a lane or more at one line, 174 times on the map (12-28). It runs straight there, as a freeway's edge does, so one point where it begins will do. */
+export const FREEWAY_FLARE_M = 60;
 const FLARE_STEP_M = 5;
+
 /** Points of the drawn line stand at least this far apart: any closer and an edge 10 m out from it folds back on itself. */
 const MIN_STEP_M = 0.5;
 /** Two ways that end at one node are one road there when one carries on from the other within this angle. */
@@ -139,7 +142,7 @@ function tidy(curve: Curve): Curve {
 
 /** The curve with its edges spread toward a wider road at either end, with points added so the spread is a smooth one. */
 function flared(curve: Curve, ends: Ends): Curve {
-  const by = (other: number | undefined): number => Math.max(0, Math.min(ends.over === undefined ? STREET_FLARE_MAX_M : FLARE_MAX_M, (other ?? 0) - ends.half));
+  const by = (other: number | undefined): number => Math.max(0, Math.min(ends.over === DRIVE_FLARE_M ? FLARE_MAX_M : STREET_FLARE_MAX_M, (other ?? 0) - ends.half));
   const start = by(ends.beforeHalf);
   const end = by(ends.afterHalf);
   if (start < 0.3 && end < 0.3) return curve;
@@ -147,8 +150,11 @@ function flared(curve: Curve, ends: Ends): Curve {
   for (let i = 1; i < curve.pts.length; i++) s.push(s[i - 1] + dist(curve.pts[i - 1], curve.pts[i]));
   const len = s[s.length - 1];
   const over = Math.min(ends.over ?? FLARE_M * Math.max(1, Math.max(start, end) / FLARE_MAX_M), len * 0.6);
-  const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+  const straight = ends.over === FREEWAY_FLARE_M;
+  const ease = (x: number): number => (x <= 0 ? 0 : x >= 1 ? 1 : straight ? x : x * x * (3 - 2 * x));
   const wideAt = (at: number): number => Math.max(start * ease(1 - at / over), end * ease(1 - (len - at) / over));
+  const marks = straight ? [...(start >= 0.3 ? [over] : []), ...(end >= 0.3 ? [len - over] : [])].sort((a, b) => a - b) : null;
+  const next = (from: number): number => (marks ? (marks.find((m) => m > from + 0.01) ?? Infinity) : (Math.floor(from / FLARE_STEP_M + 1e-9) + 1) * FLARE_STEP_M);
   const out: Curve = { pts: [], t: [], wide: [] };
   for (let i = 0; i < curve.pts.length; i++) {
     out.pts.push(curve.pts[i]);
@@ -156,8 +162,8 @@ function flared(curve: Curve, ends: Ends): Curve {
     out.wide.push(wideAt(s[i]));
     if (i === curve.pts.length - 1) break;
     const [a, b] = [curve.pts[i], curve.pts[i + 1]];
-    for (let at = (Math.floor(s[i] / FLARE_STEP_M) + 1) * FLARE_STEP_M; at < s[i + 1] - 0.01; at += FLARE_STEP_M) {
-      if (at - s[i] < MIN_STEP_M * 3 || s[i + 1] - at < MIN_STEP_M * 3 || !((start >= 0.3 && at < over) || (end >= 0.3 && at > len - over))) continue;
+    for (let at = next(s[i]); at < s[i + 1] - 0.01; at = next(at)) {
+      if (at - s[i] < MIN_STEP_M * 3 || s[i + 1] - at < MIN_STEP_M * 3 || !(marks || (start >= 0.3 && at < over) || (end >= 0.3 && at > len - over))) continue;
       const f = (at - s[i]) / (s[i + 1] - s[i]);
       out.pts.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
       out.t.push(curve.t[i] + (curve.t[i + 1] - curve.t[i]) * f);
