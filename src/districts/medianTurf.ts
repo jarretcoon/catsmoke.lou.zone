@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { Merger } from '../world/southKit.ts';
-import type { Lawn } from './s1Median.ts';
+import type { Lawn, Turf } from './s1Median.ts';
 
 /** How high it lies over the stones at its edge and along its middle, metres. */
 const EDGE_M = 0.05;
@@ -72,14 +72,8 @@ function turfMaterial(b: DistrictBuilder): THREE.MeshStandardMaterial {
   return b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 1 }));
 }
 
-/** Lays the strips on the median's stones at height `y`. `free` (x, z, reach) says whether nothing paved lies there. */
-export function layTurf(b: DistrictBuilder, mg: Merger, lawns: readonly Lawn[], y: number, free: (x: number, z: number, reach: number) => boolean): void {
+/** The strips of turf that have room (`turfOf`), standing on `y`. */
+export function layTurf(b: DistrictBuilder, mg: Merger, turf: readonly Turf[], y: number): void {
   let mat: THREE.Material | null = null;
-  for (const l of lawns) {
-    const half = 0.8 + (l.seed % 5) * 0.09;
-    // as wide a swing as the median has room for, and no wedge of turf out over the asphalt
-    const swing = [0.55, 0.3, 0].find((s) => [-0.5, -0.25, 0, 0.25, 0.5].every((f) => free(l.x + l.tx * l.len * f, l.z + l.tz * l.len * f, half + s + 0.15)));
-    if (swing === undefined) continue;
-    mg.add(turfStrip(l, half, swing, y), (mat ??= turfMaterial(b)), false);
-  }
+  for (const l of turf) mg.add(turfStrip(l, l.half, l.swing, y), (mat ??= turfMaterial(b)), false);
 }

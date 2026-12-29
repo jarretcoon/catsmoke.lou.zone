@@ -175,6 +175,17 @@ export class Blaze {
     if (Math.random() < dt * 9) this.puff('steam', to.x + (Math.random() - 0.5) * 2, to.y + 0.3, to.z + (Math.random() - 0.5) * 2, 0, 1.6, 0, 2.2, 0.7, 2.6);
   }
 
+  /** A broken main at (x, y, z) that throws its water `high` metres up, and what comes down again. */
+  gush(x: number, y: number, z: number, high: number, dt: number): void {
+    const R = Math.random, up = Math.sqrt(2 * 9.8 * Math.max(0.2, high));
+    for (let i = Math.min(8, Math.floor(dt * 110 + R())); i > 0; i--) {
+      const u = R() * Math.PI * 2, out = 0.25 + R() * 1.5, v = up * (0.72 + R() * 0.3);
+      this.puff('water', x, y, z, Math.cos(u) * out, v, Math.sin(u) * out, (v / 9.8) * 2, 0.2, 0.62);
+    }
+    if (R() < dt * 14) this.puff('steam', x + (R() - 0.5) * 2, y + high * (0.7 + R() * 0.3), z + (R() - 0.5) * 2, 0.6, 0.2, 0.2, 2.4, 0.9, 3.4);
+    if (R() < dt * 10) this.puff('steam', x + (R() - 0.5) * 3, y, z + (R() - 0.5) * 3, 0.3, 0.8, 0.1, 1.6, 0.6, 2.2);
+  }
+
   /** `tone`: how light it is outside, 0 to 1 (smoke is as light as the day is). */
   update(dt: number, camera: THREE.PerspectiveCamera, tone: number): void {
     const R = Math.random;

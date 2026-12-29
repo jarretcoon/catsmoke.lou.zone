@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { hitFromImpulse } from './carDent';
 import { charCar, charred, dentCar } from './carDamage';
 import type { Knock, PlayerDriving } from './driving';
+import { Gushers } from './gushers';
 import { isRealMap } from './realMap/places';
 import { Blaze, type Fire } from './world/blaze';
 import { promoteFarCar } from './world/carPool';
@@ -37,6 +38,10 @@ export interface CrashGame {
   bowl: (x: number, z: number, r: number) => number;
   /** Lou has put a fire out. */
   hero: () => void;
+  /** His car took a fire hydrant with it. */
+  broke: () => void;
+  /** The water of a broken main throws him up at `vy` metres a second; false when he is not on his feet. */
+  lift: (vy: number) => boolean;
 }
 
 /** A car this wrecked burns; it blows up this many seconds later, unless somebody puts it out. */
@@ -56,6 +61,7 @@ interface Burn {
 export class Crashes {
   readonly blaze: Blaze;
   readonly litter: Litter;
+  readonly gushers: Gushers;
   readonly wrecks: TrafficCar[] = [];
   private readonly burns: Burn[] = [];
   private rescue: Rescue | null = null;
@@ -75,10 +81,20 @@ export class Crashes {
   constructor(private readonly g: CrashGame) {
     this.blaze = new Blaze(g.scene);
     this.litter = new Litter(g.scene);
+    this.gushers = new Gushers({ scene: g.scene, lou: g.lou, blaze: this.blaze, shake: g.shake, broke: g.broke, lift: g.lift });
+    for (const o of this.gushers.things) void g.ready(o);
     void g.ready(this.blaze.mesh);
     void g.ready(this.litter.mesh);
     void g.ready(new THREE.Mesh(new THREE.BoxGeometry(), charred()));
     trouble.down = (...a) => this.down(...a);
+  }
+
+  /** His car, before it moves this frame: the hydrants in its way go with it. */
+  plough(dt: number): void {
+    const { car, speed, d, craft } = this.g.driving;
+    if (!car || craft) return;
+    const p = car.mesh.position;
+    this.gushers.plough(p.x, p.y, p.z, d.heading, speed, car.halfLen - 0.3, car.halfWidth ?? 0.95, dt);
   }
 
   /** What his car has just hit (driving.ts `knocks`), and how hard. */
@@ -252,6 +268,7 @@ export class Crashes {
       if (Math.hypot(p.x - this.g.camera.position.x, p.z - this.g.camera.position.z) < 160) this.blaze.wisp(p.x + Math.sin(yaw) * n, p.y + 0.95, p.z + Math.cos(yaw) * n, c.dmg!);
     }
     this.litter.update(dt);
+    this.gushers.update(dt, tone);
     this.rescue?.update(dt, tone);
     this.blaze.update(dt, this.g.camera, tone);
   }

@@ -1,7 +1,7 @@
 // Every footbridge deck on the map, as plan spans: the Strip's footbridges (BRIDGE_SETS, so a new set counts by being there) and the
 // Sphere's walkway. No lamp post stands under or beside one, or its head would hang inside it.
-import { BRIDGE_SETS, inSpan } from './stripBridges.ts';
-import type { Span } from './stripBridges.ts';
+import { BRIDGE_SETS, inSpan } from './stripBridgePlan.ts';
+import type { Span } from './stripBridgePlan.ts';
 import { AXIS, HALF, PATH, WALL } from '../world/sphere/bridgePlan.ts';
 
 /** The covered footbridge from the convention halls into the Sphere (heroSphereBridge.ts builds it from the same plan), in world [x, z]. */

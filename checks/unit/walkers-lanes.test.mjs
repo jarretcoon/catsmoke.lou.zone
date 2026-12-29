@@ -180,6 +180,6 @@ test('the lights have their stop lines where everybody walks over on a footbridg
 });
 
 test('the road districts put their walkers through this rule', () => {
-  for (const [file, call] of [['stripRoads', /const steered = yield\* steerSteps\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(\[\.\.\.past, \.\.\.over\], life\.lanes, crossings\)/], ['s2TownSquare', /offLanes\(past, life\.lanes, painted\)/]])
-    assert.match(fs.readFileSync(`src/districts/${file}.district.ts`, 'utf8'), call);
+  for (const [file, call] of [['roadPlan.ts', /const steered = yield\* steerSteps\([\s\S]{0,120}offLanes\(steered, /], ['s1Boulevard', /offLanes\(\[\.\.\.past, \.\.\.over\], life\.lanes, crossings\)/], ['s2TownSquare', /offLanes\(past, life\.lanes, painted\)/]])
+    assert.match(fs.readFileSync(`src/districts/${file.endsWith('.ts') ? file : `${file}.district.ts`}`, 'utf8'), call);
 });

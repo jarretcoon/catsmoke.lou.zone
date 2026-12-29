@@ -10,6 +10,7 @@ import { WAY as BELLS_WAY } from '../../src/districts/heroFunCityPlan.ts';
 import { localChunks, oneOwner, stripTiles } from '../../src/districts/stripTiles.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { drawnInLanes } from './lib/drawn-in-lanes.mjs';
+import { hydrantsOf, inSomething } from './lib/hydrants.mjs';
 import { before, doorsOf, inTheWay, streets } from './lib/ways-to-doors.mjs';
 
 const EDGE = 2300;
@@ -156,6 +157,14 @@ test('L5d nobody on the sidewalks walks through what is built there (data/street
   const places = [...found].map(([id, at]) => `${id}: ${at.size} places, e.g. ${[...at].slice(0, 3).join('; ')}`);
   // (a corner cut by a hand's breadth here and there; 12-27: 1)
   assert.ok([...found.values()].reduce((s, at) => s + at.size, 0) <= 3, places.join('\n'));
+});
+
+test('L7 no fire hydrant stands in a wall (data/street/hydrant-walls.json: run scripts/hydrant-walls.mjs again)', { timeout: 300_000 }, async () => {
+  const got = await districtsBuilt();
+  const all = hydrantsOf(got);
+  assert.ok(all.length > 2000, `${all.length} hydrants`);
+  const bad = inSomething(all, got).map(([h, , id]) => `${id}: ${h[0].toFixed(1)}, ${h[2].toFixed(1)}`);
+  assert.ok(bad.length <= 3, `${bad.length} of ${all.length}: ${bad.slice(0, 12).join('; ')}`);
 });
 
 test('L6 the way from the sidewalk to every door is open: no plant, planter or post before it', { timeout: 300_000 }, async () => {

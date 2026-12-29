@@ -460,7 +460,7 @@ export function createDistrictHost(o: HostOptions): DistrictHostApi {
         if (took > prep.longestBuildStepMs) prep.longestBuildStepMs = took;
         p.row.buildSteps++;
         p.row.buildMs += took;
-        if (!at.done) return false;
+        if (!at.done) return at.value === 'wait' ? 'wait' : false; // (its plan is made on another core: districts/roadPlanner.ts)
         p.phase = 'paint';
       }
       if (p.phase === 'paint') {
