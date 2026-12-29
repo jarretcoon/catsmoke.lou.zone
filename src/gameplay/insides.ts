@@ -29,6 +29,7 @@ import { EASTERN as DT_EASTERN, SAHARA as DT_SAHARA, type Tavern } from '../real
 import { DOOR as GS_DOOR, LOUNGE as GS_LOUNGE, PASSAGE as GS_PASSAGE, YARD_DOOR as GS_YARD_DOOR, YARD_PASSAGE as GS_YARD_PASSAGE } from '../realMap/goldSpikeFacts.ts';
 import { CAFE as AZ_CAFE, CAFE_DOOR as AZ_CAFE_DOOR, CASINO as AZ_CASINO, DOOR as AZ_DOOR } from '../realMap/aztecInnFacts.ts';
 import { DOOR as DD_DOOR, SALOON as DD_SALOON } from '../realMap/doubleDownFacts.ts';
+import { DOOR as HB_DOOR, GARDEN as HB_GARDEN, HALL as HB_HALL } from '../realMap/hofbrauFacts.ts';
 import { CASINO as SD_CASINO, DOOR as SD_DOOR, LIQUOR as SD_LIQUOR, LIQUOR_DOOR as SD_LIQUOR_DOOR } from '../realMap/stageDoorFacts.ts';
 import { CASINO as OYO_CASINO, DOOR as OYO_DOOR, LOBBY as OYO_LOBBY, STEAK as OYO_STEAK, STEAK_DOOR as OYO_STEAK_DOOR, TAJ as OYO_TAJ, TAJ_DOOR as OYO_TAJ_DOOR } from '../realMap/oyoFacts.ts';
 import { CASINO as VIRGIN_CASINO, DOOR as VIRGIN_DOOR, KITCHEN as VIRGIN_KITCHEN, LOBBY as VIRGIN_LOBBY, PASSAGE as VIRGIN_PASSAGE } from '../realMap/virginFacts.ts';
@@ -929,6 +930,13 @@ export const MARDI_GRAS = row('inside-mardi-gras', HERE, [
   ...straight(MG_DOOR, MG_CASINO.x0 - MG_DOOR.x),
 ]);
 
+/** The Hofbräuhaus on Paradise Road: the beer hall, and the garden behind it. */
+export const HOFBRAU = row('inside-hofbrau', HERE, [
+  inFull(HB_HALL, 0.05, 0.4),
+  inFull(HB_GARDEN, 0.05, 0.4),
+  ...straight(HB_DOOR, HB_HALL.z0 - HB_DOOR.z + 0.1),
+]);
+
 /** The Stage Door on Linq Lane: the bar with the machines, and the liquor store behind it. */
 export const STAGE_DOOR = row('inside-stage-door', HERE, [
   inFull(SD_CASINO, 0.62, 0.9),
@@ -1122,6 +1130,7 @@ export const INSIDES: readonly InsideRow[] = [
   OYO,
   MARDI_GRAS,
   STAGE_DOOR,
+  HOFBRAU,
   AZTEC_INN,
   DOUBLE_DOWN,
   GOLD_SPIKE,
