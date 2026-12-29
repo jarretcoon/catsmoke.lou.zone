@@ -87,6 +87,11 @@ export class VetCare {
     return `The medic: “${used ? `${used} gone already? ` : 'All nine still there. '}Maybe let somebody else drive.”`;
   }
 
+  /** A night's sleep heals what hurts. */
+  rested(): void {
+    vet.mend();
+  }
+
   /** A new game or another save. */
   reset(): void {
     vet.end();

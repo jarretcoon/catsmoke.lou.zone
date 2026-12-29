@@ -683,6 +683,7 @@ const stay = new Stay({
     }
   },
   slept: () => {
+    care.rested();
     const day = world.getNight() < 0.5;
     world.setTimePreset(day ? 'night' : 'day');
     updateMoodButton();
@@ -2087,7 +2088,10 @@ function stepSkip(dt: number): void {
       putLou(lou[0], lou[1]);
     },
   });
-  if (rideSkip.at) putLou(rideSkip.at.x, rideSkip.at.z);
+  if (rideSkip.at) {
+    putLou(rideSkip.at.x, rideSkip.at.z);
+    airTime = 0; // (held up in the dark is no jump)
+  }
   rideDark.style.opacity = String(Math.max(rideSkip.dark, riding?.dark?.() ?? 0));
 }
 
@@ -4057,6 +4061,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     /** Check and dev builds: the wrecks, the fires and who came for them (crashes.ts). */
     crashes: () => crashes,
     care,
+    cone: (on: boolean) => wardrobe?.cone(on),
     /** Check and dev builds: the cab game (null on the old map). */
     cab,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */

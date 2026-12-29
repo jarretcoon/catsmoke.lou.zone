@@ -656,8 +656,8 @@ export function louCollar(brass: THREE.Material, leatherHex = 0x6b0f1a): THREE.G
 export function coneOfShame(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'ConeOfShame';
-  const [N, R0, R1, LONG] = [40, 0.084, 0.192, 0.165];
-  const plastic = new THREE.MeshStandardMaterial({ color: 0xe6f3f8, roughness: 0.22, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  const [N, R0, R1, LONG] = [40, 0.084, 0.2, 0.18];
+  const plastic = new THREE.MeshStandardMaterial({ color: 0xbcdcea, roughness: 0.2, transparent: true, opacity: 0.52, side: THREE.DoubleSide, depthWrite: false });
   const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
   const cone = new THREE.CylinderGeometry(R1, R0, LONG, N, 3, true);
   g.add(new THREE.Mesh(cone, plastic));
@@ -676,7 +676,7 @@ export function coneOfShame(): THREE.Group {
   for (const s of [-1, 1]) parts.push(tint(new THREE.BoxGeometry(0.0016, Math.hypot(LONG, R1 - R0), 0.0016).rotateX(lean).translate(s * 0.012, 0, (R0 + R1) / 2 + 0.0008).toNonIndexed(), 0xcfe2ea));
   g.add(new THREE.Mesh(mergeGeometries(parts)!, solid));
   // the neck runs forward and up: the cone opens along it, round the head
-  g.rotation.x = 0.4;
-  g.position.set(0, 0.504, 0.25);
+  g.rotation.x = 0.5;
+  g.position.set(0, 0.499, 0.257);
   return g;
 }
