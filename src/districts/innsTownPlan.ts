@@ -181,7 +181,7 @@ export const TOWN_PLACES: readonly Inn[] = [
     // white belts between every two floors, a white roof that runs round the foot of it
     bands: [...[0, 2, 3, 4, 6].flatMap((side) => [13.2, 19.3, 25.4, 31.5, 37.6].map((y) => [0, side, y, y + 0.66, 0.36, 0xe2e0dc] as const)), ...[0, 1, 2].map((side) => [0, side, 5.9, 6.7, 2.4, 0xe9e7e2] as const)],
     bays: [{ on: [0, 1, DRUM[0], DRUM[1]], y: [DRUM[3], DRUM[4]], out: DRUM[2], c: 0xb9bcc2, drum: 3.05 }],
-    letters: [{ on: [0, 0, 46.6, 6.3], text: 'RENAISSANCE', w: 5, h: 0.5, c: 0xf6f4ee, out: 2.44 }],
+    letters: [{ on: [0, 0, 46.6, 6.3], text: 'RENAISSANCE', w: 5, h: 0.5, c: 0x74492c, out: 2.44 }],
     door: RN.way(47, 0),
     wide: 4.4,
     dates: [[1690, -1420, 9.4], [1678, -1420.4, 10], [1666, -1420, 9.6], [1645.4, -1421, 10.4], [1636, -1416, 9.8], [1623, -1396, 9.6], [1622.6, -1384, 10], [1622.8, -1372, 9.4], [1622.6, -1360, 9.8]],
