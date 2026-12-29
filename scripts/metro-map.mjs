@@ -10,6 +10,7 @@ import { CELL_M, MARGIN_M, TILE_M, cellAt, cellName, packLine } from '../src/met
 import { AREA_TAGS, classifyArea } from './osm-areas.mjs';
 import { atGrade } from '../src/districts/atGrade.ts';
 import { CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
+import { aprons } from './metro-aprons.mjs';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
 const OUT = process.argv[3] ?? 'data/metro'; // (a folder of its own to try something out)
@@ -362,6 +363,10 @@ function kindOf(id, x, z, size, use) {
   return size >= 400 ? 'flats' : 'yes';
 }
 say(zones.length, 'pieces of land with a use');
+/** A house by its tag, whatever its size: the tracts on big lots have them of 5,000 square feet and more. */
+const HOUSE = new Set(['house', 'detached', 'semidetached_house', 'semi', 'bungalow', 'annexe', 'terrace', 'residential']);
+/** What stands without a car park or a yard of its own (aprons, below), by square: [outline, the lot it may have]. */
+const bare = new Map();
 for (const e of buildings) {
   const id = `${e.type}/${e.id}`;
   if (taken(id)) continue;
@@ -380,8 +385,9 @@ for (const e of buildings) {
   const use = zoneAt(x, z)?.use;
   const long = elongation(polys[0].o);
   const large = plain(e.tags) && size >= 420 && size < 800 && long < 2.4 && !BUSINESS.has(use) && /^(residential|living_street)$/.test(streetBy(x, z)?.cls ?? '') && amongHouses(x, z);
-  if (polys.length === 1 && size >= 55 && !(BUSINESS.has(use) && plain(e.tags)) && (large || isHome(a, Math.max(71, size), long))) {
-    if (large) count.large++;
+  const manor = HOUSE.has(e.tags.building) && !PUBLIC.some((k) => e.tags[k] !== undefined) && size >= 420 && size < 1150 && long < 2.6;
+  if (polys.length === 1 && size >= 55 && !(BUSINESS.has(use) && plain(e.tags)) && (large || manor || isHome(a, Math.max(71, size), long))) {
+    if (large || manor) count.large++;
     const t = tight(polys[0].o);
     const by = streetBy(t.x, t.z);
     const dirs = [[...t.u, t.b, t.a], [-t.u[0], -t.u[1], t.b, t.a], [-t.u[1], t.u[0], t.a, t.b], [t.u[1], -t.u[0], t.a, t.b]];
@@ -394,7 +400,9 @@ for (const e of buildings) {
     if (by) count.homesByStreet++;
     continue;
   }
-  if (plain(e.tags)) a.cls = kindOf(id, x, z, size, use);
+  if (plain(e.tags)) a.cls = size < 55 && !BUSINESS.has(use) ? 'shed' : kindOf(id, x, z, size, use);
+  // (a row of town houses, or one too big for a family)
+  else if (HOUSE.has(e.tags.building) && !PUBLIC.some((k) => e.tags[k] !== undefined)) a.cls = size < 55 ? 'shed' : 'flats';
   else if (size > 1400 && CASINO.test(e.tags.name ?? '') && !NOT_CASINO.test(e.tags.name)) a.cls = 'casino';
   if (a.cls === 'apartments' && size < 2500) a.cls = 'flats';
   if (a.cls === 'flats') { count.flats++; const on = zoneAt(x, z); if (on) on.flats += size; }
@@ -543,6 +551,67 @@ for (const q of zones) {
     if (!c) continue;
     c.areas.push({ id: `${q.id}+${i},${j}`, k: stalls ? 'parking' : 'yard', cls: stalls ? 'surface' : q.use, tags: {}, polys: [{ o: thinRing(o, 0.25), h: [] }] });
     count.paved++;
+  }
+}
+say('ground round shops');
+// and where the map has the building but neither its car park nor what the land is for: asphalt as far as its lot goes
+{
+  /** How far a lot goes past the walls, metres, by what stands on it; a shed or a carport has none of its own. */
+  const LOT = { flats: 17, retail: 22, commercial: 20, supermarket: 26, office: 18, offices: 18, industrial: 18, warehouse: 18, hotel: 20, motel: 20, casino: 30, church: 24, school: 16, hangar: 16 };
+  const NONE = /^(shed|roof|carport|canopy|garage|garages|greenhouse|stable|barn|farm|storage_tank|ruins|construction|service|cabin|static_caravan|mobile_home|tent|hut|silo|bunker|water_tower|grandstand|bleachers|gatehouse|guardhouse|toilets)$/;
+  const near = new Map(); // what no lot goes over, by square
+  const over = (m, ring, past, v) => { const xs = ring.map((p) => p[0]); const zs = ring.map((p) => p[1]); for (let i = Math.floor((Math.min(...xs) - past) / TILE_M); i <= Math.floor((Math.max(...xs) + past) / TILE_M); i++) for (let j = Math.floor((Math.min(...zs) - past) / TILE_M); j <= Math.floor((Math.max(...zs) + past) / TILE_M); j++) { const k = `${i} ${j}`; const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); } };
+  // the streets, a step under their walks' far edges so that no sand is left between
+  for (const w of ways.values()) if (w.k === 'road' || w.k === 'rail') {
+    if (w.tags.tunnel || Number(w.tags.layer) < 0) continue;
+    const half = w.k === 'rail' ? 5 : w.cls === 'service' ? 2.6 : (HALF[w.cls] ?? (w.cls.startsWith('motorway') || w.cls.startsWith('trunk') ? 12 : 5)) + 0.7;
+    if (w.cls === 'service') continue; // (a drive through a lot is part of it)
+    for (let i = 1; i < w.pts.length; i++) {
+      const [a, b] = [w.pts[i - 1], w.pts[i]]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const [ux, uz] = [((b[0] - a[0]) / l) * half, ((b[1] - a[1]) / l) * half];
+      const r = [[a[0] - ux - uz, a[1] - uz + ux], [b[0] + ux - uz, b[1] + uz + ux], [b[0] + ux + uz, b[1] + uz - ux], [a[0] - ux + uz, a[1] - uz - ux]];
+      over(near, r, 40, r);
+    }
+  }
+  for (const c of cells.values()) {
+    const ground = c.areas.filter((a) => !['building', 'part', 'sand', 'scrub'].includes(a.k) || a.cls === 'bunker');
+    for (const a of ground) for (const p of a.polys) over(near, p.o, 40, p.o);
+    for (const [hx, hz, deg, wide, deep, , front, back, left, right] of c.homes) {
+      const [x, z, w, d] = [hx / 10, hz / 10, wide / 20, deep / 20]; const t = (deg * Math.PI) / 180; const u = [Math.sin(t), -Math.cos(t)]; const r = [-u[1], u[0]];
+      const p = (s, f) => [x + r[0] * s + u[0] * f, z + r[1] * s + u[1] * f];
+      const ring = [p(-w - left / 10, d + front / 10), p(w + right / 10, d + front / 10), p(w + right / 10, -d - back / 10), p(-w - left / 10, -d - back / 10)];
+      over(near, ring, 40, ring);
+    }
+  }
+  const covered = new Map();
+  const isCovered = (x, z) => { const k = `${Math.floor(x / TILE_M)} ${Math.floor(z / TILE_M)}`; let l = covered.get(k); if (!l) { l = []; const c = cells.get(cellName(...cellAt(x, z))); for (const a of c?.areas ?? []) if (a.k === 'parking' || a.k === 'yard') for (const p of a.polys) { const xs = p.o.map((q) => q[0]); const zs = p.o.map((q) => q[1]); const [i, j] = k.split(' ').map(Number); if (Math.max(...xs) >= i * TILE_M && Math.min(...xs) <= (i + 1) * TILE_M && Math.max(...zs) >= j * TILE_M && Math.min(...zs) <= (j + 1) * TILE_M) l.push(p.o); } covered.set(k, l); } return l.some((r) => inRing([x, z], r)); };
+  const lots = new Map();
+  for (const c of cells.values()) for (const a of c.areas) {
+    if (a.k !== 'building' || NONE.test(a.cls)) continue;
+    const o = a.polys[0].o; const size = Math.abs(ringArea(o));
+    if (size < 110 || isCovered(...centroid(o))) continue;
+    const reach = (LOT[a.cls] ?? 14) * (size < 260 ? 0.6 : 1);
+    const t = tight(o); const [ux, uz] = t.u; const [p, q] = [t.a / 2 + reach, t.b / 2 + reach];
+    const at_ = (s, f) => [t.x + ux * s - uz * f, t.z + uz * s + ux * f];
+    const ring = [at_(-p, -q), at_(p, -q), at_(p, q), at_(-p, q)];
+    over(lots, ring, 0, [o, ring, a.cls]);
+    count.bare = (count.bare ?? 0) + 1;
+  }
+  for (const [k, all] of [...lots].sort((p, q) => (p[0] < q[0] ? -1 : 1))) {
+    const [i, j] = k.split(' ').map(Number);
+    const c = cells.get(cellName(Math.floor((i * TILE_M) / CELL_M), Math.floor((j * TILE_M) / CELL_M)));
+    if (!c) continue;
+    const closed = near.get(k) ?? [];
+    let n = 0;
+    // works and warehouses stand in a plain yard; shops and flats in a car park
+    for (const [kind, want] of [['parking', (cls) => !/^(industrial|warehouse|hangar|school)$/.test(cls)], ['yard', (cls) => /^(industrial|warehouse|hangar|school)$/.test(cls)]]) {
+      const mine = all.filter((l) => want(l[2]));
+      const polys = aprons(boxOf(i, j, TILE_M), mine, closed, onGround);
+      for (const p of polys) {
+        c.areas.push({ id: `lot/${i},${j}.${n++}`, k: kind, cls: kind === 'yard' ? 'industrial' : 'surface', tags: {}, polys: [p] });
+        count.lots = (count.lots ?? 0) + 1;
+      }
+      for (const p of polys) closed.push(p.o);
+    }
   }
 }
 say(JSON.stringify(count));
