@@ -38,8 +38,10 @@ export interface Gate {
   dz: number;
   width: number;
 }
+/** The barriers stand this far inside the shut lane, clear of the crossing before it. */
+const BACK = 1.6;
 /** How far from the end of the closed stretch a lane's end still counts as it, metres. */
-const NEAR_END = 60;
+const NEAR_END = 40;
 export function partyGates(traffic: TileGraph | undefined): Gate[] {
   const best = new Map<string, Gate & { off: number }>();
   for (const s of traffic?.segs ?? []) {
@@ -50,7 +52,8 @@ export function partyGates(traffic: TileGraph | undefined): Gate[] {
       if (off > NEAR_END || !out) continue;
       // one across each lane: the lane's outermost end
       const key = `${north}/${Math.round((x + z * (qx - x) / (qz - z || 1)) / 2)}`, was = best.get(key), long = Math.hypot(x - qx, z - qz) || 1;
-      if (!was || off < was.off) best.set(key, { x, y: s.ys[0], z, dx: (x - qx) / long, dz: (z - qz) / long, width: s.width, off });
+      const dx = (x - qx) / long, dz = (z - qz) / long, back = Math.min(BACK, long / 2);
+      if (!was || off < was.off) best.set(key, { x: x - dx * back, y: s.ys[0], z: z - dz * back, dx, dz, width: s.width, off });
     }
   }
   // (two that ended up side by side in one lane are one)

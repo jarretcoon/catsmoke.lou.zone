@@ -37,4 +37,4 @@ export const newYear = (ms: number): number => {
 /** Is the Boulevard closed to cars in this visit? `?party=on` says so on any day. */
 export const partyStreet = (search: string, ms = Date.now()): boolean => new URLSearchParams(search).get('party') === 'on' || stripClosed(ms);
 /** The closed stretch, from Russell Road north to Sahara Avenue. */
-export const CLOSED_Z: readonly [number, number] = [-3022, 3244];
+export const CLOSED_Z: readonly [number, number] = [-2970, 3206];

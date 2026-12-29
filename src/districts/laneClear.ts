@@ -145,6 +145,10 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
       for (let i = 0; i < b.colliders.length; i++) {
         if (i % 400 === 399) yield 'lane solids';
         const c = b.colliders[i];
+        if (c.inLane) {
+          kept.push(c);
+          continue;
+        }
         const pieces = index.cut([c.minX, c.maxX, c.minZ, c.maxZ], c.minY, c.topY);
         const whole = pieces.length === 1 && pieces[0].every((v, j) => v === [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY][j]);
         if (whole) kept.push(c);
