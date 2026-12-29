@@ -10,6 +10,7 @@ import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { paintLawns } from '../world/stripGround.ts';
 import { Merger } from '../world/southKit.ts';
 import { airfieldPaving } from '../world/stripGround.ts';
+import { lampPoints } from './nightGlow.ts';
 import { adopt } from './s1Welcome.ts';
 import { clipRing, inBox, midOf, pieces, runwayPaint, PAVED } from './airportPlan.ts';
 import type { AirportData, Pt, Seg, Tile } from './airportPlan.ts';
@@ -64,7 +65,7 @@ function nightPoints(b: DistrictBuilder, pos: number[], col: number[], name: str
   const g = b.res.geometry(new THREE.BufferGeometry());
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = b.res.material(new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const m = b.res.material(lampPoints(2.4, true));
   const points = new THREE.Points(g, m);
   points.name = name;
   b.add(points);
