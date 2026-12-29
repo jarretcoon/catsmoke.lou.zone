@@ -31,6 +31,7 @@ import { deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, 
 import { TILE_M, areasOf, cellAt } from './cells.ts';
 import type { CellFile, MetroIndex } from './cells.ts';
 import { greens } from './metroTrees.ts';
+import { VALLEY_IDS } from './valleyIds.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -47,7 +48,7 @@ interface Town { areas: Area[]; ids: ReadonlySet<string>; plan: Plan; walls: (x:
 function townOf(file: CellFile): Town {
   const areas = areasOf(file).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   const rings = (want: (k: string) => boolean): AreaPoly['o'][] => areas.filter((a) => want(a.k)).flatMap((a) => a.polys.map((p) => p.o));
-  return { areas, ids: new Set(areas.map((a) => a.id)), plan: plan(areas, () => true, new Set()), walls: ringsAt(rings((k) => k === 'building' || k === 'part')), wet: ringsAt(rings((k) => k === 'water')) };
+  return { areas, ids: new Set(areas.map((a) => a.id)), plan: plan(areas, () => true, VALLEY_IDS), walls: ringsAt(rings((k) => k === 'building' || k === 'part')), wet: ringsAt(rings((k) => k === 'water')) };
 }
 
 const shift = (poly: AreaPoly, o: readonly [number, number]): AreaPoly => ({
