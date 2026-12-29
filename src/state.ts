@@ -47,6 +47,8 @@ export interface GameStats {
   deliveryStars: number;
   deliveryBest: number;
   ordersEaten: number;
+  /** Times somebody on the street got a phone out and filmed him (or what he left burning). */
+  filmed: number;
   burgersEaten: number;
   tablesLost: number;
   vapeTricks: number;
@@ -169,6 +171,7 @@ export function defaultState(): GameState {
       deliveryStars: 0,
       deliveryBest: 0,
       ordersEaten: 0,
+      filmed: 0,
       burgersEaten: 0,
       tablesLost: 0,
       vapeTricks: 0,

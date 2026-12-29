@@ -29,6 +29,7 @@ const STORIES: ReadonlyArray<readonly [Counted, (n: number, more: number) => str
   ['cabFares', (n) => `A cab company says its best driver this week has ${n} fare${n === 1 ? '' : 's'}, no license and a tail.`],
   ['deliveries', () => 'DoorCat says the bite marks are "a packaging issue".'],
   ['ordersEaten', () => 'A family in the valley is still waiting for its dinner. The driver says it was cold anyway.'],
+  ['filmed', (_, more) => (more > 6 ? `A video of a cat in Las Vegas has been seen ${more + 1} million times. Half of the comments say it is fake.` : 'If you have filmed a cat today, call the station. We already have two hundred, but call.')],
   ['burgersEaten', (n) => `In-N-Out has served one customer ${n} burger${n === 1 ? '' : 's'}. He did not take off his collar.`],
   ['photoOps', () => 'Visitors are paying to have their picture taken with a cat. The mayor calls it "tourism".'],
   ['cloudsCheered', () => 'The haze over the Strip this evening is not weather. It is mango.'],

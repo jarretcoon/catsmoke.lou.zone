@@ -129,6 +129,9 @@ export const viewer = {
   noises: [] as Array<{ x: number; z: number; kind: 'crash' | 'horn' | 'thump' | 'blast'; /** How far a blast throws people over, m. */ r?: number }>,
   /** People the street crowd was knocked down: main empties this to score them, play the sound and so on. */
   knocks: [] as Array<{ by: 'cat' | 'car'; x: number; y: number; z: number }>,
+  /** Something worth stopping for and getting the phone out (Lou in the air, a chase, a car on fire): where, how near it has to be (m; 0: there is nothing), and how
+   * many of those there film it (0 to 1). main sets it each frame. `caught`: how many have, since main last looked. */
+  spectacle: { x: 0, z: 0, r: 0, share: 0, caught: 0 },
   /** What Lou won or heard at a place that keeps its own score (a touchdown): main empties this to pay him, say it and let the crowd be heard. */
   wins: [] as Array<{ text: string; cash?: number; degen?: [number, string]; cheer?: number }>,
   /** Is there something solid (a wall, a post, a parked car) where somebody standing at this spot would be? main answers it. */

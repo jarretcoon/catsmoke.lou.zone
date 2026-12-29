@@ -1457,6 +1457,30 @@ function payWins(): void {
 }
 
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
+/** What there is to film just now (builder.ts viewer.spectacle), the grandest thing first; and what being filmed is worth. */
+let filmedNow = 0;
+function setSpectacle(): void {
+  const s = viewer.spectacle;
+  const { x, y, z } = catHolder.position;
+  const at = (px: number, pz: number, r: number, share: number): void => void Object.assign(s, { x: px, z: pz, r, share });
+  s.r = 0;
+  if (s.caught) {
+    S.stats.filmed += s.caught;
+    if ((filmedNow += s.caught) >= 8) {
+      filmedNow = 0;
+      degen.add(60, 'Going Viral');
+    }
+    s.caught = 0;
+  }
+  if (!started || viewer.indoors) return;
+  const up = (driving.active && driving.craft) || (riding?.fly && y > 4);
+  if (up && y < 90) return at(x, z, 55, 0.55);
+  if (party?.toward && party.left < 0) return at(x + party.toward.x * 250, z + party.toward.z * 250, 310, 0.4);
+  const fire = crashes?.blaze.fires.find((f) => (f.x - x) ** 2 + (f.z - z) ** 2 < 80 * 80);
+  if (fire) return at(fire.x, fire.z, 34, 0.5);
+  if (wanted.stars >= 2) return at(x, z, 32, 0.3);
+  if (danceCooldown > 1) return at(x, z, 13, 0.5);
+}
 function scoreStreetKnocks(): void {
   for (const k of viewer.knocks.splice(0)) {
     S.stats.knockdowns += 1;
@@ -3684,6 +3708,7 @@ function step(now: number, render = true): void {
   viewer.riding = !!riding;
   viewer.pounce = started && !driving.active && !riding && (pounceTimer > 0 || (rag.active && Math.hypot(catVelocity.x, catVelocity.z) > 5));
   const lastNoise = viewer.noises.at(-1);
+  setSpectacle();
   world.update(dt, elapsed, catHolder.position, camera, driving.active || riding !== null);
   tickParty(dt);
   // everybody has heard these now; what was knocked over just now is heard in the next frame
