@@ -9,7 +9,7 @@ import { POOL_ORDER } from '../world/drawOrder.ts';
 export interface PoolOptions {
   /** Disc radius in metres (a 9 to 12 m cobra-head lamp lights about 14 m round). */
   radius: number;
-  /** Night brightness of the pool (0.55 is the parking-lot setting). */
+  /** Night brightness of the pool. */
   glow: number;
   /** Lift above the given height, so a disc clears kerbs (0.15 m) and the planted median. */
   lift: number;
