@@ -32,6 +32,51 @@ Object.assign(CATALOGS, {
       keep('jc-copy', 'Certified Copy', 'Of a blank page. Stamped twice.', 10, [22, 'Friend of the Court']),
     ],
   },
+  'mgm-conference': {
+    title: 'MGM Grand Conference Center', sub: 'Koval Lane • registration desk', greeting: 'Badge? No badge. Name, then', bye: 'Your next session is in the other building',
+    items: [
+      keep('mc-badge', 'Conference Badge', 'It says ATTENDEE and, under that, CAT. Every door opens a little faster.', 25, [22, 'Keynote Speaker, Probably']),
+      food('mc-coffee', 'Break Coffee', 'Out of a silver urn, between 10:15 and 10:30 only. Tips ×1.3 for 90 s.', 5, 1.3, 1, 90, '☕'),
+      food('mc-danish', 'The Last Danish', 'Four hundred people saw it. One of them was fast. Tips ×1.5 for 90 s.', 6, 1.5, 1, 90, '🥐', 'LOU’S PICK'),
+      keep('mc-tote', 'Tote Bag', 'There is another tote bag inside.', 8),
+    ],
+  },
+  'caesars-studios': {
+    title: 'Caesars Entertainment Studios', sub: 'Audience desk', greeting: 'Studio audience? Stand on the tape', bye: 'Clap when the light says so',
+    items: [
+      keep('cs-seat', 'Seat in the Audience', 'Third row. The camera likes him.', 20, [22, 'As Seen on TV']),
+      keep('cs-card', 'Cue Card', 'It says APPLAUSE. He would settle for treats.', 7),
+      keep('cs-tape', 'Roll of Floor Tape', 'Pink. Every mark on the floor is his now.', 5),
+      food('cs-craft', 'Craft Table Plate', 'Turkey, mostly. Tips ×1.4 for 90 s.', 9, 1.4, 1, 90, '🦃', 'LOU’S PICK'),
+    ],
+  },
+  'ocha-thai': {
+    title: 'Ocha Thai', sub: '1201 South Las Vegas Boulevard', greeting: 'How spicy? One to ten', bye: 'Next time, a six',
+    items: [
+      food('oc-pad', 'Pad Thai With Shrimp', 'He gets the shrimp. The noodles get him. Tips ×1.5 for 100 s.', 14, 1.5, 1, 100, '🍜', 'LOU’S PICK'),
+      food('oc-soup', 'Tom Yum Soup', 'Level four. His whiskers curl. Tips ×1.4 for 90 s.', 11, 1.4, 1, 90, '🍲'),
+      drink('oc-tea', 'Thai Iced Tea', 'The same orange as the evening. 🍹 for 40 s.', 5, 40, {}),
+      keep('oc-spoon', 'Soup Spoon', 'White, deep, a good bed for a very small cat.', 6),
+    ],
+  },
+  'viva-chapel': {
+    title: 'Viva Las Vegas Wedding Chapel', sub: '1205 South Las Vegas Boulevard • walk-ins welcome', greeting: 'Which theme? We have all of them', bye: 'You may now pet the cat',
+    items: [
+      keep('vv-vows', 'Vows by Elvis', 'He sings them. It takes longer.', 60, [30, 'Blessed by the King']),
+      keep('vv-veil', 'Very Small Veil', 'It stays on for almost a minute.', 18),
+      keep('vv-photo', 'Strip of Four Photographs', 'In three of them he is looking elsewhere.', 12),
+      keep('vv-rose', 'Rose From the Garden', 'Silk. It has been to four hundred weddings.', 6),
+    ],
+  },
+  'corner-superstore': {
+    title: 'Superstore', sub: '1141 South Las Vegas Boulevard', greeting: 'Just the postcards again?', bye: 'Mind the step',
+    items: [
+      keep('cu-card', 'Postcard of the Boulevard', 'He is on it, bottom left, if you know where to look.', 2),
+      keep('cu-shades', 'Sunglasses', 'Sized for a person. He wears one lens.', 14, [14, 'Too Cool for Fremont']),
+      keep('cu-cells', 'Four Batteries', 'AA. For the remote.', 7),
+      food('cu-mints', 'Tin of Mints', 'Tips ×1.2 for 60 s.', 3, 1.2, 1, 60, '🍬', 'LOU’S PICK'),
+    ],
+  },
   marriage: {
     title: 'Marriage License Bureau', sub: '201 East Clark • open till midnight', greeting: 'Both of you here? Good. Names, please', bye: 'Congratulations! The chapels are that way',
     items: [

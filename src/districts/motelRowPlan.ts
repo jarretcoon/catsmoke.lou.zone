@@ -63,6 +63,8 @@ export interface Letters {
   readonly out?: number;
   /** Dark after sunset. */
   readonly dead?: boolean;
+  /** The colour of a line round every letter. */
+  readonly rim?: number;
 }
 /** A flat roof over a way in: block, side, from and to along it; its under side, how thick, how far out, its colour, posts of another at its front. */
 export interface Canopy {

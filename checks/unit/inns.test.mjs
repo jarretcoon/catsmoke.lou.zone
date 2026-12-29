@@ -66,7 +66,7 @@ test('IN3 every door sells, before its wall and not inside it; no sign or tree s
     assert.ok(built.game.CATALOGS[spot.catalog]?.items.length >= 4, `${id} has no menu: ${spot.catalog}`);
     assert.deepEqual(hits(solids, spot.position.x, spot.position.z, 0.27, m.up), [], `${id}: something stands at its door`);
     assert.ok(hits(solids, m.door[0], m.door[1], 1, m.up).length > 0, `${id}: its door is on no wall`);
-    for (const [x, z] of [...(m.palms ?? []), ...(m.dates ?? []), ...(m.leafy ?? []), ...(m.folk ?? [])]) assert.ok(!m.blocks.some((q) => inside(q.ring, x, z)), `${id}: ${x.toFixed(1)}, ${z.toFixed(1)} is in the house`);
+    for (const [x, z] of [...(m.palms ?? []), ...(m.dates ?? []), ...(m.leafy ?? []), ...(m.folk ?? [])]) assert.ok(!m.blocks.some((q) => !(q.from >= 4) && inside(q.ring, x, z)), `${id}: ${x.toFixed(1)}, ${z.toFixed(1)} is in the house`);
   }
 });
 

@@ -3,6 +3,7 @@
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import '../world/innCatalogs.ts';
+import '../world/realShopCatalogs.ts';
 import { INN_EXTRA } from './innExtras.ts';
 import { ALL_INNS, innId } from './innIds.ts';
 import { innPieces } from './innKit.ts';

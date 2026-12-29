@@ -74,6 +74,7 @@ export function* trim(b: DistrictBuilder, k: Kit, m: Grounds): Generator<string>
   }
   for (const q of m.letters ?? []) {
     const { F } = sideOf(m.blocks[q.on[0]], q.on[1], O);
+    if (q.rim !== undefined) for (const [p, r] of [[0.08, 0.05], [-0.08, 0.05], [0.08, -0.05], [-0.08, -0.05]]) raised(k, F, words(q.text, q.font ?? SANS_FONT, q.w, q.h), q.on[2] + p, q.on[3] + r, (q.out ?? 0) + 0.02, 0.05, q.rim, q.rim, k.lamp);
     raised(k, F, words(q.text, q.font ?? SANS_FONT, q.w, q.h), q.on[2], q.on[3], (q.out ?? 0) + 0.02, 0.09, q.c, new THREE.Color(q.c).multiplyScalar(0.55).getHex(), q.dead ? k.plain : k.lamp);
   }
   yield 'motel letters';

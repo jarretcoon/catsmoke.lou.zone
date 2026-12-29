@@ -26,6 +26,7 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   'way/316303729', // the Arco gas station's roof (gasStations)
   'way/364840692', // the Circle K gas station's roof (gasStations)
   'way/431497409', // the Standard gas station's roof (gasStations)
+  'way/457939125', // the Shell gas station's roof beside Mandalay Bay (gasStations)
   'way/587553853', // the Arco gas station's roof (gasStations)
   'way/626439201', // the Chevron gas station's roof (gasStations)
   'way/725949452', // the 7-Eleven gas station's roof (gasStations)

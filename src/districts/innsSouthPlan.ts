@@ -23,7 +23,7 @@ const HG = front([-832.44, 1063.45], [-832.44, 1053.93]);
 const BW = front([2131.6, 1657.54], [2132.01, 1687.54]);
 
 const STUCCO = { wash: 'rgba(255,214,150,0.24)', door: ['#4a4a4c', '#17171a'], frame: '#d9dcdd' } as const;
-const [TOWER, GOLD] = [0x70493c, 0xd2ab6c];
+const [TOWER, GOLD] = [0x7d5a4e, 0xd2ab6c];
 
 export const SOUTH_HOTELS: readonly Inn[] = [
   {
@@ -46,7 +46,7 @@ export const SOUTH_HOTELS: readonly Inn[] = [
       { on: [0, 7, 14, 20.4], y: [0, 20.4], out: 0.9, c: TOWER, glass: [2.4, 4, 17.8], hat: [0.9, 0.9, GOLD] },
     ],
     glow: [[0, 0, 18.1, 0xffdca4], [0, 1, 18.1, 0xffdca4], [0, 7, 18.1, 0xffdca4]],
-    letters: [{ on: [0, 0, 28, 20.4], text: 'Hampton', w: 6.2, h: 1.5, c: 0xd42a2e, out: 1.45, font: SCRIPT }, { on: [0, 0, 28, 18.8], text: 'Inn', w: 2.2, h: 1.2, c: 0xd42a2e, out: 1.45, font: SCRIPT }],
+    letters: [{ on: [0, 0, 28, 20.4], text: 'Hampton', w: 6.2, h: 1.5, c: 0xe0282c, rim: 0xf4e6dc, out: 1.45, font: SCRIPT }, { on: [0, 0, 28, 18.8], text: 'Inn', w: 2.2, h: 1.2, c: 0xe0282c, rim: 0xf4e6dc, out: 1.45, font: SCRIPT }],
     door: HA.way(28, 1.4),
     wide: 4.8,
     porch: { v: [0.2, 14.4], w: 13, y: 4.8, thick: 0.9, c: 0xead9b8, post: TOWER, posts: [1.2, 2], hip: [4.4, 1.7, 0x6d7562] },
@@ -246,7 +246,7 @@ export const SOUTH_HOTELS: readonly Inn[] = [
     door: BW.way(16, 0),
     wide: 4.4,
     porch: { v: [0.2, 10.4], w: 10.8, y: 4.6, thick: 1.8, c: 0x7b5a45, post: 0x6d5a4c, posts: [0.9, 2], inset: 1.8 },
-    pylons: [{ at: [...BW.at(33, 24), BW.yaw], posts: [[-0.75, 0.3, 7.4, 0x2456a8], [0.75, 0.3, 7.4, 0x2456a8]], boards: [[0, 9.1, 2.8, 3.3, '#1f4f9e', '#2a66c4', [['BW', 0.28, 0.26, '#ffffff', paper(SERIF)], ['Best', 0.58, 0.19, '#ffffff', paper(SERIF)], ['Western.', 0.8, 0.19, '#ffffff', paper(SERIF)]]], [0, 4.2, 1.2, 5.8, '#f4f6f8', '#dfe8ff', []]] }],
+    pylons: [{ at: [...BW.at(33, 24), BW.yaw], posts: [[-0.75, 0.3, 7.4, 0x2456a8], [0.75, 0.3, 7.4, 0x2456a8]], boards: [[0, 10.15, 2.8, 1.2, '#f1f4f8', '#aebbd2', [['BW', 0.54, 0.74, '#1f4f9e', paper(SERIF)]]], [0, 8.5, 2.8, 2.1, '#1f4f9e', '#2a66c4', [['Best', 0.32, 0.3, '#ffffff', paper(SERIF)], ['Western.', 0.68, 0.3, '#ffffff', paper(SERIF)]]], [0, 4.2, 1.2, 5.8, '#f4f6f8', '#76809a', []]] }],
     palms: [[2127.6, 1660.6, 9.6], [2127.4, 1685.4, 9.2], [2127, 1690.6, 10], [2154.6, 1684, 8.4]],
     dates: [[2107.6, 1668, 4.6], [2107.8, 1684, 4.8]],
     shrubs: [[...BW.at(3, 1.8), 0.8], [...BW.at(27.6, 1.8), 0.8]],

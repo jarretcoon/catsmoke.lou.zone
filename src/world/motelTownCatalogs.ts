@@ -105,4 +105,49 @@ Object.assign(CATALOGS, {
       smokes('mfe-pack', 'Pack From a Man by the Trailers', 'He rolls his own. These are not those.'),
     ],
   },
+  'motel-travelodge-strip': {
+    title: 'Travelodge', sub: '2830 South Las Vegas Boulevard • the lobby is round the corner', greeting: 'Checking in? How many paws?', bye: 'The ice machine is under the stairs',
+    items: [
+      keep('mtl-bear', 'Bear in a Nightcap', 'Soft, sleepy, and shorter than he is.', 16, [16, 'Sleeps Anywhere']),
+      keep('mtl-key', 'Key Card for 219', 'Works on the third try, always.', 8),
+      drink('mtl-coffee', 'Lobby Coffee', 'It has been on since five. 🍹 for 40 s.', 2, 40, {}, 'LOU’S PICK'),
+      smokes('mtl-pack', 'Pack From the Machine', 'You have to pull the knob hard.'),
+    ],
+  },
+  'motel-motel-6-tropicana': {
+    title: 'Motel 6', sub: '195 East Tropicana • the light is on', greeting: 'One night or six?', bye: 'We will leave the light on',
+    items: [
+      keep('mm6-light', 'Bedside Lamp', 'It does not switch off. That is the idea.', 14, [16, 'Light Left On']),
+      keep('mm6-key', 'Room 666 Key', 'There is no room 666. There is a key.', 9),
+      food('mm6-chips', 'Bag of Chips', 'From the machine by the pool. Tips ×1.3 for 80 s.', 3, 1.3, 1, 80, '🥔', 'LOU’S PICK'),
+      smokes('mm6-pack', 'Pack From the Front Desk', 'Six left in it.'),
+    ],
+  },
+  'motel-red-roof-paradise': {
+    title: 'Red Roof Inn', sub: '4350 Paradise Road • pets stay free', greeting: 'Pets stay free. Is he the pet or the guest?', bye: 'Sleep easy',
+    items: [
+      keep('mrr-tag', 'Collar Tag With a Little Roof', 'It says GUEST. He insisted.', 15, [16, 'Stays Free']),
+      food('mrr-treat', 'Treat From the Jar', 'The jar says DOGS. Nobody checks. Tips ×1.4 for 80 s.', 3, 1.4, 1, 80, '🍪', 'LOU’S PICK'),
+      keep('mrr-key', 'Key to 142', 'Red, like all of it.', 9),
+      smokes('mrr-pack', 'Pack From the Night Clerk', 'Kept beside the jar.'),
+    ],
+  },
+  'motel-el-mirador': {
+    title: 'El Mirador Motel', sub: '2310 South Las Vegas Boulevard • daily, weekly', greeting: 'Up the left stair or the right?', bye: 'They both go to the same place',
+    items: [
+      keep('mem-key', 'Key to Number 12', 'Black tag, white number.', 9),
+      keep('mem-tile', 'Red Roof Tile', 'It came down by itself. He was near it.', 13, [14, 'Good View']),
+      drink('mem-horchata', 'Cup of Horchata', 'The clerk makes it on Sundays. 🍹 for 40 s.', 3, 40, {}, 'LOU’S PICK'),
+      smokes('mem-pack', 'Pack From the Tattoo Shop', 'He looked at the pictures for an hour first.'),
+    ],
+  },
+  'motel-nirvana': {
+    title: 'Nirvana Hotel', sub: '3961 South Las Vegas Boulevard • breakfast served', greeting: 'Peace. Smoking or non?', bye: 'Peace',
+    items: [
+      food('mni-shish', 'Lamb Shishlik', 'From the grill next door. Tips ×1.6 for 100 s.', 15, 1.6, 1, 100, '🍢', 'LOU’S PICK'),
+      keep('mni-lotus', 'Paper Lotus', 'Pink. It floats until he helps.', 12, [16, 'Inner Peace']),
+      keep('mni-key', 'White Key Card', 'White room, white door, white key.', 8),
+      smokes('mni-pack', 'Pack for the Terrace', 'Two chairs, one cat.'),
+    ],
+  },
 });
