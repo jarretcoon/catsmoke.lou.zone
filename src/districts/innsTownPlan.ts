@@ -277,7 +277,7 @@ export const TOWN_PLACES: readonly Inn[] = [
     // a fin of tan stone where the bend begins, glass down its middle
     bays: [{ on: [0, 1, 1.4, 7.6], y: [0, 66.4], out: 3.2, c: 0xb8987a, glass: [2.8, 8, 63.8] }],
     glow: [2, 3, 4, 5, 6].map((i) => [2, i, 60.5, 0x3a5cff] as const),
-    letters: [{ on: [2, 2, 6.2, 61.2], text: 'WYNDHAM', w: 9.4, h: 1.5, c: 0xf4f6fa, out: 0.5 }],
+    letters: [{ on: [2, 2, 6.2, 61.2], text: 'WYNDHAM', w: 9.4, h: 1.5, c: 0xf4f6fa, rim: 0x2b3648, out: 0.5 }],
     door: DB.way(6, 0),
     wide: 5,
     // the garden inside the turn of the drive

@@ -1,5 +1,6 @@
 // Across the Boulevard from Mandalay Bay, in numbers, after the map's outlines (OpenStreetMap), an aerial photograph and photographs from the street, while they were
 // open: Motel 8 with its round pool behind a green fence, the Desert Oasis with its pierced screens and its long yard, and the Laughing Jackalope's bar under arches.
+// Half a mile behind the Bay, on Koval Lane: the Travelodge with its pink tiles.
 // How a motel is written down: motelRowPlan.ts. Their signs, and what only one of them has: motelBaySigns.ts.
 import { rect } from './motelRowPlan.ts';
 import type { Motel } from './motelRowPlan.ts';
@@ -18,7 +19,32 @@ export const DS = front([25.52, 2619.12], [25.6, 2629.11]);
 export const JACK = { x0: 11.4, x1: 30.2, z0: 2634.6, wall: 2652.2, z1: 2658.2 } as const;
 export const JS = front([JACK.x0, JACK.wall], [JACK.x1, JACK.wall]);
 
+/** The Travelodge on Koval Lane: its office's front, under the high roof the drive runs through. */
+export const TV = front([772.6, 1850.9], [772.84, 1840.08]);
+
 export const BAY_MOTELS: readonly Motel[] = [
+  {
+    key: 'travelodge-koval',
+    ids: ['relation/6138882', 'way/118376773'],
+    name: 'Travelodge',
+    hint: 'two floors round a lot, free coffee',
+    at: { x: 740, z: 1845 },
+    skins: [{ wall: ['#d3ae72', '#453a26'], wash: 'rgba(255,214,140,0.32)', door: ['#6a4530', '#241710'], frame: '#c9b48a' }],
+    blocks: [
+      { ring: [[775.2, 1811.05], [698.52, 1809.61], [696.71, 1878.02], [774, 1880.42], [774.12, 1870.8], [706.62, 1869.13], [707.69, 1819.22], [775.2, 1820.74]], sides: 'ww..ggg.', floors: [0, 2.75], eaves: 5.6, skin: 0, over: 0.25, stairs: [[4, 2], [6, 60]] },
+      { ring: [[761.86, 1839.85], [761.62, 1850.66], [772.6, 1850.9], [772.84, 1840.08]], sides: '.wdw', floors: [0], eaves: 3.3, skin: 0, over: 0.5, hip: [4.4, 1.8] },
+      { ring: [[745.69, 1837.34], [745.23, 1851.46], [749.76, 1851.61], [750.22, 1837.48]], sides: '....', floors: [0], eaves: 2.6, skin: 0, over: 0.4, hip: [2, 0.9] },
+    ],
+    slab: 0xb99a68, post: 0xd3ae72, rail: 'lines', iron: '#5a4a3a', roof: 0xc8766c, cap: 0xc8766c,
+    door: TV.way(5.4, 0),
+    sign: [772.2, 1835.4, 0],
+    // the wall round the pool, a way in at each end of it
+    lows: [[[[752.2, 1838.2], [761.8, 1838.8]], 1.5, 0xd3ae72], [[[749.8, 1851.7], [759.4, 1851.6]], 1.5, 0xd3ae72], [[[780.6, 1853.6], [781.2, 1858]], 0.9, 0xd3ae72]],
+    cars: [[718, 1823.6, 3, 0, 5, Math.PI], [736, 1823.9, 3, 0, 6, Math.PI], [711, 1829, 0, 3, 4, -QUARTER], [710.6, 1846, 0, 3, 6, -QUARTER], [720, 1866.2, 3, 0, 9, 0]],
+    palms: [[757.4, 1840.6, 7.6], [781, 1866.6, 8.4]],
+    shrubs: [[780.4, 1824.2, 0.8], [781.6, 1822.4, 0.7], [779.4, 1821.8, 0.9], [780.6, 1868.4, 0.8], [763.4, 1851.9, 0.6], [766.6, 1852, 0.6], [769.4, 1852.1, 0.6]],
+    folk: [[...TV.at(7.8, 1.1), TV.yaw + 0.5], [758.8, 1847.6, 1.2]],
+  },
   {
     key: 'motel-8',
     ids: ['way/364846549', 'way/364846550'],

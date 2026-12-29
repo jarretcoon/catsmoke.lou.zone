@@ -461,6 +461,9 @@ function desertBlue(b: DistrictBuilder, k: Kit, m: Inn): void {
   solid(b, F, 0.4, 26.3, -12, 0, LOW, HIGH);
   hangCell(k.art, k.art.cell(120, 120, fan), F, 8.6, 5.2, 1.3, 1.3, 0.03);
   hangCell(k.art, k.art.cell(330, 60, wyndhamWhite), F, 13.6, 5.3, 7, 1.1, 0.03);
+  // the blue sign beside the name on top
+  const [e, g] = [m.blocks[2].ring[2], m.blocks[2].ring[3]];
+  hangCell(k.art, k.art.cell(120, 120, fan), new Frame(e[0] - m.at.x, e[1] - m.at.z, Math.atan2(-(g[1] - e[1]), g[0] - e[0])), 0.1, 60.35, 1.9, 1.9, 0.6);
   // lines of blue light down the fin, on at dusk
   const [a, c] = [m.blocks[1].ring[1], m.blocks[1].ring[2]];
   const l = Math.hypot(c[0] - a[0], c[1] - a[1]);

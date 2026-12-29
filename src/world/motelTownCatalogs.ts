@@ -168,6 +168,15 @@ Object.assign(CATALOGS, {
       smokes('mgo-pack', 'Pack From the Deck', 'Dry. Mostly.'),
     ],
   },
+  'motel-travelodge-koval': {
+    title: 'Travelodge', sub: '5075 Koval Lane', greeting: 'Welcome in. Airport or Strip?', bye: 'Coffee is on until ten',
+    items: [
+      keep('tvk-key', 'Key to 214', 'Second floor, on the lot. Planes from six in the morning.', 34, [15, 'Frequent Lodger']),
+      drink('tvk-coffee', 'Lobby Coffee', 'From the big silver one. 🍹 for 40 s.', 2, 40, {}, 'LOU’S PICK'),
+      food('tvk-muffin', 'Wrapped Muffin', 'Blueberry, by its own account. Tips ×1.3 for 2 min.', 3, 1.3, 1, 120, '🧁'),
+      smokes('tvk-pack', 'Pack at the Desk', 'She slides it over without looking up.'),
+    ],
+  },
   'motel-motel-8': {
     title: 'Motel 8', sub: '3961 South Las Vegas Boulevard', greeting: 'Sign here. No, with a pen', bye: 'The plunge closes at ten',
     items: [

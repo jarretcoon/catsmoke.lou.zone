@@ -2,15 +2,16 @@
 // drawing), the arches before the bar, the Desert Oasis's pierced screens, Motel 8's fence with PLUNGE on it.
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { Stand } from './boneyardKit.ts';
-import { Frame, arc, box, bulbs, hangCell, plate as slab, solid } from './heroChapelKit.ts';
+import { Frame, arc, box, bulbs, hangCell, plate as slab, sheetOf, solid } from './heroChapelKit.ts';
 import type { Kit } from './heroChapelKit.ts';
 import type { P2 } from './heroFaces.ts';
-import { DO, EE, JACK, JS, TEAL } from './motelBayPlan.ts';
+import { DO, EE, JACK, JS, TEAL, TV } from './motelBayPlan.ts';
 import type { Motel } from './motelRowPlan.ts';
 import { column, face } from './motelRowSigns.ts';
 import { loungers } from './motelTownExtras.ts';
 import type { Extra } from './motelTownExtras.ts';
 import type { Front } from './motelTownPlan.ts';
+import { sideOf } from './motelYard.ts';
 import { neon, paper, plate, shine, there, tin } from './neonTrailSigns.ts';
 import type { Tools } from './neonTrailSigns.ts';
 import { HEAVY, SANS, SCRIPT, SLAB, disc, fill, type } from './placeKit.ts';
@@ -131,7 +132,53 @@ function laughing(t: Tools): void {
   neon(t, 'Jackalope', 0.1, 14.75, 5.9, 1.25, 0.44, 0xffd23a, { font: SCRIPT, face: 0xf0c62a, d: 0.12, r: 0.02 });
 }
 
+/** The Travelodge's: a blue board high up on one blue leg, a line under the name. */
+const lodge: Paint = (g, w, h, dark) => {
+  fill(g, dark ? '#e8f0ff' : '#dfe6f0', 0, 0, w, h);
+  fill(g, dark ? '#2050c8' : '#1c4298', h * 0.05, h * 0.05, w - h * 0.1, h * 0.9);
+  type(g, 'Travelodge', w / 2, h * 0.46, w * 0.88, h * 0.62, { font: SLAB, color: '#f6f8ff' });
+  fill(g, '#f6f8ff', w * 0.1, h * 0.78, w * 0.8, h * 0.035);
+};
+function koval(t: Tools): void {
+  const S = new Stand(t.F, 0, 0);
+  column(t, 0, 0.75, 0, 8.6, 0x3a5876, 0.75);
+  shine(t, 0xffffff, 0.05);
+  t.y.box(S, -1.6, 1.6, 8.4, 8.7, -0.3, 0.3, 0x3a5876);
+  tin(t, plate(5.9, 2.4), 0, 9.9, 0.7, 0x1d2430, { edge: 0x1d2430 });
+  paper(t, 5.6, 2.1, 0, 9.9, 0.36, lodge);
+}
+
 // ---------------------------------------------------------------- what only one of them has
+
+/** The high roof before the office, on four stout piers; the drive runs between them. */
+function carport(b: DistrictBuilder, k: Kit, m: Motel): void {
+  const F = framed(TV, m);
+  const [WALL, BAND, TILE] = [0xd3ae72, 0xc09a62, 0xc8766c];
+  const [LOW, l, out] = [4.6, TV.l, 8.3];
+  for (const u of [0.1, l - 0.95]) for (const v of [0.05, out - 1.9]) { box(k.plain, F, u, u + 0.85, 0, LOW, v, v + 0.85, WALL); box(k.plain, F, u - 0.06, u + 0.91, 0, 0.3, v - 0.03, v + 0.91, BAND); solid(b, F, u, u + 0.85, v, v + 0.85, 0, LOW); }
+  box(k.plain, F, -0.35, l + 0.35, LOW, LOW + 0.55, -0.4, out, WALL);
+  box(k.plain, F, -0.5, l + 0.5, LOW + 0.5, LOW + 0.68, -0.5, out + 0.15, BAND);
+  solid(b, F, -0.35, l + 0.35, -0.4, out, LOW, LOW + 0.68);
+  // its tiles: four slopes to a short ridge
+  const [y0, y1, a, c] = [LOW + 0.68, LOW + 2.3, -0.52, out + 0.17];
+  const [r0, r1] = [F.p(l / 2 - 0.8, y1, (a + c) / 2), F.p(l / 2 + 0.8, y1, (a + c) / 2)];
+  const [p, q, r, s] = [F.p(-0.52, y0, c), F.p(l + 0.52, y0, c), F.p(l + 0.52, y0, a), F.p(-0.52, y0, a)];
+  k.plain.quad(p, q, r1, r0, TILE, 0, 0, 1, 0);
+  k.plain.quad(r, s, r0, r1, TILE, 0, 0, 1, 0);
+  k.plain.tri(q, r, r1, 0xb8685f);
+  k.plain.tri(s, p, r0, 0xb8685f);
+  for (const v of [2, 5]) box(k.lamp, F, l / 2 - 0.35, l / 2 + 0.35, LOW - 0.03, LOW + 0.03, v - 0.35, v + 0.35, 0xffe2b0, false);
+  b.light(0xffd49a, 5, 13, ...F.p(l / 2, 3.9, 3.6), 0);
+  // a skirt of the same tiles along the galleries' roofs, mitred in both corners of the lot
+  for (const [i, s, e] of [[4, 0, 1], [5, 1, 1], [6, 1, 0]] as const) {
+    const { l: w, F: E } = sideOf(m.blocks[0], i, m.at);
+    const [a0, a1] = s ? [0.3, -0.9] : [-0.25, -0.25];
+    const [c0, c1] = e ? [w - 0.3, w + 0.9] : [w + 0.25, w + 0.25];
+    sheetOf(k.plain, E, [a0, 5.97, 0.3], [c0, 5.97, 0.3], [c1, 6.8, -0.9], [a1, 6.8, -0.9], TILE);
+    sheetOf(k.plain, E, [c1, 5.9, -0.9], [a1, 5.9, -0.9], [a1, 6.8, -0.9], [c1, 6.8, -0.9], BAND);
+    for (const u of [s ? null : -0.25, e ? null : w + 0.25]) if (u !== null) { const [p1, p2, p3] = [E.p(u, 5.97, 0.3), E.p(u, 6.8, -0.9), E.p(u, 5.97, -0.9)]; k.plain.tri(p1, p2, p3, BAND); k.plain.tri(p1, p3, p2, BAND); }
+  }
+}
 
 const windowsUnder = (posters: readonly string[]): Paint => (g, w, h, dark) => {
   g.clearRect(0, 0, w, h);
@@ -218,5 +265,5 @@ function pool(b: DistrictBuilder, k: Kit, m: Motel): void {
   b.light(0x7af0e0, 5, 14, 49.7 - m.at.x, 1.4, 2590 - m.at.z, 0);
 }
 
-export const RAISE_BAY: Readonly<Record<string, readonly [(t: Tools) => void, number]>> = { 'motel-8': [motelEight, 0xffb0a0], 'desert-oasis': [desertOasis, 0xffe0b0], 'laughing-jackalope': [laughing, 0xffd86a] };
-export const BAY_EXTRA: Readonly<Record<string, Extra>> = { 'motel-8': pool, 'desert-oasis': screens, 'laughing-jackalope': arcade };
+export const RAISE_BAY: Readonly<Record<string, readonly [(t: Tools) => void, number]>> = { 'travelodge-koval': [koval, 0x9ab8ff], 'motel-8': [motelEight, 0xffb0a0], 'desert-oasis': [desertOasis, 0xffe0b0], 'laughing-jackalope': [laughing, 0xffd86a] };
+export const BAY_EXTRA: Readonly<Record<string, Extra>> = { 'travelodge-koval': carport, 'motel-8': pool, 'desert-oasis': screens, 'laughing-jackalope': arcade };
