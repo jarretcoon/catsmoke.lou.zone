@@ -117,7 +117,7 @@ export function* flats(glass: Faces, plain: Faces, o: Flats, reach: (wall: numbe
       const [a, c] = [d, d + m * k];
       d = c;
       n++;
-      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, tint ?? o.pier); continue; }
+      if (kind === 'P') { plain.prism([at(a, -0.05), at(c, -0.05), at(c, 0.3), at(a, 0.3)], o.foot, top, tint ?? o.pier, o.foot > 0.5); continue; }
       const [from, wide] = COLS[kind as 'G' | 'B' | 'W'];
       const [r, l] = [at(a), at(c)];
       glass.quad([l[0], o.foot, l[1]], [r[0], o.foot, r[1]], [r[0], top, r[1]], [l[0], top, l[1]], tint ?? 0xffffff, n * 8 + from, n * 8 + from + wide, 0, (top - o.foot) / o.floor);

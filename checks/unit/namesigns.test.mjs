@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
 import { nameSigns, packSigns, sells, signLines } from '../../src/world/nameSigns.ts';
+import { ALL_MOTELS } from '../../src/districts/motelRowIds.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const area = (tags, id = 'way/1') => ({ id, k: 'building', cls: 'retail', tags, polys: [{ o: [[0, 0], [20, 0], [20, 10], [0, 10]], h: [] }] });
@@ -93,5 +94,6 @@ test('N5 on the real map: hundreds of names, no picture too big for a phone, eve
   assert.deepEqual(over, []);
   assert.ok(signs > 700, `${signs} names`);
   assert.ok(doors > 100, `${doors} doors`);
-  assert.ok(poles >= 10, `${poles} motel and chapel signs`);
+  // (most motels are built by hand by now, each with its own sign on its own posts: MR2 holds those; what is left here is the few without a photograph)
+  assert.ok(poles >= 3 && poles + ALL_MOTELS.length >= 40, `${poles} motel and chapel signs, and ${ALL_MOTELS.length} motels built by hand`);
 });

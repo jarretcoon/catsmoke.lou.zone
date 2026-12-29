@@ -160,7 +160,7 @@ function chapel(b: DistrictBuilder, k: Kit, m: Inn): void {
     }
   }
   // the ends of the roof beams
-  for (let u = 7; u < VV.l - 0.3; u += 1.1) box(k.plain, F, u - 0.11, u + 0.11, 4.72, 4.94, 0, 0.55, 0x5a3e26);
+  for (const [u0, u1, y] of [[1.6, 6, 10.1], [13.6, VV.l - 0.3, 6.45]] as const) for (let u = u0; u < u1; u += 0.9) box(k.plain, F, u - 0.11, u + 0.11, y, y + 0.22, 0, 0.62, 0x5a3e26);
   // the summerhouse in the garden: six white posts and a pointed roof
   const [cx, cz, r] = [2189.4 - m.at.x, -4605.4 - m.at.z, 2.2];
   for (let i = 0; i < 6; i++) {
@@ -282,7 +282,7 @@ function tacos(b: DistrictBuilder, k: Kit, m: Inn): void {
   // an octopus on the blind end
   hangCell(k.art, k.art.cell(300, 280, reef), N.turn(0, 0, 3), -3, 0.4, 2.6, 2.4, 0.05);
   b.light(0x9af0e0, 4, 12, ...N.p(12, 3.4, 3), 0);
-  b.light(0xffe0b0, 3, 9, ...N.p(6, 2.6, 2.4), 0);
+  b.light(0xffe0b0, 1.4, 9, ...N.p(6, 2.6, 3), 0);
 }
 
 function jewels(b: DistrictBuilder, k: Kit, m: Inn): void {
@@ -290,7 +290,7 @@ function jewels(b: DistrictBuilder, k: Kit, m: Inn): void {
   box(k.plain, F, 0, NJ.l, 3.4, 3.66, 0, 1.7, 0x8a6a48);
   solid(b, F, 0, NJ.l, 0, 1.7, 3.4, 3.66);
   for (let u = 3; u < NJ.l; u += 5.3) box(k.lamp, F, u - 0.2, u + 0.2, 3.34, 3.4, 0.8, 1.2, 0xffe6bc);
-  b.light(0xffdcaa, 4, 14, ...F.p(NJ.l / 2, 3, 2.4), 0);
+  b.light(0xffdcaa, 1.4, 14, ...F.p(NJ.l / 2, 3, 4), 0);
 }
 
 export const SMALL_EXTRA: Readonly<Record<string, InnExtra>> = { 'ihop-boulevard': pancakes, 'ocha-thai': ocha, 'viva-chapel': chapel, 'corner-superstore': corner, bajamar: tacos, 'native-jewelry': jewels };

@@ -92,10 +92,10 @@ function elMirador(t: Tools): void {
   for (const u of [-1.75, 1.75]) column(t, u, 0.24, 0, 7.7, 0xeeeeea);
   tin(t, plate(3.4, 5), 0, 5.1, 0.44, 0xf4f4f0, { edge: 0x2a7ab4 });
   tin(t, plate(3.2, 0.5), 0, 7.95, 0.4, 0xeeeeea);
-  paper(t, 3.1, 0.42, 0, 7.95, 0.21, face('#f4f4f0', '#fff4d8', [['VACANCY', 0.5, 0.8, '#26262a', SANS]]));
-  paper(t, 3.2, 2.1, 0, 6.45, 0.23, face('#e2582c', '#ff6a34', [['El', 0.26, 0.4, '#fff8ec', SCRIPT], ['Mirador', 0.66, 0.44, '#fff8ec', SCRIPT]]));
-  paper(t, 3.2, 1.1, 0, 4.8, 0.23, face('#f4f4f0', '#fff8e8', [['MOTEL', 0.52, 0.94, '#2a7ab4', HEAVY]]));
-  paper(t, 3.2, 1.5, 0, 3.45, 0.23, face('#f0f0ea', '#fff4d4', [['DAILY - WEEKLY', 0.2, 0.24, '#26262a', SANS], ['CABLE TV • POOL', 0.52, 0.24, '#26262a', SANS], ['WI-FI', 0.82, 0.24, '#26262a', SANS]]));
+  paper(t, 3.1, 0.42, 0, 7.95, 0.21, face('#f4f4f0', '#aaa290', [['VACANCY', 0.5, 0.8, '#26262a', SANS]]));
+  paper(t, 3.2, 2.1, 0, 6.45, 0.23, face('#e2582c', '#b4441e', [['El', 0.26, 0.4, '#fff8ec', SCRIPT], ['Mirador', 0.66, 0.44, '#fff8ec', SCRIPT]]));
+  paper(t, 3.2, 1.1, 0, 4.8, 0.23, face('#f4f4f0', '#aaa698', [['MOTEL', 0.52, 0.94, '#2a7ab4', HEAVY]]));
+  paper(t, 3.2, 1.5, 0, 3.45, 0.23, face('#f0f0ea', '#a8a08c', [['DAILY - WEEKLY', 0.2, 0.24, '#26262a', SANS], ['CABLE TV • POOL', 0.52, 0.24, '#26262a', SANS], ['WI-FI', 0.82, 0.24, '#26262a', SANS]]));
 }
 
 /** A white board with cut corners, a pink lotus, the grill's oval under it. */

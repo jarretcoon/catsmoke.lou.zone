@@ -119,8 +119,8 @@ export const CHAIN_HOTELS: readonly Inn[] = [
     porch: { v: [0.2, 12.4], w: 11, y: 4.7, thick: 0.55, c: 0x5a4334, post: 0xc9c0b0, posts: [1, 2], u: 0.4 },
     pylons: [{ at: [692.6, 1671, Math.PI], posts: [[0, 1.6, 1, 0x8f8b84]], boards: [[0, 2.6, 3, 3, '#3f9a3c', '#48b044', [['H', 0.42, 0.62, '#ffffff', SCRIPT.replace('#px', '100px')]]], [0, 0.75, 3, 0.6, '#2c62b8', '#3470cc', [['Holiday Inn Express', 0.52, 0.56, '#ffffff', SCRIPT.replace('#px', '100px')]]]] }],
     palms: [[663, 1693, 7.6], [662.6, 1706, 8]],
-    shrubs: [[...X.at(3, 1.4), 0.7], [...X.at(17.4, 1.4), 0.7]],
-    folk: [[...X.at(13.6, 2), X.yaw - 0.4]],
+    shrubs: [[685.2, 1684.5, 0.7], [666.9, 1685.2, 0.7]],
+    folk: [[675.1, 1684.8, X.yaw - 0.4]],
     size: 24,
   },
   {

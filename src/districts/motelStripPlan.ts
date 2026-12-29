@@ -128,7 +128,7 @@ export const STRIP_MOTELS: readonly Motel[] = [
     letters: [{ on: [0, 4, 12.4, 3.7], text: 'TATTOOS', w: 4.2, h: 0.56, c: 0xb4242a, out: 0.52 }],
     boards: [{ on: [1, 0, 9, 2.95], w: 3.4, h: 0.6, lines: ['EL MIRADOR'], back: '#f1efe9', ink: '#5a2a1c' }],
     cars: [EY.cars(26, 6, 4, 3)],
-    palms: [[1397.6, -3328.2, 9.4], [1361.4, -3328.6, 8.8]],
+    palms: [[1398.9, -3327.4, 9.4], [1362.2, -3327.3, 8.8]],
     hedges: [[EY.at(4.6, 1.2), EY.at(7, 1.2)], [EY.at(11, 1.2), EY.at(13.4, 1.2)]],
     folk: [[...EM.at(6, 1.6), EM.yaw - 0.5], [...EY.at(20, 3.2), EY.yaw]],
   },
