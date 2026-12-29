@@ -7,7 +7,7 @@ import { bus } from '../sound/bus.ts';
 import { renderBoom, renderCrackle } from '../sound/fireworks.ts';
 import { Fireworks } from '../world/fireworks.ts';
 import { newYear, sinceMidnight } from './newYearClock.ts';
-import { fullShow, shortShow, SITES, type Show } from './newYearShow.ts';
+import { bestView, fullShow, shortShow, SITES, type Show } from './newYearShow.ts';
 
 export interface PartyHooks {
   scene: THREE.Scene;
@@ -19,6 +19,8 @@ export interface PartyHooks {
   calm(): boolean;
   /** Make it night. */
   night(): void;
+  /** Turn his eyes that way (x and z a direction, `up` radians over the horizon), unless he is looking round himself. */
+  look(x: number, z: number, up: number): void;
   /** Midnight struck, and he was there. */
   struck(year: number): void;
 }
@@ -35,6 +37,8 @@ export class NewYear {
   private booms: Array<{ at: number; gain: number; pan: number; crackle: boolean }> = [];
   private quiet = 0;
   private said = Infinity;
+  /** His eyes were turned to it: two seconds before the first shell, or when he comes late. */
+  private turned = false;
   private readonly real: boolean;
   private readonly year: number;
   private readonly h: PartyHooks;
@@ -83,6 +87,12 @@ export class NewYear {
       this.board.classList.toggle('is-new', text !== '');
     }
     if (n === 11) this.h.night();
+    if (n <= 2 && !this.turned) {
+      this.turned = true;
+      const { x, y, z } = this.h.camera.position;
+      const v = bestView(x, y, z);
+      if (v) this.h.look(v.x, v.z, v.up);
+    }
     if (n === 0 && this.real) this.h.struck(this.year);
   }
 

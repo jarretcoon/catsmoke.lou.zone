@@ -86,7 +86,7 @@ import { LegendUi } from './legendUi';
 import { AccessUi } from './accessUi';
 import { describeSurroundings } from './describe';
 import { reduceMotion } from './access';
-import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
+import { BlendNum, BlendVec, chooseSwing, damp, FOV_BASE, lookAhead, MIN_PITCH, orbitPitch, setLegacyEase, SWING_GOOD, SWING_PITCH_MAX, SWING_PITCH_MIN, sprintFov, tiltAim } from './gameCamera';
 import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { roomOf } from './hotelRooms.ts';
@@ -2494,6 +2494,9 @@ let camYaw = S === saved ? catYaw + Math.PI : Math.PI;
 let camPitch = 0.26;
 /** Radians the aim is tilted up past the camera's lowest pitch (the player looking up at the towers); 0 in every scripted view. */
 let camLookUp = 0;
+/** The view turns there by itself (the fireworks), until he takes the camera or walks on; and when he last turned it himself. */
+let lookAway: { yaw: number; up: number; left: number } | null = null;
+let lookedAt = -9;
 let camDist = 4.2;
 let isDragging = false;
 const camTarget = catHolder.position.clone().add(new THREE.Vector3(0, 0.8, 0));
@@ -2610,6 +2613,7 @@ let camLeadZ = 0;
 
 // Drag to orbit, smooth wheel / pinch zoom (src/mouseCam.ts).
 const orbitCamera = (dYaw: number, dPitch: number) => {
+  if (dYaw || dPitch) [lookAway, lookedAt] = [null, elapsed];
   camYaw += dYaw;
   // Past the lowest pitch a mouse or pad drag tilts the aim up at the towers (the camera stays put); a touch screen keeps the old floor.
   const o = orbitPitch(camPitch, camLookUp, dPitch, !touchUi);
@@ -3361,10 +3365,15 @@ function startParty(real: boolean): void {
   partyComing = true;
   void import('./realMap/newYear.ts')
     .then((m) => {
-      party = new m.NewYear({ scene, camera, height: () => renderer.domElement.height, toast: showToast, calm: reduceMotion, night: () => { if (world.getTimePreset() !== 'night') { world.setTimePreset('night'); updateMoodButton(); } }, struck: (year) => { degen.add(year, 'Happy New Year'); soundscape.crowd.react(9); } }, real);
+      party = new m.NewYear({ scene, camera, height: () => renderer.domElement.height, toast: showToast, calm: reduceMotion, night: () => { if (world.getTimePreset() !== 'night') { world.setTimePreset('night'); updateMoodButton(); } }, look: lookThere, struck: (year) => { degen.add(year, 'Happy New Year'); soundscape.crowd.react(9); } }, real);
     })
     .catch(() => showToast('No fireworks right now. Try again in a moment.'))
     .finally(() => (partyComing = false));
+}
+/** On foot, standing in the open, his hand off the camera: the view turns to the show. */
+function lookThere(x: number, z: number, up: number): void {
+  if (touchUi || reduceMotion() || riding || driving.active || isDragging || elapsed - lookedAt < 2.5 || world.isIndoors(catHolder.position)) return;
+  lookAway = { yaw: Math.atan2(-x, -z), up, left: 3.2 };
 }
 function tickParty(dt: number): void {
   party?.tick(dt);
@@ -3747,6 +3756,14 @@ function step(now: number, render = true): void {
     while (dy < -Math.PI) dy += Math.PI * 2;
     camYaw += dy * damp(3, dt);
     camPitch = THREE.MathUtils.lerp(camPitch, rideView.pitch, damp(3, dt));
+  }
+  if (lookAway) {
+    const dy = Math.atan2(Math.sin(lookAway.yaw - camYaw), Math.cos(lookAway.yaw - camYaw)), k = damp(2.2, dt);
+    camYaw += dy * k;
+    camPitch += (MIN_PITCH - camPitch) * k;
+    camLookUp += (lookAway.up + MIN_PITCH - camLookUp) * k;
+    lookAway.left -= dt;
+    if (lookAway.left < 0 || riding || driving.active || horizSpeed > 0.6) lookAway = null;
   }
   // Looking up is for standing still: once he moves on, or a car or ride takes over, the view eases back down to him.
   if (camLookUp > 0 && !isDragging && (rideView || driving.active || horizSpeed > 0.6)) camLookUp -= camLookUp * damp(1.6, dt);
