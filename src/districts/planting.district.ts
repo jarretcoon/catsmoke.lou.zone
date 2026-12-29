@@ -6,10 +6,12 @@ import { PLANTING_NEAR } from './seenFrom.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
-import { plant } from './plantingKit.ts';
+import { PINE, plant } from './plantingKit.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { PLANTING } from './plantingPlan.ts';
 
+/** The kinds up to this one are trees and palms, `size` their height (plantingKit.ts). */
+const TALLEST = PINE;
 /** How far past a front's own planting it is loaded. */
 const SEEN_FROM = 250;
 
@@ -37,7 +39,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
       near: PLANTING_NEAR,
       estimate: { vertices: count * 700, geometryMB: Math.ceil(count * 0.03), canvasMB: 1 },
       // nor on the pavement, a car park's aisles included
-      build: (b) => plant(b, plan, origin, (x, z, r) => hidesSign(x, z) || road.blocks(x, z, r) || road.paved(x, z, r + 0.35), id === 'planting-wynn'),
+      // (and none that would grow up through a road overhead)
+      build: (b) => plant(b, plan.filter((_, i) => { const k = i - (i % 4); return plan[k] > TALLEST || !road.underDeck(plan[k + 1], plan[k + 2], plan[k + 3]); }), origin, (x, z, r) => hidesSign(x, z) || road.blocks(x, z, r) || road.paved(x, z, r + 0.35), id === 'planting-wynn'),
     });
   }
   return ids;

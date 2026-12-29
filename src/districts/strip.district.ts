@@ -363,7 +363,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       if (!inTile(wx, wz) || !clear(wx, wz) || road.blocks(wx, wz, 0.3) || underRail(wx, wz, 12, 1) || road.paved(wx, wz, 0.75)) continue;
       const seed = hash32(`tree@${wx},${wz}`);
       const u = ((seed >>> 8) % 1000) / 1000;
-      trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h: height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3, seed: seed % 1000 });
+      const h = height > 0 ? height : kind === 1 ? 7.5 + u * 5 : 4.5 + u * 3;
+      if (!road.underDeck(wx, wz, h)) trees.push({ x: wx - ox, z: wz - oz, palm: kind === 1, h, seed: seed % 1000 });
     }
   }
   yield 'trees placed';

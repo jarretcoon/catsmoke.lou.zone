@@ -326,7 +326,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   yield 'median planting';
 
   // the trees OpenStreetMap has here, where it has them (palms or broadleaf: s1TreeSelect.ts)
-  const trees = treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45));
+  const trees = treesIn(tile, { x: cx, z: cz }, data.areas, hasSign ? [signParkKeepOut(sx, sz)] : [], onRoad).filter((t) => !road.blocks(t.x + cx, t.z + cz, 0.3) && !road.underDeck(t.x + cx, t.z + cz, t.h) && !underRail(t.x + cx, t.z + cz, 12, 1) && !paved(t.x, t.z, 0.45));
   yield* plantTrees(b, trees);
   yield 'trees';
 
