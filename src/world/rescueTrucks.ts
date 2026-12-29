@@ -265,6 +265,12 @@ export function buildEngine(city: boolean): RescueBody {
   for (const q of [0.86, 1.12]) k.box(steel, 0xc8ccd0, q, 2.68, -2.0, 0.035, 0.09, 4.6);
   for (let i = 0; i < 13; i++) k.cyl(steel, 0xb8bcc0, 0.99, 2.68, -4.1 + i * 0.35, 0.014, 0.014, 0.26, 6, 0, 0, Math.PI / 2);
   k.cyl(rubber, 0x222326, -1.02, 2.66, -2.1, 0.085, 0.085, 4.0, 12, 0, Math.PI / 2);
+  // the water cannon behind the cab, its nose up over the roof
+  k.cyl(steel, 0xc01c24, 0, 2.72, -0.16, 0.13, 0.15, 0.22, 16);
+  k.cyl(steel, 0xc8ccd0, 0, 2.98, -0.16, 0.075, 0.075, 0.34, 14);
+  k.cyl(steel, 0xc01c24, 0, 3.12, -0.16, 0.11, 0.11, 0.24, 16, 0, 0, Math.PI / 2);
+  k.cyl(steel, 0xd4d8dc, 0, 3.36, 0.2, 0.06, 0.085, 0.86, 14, 0, Math.PI / 2 - 0.6);
+  k.cyl(rubber, 0x17181a, 0, 3.6, 0.56, 0.085, 0.07, 0.16, 14, 0, Math.PI / 2 - 0.6);
   // the back: chevrons, lamps, a step
   const chev = canvasTex(256, 192, (c, w, h) => {
     c.fillStyle = '#e8c41c';

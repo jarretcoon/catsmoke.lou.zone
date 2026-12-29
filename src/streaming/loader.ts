@@ -52,7 +52,7 @@ export interface DistrictHost<Ctx> {
   /**
    * Optional: run one resumption of the build and say whether it is done (the three.js host keeps the world's random stream out of it).
    * `true` = done, `false` = more to do, `'wait'` = nothing to do until something outside finishes (the GPU linking a shader): the
-   * loader ends this update's stepping and asks again on the next one.
+   * loader goes on with the next district while fewer than `waitingBuilds` wait, ends this update's stepping otherwise, and asks again on the next update.
    */
   step?(def: DistrictDef<Ctx>, ctx: Ctx, gen: Generator<unknown, void, void>): boolean | 'wait';
   /** Take a loaded district out of the world and free everything it made. */
@@ -73,6 +73,8 @@ export interface LoaderConfig {
    * Counted with the injected clock; ignored without one. Infinity = only `stepsPerUpdate` limits an update.
    */
   budgetMs: number;
+  /** How many builds may stand waiting for the GPU (`'wait'`) while the next one is worked on; 0 = the one that waits holds up the rest. */
+  waitingBuilds: number;
   /** Districts taken out of the world per update (disposing is not free). */
   unloadsPerUpdate: number;
   /** The wanted set is recomputed when a focus point enters another cell of this size (metres). */
@@ -166,6 +168,7 @@ export const DEFAULT_LOADER: LoaderConfig = Object.freeze({
   lookAheadS: 8,
   stepsPerUpdate: 64,
   budgetMs: 4, // the plan's build budget per frame (section 3, PR 3)
+  waitingBuilds: 0,
   unloadsPerUpdate: 1,
   cellM: 128,
   cap: Object.freeze({ vertices: 6.5e6, geometryMB: 330, canvasMB: 1500 }), // no more than today's whole Strip (plan section 8)
@@ -211,12 +214,17 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
   if (!(cfg.keepM >= cfg.loadM && cfg.loadM > 0)) throw new Error('loader: keepM must be at least loadM, and loadM above 0');
   if (!(cfg.stepsPerUpdate >= 1 && cfg.unloadsPerUpdate >= 1 && cfg.cellM > 0 && cfg.lookAheadS >= 0)) throw new Error('loader: stepsPerUpdate, unloadsPerUpdate and cellM must be positive');
   if (!(cfg.nearM >= 0 && cfg.swapM >= 0 && cfg.groundFirstM >= 0)) throw new Error('loader: nearM, groundFirstM and swapM must be 0 or more');
+  if (!(cfg.waitingBuilds >= 0)) throw new Error('loader: waitingBuilds must be 0 or more');
   if (!(cfg.budgetMs >= 0)) throw new Error('loader: budgetMs must be 0 or more (Infinity for no time limit)');
 
   const entries = new Map<string, Entry<Ctx>>();
   const demanded = new Map<string, number>(); // id -> update number it expires at (Infinity until loaded)
   const waiters: Waiter[] = [];
   let current: Current<Ctx> | null = null;
+  /** Builds that wait for the GPU, oldest first: at most `waitingBuilds`. */
+  let parked: Current<Ctx>[] = [];
+  /** What the builds on their way are expected to cost. */
+  const reserved = (): ResidentCost => parked.reduce((sum, c) => add(sum, c.reserved), current?.reserved ?? ZERO);
   let resident: ResidentCost = ZERO;
   let wanted: string[] = [];
   let wantedSet = new Set<string>();
@@ -342,10 +350,9 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     }
   };
 
-  const abortCurrent = (): void => {
-    if (!current) return;
-    const c = current;
-    current = null;
+  const abortBuild = (c: Current<Ctx>): void => {
+    if (c === current) current = null;
+    else parked = parked.filter((q) => q !== c);
     try {
       c.gen.return();
     } catch {
@@ -381,7 +388,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
    * wanted ones that are beyond `nearM` and clearly farther than it. False when that is not enough (and then no wanted one is touched).
    */
   const makeRoom = (need: ResidentCost, from: number): boolean => {
-    const short = (freed: ResidentCost): boolean => !fits(sub(add(add(resident, current?.reserved ?? ZERO), need), freed), cfg.cap);
+    const short = (freed: ResidentCost): boolean => !fits(sub(add(add(resident, reserved()), need), freed), cfg.cap);
     while (short(ZERO)) {
       let victim: Entry<Ctx> | null = null;
       for (const e of entries.values()) {
@@ -449,38 +456,41 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
     return false;
   };
 
-  /** One step of the current build (and, when it ends, the host's `finish`). Returns true when the host asked to wait. */
-  const step = (): boolean => {
-    const c = current as Current<Ctx>;
+  /** One step of a build (and, when it ends, the host's `finish`). True when it is over (in the world, or failed), 'wait' when the host asked to. */
+  const step = (c: Current<Ctx>): boolean | 'wait' => {
+    const over = (): void => {
+      if (c === current) current = null;
+      else parked = parked.filter((q) => q !== c);
+    };
     stats.steps++;
     let done: boolean | 'wait' = false;
     try {
       done = host.step ? host.step(c.def, c.ctx, c.gen) : c.gen.next().done === true;
     } catch (err) {
-      current = null;
+      over();
       host.abort(c.def, c.ctx);
       failEntry(c.def, messageOf(err));
-      return false;
+      return true;
     }
     if (done === 'wait') {
       stats.waits++;
-      return true;
+      return 'wait';
     }
     if (!done) return false;
-    current = null;
+    over();
     let cost: ResidentCost;
     try {
       cost = host.finish(c.def, c.ctx);
     } catch (err) {
       host.abort(c.def, c.ctx);
       failEntry(c.def, messageOf(err));
-      return false;
+      return true;
     }
     entries.set(c.def.id, { state: 'loaded', def: c.def, ctx: c.ctx, cost, lastNeeded: tick, error: null });
     resident = add(resident, cost);
     stats.loads++;
     if (demanded.has(c.def.id)) demanded.set(c.def.id, tick + cfg.demandHoldTicks);
-    return false;
+    return true;
   };
 
   /** Demands the districts (first in line, held once loaded) and answers when each is loaded; see `ensureLoaded`. */
@@ -536,27 +546,37 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
         unload(e, false);
       }
       for (const [id, e] of [...entries]) if (e.state === 'failed' && !keepSet.has(id)) entries.delete(id); // forget a failure once nobody is near
-      if (current && (!registry.has(current.def.id) || !keepSet.has(current.def.id))) {
-        entries.delete(current.def.id);
-        abortCurrent();
+      for (const c of current ? [current, ...parked] : [...parked]) {
+        if (registry.has(c.def.id) && keepSet.has(c.def.id)) continue;
+        entries.delete(c.def.id);
+        abortBuild(c);
       }
 
       // builds: until the budget is spent, the step cap is reached, or the host says wait. The budget is checked AFTER a step, so every
       // update that has a build to run runs at least one step (a long unload or recompute above cannot starve the build).
       let steps = cfg.stepsPerUpdate;
-      while (steps > 0) {
-        if (!current && !startNext()) break;
+      const run = (c: Current<Ctx>): boolean | 'wait' => {
         const s0 = clock ? clock() : 0;
-        const waiting = step();
+        const r = step(c);
         steps--;
         if (clock) {
           const now = clock();
           const took = now - s0;
           stats.buildMs += took;
           if (took > stats.longestStepMs) stats.longestStepMs = took;
-          if (now - t0 >= cfg.budgetMs) break;
+          if (now - t0 >= cfg.budgetMs) steps = 0;
         }
-        if (waiting) break;
+        return r;
+      };
+      // those that waited come first, each as far as it goes; then the one being worked on, and the next while there is room to wait
+      for (const c of [...parked]) while (steps > 0 && run(c) === false);
+      while (steps > 0) {
+        if (!current && !startNext()) break;
+        const c = current as unknown as Current<Ctx>;
+        if (run(c) !== 'wait') continue;
+        if (parked.length >= cfg.waitingBuilds) break;
+        parked.push(c);
+        current = null;
       }
       settleWaiters();
       if (clock) {
@@ -575,7 +595,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
 
     state: (id) => entries.get(id)?.state ?? 'unloaded',
     loadedIds: () => [...entries.values()].filter((e) => e.state === 'loaded').map((e) => e.def.id).sort(),
-    buildingId: () => current?.def.id ?? null,
+    buildingId: () => (current ?? parked[0])?.def.id ?? null,
     waitingWithin(m) {
       for (const id of wanted) {
         if ((distOf.get(id) ?? 0) > m) continue;
@@ -588,11 +608,11 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       return false;
     },
     resident: () => resident,
-    committed: () => add(resident, current?.reserved ?? ZERO),
+    committed: () => add(resident, reserved()),
     wantedIds: () => [...wanted],
     error: (id) => entries.get(id)?.error ?? null,
     stats: () => ({ ...stats }),
-    idle: () => entries.size === 0 && current === null && waiters.length === 0 && demanded.size === 0,
+    idle: () => entries.size === 0 && current === null && parked.length === 0 && waiters.length === 0 && demanded.size === 0,
     invalidate() {
       dirty = true;
     },
@@ -613,7 +633,7 @@ export function createLoader<Ctx>(registry: DistrictRegistry<Ctx>, host: Distric
       stats.longestUpdateMs = 0;
     },
     unloadAll() {
-      abortCurrent();
+      for (const c of current ? [current, ...parked] : [...parked]) abortBuild(c);
       for (const e of [...entries.values()]) {
         if (e.state === 'loaded') unload(e, false);
         else entries.delete(e.def.id);

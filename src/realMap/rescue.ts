@@ -65,6 +65,8 @@ export class Rescue {
   /** How loud the nearest siren is, 0 to 1. */
   loud = 0;
   private clock = 0;
+  /** How light it is outside: the flashing lights hardly colour a road in the sun. */
+  private tone = 0;
   private readonly hose: THREE.Mesh;
   private readonly nozzle: THREE.Mesh;
   private hoseAt = 0;
@@ -338,7 +340,8 @@ export class Rescue {
     return c.t > 14 && !j.on.includes('engine') && !j.wants.length;
   }
 
-  update(dt: number): void {
+  update(dt: number, tone = 0): void {
+    this.tone = tone;
     this.clock += dt;
     this.loud = 0;
     if (this.jobs.length) this.build();
@@ -364,7 +367,9 @@ export class Rescue {
     c.body!.red.color.setHex(on ? 0xff3428 : 0x4a0a0a);
     c.body!.blue.color.setHex(busy && !on ? 0x4a7cff : 0x0a1448);
     c.flash!.visible = busy;
-    ((c.flash!.material as THREE.MeshBasicMaterial).color as THREE.Color).setHex(on ? 0xff2a1e : 0x2a56ff);
+    const pool = c.flash!.material as THREE.MeshBasicMaterial;
+    pool.color.setHex(on ? 0xff2a1e : 0x2a56ff);
+    pool.opacity = 0.05 + 0.27 * (1 - this.tone);
     if (c.phase === 'taken') {
       if (c.t > 14) for (const h of c.hands) h.rig.group.visible = false;
       else for (const h of c.hands) if (h.rig.group.visible) idleRig(h.rig, this.clock, h.seed, dt);

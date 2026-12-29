@@ -94,7 +94,7 @@ import { roomOf } from './hotelRooms.ts';
 import { Stay } from './stay';
 import { Money } from './money';
 import { NEON_TIP, readSign } from './neonTrail.ts';
-import { GuardNPC, StripCrowdSystem, type PerformerKind } from './npcs';
+import { GuardNPC, StripCrowdSystem, torch, type PerformerKind } from './npcs';
 import { rideLens, type Rideable } from './rides';
 import { parkedAircraft } from './world/parkedAircraft';
 import { createRideSkip, dropSpot } from './realMap/rideSkip.ts';
@@ -2425,6 +2425,7 @@ window.addEventListener('keydown', (e) => {
       toggleRide();
       break;
     case 'KeyF':
+      if (driving.active && driving.spec.water) break; // (held: the water cannon)
       triggerInteract();
       break;
     case 'KeyT':
@@ -2522,6 +2523,13 @@ void import('./crashes').then((m) => {
     ready: (o) => renderer.compileAsync(o, camera, scene),
     burst: (...a) => driveFx.crash(...a),
     thrown: blownOut,
+    hero: () => {
+      S.cash += 100;
+      sfx.playCash();
+      degen.add(250, 'Volunteer Firefighter');
+      showToast('The fire is out. The radio: “Whoever is driving Engine 32: good work. Now bring it back.” $100 from a grateful tourist.', 5200);
+      updateHUD();
+    },
     blown: (dx, dz, hard) => {
       if (driving.active || riding) return;
       startRagdoll(new THREE.Vector3(dx * 9 * hard, 3 + 4 * hard, dz * 9 * hard));
@@ -3199,7 +3207,7 @@ function updatePrompt(): void {
   if (jail.phase === 'held') [text, promptUse] = [jail.prompt(S.cash), 'bail'];
   else if (foodPrompt && !driving.active && !riding) [text, promptUse] = [foodPrompt, 'eat'];
   else if (driving.active && driving.spec.hover && sky.space) text = driving.craft ? 'Flying the Roadster • [W]/[S] forward/back • [A]/[D] turn • Space up • Shift down to land • [G] jump out' : 'Driving the Roadster • [W]/[S] gas/brake • [A]/[D] steer • hold Space to take off • [H] honk • [G] get out';
-  else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
+  else if (driving.active) text = cab?.prompt() ?? (own ? `Driving Lou’s ${money.nameOf(own)} — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to get out` : driving.spec.water ? 'Driving a fire engine — [W]/[S] gas/brake, [A]/[D] steer, hold [F] for the water cannon, [H] honk, [G] to bail' : 'Driving a stolen car — [W]/[S] gas/brake, [A]/[D] steer, Space handbrake, [H] honk, [G] to bail');
   else if (riding) {
     text = riding.status ? `${riding.ridingPrompt} • ${riding.status()}` : riding.ridingPrompt;
     if (riding.casual) {
@@ -3493,6 +3501,7 @@ function step(now: number, render = true): void {
     const lift = driving.spec.hover ? held('Space') - held('ShiftLeft', 'ShiftRight') : 0;
     if (lift) jumpQueued = false;
     Object.assign(carKeys, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), lift });
+    if (driving.spec.water && held('KeyF')) crashes?.cannon(driving.car!, dt);
     const vBeforeX = driving.velocity.x; // the hit's push is the change of velocity across the step: it says where on the body it landed (carDent.ts)
     const vBeforeZ = driving.velocity.z;
     const res = driving.update(dt, { throttle: THREE.MathUtils.clamp(throttle, -1, 1), steer: THREE.MathUtils.clamp(steer, -1, 1), handbrake: keys.has('Space') && !driving.spec.hover, lift }, driveSolids.along(world.colliders, catHolder.position.x, catHolder.position.z), world.trafficVehicles, world.deuceBuses);
@@ -3628,6 +3637,7 @@ function step(now: number, render = true): void {
   }
   refreshBlockers();
   driveFx.update(dt, driving, camera, scene);
+  torch.dark = world.atmosphere.night;
   crashes?.update(dt, THREE.MathUtils.clamp(1 - world.atmosphere.night * 0.92 - world.atmosphere.sunset * 0.3, 0.06, 1));
   const wail = driving.active && driving.spec.siren && Math.abs(driving.speed) > 2 ? 1 : (crashes?.loud ?? 0);
   sfx.setSiren(wail > 0.02, wail);

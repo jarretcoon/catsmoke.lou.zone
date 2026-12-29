@@ -199,6 +199,8 @@ const REAL_LOADER = { loadM: 3 * MILE_M, keepM: 3.5 * MILE_M, groundFirstM: 200 
  */
 const BUILD_NEAR = { withinM: 0.5 * MILE_M, share: 0.25, leastMs: 4 };
 const BUILD_FAR = { share: 0.1, leastMs: 2 };
+/** While a building's shaders are linked on the graphics card the next one is worked on; this many wait at a time. */
+const WAITING_BUILDS = 3;
 /** What a desktop may hold of it: the loader's own limit is the old, smaller Strip, and with it the far resorts never came up on the skyline. */
 const REAL_DESKTOP_CAP = { vertices: 11e6, geometryMB: 480, canvasMB: 1600 };
 /** Fog (exp2) of `?map=real`: by day a tower 2 miles off keeps 88% of its own colour, by night a light 4 miles off keeps 71%. */
@@ -227,7 +229,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   // the far batches and the small parts left out far away are for desktops: a phone keeps what the loader's cap counts
   const desktop = !window.matchMedia('(pointer: coarse)').matches;
   let openings: DistrictOpenings | null = null; // `?map=real`: the insides of buildings, and how the buildings open for them
-  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
+  const streaming = createStreaming({ scene, target: b, vipOpen: () => vipUnlocked, openings: () => openings, lightPool: () => lightPool, pooledLights: () => b.pooledLights, ...(real ? { config: desktop ? { ...REAL_LOADER, cap: REAL_DESKTOP_CAP, waitingBuilds: WAITING_BUILDS } : REAL_LOADER, lighterFar: desktop, batchFar: desktop } : {}) });
   const districtFlag = new URLSearchParams(location.search).get('district');
   let heroesLoaded: Promise<unknown> = Promise.resolve();
   let metro: { update(x: number, z: number): void } | null = null; // `?map=real`: the valley round the hand-built map, square by square

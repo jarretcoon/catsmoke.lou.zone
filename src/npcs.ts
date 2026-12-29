@@ -789,6 +789,15 @@ function npcGeometry(L: Look, seed: number, lod: number, close = false): THREE.B
   return g;
 }
 
+/** How dark it is outside, 0 to 1 (main.ts sets it every frame): a guard's torch is only on in the dark. */
+export const torch = { dark: 1 };
+/** The beam, brightest at the torch and gone at its far end. */
+function torchBeam(): THREE.BufferGeometry {
+  const g = new THREE.ConeGeometry(1.4, 4.4, 20, 1, true), y = g.getAttribute('position'), c = new Float32Array(y.count * 4).fill(1);
+  for (let i = 0; i < y.count; i++) c[i * 4 + 3] = y.getY(i) > 0 ? 1 : 0;
+  return g.setAttribute('color', new THREE.BufferAttribute(c, 4));
+}
+
 export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over?: { skin?: number; shirt?: number; hair?: number }): Rig & { flashMat: THREE.MeshBasicMaterial | null } {
   const g = new THREE.Group();
   g.rotation.order = 'YXZ';
@@ -856,8 +865,10 @@ export function buildHuman(seed: number, outfit: Outfit, prop: TouristProp, over
   let flashMat: THREE.MeshBasicMaterial | null = null;
   let cigMesh: THREE.Object3D | null = null;
   if (isGuard) {
-    flashMat = new THREE.MeshBasicMaterial({ color: 0xffe69c, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false });
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 4.4, 14, 1, true), flashMat);
+    flashMat = new THREE.MeshBasicMaterial({ color: 0xffe69c, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false, vertexColors: true });
+    const m = flashMat, beam = new THREE.Mesh(torchBeam(), m);
+    m.userData.bright = 0.2;
+    beam.onBeforeRender = () => (m.opacity = (m.userData.bright as number) * torch.dark);
     hand(rightFore, beam, 0, -0.46 - 2.2, 0.035); // tip at the torch, opening along the forearm
   }
   if (tourist && prop === 'yard-drink') {
@@ -1818,7 +1829,7 @@ export class StripCrowdSystem {
 
       if (g.flashMat) {
         g.flashMat.color.setHex(g.mode === 'chase' ? chaseBeamColor(elapsed) : 0xffe69c);
-        g.flashMat.opacity = g.mode === 'chase' ? 0.22 : 0.12;
+        g.flashMat.userData.bright = g.mode === 'chase' ? 0.34 : 0.2;
       }
 
       tmpV.copy(target).sub(g.mesh.position);

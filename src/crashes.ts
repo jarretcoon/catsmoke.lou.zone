@@ -35,6 +35,8 @@ export interface CrashGame {
   blown: (dx: number, dz: number, hard: number) => void;
   /** Everybody within `r` metres goes down; how many that were. */
   bowl: (x: number, z: number, r: number) => number;
+  /** Lou has put a fire out. */
+  hero: () => void;
 }
 
 /** A car this wrecked burns; it blows up this many seconds later, unless somebody puts it out. */
@@ -65,6 +67,10 @@ export class Crashes {
   }
   private clock = 0;
   private wisp = 0;
+  private hush = 0;
+  private held: [string, number | undefined] | null = null;
+  private readonly muzzle = new THREE.Vector3();
+  private readonly aim = new THREE.Vector3();
 
   constructor(private readonly g: CrashGame) {
     this.blaze = new Blaze(g.scene);
@@ -112,8 +118,11 @@ export class Crashes {
     const fire = this.blaze.light(p.x, p.y, p.z, 1.25, 70, car.mesh, new THREE.Vector3(0, 0.95, (car.halfLen - 0.3) * 0.55));
     this.burns.push({ car, fire, t: FUSE_S });
     this.keep(car);
-    if (this.g.driving.car === car) this.g.toast('The engine is on fire! [G] gets him out. Quickly.', 5200);
     this.call(p, 'fire');
+    if (this.g.driving.car === car) {
+      this.g.toast('The engine is on fire! [G] gets him out. Quickly.', 5200);
+      this.hush = 4.2;
+    }
   }
 
   private keep(car: TrafficCar): void {
@@ -168,6 +177,34 @@ export class Crashes {
     this.call({ x, z }, 'plane');
   }
 
+  /** The water cannon on the roof of the engine Lou drives: at the fire ahead of him, or as far as it goes. */
+  cannon(car: TrafficCar, dt: number): void {
+    const p = car.mesh.position, yaw = car.mesh.rotation.y, [sn, cs] = [Math.sin(yaw), Math.cos(yaw)];
+    this.muzzle.set(p.x + sn * 0.62, p.y + 3.64, p.z + cs * 0.62);
+    let best: Fire | null = null, far = 34;
+    for (const f of this.blaze.fires) {
+      const dx = f.x - this.muzzle.x, dz = f.z - this.muzzle.z, d = Math.hypot(dx, dz);
+      if (d > 3 && d < far && f.wet < 1 && (dx * sn + dz * cs) / d > 0.82) {
+        far = d;
+        best = f;
+      }
+    }
+    const sway = Math.sin(this.clock * 1.9) * 0.5;
+    if (best) this.aim.set(best.x + sway, best.y + 0.1, best.z);
+    else this.aim.set(p.x + sn * 21 + cs * sway, p.y + 0.1, p.z + cs * 21 - sn * sway);
+    this.blaze.spray(this.muzzle, this.aim, dt);
+    this.blaze.spray(this.muzzle, this.aim, dt);
+    if (!best) return;
+    best.wet = Math.min(1, best.wet + dt / (2.4 + best.r * 1.5));
+    if (best.wet >= 1) this.g.hero();
+  }
+
+  /** What the crews say waits while the one line that matters is up: get out of the car. */
+  private say(msg: string, ms?: number): void {
+    if (this.hush > 0) this.held = [msg, ms];
+    else this.g.toast(msg, ms);
+  }
+
   /** Somebody dials 911. */
   call(at: { x: number; z: number }, what: 'crash' | 'fire' | 'hurt' | 'plane'): void {
     if (!isRealMap(location.search)) return;
@@ -177,7 +214,7 @@ export class Crashes {
     this.asked = true;
     void import('./realMap/rescue')
       .then((m) => {
-        this.rescue = new m.Rescue({ scene: this.g.scene, cars: this.g.cars, blaze: this.blaze, lou: this.g.lou, toast: this.g.toast, ready: this.g.ready });
+        this.rescue = new m.Rescue({ scene: this.g.scene, cars: this.g.cars, blaze: this.blaze, lou: this.g.lou, toast: (m, ms) => this.say(m, ms), ready: this.g.ready });
         for (const w of this.waiting) this.rescue.call(...w);
         this.waiting = [];
       })
@@ -186,6 +223,10 @@ export class Crashes {
 
   update(dt: number, tone: number): void {
     this.clock += dt;
+    if (this.hush > 0 && (this.hush -= dt) <= 0 && this.held) {
+      this.g.toast(...this.held);
+      this.held = null;
+    }
     for (let i = this.burns.length - 1; i >= 0; i--) {
       const b = this.burns[i];
       if (b.fire.out) {
@@ -212,7 +253,7 @@ export class Crashes {
       if (Math.hypot(p.x - this.g.camera.position.x, p.z - this.g.camera.position.z) < 160) this.blaze.wisp(p.x + Math.sin(yaw) * n, p.y + 0.95, p.z + Math.cos(yaw) * n, c.dmg!);
     }
     this.litter.update(dt);
-    this.rescue?.update(dt);
+    this.rescue?.update(dt, tone);
     this.blaze.update(dt, this.g.camera, tone);
   }
 }
