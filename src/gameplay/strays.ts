@@ -142,6 +142,7 @@ export class Strays {
     const g = this.h.going(), h = this.h;
     return {
       lou: g ? { x: h.lou.x, z: h.lou.z, vx: g.vx, vz: g.vz, car: g.car } : null,
+      eye: h.camera.position,
       free: (x, z) => {
         if (h.solid(x, y + 0.1, z)) return false;
         for (const w of h.water) if (x > w.minX - 0.3 && x < w.maxX + 0.3 && z > w.minZ - 0.3 && z < w.maxZ + 0.3) return false;

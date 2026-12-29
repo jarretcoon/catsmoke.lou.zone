@@ -54,6 +54,27 @@ test('it comes to a cat who stands still, sits down by him and looks at him', ()
   assert.ok(Math.cos(m.yaw - Math.atan2(4 - m.x, 2 - m.z)) > 0.95, 'it looks past him');
 });
 
+test('it sits where the player sees it, not behind Lou\'s back', () => {
+  const lou = { x: 0, z: 0, vx: 0, vz: 0, car: false }, round = (m, eye) => Math.abs(Math.atan2(Math.sin(Math.atan2(m.x, m.z) - Math.atan2(-eye.x, -eye.z)), Math.cos(Math.atan2(m.x, m.z) - Math.atan2(-eye.x, -eye.z))));
+  for (const [x, z] of [[0, 1.1], [0.2, 1.4], [-0.1, 5], [0.05, 2]]) {
+    const m = newMind(x, z, 0), eye = { x: 0, z: -4 }, a = field({ lou, eye });
+    run(8, (dt) => live(m, [0, 2], 6, a, dt));
+    assert.ok(round(m, eye) > 0.6, `from ${x},${z} it sits ${round(m, eye).toFixed(2)} rad off the line`);
+    assert.ok(Math.hypot(m.x, m.z) < 1.5 && Math.hypot(m.x, m.z) > 0.6);
+    assert.ok(Math.cos(m.yaw - Math.atan2(-m.x, -m.z)) > 0.95, 'and looks at him');
+    const at = [m.x, m.z];
+    run(6, (dt) => live(m, [0, 2], 6, a, dt));
+    assert.ok(Math.hypot(m.x - at[0], m.z - at[1]) < 0.05, 'and stays there');
+    // the player looks from elsewhere: it is hidden again, and moves over
+    a.eye = { x: -m.x * 4, z: -m.z * 4 };
+    run(12, (dt) => live(m, [0, 2], 6, a, dt));
+    assert.ok(round(m, a.eye) > 0.6, 'it moves over when he is looked at from the other side');
+  }
+  const m = newMind(0, 1.1, 0);
+  run(8, (dt) => live(m, [0, 2], 6, field({ lou, eye: { x: 0, z: -4 }, free: (x) => Math.abs(x) < 0.5 }), dt));
+  assert.ok(Math.abs(m.x) < 0.5 && m.mode === 'rest', 'no room beside him: it stays');
+});
+
 test('it gets out of the way of a car', () => {
   for (const speed of [8, 16, 26]) for (const off of [-0.8, 0, 0.8]) {
     const m = newMind(0, 0, 0), lou = { x: off, z: -60, vx: 0, vz: speed, car: true }, a = field({ lou });
