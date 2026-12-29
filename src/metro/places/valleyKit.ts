@@ -5,6 +5,7 @@ import type { DistrictBuilder } from '../../streaming/districtBuilder.ts';
 import { waterMaterial, driftWater } from '../../world/poolWater.ts';
 import { clad, slope } from '../../districts/civicKit.ts';
 import type { Cladding } from '../../districts/civicKit.ts';
+import { PAVED_Y, forecourt } from '../../districts/hallKit.ts';
 import { Frame, Kit, box, grown, wall } from '../../districts/heroChapelKit.ts';
 import { Faces } from '../../districts/heroFaces.ts';
 import type { P2, P3 } from '../../districts/heroFaces.ts';
@@ -121,6 +122,54 @@ export function quoin(f: Faces, F: Frame, u0: number, u1: number, y0: number, y1
   for (let i = 0; i < n; i++) box(f, F, u0, u1, y0 + i * h + 0.05, y0 + (i + 1) * h - 0.05, v, v + d, c, false);
 }
 
+/** Split stone in running bond, every block a shade of its own. `cols`: the shades. */
+export function ashlar(f: Faces, F: Frame, u0: number, u1: number, y0: number, y1: number, v: number, cols: readonly number[], o: { h?: number; w?: number; seed?: number } = {}): void {
+  const n = Math.max(1, Math.round((y1 - y0) / (o.h ?? 0.9)));
+  const m = Math.max(1, Math.round((u1 - u0) / (o.w ?? 2.2)));
+  const [h, w] = [(y1 - y0) / n, (u1 - u0) / m];
+  for (let i = 0; i < n; i++) for (let j = i % 2 ? -0.5 : 0; j < m; j++) {
+    const [a, c] = [Math.max(u0, u0 + j * w), Math.min(u1, u0 + (j + 1) * w)];
+    wall(f, F, a, v, c, v, y0 + i * h, y0 + (i + 1) * h, cols[(i * 7 + Math.ceil(j) * 5 + ((i * j) & 3) + (o.seed ?? 0)) % cols.length]);
+  }
+}
+
+/** A block of split stone that stands free: four sides and a lid. */
+export function stoneBlock(f: Faces, F: Frame, u0: number, u1: number, v0: number, v1: number, y0: number, y1: number, cols: readonly number[], o: { h?: number; w?: number; seed?: number; lid?: number } = {}): void {
+  const [mu, mv] = [(u0 + u1) / 2, (v0 + v1) / 2];
+  for (let i = 0; i < 4; i++) {
+    const half = (i % 2 ? v1 - v0 : u1 - u0) / 2;
+    const deep = (i % 2 ? u1 - u0 : v1 - v0) / 2;
+    ashlar(f, F.turn(mu, mv, i), -half, half, y0, y1, deep, cols, { ...o, seed: (o.seed ?? 0) + i });
+  }
+  box(f, F, u0, u1, y1 - 0.02, y1, v0, v1, o.lid ?? cols[0], false);
+}
+
+/** A line one can walk along: the front that stands at any stretch of it. `side`: 1 looks to the left hand of a walker who goes south (east), -1 the other way. */
+export class Walk {
+  readonly length: number;
+  private readonly line: readonly P2[];
+  private readonly at: number[] = [0];
+  private readonly side: 1 | -1;
+  constructor(line: readonly P2[], side: 1 | -1) {
+    [this.line, this.side] = [line, side];
+    for (let i = 1; i < line.length; i++) this.at.push(this.at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    this.length = this.at[this.at.length - 1];
+  }
+  point(s: number): P2 {
+    let i = 1;
+    while (i < this.line.length - 1 && this.at[i] < s) i++;
+    const [p, q] = [this.line[i - 1], this.line[i]];
+    const t = (s - this.at[i - 1]) / (this.at[i] - this.at[i - 1]);
+    return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  }
+  /** The front between two places on the line, and half its width. */
+  seg(s0: number, s1: number): { F: Frame; half: number } {
+    const [p, q] = [this.point(s0), this.point(s1)];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return { F: new Frame((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, yawOf([(this.side * (q[1] - p[1])) / l, (-this.side * (q[0] - p[0])) / l])), half: l / 2 };
+  }
+}
+
 /** A cornice on one front, its steps from the lowest up: [height, how far out, colour]; it runs round both corners by as much as it stands out. */
 export function cornice(f: Faces, F: Frame, u0: number, u1: number, y: number, steps: readonly (readonly [h: number, out: number, c: number])[], v = 0, ends = 1): number {
   let at = y;
@@ -132,6 +181,16 @@ export function cornice(f: Faces, F: Frame, u0: number, u1: number, y: number, s
 }
 
 // ---- painted parts
+
+const made = new WeakMap<Kit, Map<string, ReturnType<Kit['art']['cell']>>>();
+/** A picture painted once for a building, however many windows show it. */
+export function once(k: Kit, id: string, w: number, h: number, p: Paint): ReturnType<Kit['art']['cell']> {
+  let m = made.get(k);
+  if (!m) made.set(k, (m = new Map()));
+  let c = m.get(id);
+  if (!c) m.set(id, (c = k.art.cell(w, h, p)));
+  return c;
+}
 
 /** An arched window: bars across and up, a fan of them in its head. Outside of the arch nothing is painted. */
 export const archPane = (o: { frame: string; cols: number; rows: number; fan?: number; day?: [string, string]; lit?: [string, string] }): Paint => (g, w, h, dark) => {
@@ -222,9 +281,17 @@ export function pool(b: DistrictBuilder, name: string, rings: readonly (readonly
     edge.wall(loop(r1).reverse(), 0, y + 0.1, { c: rim, m: 1e6 });
     edge.shelf(loop(r1), loop(o1), y + 0.1, true, rim);
     wet.flat(r, y, true, 0xffffff, 5);
-    const [xs, zs] = [r.map((p) => p[0]), r.map((p) => p[1])];
+    // (where he swims: strips of it from north to south, each as wide as the water is there)
+    const zs = r.map((p) => p[1]);
+    const [z0, z1] = [Math.min(...zs) + 0.35, Math.max(...zs) - 0.35];
+    const n = Math.max(1, Math.round((z1 - z0) / 2.2));
     const at = b.frame;
-    b.waterZones.push({ name: i ? `${name} ${i + 1}` : name, minX: Math.min(...xs) + at.x + 0.4, maxX: Math.max(...xs) + at.x - 0.4, minZ: Math.min(...zs) + at.z + 0.4, maxZ: Math.max(...zs) + at.z - 0.4, y });
+    for (let j = 0; j < n; j++) {
+      const [za, zb] = [z0 + ((z1 - z0) * j) / n, z0 + ((z1 - z0) * (j + 1)) / n];
+      const cut = r.flatMap((p, q) => { const o2 = r[(q + 1) % r.length]; const m = (za + zb) / 2; return p[1] > m !== o2[1] > m ? [p[0] + ((o2[0] - p[0]) * (m - p[1])) / (o2[1] - p[1])] : []; });
+      if (cut.length < 2 || Math.max(...cut) - Math.min(...cut) < 1.2) continue;
+      b.waterZones.push({ name: i ? `${name} ${i + 1}` : name, minX: Math.min(...cut) + at.x + 0.35, maxX: Math.max(...cut) + at.x - 0.35, minZ: za + at.z, maxZ: zb + at.z, y });
+    }
   }
   edge.mesh(b, washed(b, { roughness: 0.8, vertexColors: true }, 0.2));
   const m = b.res.material(waterMaterial(b.res, true, { color: tint }));
@@ -244,6 +311,21 @@ export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = 
     fill(g, joint, 0, 0, 128, 2);
     fill(g, joint, 0, 0, 2, 128);
   }, true), roughness: 0.95, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
+}
+
+/** A private drive: asphalt along a line, a light kerb on both edges, flush with the ground. */
+export function driveway(b: DistrictBuilder, line: readonly P2[], wide: number, y = PAVED_Y): void {
+  const edge = (d: number): P2[] => line.map((p, i) => {
+    const [a, c] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]];
+    const l = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    return [p[0] - ((c[1] - a[1]) / l) * d, p[1] + ((c[0] - a[0]) / l) * d] as const;
+  });
+  const [road, kerb] = [new Faces(), new Faces()];
+  const strip = (f: Faces, d0: number, d1: number, c: number): void => { const [p, q] = [edge(d0), edge(d1)]; for (let i = 1; i < line.length; i++) f.flat([p[i - 1], p[i], q[i], q[i - 1]], y, true, c, 0.7); };
+  strip(road, -wide / 2, wide / 2, 0xffffff);
+  for (const s of [-1, 1]) strip(kerb, (s * wide) / 2, s * (wide / 2 + 0.28), 0xffffff);
+  road.mesh(b, forecourt(b, '#4a4a4c', '#444446'), false);
+  kerb.mesh(b, forecourt(b, '#b9b2a6', '#9c9589'), false);
 }
 
 /** Loungers in pairs under a square of canvas, each one his to lie on. `at`: the middle of a pair and the way their feet point. */
