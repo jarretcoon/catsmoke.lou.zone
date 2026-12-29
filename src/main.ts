@@ -669,7 +669,7 @@ const stay = new Stay({
     try {
       await then();
       await new Promise((o) => setTimeout(o, 60));
-      await world.settle(500, 3500); // (what he will see from there goes up while the screen is dark)
+      await world.settle(400, 2000); // (what he will see from there goes up while the screen is dark)
       await new Promise((o) => setTimeout(o, 300));
     } finally {
       veil.classList.add('stay-veil--off');
