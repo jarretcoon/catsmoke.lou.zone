@@ -25,7 +25,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { BOULDER as W } from './boulderStationPlan.ts';
 import { chance, counter } from './timberKit.ts';
-import { LOT_Y, Works, archPane, cornice, deck, loungers, near, once, overLot, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, cornice, deck, loungers, near, once, overLot, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 import { loco } from '../../world/boulderStationArt.ts';
 import '../../world/boulderStationCatalogs';
@@ -912,7 +912,7 @@ function* pools(w: Yard): Generator<string> {
   const { b, k, plain } = w;
   // (the deck between the hotel's end and the walk, inside a fence)
   const yard = plan([[7857.9, -2147.4], [7865.6, -2146.6], [7871.1, -2151.9], [7878.6, -2144.4], [7899.6, -2164.8], [7888.4, -2176.6], [7846.6, -2163]]);
-  deck(b, yard, 0.03, '#d2b89a', '#b89c80', 2.4);
+  deck(b, yard, 0.03, '#d2b89a', '#b89c80', 2.4, UNDER_WATER);
   pool(b, 'the pool at Boulder Station', [smooth(plan(W.pool), 2)], { water: 0x5cc4d0, rim: 0xe6dcc8, y: 0.2 });
   const beds: [number, number, number, boolean][] = [[7868.4, -2161, 0.8, true], [7871.6, -2164.4, 0.8, false], [7875, -2167.8, 0.8, true], [7878.4, -2171, 0.8, false], [7892.4, -2164.6, -2.3, false], [7889.4, -2170.6, 2.4, true], [7864.6, -2157.6, 0.8, false]];
   loungers(w, beds.map(([x, z, yaw, s]) => [X(x), Z(z), yaw, s] as const), 0xe8dcc0, 0x8c342c);

@@ -22,7 +22,7 @@ import type { Site } from '../../districts/rowKit.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { GREEN_VALLEY as W } from './greenValleyPlan.ts';
-import { LOT_Y, Works, archPane, ashlar, deck, driveway, hip, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, ashlar, deck, driveway, hip, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -627,7 +627,7 @@ function* drive(w: Works): Generator<string> {
 
 function* garden(w: Works, blocked: Blocked): Generator<string> {
   const { b, k, lit } = w;
-  deck(b, near(W.deck, O), 0.03, '#d9cfbd', '#c0b49e', 2.4);
+  deck(b, near(W.deck, O), 0.03, '#d9cfbd', '#c0b49e', 2.4, UNDER_WATER);
   pool(b, 'Green Valley Ranch pool', W.pools.map((r) => near(r, O)), { rim: 0xe8e2d4, water: 0x3fb4dc });
   // between the long lane and the round water a wall of dark blue tile, a white wing over its end
   const L = new Frame(7361.6 - O.x, 10286 - O.z, yawOf([-0.968, 0.25]));

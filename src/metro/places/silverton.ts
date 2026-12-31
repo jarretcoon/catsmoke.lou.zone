@@ -24,7 +24,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { SILVERTON as W } from './silvertonPlan.ts';
 import { beam, boulder, chance, counter, dormer, gableWall, lantern, lean, ledge, logs, pier, pole, rocker, saddle, truss } from './timberKit.ts';
-import { LOT_Y, Works, deck, hip, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, deck, hip, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 import '../../world/silvertonCatalogs';
 
@@ -424,7 +424,7 @@ function* hotel(w: Works): Generator<string> {
 function* court(w: Works): Generator<string> {
   const { b, k, lit, plain } = w;
   const C = W.court;
-  deck(b, [[X(C.x0), Z(C.z0)], [X(C.x1 + 3), Z(C.z0)], [X(C.x1 + 3), Z(C.z1)], [X(C.x0), Z(C.z1)]], 0.03, '#d3b48a', '#a8825e', 2.1);
+  deck(b, [[X(C.x0), Z(C.z0)], [X(C.x1 + 3), Z(C.z0)], [X(C.x1 + 3), Z(C.z1)], [X(C.x0), Z(C.z1)]], 0.03, '#d3b48a', '#a8825e', 2.1, UNDER_WATER);
   pool(b, 'the Swimmin’ Hole', [smooth(plan(W.pool), 4)], { rim: 0xe8d8b8 });
   yield 'silverton pool';
   // the bar: a flat roof on tan posts, beams under it, a second roof higher in the middle, the screen on top

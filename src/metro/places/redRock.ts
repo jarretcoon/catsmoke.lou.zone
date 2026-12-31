@@ -23,7 +23,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { RED_ROCK as W } from './redRockPlan.ts';
-import { LOT_Y, Walk, Works, ashlar, deck, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Walk, Works, ashlar, deck, inside, loungers, near, once, overLot, plantRoom, pool, sides, smooth, stoneBlock, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
@@ -490,7 +490,7 @@ function* drive(w: Works, blocked: Blocked): Generator<string> {
 
 function* yard(w: Works, blocked: Blocked): Generator<string> {
   const { b, k } = w;
-  deck(b, near(W.deck, O), 0.03, '#d3c4a8', '#b8a88a', 2.4);
+  deck(b, near(W.deck, O), 0.03, '#d3c4a8', '#b8a88a', 2.4, UNDER_WATER);
   const rings = W.pools.map((r, i) => (i ? near(r, O) : smooth(near(r, O), 4)));
   pool(b, 'Red Rock pool', rings, { rim: 0xc99a78 });
   // the round stone in the big one, water over its edge

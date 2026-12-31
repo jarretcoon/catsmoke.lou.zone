@@ -22,7 +22,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { C, ball, brick, gallery, lantern, layHouses, loggia, mansard, mask, nameOf, pediment, pictures, plasterHouse, railing, temple, valance } from './orleansFronts.ts';
 import { ORLEANS as W } from './orleansPlan.ts';
-import { LOT_Y, Works, archPane, deck, driveway, inside, near, once, overLot, plantRoom, pool, sides } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, deck, driveway, inside, near, once, overLot, plantRoom, pool, sides } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -592,7 +592,7 @@ function* garden(w: Works, blocked: Blocked): Generator<string> {
   const { b, k, lit, plain } = w;
   const R = new Frame(0, 0, 0);
   const G = W.garden;
-  deck(b, ([[G.x0, G.z0], [G.x1, G.z0], [G.x1, G.z1], [G.x0, G.z1]] as const).map(([x, z]) => [X(x), Z(z)] as const), 0.03, '#d6cdbd', '#bdb29e', 2.4);
+  deck(b, ([[G.x0, G.z0], [G.x1, G.z0], [G.x1, G.z1], [G.x0, G.z1]] as const).map(([x, z]) => [X(x), Z(z)] as const), 0.03, '#d6cdbd', '#bdb29e', 2.4, UNDER_WATER);
   // the big water and the round one; at the north end a ring of water round a heap of rocks
   const rocks = Array.from({ length: 20 }, (_, i): P2 => { const a = (i / 20) * Math.PI * 2; const r = 5 + Math.sin(a * 3) * 0.35; return [ISLE.x + Math.cos(a) * r, ISLE.z + Math.sin(a) * r]; });
   pool(b, 'The Orleans pool', [...W.pools, rocks].map((r) => near(r, O)), { rim: 0xeae4d6, water: 0x4cc0dc });

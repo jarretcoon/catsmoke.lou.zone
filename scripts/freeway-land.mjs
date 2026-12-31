@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
+import { ADDED_LAWNS, ADDED_LOTS, SHOP_YARDS } from '../src/districts/addedLots.ts';
 import { forecourtArea } from '../src/districts/forecourts.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { SPHERE_ASPHALT } from '../src/districts/heroSphereLot.ts';
@@ -288,7 +288,9 @@ export function homeLand() {
  *  the houses, the land behind Resorts World, the railway's, the corner before the Thomas & Mack Center. (What is the airport's own the airport lays.) */
 export const PLAINS = [[1778, -2939], [2079, 422], [1412, 253], [370, -1980], [460, -3109], [565, -3074], [1144, -656], [2175, 351], [2275, 1421], [692, -3309], [1487, 1230], [2104, 1413], [312, -2282],
   // south of the Beltway: either side of the Boulevard, behind the motels, round the outlets' last drives
-  [-180, 6150], [-200, 6980], [140, 5980], [350, 5990], [390, 6250], [-420, 6350], [95, 6960], [190, 7070]];
+  [-180, 6150], [-200, 6980], [140, 5980], [350, 5990], [390, 6250], [-420, 6350], [95, 6960], [190, 7070],
+  // north of it: between the golf course, the railway and the Boulevard, and up by the freeway link
+  [-204, 4660], [-91, 4310], [-418, 3331]];
 /** A plain keeps this far from walls, from a landmark's own ground, and from pavement; its stones go back `OUT` of that, under the edges of what is laid beside it. */
 const OPEN_WALL = 11;
 const OPEN_HERO = 30;
@@ -307,7 +309,7 @@ export function openLand() {
   const built = new Uint8Array(size);
   const lots = new Uint8Array(size);
   const own = ['forecourts', 'forecourts-downtown', 'forecourts-south'].flatMap((f) => json(path.join(ROOT, 'data/street', `${f}.json`))).map(forecourtArea);
-  const areas = new Map([...files('areas').flatMap((f) => json(f).areas), ...own, ...ADDED_LOTS, ...ADDED_LAWNS].map((a) => [a.id, a]));
+  const areas = new Map([...files('areas').flatMap((f) => json(f).areas), ...own, ...ADDED_LOTS, ...ADDED_LAWNS, ...SHOP_YARDS].map((a) => [a.id, a]));
   for (const a of areas.values()) for (const p of a.polys) {
     const wall = a.k === 'building' || a.k === 'part';
     fill(wall ? built : lots, p.o);

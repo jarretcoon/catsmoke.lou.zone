@@ -24,7 +24,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { SOUTH_POINT as W } from './southPointPlan.ts';
-import { LOT_Y, Works, archPane, cornice, deck, flutes, hip, lattice, loungers, near, overLot, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, cornice, deck, flutes, hip, lattice, loungers, near, overLot, plantRoom, pool, quoin, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 
 const O = W.origin;
@@ -626,7 +626,7 @@ function* sign(w: Works): Generator<string> {
 
 function* yard(w: Works, blocked: Blocked): Generator<string> {
   const { b, k } = w;
-  deck(b, near(W.yard, O));
+  deck(b, near(W.yard, O), 0.03, '#cdbd9f', '#b3a283', 3, UNDER_WATER);
   // the low houses between tower and pool: a white cornice, glass to the deck
   for (const r of W.low) {
     const ring = near(r, O);

@@ -25,7 +25,7 @@ import { plantLotCars } from '../../districts/s2LotCars.ts';
 import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { GOLD_COAST as W } from './goldCoastPlan.ts';
-import { LOT_Y, Works, archPane, deck, hip, inside, loungers, near, once, overLot, paintedBrick, plantRoom, pool } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, deck, hip, inside, loungers, near, once, overLot, paintedBrick, plantRoom, pool } from './valleyKit.ts';
 import type { Blocked, Uplight } from './valleyKit.ts';
 import '../../world/goldCoastCatalogs';
 
@@ -761,7 +761,7 @@ function* garden(w: Works): Generator<string> {
   const { b, k, lit, plain } = w;
   const G = W.garden;
   const s = (x0: number, x1: number, z0: number, z1: number): P2[] => [[X(x0), Z(z0)], [X(x1), Z(z0)], [X(x1), Z(z1)], [X(x0), Z(z1)]];
-  deck(b, s(G.x0, G.x1, G.z0, G.z1), 0.03, '#d6c6ac', '#b9a78c', 2.4);
+  deck(b, s(G.x0, G.x1, G.z0, G.z1), 0.03, '#d6c6ac', '#b9a78c', 2.4, UNDER_WATER);
   pool(b, 'the Gold Coast pool', [near(W.pool, O)], { rim: 0xeae4d6 });
   yield 'gold coast pool';
   // the house at the foot of the hotel, the white pavilion with its round corner
