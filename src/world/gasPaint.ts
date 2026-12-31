@@ -30,7 +30,7 @@ const LOOK: Record<Brand, { ground: string; stripe: string; share: number; ink: 
   Shell: { ground: '#f8cf1c', stripe: '#d7261e', share: 0.26, ink: '#d7261e' },
   '76': { ground: '#ee5a1c', stripe: '#c74310', share: 0.12, ink: '#ffffff' },
   'Circle K': { ground: '#d8262c', stripe: '#f08a1f', share: 0.22, ink: '#ffffff' },
-  Rebel: { ground: '#1c3f8f', stripe: '#d3222e', share: 0.26, ink: '#ffffff', italic: true },
+  Rebel: { ground: '#b8141c', stripe: '#17181b', share: 0.22, ink: '#ffffff', italic: true },
   'Smith’s': { ground: '#f4f4f2', stripe: '#b3202c', share: 0.24, ink: '#b3202c' },
   Maverik: { ground: '#c9211f', stripe: '#1d1d1f', share: 0.24, ink: '#ffffff', italic: true },
   Texaco: { ground: '#1b1b1d', stripe: '#d3222e', share: 0.24, ink: '#ffffff' },
