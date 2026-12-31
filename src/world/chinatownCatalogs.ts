@@ -38,7 +38,7 @@ Object.assign(CATALOGS, {
     greeting: 'Forty gold cats on one shelf, all waving. Lou takes it as a welcome.',
     bye: 'Back to the plaza',
     items: [
-      item('ct-luckycat', 'Luck', 'Waving Gold Cat', 'Batteries included, dignity as well. Collectible.', 18, { collect: true, degen: [10, 'Bought a Lucky Cat'] }, 'LOU’S PICK'),
+      item('ct-luckycat', 'Luck', 'Waving Cat Figurine', 'Gold all over. It waves, he waves back. Collectible.', 18, { collect: true, degen: [10, 'Bought a Lucky Cat'] }, 'LOU’S PICK'),
       item('ct-envelope', 'Luck', 'Red Envelope', 'Empty when bought. Tips ×1.4 for 5 min, so it does not stay empty.', 12, { tip: 1.4, secs: 300, icon: '🧧' }),
       item('ct-lantern', 'Gifts', 'Paper Lantern', 'Red, with a gold tassel to bat at. Collectible.', 14, { collect: true }),
       item('ct-jade', 'Gifts', 'Jade Charm', 'It is green and he likes it. Collectible.', 45, { collect: true }),
