@@ -195,11 +195,11 @@ function plantPicture(): HTMLCanvasElement {
 }
 
 /** The picture of the gas stations (gasPaint.ts). */
-function gasPicture(): HTMLCanvasElement {
+function gasPicture(lit: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = SHEET.w;
   c.height = SHEET.h;
-  paintGas(c.getContext('2d') as Ctx);
+  paintGas(c.getContext('2d') as Ctx, lit);
   return c;
 }
 
@@ -209,7 +209,7 @@ interface Shared {
   /** Painted for the first house, and for the first flat roof. */
   tiles(): THREE.CanvasTexture;
   plant(): THREE.CanvasTexture;
-  gas(): THREE.CanvasTexture;
+  gas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture };
   /** A picture painted on first use (the Town Square `med` one): the Boulevard districts, which never ask for it, do not pay for it. */
   lazy(kind: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined;
 }
@@ -246,8 +246,8 @@ function sharedPictures(res: ResourceScope): Shared {
   };
   let units: THREE.CanvasTexture | null = null;
   const plant = (): THREE.CanvasTexture => (units ??= tex(plantPicture(), true));
-  let pumps: THREE.CanvasTexture | null = null;
-  const gas = (): THREE.CanvasTexture => (pumps ??= tex(gasPicture(), true));
+  let pumps: { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | null = null;
+  const gas = (): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } => (pumps ??= { map: tex(gasPicture(false), true), glow: tex(gasPicture(true), true) });
   shared = { facade, asphalt: tex(paintAsphalt(), true), tiles, plant, gas, lazy };
   return shared;
 }
@@ -285,7 +285,7 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
     if (key === 'tiles') return res.material(new THREE.MeshStandardMaterial({ map: pics.tiles(), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
     if (key === 'plant') return res.material(new THREE.MeshStandardMaterial({ map: pics.plant(), vertexColors: true, roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide }));
     if (key === 'gas') {
-      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.gas(), emissiveMap: pics.gas(), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.6 }));
+      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.gas().map, emissiveMap: pics.gas().glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.6 }));
       glowing.push(m);
       return m;
     }

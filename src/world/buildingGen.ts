@@ -452,7 +452,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
       const station = isCanopy(a) ? stationOf(o, a.tags, noPost) : null;
       if (station) {
         const board = boardOf(a.id);
-        postPoints.push(...addGas(parts, station, Math.max(H, GAS_M), a.id, board && [board[0] - origin[0], board[1] - origin[1], board[2]]));
+        postPoints.push(...addGas(parts, station, Math.max(H, GAS_M), a.id, noPost, board && [board[0] - origin[0], board[1] - origin[1], board[2]]));
         continue;
       }
       const slab = 0.7;

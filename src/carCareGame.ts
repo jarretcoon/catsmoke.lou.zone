@@ -1,6 +1,6 @@
 // Washing a car and having it fixed, the rules: what it costs, when it counts, what Animal Control makes of it, and what a brush does to a cat on foot. main.ts lends the car, the
 // purse and the toast. No three.js, no DOM.
-import { fixers, inTunnel, washes, type FixSpot, type WashSpot } from './world/carCareSpots.ts';
+import { fixers, inTunnel, pumpRows, washes, type FixSpot, type PumpRow, type WashSpot } from './world/carCareSpots.ts';
 
 export const WASH_PRICE = 14;
 /** Seconds between the brushes before it counts as washed. */
@@ -17,6 +17,11 @@ const STILL = 2.5;
 /** What people see of a wet cat: they feel for him this long (s), and tip this much better. */
 export const WET_S = 90;
 export const WET_TIPS = 1.25;
+/** A tank of premium, and how long (s) the car feels it. */
+export const TANK_PRICE = 38;
+export const TANK_S = 240;
+/** So near (m) the middle of a row of pumps the hose reaches. */
+const HOSE = 3.4;
 
 export interface CareCar {
   /** 0 as new, 1 a wreck. */
@@ -29,6 +34,8 @@ export interface CareCar {
   paints: boolean;
   /** His own car: what the dents of this one cost. */
   price?: number;
+  /** There is nothing to fill. */
+  electric?: boolean;
   /** What it is, when it is one that can be sold: taken, and nobody but its street misses it. */
   hot?: string;
 }
@@ -48,6 +55,9 @@ export interface CareGame {
   /** The car out of the bay: whole again, in another colour. */
   renew: (paint: boolean) => void;
   washed: () => void;
+  /** Seconds the last tank still lasts in this car, and a full one. */
+  tank: () => number;
+  fill: (seconds: number) => void;
   /** A brush got him: which way it throws him. */
   brushed: (dx: number, dz: number) => void;
 }
@@ -93,6 +103,15 @@ export class CarCare {
     return null;
   }
 
+  private pumps(x: number, z: number): PumpRow | null {
+    for (const list of pumpRows) for (const p of list) {
+      const along = (x - p.x) * p.dx + (z - p.z) * p.dz;
+      const across = (z - p.z) * p.dx - (x - p.x) * p.dz;
+      if (Math.abs(along) < p.half + 1.5 && Math.abs(across) < HOSE) return p;
+    }
+    return null;
+  }
+
   /** What this shop gives for this car now; 0 when it does not buy. */
   offer(f: FixSpot, car: CareCar): number {
     const as = car.hot ? (NO_PAPERS[car.hot] ?? 0) : 0;
@@ -101,6 +120,12 @@ export class CarCare {
 
   /** What [F] does at the wheel here, or null. */
   prompt(at: { x: number; z: number }, car: CareCar): string | null {
+    const p = this.pumps(at.x, at.z);
+    if (p) {
+      if (car.speed > STILL) return null; // (cars drive through)
+      if (car.electric) return `${p.name}: this one runs on batteries. The pump looks hurt.`;
+      return this.g.tank() > 0 ? `${p.name}: the tank is full` : `Press [F] — ${p.name}: fill up with premium, $${TANK_PRICE}`;
+    }
     const f = this.bay(at.x, at.z);
     if (!f) return null;
     if (!car.fits) return `${f.name}: this one does not go on the lift`;
@@ -113,6 +138,18 @@ export class CarCare {
 
   /** [F] at the wheel: true when a shop took it. */
   use(at: { x: number; z: number }, car: CareCar): boolean {
+    const p = this.pumps(at.x, at.z);
+    if (p) {
+      if (car.speed > STILL) return false;
+      if (car.electric || this.g.tank() > 0) return true;
+      if (this.g.purse() < TANK_PRICE) this.g.toast(`The pump beeps: $${TANK_PRICE}. He has $${Math.floor(this.g.purse())}.`, 3400);
+      else {
+        this.g.pay(TANK_PRICE, p.name);
+        this.g.fill(TANK_S);
+        this.g.toast('Premium. He held the nozzle with both paws. The car runs quicker for 4 minutes.', 4200);
+      }
+      return true;
+    }
     const f = this.bay(at.x, at.z);
     if (!f || !car.fits || car.speed > STILL) return !!f;
     const pays = this.offer(f, car);

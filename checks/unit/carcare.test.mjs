@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { CarCare, FULL_S, WASH_PRICE, WET_S, fixPrice, nextPaint } from '../../src/carCareGame.ts';
+import { CarCare, FULL_S, TANK_PRICE, TANK_S, WASH_PRICE, WET_S, fixPrice, nextPaint } from '../../src/carCareGame.ts';
 import { areasOf, cellAt, cellName, streetsOf } from '../../src/metro/cells.ts';
 import { BAY, BUYS, CARE, TUNNEL } from '../../src/metro/carCarePlan.ts';
 import { VALLEY_IDS } from '../../src/metro/valleyIds.ts';
-import { fixers, inTunnel, washes } from '../../src/world/carCareSpots.ts';
+import { fixers, inTunnel, pumpRows, washes } from '../../src/world/carCareSpots.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 function game(over = {}) {
@@ -19,7 +19,7 @@ function game(over = {}) {
   g.care = new CarCare({
     purse: () => g.cash, pay: (n) => (log.push(['pay', n]), (g.cash -= n)), toast: (m) => log.push(['say', m]), stars: () => g.stars, coolOff: (n) => (log.push(['cool', n]), (g.stars = Math.max(0, g.stars - n))),
     dark: () => g.night, sell: (n) => (log.push(['sold', n]), (g.cash += n)),
-    seen: () => g.watched, renew: (paint) => log.push(['renew', paint]), washed: () => log.push(['washed']), brushed: (x, z) => log.push(['brush', x, z]),
+    seen: () => g.watched, renew: (paint) => log.push(['renew', paint]), washed: () => log.push(['washed']), tank: () => g.tank ?? 0, fill: (s) => (log.push(['fill', s]), (g.tank = s)), brushed: (x, z) => log.push(['brush', x, z]),
   });
   return g;
 }
@@ -176,4 +176,26 @@ test('C4 a car gets through every tunnel and into every bay, and their walls sta
   }
   assert.ok(TUNNEL > 4.5);
   assert.deepEqual(bad.slice(0, 25), [], `${bad.length} of ${CARE.size}; ${through} through, ${into} into`);
+});
+
+test('C-gas a car beside the pumps fills up once, for money; a battery car and a cat without cash do not', () => {
+  const row = [{ name: 'Test Gas', x: 0, z: 0, dx: 1, dz: 0, half: 2 }];
+  pumpRows.add(row);
+  const side = { x: 1, z: 2.4 };
+  const g = game();
+  assert.match(g.care.prompt(side, CAR), /premium/);
+  assert.equal(g.care.use(side, CAR), true);
+  assert.deepEqual([did(g, 'pay'), did(g, 'fill')], [[TANK_PRICE], [TANK_S]]);
+  assert.match(g.care.prompt(side, CAR), /full/);
+  g.care.use(side, CAR);
+  assert.equal(did(g, 'pay').length, 1, 'a full tank costs nothing');
+  assert.equal(game().care.prompt({ x: 1, z: 9 }, CAR), null, 'out of reach of the hose');
+  assert.equal(game().care.prompt(side, { ...CAR, speed: 9 }), null, 'driving through');
+  const poor = game({ cash: 3 });
+  poor.care.use(side, CAR);
+  assert.deepEqual([did(poor, 'pay'), did(poor, 'fill')], [[], []]);
+  const volts = game();
+  volts.care.use(side, { ...CAR, electric: true });
+  assert.deepEqual(did(volts, 'pay'), []);
+  pumpRows.delete(row);
 });

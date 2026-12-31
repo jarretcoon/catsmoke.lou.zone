@@ -17,6 +17,8 @@ export const TILES = {
   side: [130, 770, 60, 252] as Tile,
   ceiling: [194, 770, 252, 252] as Tile,
   price: (i: number): Tile => [450 + (i % 3) * 180, 770, 176, 252],
+  /** Concrete, one slab of it. */
+  slab: [420, 60, 480, 480] as Tile,
 } as const;
 
 /** Ground, a stripe along the foot of the band (and its height), the letters. */
@@ -37,7 +39,8 @@ const LOOK: Record<Brand, { ground: string; stripe: string; share: number; ink: 
 
 const PRICES = [['3.79', '4.09', '4.39', '4.29'], ['3.85', '4.15', '4.45', '4.35'], ['3.69', '3.99', '4.29', '4.19']] as const;
 
-export function paintGas(g: G): void {
+/** `lit`: what glows of it after dark, a picture of its own. The bands and the boards are lamps behind plastic, a pump only has its screen, and the slab shows the light that falls on it. */
+export function paintGas(g: G, lit = false): void {
   const fill = (c: string, x: number, y: number, w: number, h: number): void => {
     g.fillStyle = c;
     g.fillRect(x, y, w, h);
@@ -117,4 +120,50 @@ export function paintGas(g: G): void {
       g.fillText('9', x + 158, top + 17);
     }
   }
+  // the slab: light broom-finished concrete with its joints, and what cars left on it
+  {
+    const [x, y, w, h] = TILES.slab;
+    let s = 9;
+    const r = (): number => (s = (s * 48271) % 2147483647) / 2147483647;
+    fill('#a5a097', x - 2, y - 2, w + 4, h + 4);
+    for (let i = 0; i < 5200; i++) {
+      const v = 142 + r() * 46;
+      fill(`rgba(${v | 0},${(v - 4) | 0},${(v - 12) | 0},0.5)`, x + r() * w, y + r() * h, 1 + r() * 3, 1 + r() * 2);
+    }
+    for (let i = 0; i < 9; i++) {
+      const [px, py, pr] = [x + 40 + r() * (w - 80), y + 40 + r() * (h - 80), 10 + r() * 26];
+      const drip = g.createRadialGradient(px, py, 0, px, py, pr);
+      drip.addColorStop(0, 'rgba(52,48,44,0.45)');
+      drip.addColorStop(1, 'rgba(52,48,44,0)');
+      g.fillStyle = drip;
+      g.fillRect(px - pr, py - pr, pr * 2, pr * 2);
+    }
+    fill('#6f6b64', x - 2, y - 2, w + 4, 5);
+    fill('#6f6b64', x - 2, y - 2, 5, h + 4);
+  }
+  if (!lit) return;
+  const dim = (share: number, x: number, y: number, w: number, h: number): void => {
+    const v = Math.round(share * 255);
+    g.globalCompositeOperation = 'multiply';
+    fill(`rgb(${v},${v},${v})`, x, y, w, h);
+    g.globalCompositeOperation = 'source-over';
+  };
+  dim(0.6, 0, 0, 308, BRANDS.length * SHEET.row);
+  const [px, py, pw, ph] = TILES.pump;
+  dim(0.34, px - 2, py - 2, pw + 4, ph + 4);
+  fill('#9fd4f5', px + 14, py + 14, pw - 28, 34);
+  dim(0.3, TILES.side[0] - 2, TILES.side[1] - 2, TILES.side[2] + 4, TILES.side[3] + 4);
+  const [cx, cy, cw, ch] = TILES.ceiling;
+  dim(0.5, cx - 2, cy - 2, cw + 4, ch * 0.28 - 18);
+  dim(0.5, cx - 2, cy + ch * 0.28 + 22, cw + 4, ch * 0.44 - 44);
+  dim(0.5, cx - 2, cy + ch * 0.72 + 22, cw + 4, ch * 0.28 - 18);
+  dim(0.5, cx - 2, cy + ch * 0.28 - 20, cw / 2 - 20, 42);
+  dim(0.5, cx + cw / 2 + 22, cy + ch * 0.28 - 20, cw / 2 - 20, 42);
+  dim(0.5, cx - 2, cy + ch * 0.72 - 20, cw / 2 - 20, 42);
+  dim(0.5, cx + cw / 2 + 22, cy + ch * 0.72 - 20, cw / 2 - 20, 42);
+  for (const i of [0, 1, 2]) {
+    const [x, y, , h] = TILES.price(i);
+    dim(0.55, x - 2, y - 2, 71, h + 4);
+  }
+  dim(0.42, TILES.slab[0] - 2, TILES.slab[1] - 2, TILES.slab[2] + 4, TILES.slab[3] + 4);
 }

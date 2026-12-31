@@ -64,6 +64,12 @@ function around(o: Ring): { x: number; z: number; dx: number; dz: number; long: 
 }
 const areaOf = (o: Ring): number => Math.abs(o.reduce((s, [x, z], i) => s + x * o[(i + 1) % o.length][1] - o[(i + 1) % o.length][0] * z, 0)) / 2;
 
+/** Roofs the map draws a second time over a canopy, or so near that they would stand in it. */
+export const DOUBLED: ReadonlySet<string> = new Set(['way/1117020421', 'way/1417441558', 'way/279260862', 'way/279260863']);
+
+/** Whether a point is under one of the canopies or right before it: nobody parks there. */
+export const atPumps = (list: readonly Station[], room = 3) => (x: number, z: number): boolean => list.some((s) => Math.abs((x - s.x) * s.dx + (z - s.z) * s.dz) < s.long / 2 + room && Math.abs((z - s.z) * s.dx - (x - s.x) * s.dz) < s.wide / 2 + room);
+
 /** Whether an outline of the map is the roof over the pumps: one rectangle, no bigger than those are (the rest are shops that sell gas, or a shape of their own). */
 export function isCanopy(a: Area): boolean {
   if (a.tags.amenity !== 'fuel' || a.k !== 'building' || a.polys.length !== 1) return false;

@@ -12,6 +12,8 @@ type Rgb = readonly [number, number, number];
 type P = readonly [number, number, number];
 const [WHITE, CONCRETE, GREY, DARK, YELLOW, BLUE, DECK]: Rgb[] = [[0.8, 0.8, 0.78], [0.42, 0.4, 0.37], [0.5, 0.51, 0.52], [0.03, 0.03, 0.035], [0.8, 0.5, 0.03], [0.04, 0.12, 0.3], [0.5, 0.49, 0.46]];
 const NONE: Rgb = [1, 1, 1];
+/** The slab lies over the car park's paint. */
+const PAD_Y = 0.03;
 
 /** Where the price board of an outline of the map stands (world metres) and the way its faces look. */
 const BOARDS: ReadonlyMap<string, readonly [x: number, z: number, yaw: number]> = new Map((signs.signs as [string, number, number, number][]).map(([id, x, z, yaw]) => [id, [x, z, yaw]]));
@@ -53,8 +55,8 @@ function box(gas: Part, paint: Part, at: { x: number; z: number; dx: number; dz:
   face(paint, [a[0], y1, a[2]], [b[0] - a[0], 0, b[2] - a[2]], [e[0] - a[0], 0, e[2] - a[2]], null, col);
 }
 
-/** Everything of a station; its canopy's top is at `high`. `board` in the block's own metres. Returns what stands in the way: points, half a metre apart at most. */
-export function addGas(parts: Parts, s: Station, high: number, id: string, board?: readonly [x: number, z: number, yaw: number]): [number, number][] {
+/** Everything of a station; its canopy's top is at `high`. `inWay`: a lane runs there. `board` in the block's own metres. Returns what stands in the way: points, half a metre apart at most. */
+export function addGas(parts: Parts, s: Station, high: number, id: string, inWay: (x: number, z: number) => boolean, board?: readonly [x: number, z: number, yaw: number]): [number, number][] {
   const [gas, paint] = [partOf(parts, 'gas'), partOf(parts, 'paint')];
   const solid: [number, number][] = [];
   const under = high - BAND_M;
@@ -85,6 +87,15 @@ export function addGas(parts: Parts, s: Station, high: number, id: string, board
   lid(-h, h, -k, k, high - 0.12, false, paint, null, DECK);
   const [nu, nv] = [Math.max(1, Math.round(s.long / 4.6)), Math.max(1, Math.round(s.wide / 4.6))];
   for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) lid(-h + (i * s.long) / nu, -h + ((i + 1) * s.long) / nu, -k + (j * s.wide) / nv, -k + ((j + 1) * s.wide) / nv, under + 0.1, true, gas, TILES.ceiling, NONE);
+
+  // concrete under it all, a little further than the canopy; where a lane runs through, the lane
+  const [pu, pv] = [s.long + 3, s.wide + 3];
+  const [mu, mv] = [Math.max(1, Math.round(pu / 4.4)), Math.max(1, Math.round(pv / 4.4))];
+  for (let i = 0; i < mu; i++) for (let j = 0; j < mv; j++) {
+    const [u0, u1, v0, v1] = [-pu / 2 + (i * pu) / mu, -pu / 2 + ((i + 1) * pu) / mu, -pv / 2 + (j * pv) / mv, -pv / 2 + ((j + 1) * pv) / mv];
+    if ([[u0, v0], [u1, v0], [u0, v1], [u1, v1], [(u0 + u1) / 2, (v0 + v1) / 2]].some(([u, v]) => { const [x, , z] = c(u, v, 0); return inWay(x, z); })) continue;
+    lid(u0, u1, v0, v1, PAD_Y, false, gas, TILES.slab, NONE);
+  }
 
   for (const q of s.islands) {
     box(gas, paint, q, q.half * 2 + 0.9, 1.15, 0, 0.1, CONCRETE);

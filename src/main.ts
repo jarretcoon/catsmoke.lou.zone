@@ -1321,7 +1321,7 @@ function careCar(): CareCar | null {
   if (!car) return null;
   const own = money.ofCar(car);
   const damage = car.dmg ?? 0;
-  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
+  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), electric: car.kind === 'roadster', ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
 }
 const carCare = new CarCare({
   purse: () => money.purse(),
@@ -1357,6 +1357,8 @@ const carCare = new CarCare({
     save();
   },
   washed: () => degen.add(60, 'Squeaky Clean'),
+  tank: () => driving.premium,
+  fill: (s) => driving.fill(s),
   brushed: (dx, dz) => {
     startRagdoll(new THREE.Vector3(dx * 7, 5, dz * 7));
     if (S.isLit) S.isLit = false;

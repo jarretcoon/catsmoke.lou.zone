@@ -46,7 +46,7 @@ import { parkLotCars, standsNear } from './stripLotCars.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
 import { sellGas } from './gasSpots.ts';
-import { isCanopy } from '../world/gasPlan.ts';
+import { DOUBLED, atPumps, isCanopy } from '../world/gasPlan.ts';
 
 type Files = Record<string, () => Promise<AreaChunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/downtown/e*.json', { import: 'default' }) as Files;
@@ -165,6 +165,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const named: Named[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
+    if (DOUBLED.has(a.id)) continue;
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inBox(cx, cz)) continue; // plan() holds only what downtown owns
     if (++raised % 12 === 0) yield 'buildings';
@@ -211,7 +212,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
-  sellGas(b, fuel, origin, inLane);
+  const pumping = atPumps(sellGas(b, fuel, origin, inLane));
   yield 'building colliders';
 
   const low = build(groups, origin);
@@ -253,7 +254,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
 
   // and cars in the lots, clear of what stands in them and of the streets
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear(box, { x: ox, z: oz })];
-  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lamps, standing, (a) => d.ids.has(a.id), (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz));
+  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lamps, standing, (a) => d.ids.has(a.id), (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !pumping(x, z));
 }
 
 /** The hero loader's entry (`?district=downtown`). */

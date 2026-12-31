@@ -37,7 +37,7 @@ import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
 import { sellGas } from '../districts/gasSpots.ts';
-import { isCanopy } from '../world/gasPlan.ts';
+import { DOUBLED, atPumps, isCanopy } from '../world/gasPlan.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -96,6 +96,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const care: CarePlace[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
+    if (DOUBLED.has(a.id)) continue;
     if (!inBox(...centroid(a.polys[0].o))) continue;
     if (++raised % 12 === 0) yield 'buildings';
     // a car wash and a repair shop are driven into (carCare.ts)
@@ -143,7 +144,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   yield 'names';
   solid(boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
-  sellGas(b, fuel, origin, inLane);
+  const pumping = atPumps(sellGas(b, fuel, origin, inLane));
   yield 'building colliders';
   if (groups.length) {
     const low = build(groups, origin);
@@ -168,7 +169,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   plantLotLamps(b, lamps);
   yield 'lot lamps';
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
-  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6));
+  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
   yield* road.keepClear(b);
 }
 
