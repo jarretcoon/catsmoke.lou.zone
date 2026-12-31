@@ -70,6 +70,17 @@ export const DOUBLED: ReadonlySet<string> = new Set(['way/1117020421', 'way/1417
 /** Whether a point is under one of the canopies or right before it: nobody parks there. */
 export const atPumps = (list: readonly Station[], room = 3) => (x: number, z: number): boolean => list.some((s) => Math.abs((x - s.x) * s.dx + (z - s.z) * s.dz) < s.long / 2 + room && Math.abs((z - s.z) * s.dx - (x - s.x) * s.dz) < s.wide / 2 + room);
 
+/** The asphalt round a station, where the map says nothing: a car's length and a half on every side, under whatever else lies there. */
+const YARD_M = 11;
+export const stationYards = (list: readonly Area[]): Area[] => stationsAmong(list, [0, 0]).map((s) => {
+  const [h, k] = [s.long / 2 + YARD_M, s.wide / 2 + YARD_M];
+  const o = [[-h, -k], [h, -k], [h, k], [-h, k]].map(([u, v]): [number, number] => [s.x + s.dx * u - s.dz * v, s.z + s.dz * u + s.dx * v]);
+  return { id: `pumps/${Math.round(s.x)},${Math.round(s.z)}`, k: 'yard', cls: 'fuel', tags: {}, polys: [{ o, h: [] }] };
+});
+
+/** The stations among these outlines, in the metres of a block whose middle is `origin`. */
+export const stationsAmong = (list: readonly Area[], [ox, oz]: readonly [number, number]): Station[] => list.filter(isCanopy).flatMap((a) => stationOf(a.polys[0].o.map(([x, z]): [number, number] => [x - ox, z - oz]), a.tags, () => false) ?? []);
+
 /** Whether an outline of the map is the roof over the pumps: one rectangle, no bigger than those are (the rest are shops that sell gas, or a shape of their own). */
 export function isCanopy(a: Area): boolean {
   if (a.tags.amenity !== 'fuel' || a.k !== 'building' || a.polys.length !== 1) return false;

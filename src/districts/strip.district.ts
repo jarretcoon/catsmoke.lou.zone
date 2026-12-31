@@ -63,8 +63,6 @@ import type { Tree } from './s1TreeSelect.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { adopt } from './s1Welcome.ts';
 import { FAR_WEST_X, TOWN_SQUARE_X, TOWN_SQUARE_Z } from './stripTiles.ts';
-import { sellGas } from './gasSpots.ts';
-import { DOUBLED, atPumps, isCanopy } from '../world/gasPlan.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 /** North of Harmon (only with `?map=real`): the last southern cells and the middle of the Strip. */
@@ -251,13 +249,11 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
 
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
-  const fuel: Area[] = [];
   const fronted: Fronted[] = [];
   const named: Named[] = [];
   const shopFront = (x: number, z: number): boolean => nearestBoulevard(x + origin[0], z + origin[1]).d < FRONT_REACH_M; // these walls get fronts below
   let raised = 0;
   for (const a of d.plan.generic) {
-    if (DOUBLED.has(a.id)) continue;
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
     if (++raised % 12 === 0) yield 'buildings';
@@ -272,8 +268,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
-    if (look.name === 'fuel-canopy' && isCanopy(a)) fuel.push(a); // (it has its name on its band)
-    else if (a.tags.name) named.push({ a, look });
+    if (a.tags.name) named.push({ a, look });
     if (!look.canopy && !look.gable && !hangs(look)) for (const p of a.polys) fronted.push({ poly: p, top: look.height, plain: look.facade === 'garage' || look.facade === 'panel', id: a.id });
   }
   yield 'buildings';
@@ -307,7 +302,6 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
-  const pumping = atPumps(sellGas(b, fuel, origin, inLane));
   yield 'building colliders';
 
   const built = build(low, origin);
@@ -390,7 +384,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   // and cars in the lots, clear of what stands in them, of the aisles, and of the trains' columns and the footbridges' stairs
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 })), ...standsNear(box, { x: ox, z: oz })];
   const free = (x: number, z: number): boolean => open(x + ox, z + oz, 0.3) && !underRail(x + ox, z + oz, 99, 1.5);
-  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lotLamps, standing, (_a, cx, cz) => mine(cx, cz), (x, z) => free(x, z) && !pumping(x, z));
+  yield* parkLotCars(b, box, { x: ox, z: oz }, d.areas, lotLamps, standing, (_a, cx, cz) => mine(cx, cz), free);
 }
 
 /** The hero loader's entry (`?district=strip`). */

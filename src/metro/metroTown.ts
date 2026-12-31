@@ -37,7 +37,8 @@ import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
 import { sellGas } from '../districts/gasSpots.ts';
-import { DOUBLED, atPumps, isCanopy } from '../world/gasPlan.ts';
+import './gasBoards.ts';
+import { DOUBLED, atPumps, isCanopy, stationYards } from '../world/gasPlan.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -52,7 +53,8 @@ function flats(x: number, z: number): { wall: number; roof: number; height: numb
 
 interface Town { areas: Area[]; ids: ReadonlySet<string>; plan: Plan; walls: (x: number, z: number) => boolean; wet: (x: number, z: number) => boolean }
 function townOf(file: CellFile): Town {
-  const areas = areasOf(file).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  const mapped = areasOf(file);
+  const areas = [...mapped, ...stationYards(mapped)].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   const rings = (want: (k: string) => boolean): AreaPoly['o'][] => areas.filter((a) => want(a.k)).flatMap((a) => a.polys.map((p) => p.o));
   return { areas, ids: new Set(areas.map((a) => a.id)), plan: plan(areas, () => true, VALLEY_IDS), walls: ringsAt(rings((k) => k === 'building' || k === 'part')), wet: ringsAt(rings((k) => k === 'water')) };
 }

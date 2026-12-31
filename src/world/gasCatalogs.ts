@@ -5,11 +5,23 @@ import { CATALOGS } from '../shopCatalogs';
 
 const item = (id: string, cat: string, name: string, desc: string, price: number, fx: AbcItem['fx'], tag?: string): AbcItem => ({ id, cat, name, desc, price, fx, tag });
 
+/** What a pump says to a cat with a lit cigarette. */
+const LINES = [
+  'NO SMOKING, says the pump. It is looking right at you, Lou.',
+  'Please extinguish all cigarettes, says the pump. Lou pretends he cannot read.',
+  'Would you like a car wash today? the pump asks. Lou washes himself.',
+  'Your card could not be read. It is a paw.',
+  'See cashier, says the pump. The cashier has seen enough of you.',
+];
+let said = 0;
+
 Object.assign(CATALOGS, {
   'gas-pump': {
     title: 'Pay at the Pump',
     sub: 'Smokes • Coffee • Snacks • Please do not smoke here',
-    greeting: 'Please put the cigarette out. Please.',
+    get greeting() {
+      return LINES[said++ % LINES.length];
+    },
     bye: 'Back to the street',
     items: [
       item('gas-smokes', 'Smokes', 'Pack of Cigarettes', '+20 smokes, slid through the little window. Lit twenty feet from the pumps, in theory.', 12, { smokes: 20 }, 'LOU’S PICK'),

@@ -1,19 +1,21 @@
-// node --max-old-space-size=8000 scripts/gas-signs.mjs: writes data/street/gas-signs.json, where the price board of every gas station stands: by the widest street
+// node --max-old-space-size=8000 scripts/gas-signs.mjs: writes data/street/gas-signs.json, where the price board of every gas station of the valley stands (those on the map laid by hand
+// are scripts/gas-stations.mjs' and gasStations.district.ts'): by the widest street
 // near its canopy, a little back from the curb, clear of houses, lanes and water, its edge to the street so that drivers read it.
 import fs from 'node:fs';
 import { areasOf, streetsOf } from '../src/metro/cells.ts';
 import { ringsAt } from '../src/world/buildingGen.ts';
 import { isCanopy, stationOf } from '../src/world/gasPlan.ts';
 import { solidsOf } from '../checks/unit/lib/districts-headless.mjs';
-import { eastRoadsIn, pavement, roadsIn } from '../checks/unit/lib/paved.mjs';
 
+/** Narrower than this it is a driveway. */
+const STREET = 8;
 const BACK = 3.6; // from the edge of the street to the middle of the board
 const { game } = await solidsOf(['insidePetHospital'], '?district=strip&map=real', ['districts/laneClear.ts']);
 const out = new Map();
 let all = 0;
 
 /** `road` (x, z, r): a lane within r metres. */
-function boardFor(a, road, walls, wet) {
+function boardFor(a, road, walls, wet, street = STREET) {
   const s = stationOf(a.polys[0].o, a.tags, () => false);
   if (!s) return null;
   const free = (x, z) => {
@@ -21,8 +23,13 @@ function boardFor(a, road, walls, wet) {
     const [u, v] = [(x - s.x) * s.dx + (z - s.z) * s.dz, (z - s.z) * s.dx - (x - s.x) * s.dz];
     return !road(x, z, 1.5) && (Math.abs(u) > s.long / 2 + 3 || Math.abs(v) > s.wide / 2 + 3);
   };
+  // (a street, not the driveway that runs through under the canopy)
   const hit = (x, z, dx, dz) => {
-    for (let r = 0; r < 70; r += 0.5) if (road(x + dx * r, z + dz * r, 0)) return r;
+    for (let r = 0, from = -1; r < 80; r += 0.5) {
+      if (!road(x + dx * r, z + dz * r, 0)) from = -1;
+      else if (from < 0) from = r;
+      else if (r - from >= street) return from;
+    }
     return Infinity;
   };
   let best = null;
@@ -59,22 +66,11 @@ for (const f of fs.readdirSync('data/metro').filter((q) => /^c-?\d/.test(q)).sor
   const road = game.lanesOf([streetsOf(file)]);
   for (const a of mine) {
     all++;
-    keep(a, boardFor(a, (x, z, r) => road.paved(x, z, r), walls, wet));
+    const on = (x, z, r) => road.paved(x, z, r);
+    keep(a, boardFor(a, on, walls, wet) ?? boardFor(a, on, walls, wet, 0.5));
   }
 }
-// the map laid by hand: the Strip, the airport's streets, the Strat, downtown
-const near = ['south', 'strip', 'strat', 'downtown'].flatMap((d) => fs.readdirSync(`data/osm/areas/${d}`).filter((q) => /^e.*json$/.test(q)).flatMap((q) => JSON.parse(fs.readFileSync(`data/osm/areas/${d}/${q}`, 'utf8')).areas ?? []));
-const solid = ringsAt(near.filter((a) => a.k === 'building' || a.k === 'part').flatMap((a) => a.polys.map((p) => p.o)));
-for (const a of [...new Map(near.filter(isCanopy).map((q) => [q.id, q])).values()]) {
-  if (out.has(a.id)) continue;
-  all++;
-  const [xs, zs] = [a.polys[0].o.map((p) => p[0]), a.polys[0].o.map((p) => p[1])];
-  const box = [Math.min(...xs) - 90, Math.max(...xs) + 90, Math.min(...zs) - 90, Math.max(...zs) + 90];
-  const paved = pavement([...roadsIn(...box), ...eastRoadsIn(...box)]);
-  const at = (x, z) => paved(x, z).some((y) => y < 1);
-  keep(a, boardFor(a, (x, z, r) => at(x, z) || (r > 0 && [[r, 0], [-r, 0], [0, r], [0, -r]].some(([p, q]) => at(x + p, z + q))), solid, () => false));
-}
 const rows = [...out.values()].sort((a, b) => (a[0] < b[0] ? -1 : 1));
-fs.writeFileSync('data/street/gas-signs.json', `${JSON.stringify({ _license: '© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright', signs: rows }).replaceAll('],[', '],\n[')}\n`);
+fs.writeFileSync(process.argv[2] ?? 'data/street/gas-signs.json', `${JSON.stringify({ _license: '© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright', signs: rows }).replaceAll('],[', '],\n[')}\n`);
 console.log(`${all} gas stations, ${rows.length} boards`);
 process.exit(0);

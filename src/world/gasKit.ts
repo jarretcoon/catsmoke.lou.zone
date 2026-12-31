@@ -1,6 +1,5 @@
 // A gas station into the parts of a block of buildings (buildingGen.ts addBuilding): the canopy with its band and its lit ceiling, the islands with their pumps, and the
 // board with the prices by the street. Two materials: the shared picture ('gas', lit at night) and plain paint.
-import signs from '../../data/street/gas-signs.json' with { type: 'json' };
 import type { Parts, Part } from './buildingGen.ts';
 import { BAND_M, PUMP } from './gasPlan.ts';
 import type { Station } from './gasPlan.ts';
@@ -15,9 +14,10 @@ const NONE: Rgb = [1, 1, 1];
 /** The slab lies over the car park's paint. */
 const PAD_Y = 0.03;
 
-/** Where the price board of an outline of the map stands (world metres) and the way its faces look. */
-const BOARDS: ReadonlyMap<string, readonly [x: number, z: number, yaw: number]> = new Map((signs.signs as [string, number, number, number][]).map(([id, x, z, yaw]) => [id, [x, z, yaw]]));
-export const boardOf = (id: string): readonly [x: number, z: number, yaw: number] | undefined => BOARDS.get(id);
+/** Where the price board of an outline of the map stands (world metres) and the way its faces look: metro/gasBoards.ts puts them here. */
+export type Board = readonly [x: number, z: number, yaw: number];
+export const boards = new Map<string, Board>();
+export const boardOf = (id: string): Board | undefined => boards.get(id);
 /** The board: how wide, where it begins and how it divides into the name and the prices. */
 export const BOARD = { wide: 2.4, from: 2.1, prices: 3.44, name: 0.6, thick: 0.34 } as const;
 
