@@ -12,6 +12,8 @@ export const HERO_IDS: ReadonlySet<string> = new Set<string>([
   ...CHAIN_IDS, // the chain restaurants, drugstores and corner stores (chains)
   ...MOTEL_IDS, // the old motels of the Boulevard before Charleston (motelRow)
   ...INN_IDS, // the hotels, inns and houses of heroInns.district.ts
+  'way/204670739', // The Arts Factory's long front on Charleston (artsDistrict)
+  'way/1343929433', // the house with the postcard wall, Main and Colorado (artsDistrict)
   'way/135457469', // The Strat tower (heroStrat)
   'way/135456188', // The Strat casino base (heroStrat)
   'way/543641711', // The Strat hotel (heroStrat)
