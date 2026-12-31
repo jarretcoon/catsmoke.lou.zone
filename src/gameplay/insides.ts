@@ -47,6 +47,7 @@ import * as GCO from '../realMap/goldCoastFacts.ts';
 import * as SIL from '../realMap/silvertonFacts.ts';
 import * as STN from '../realMap/samsTownFacts.ts';
 import * as BOU from '../realMap/boulderStationFacts.ts';
+import * as DUR from '../realMap/durangoFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -1027,6 +1028,15 @@ export const SAMS_TOWN = row('inside-samstown', HERE, [
   ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -0.25, 0.2, 0.02, STN.DOOR.h - 0.02, 0.5), // the shut leaves
   ...askewWest(STN.DOOR, -STN.DOOR.half, STN.DOOR.half, -4.6, 1.6, 0.02, STN.DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
 ]);
+/** Durango, eight miles southwest of the Strip: the hall behind the east door, the floor, the food hall north of it. */
+export const DURANGO = row('inside-durango', HERE, [
+  inFull(DUR.HALL, 0.1, 0.4),
+  inFull(DUR.CASINO, 0.7, 0.4),
+  inFull(DUR.FOOD, 0.1, 0.4),
+  [DUR.CASINO.x1 - 0.1, DUR.HALL.x0 + 0.1, DUR.TO_CASINO.z - DUR.TO_CASINO.half, DUR.TO_CASINO.z + DUR.TO_CASINO.half, -0.3, 4.4],
+  [DUR.TO_FOOD.x - DUR.TO_FOOD.half, DUR.TO_FOOD.x + DUR.TO_FOOD.half, DUR.FOOD.z1 - 0.1, DUR.CASINO.z0 + 0.1, -0.3, 4.4],
+  ...straight(DUR.DOOR, DUR.DOOR.x - DUR.HALL.x1 + 0.1),
+]);
 /** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
 export const BOULDER_STATION = row('inside-boulderstation', HERE, [
   inFull(BOU.HALL, 0.1, 0.4),
@@ -1148,4 +1158,5 @@ export const INSIDES: readonly InsideRow[] = [
   SILVERTON,
   SAMS_TOWN,
   BOULDER_STATION,
+  DURANGO,
 ];

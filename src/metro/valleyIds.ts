@@ -13,6 +13,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/196508099', 'way/196508094', 'way/1420110079', // Silverton: the casino and hotel in one, the Bass Pro Shops, the roof over the drive
   'way/1165210719', 'way/248977618', 'way/89471737', // Sam's Town: the casino, hotel and depot in one, the cinema, the bridge to the car park
   'way/88930441', 'way/744194783', 'way/319325693', 'way/88952511', // Boulder Station: the casino and hotel in one, the cinema, the roof over the drive, the car park
+  'way/1170364751', 'way/1221586029', // Durango: the casino, hotel and garage in one, the roof over the hotel's drive
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -31,6 +32,10 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   // Boulder Station: the drives and the strip of gravel before the front, the drive before the drum, the pool behind the hotel, the foot of the sign, the posts of the porches
   [7862, 7966, -1979, -1932], [7812, 7862, -2030, -1968], [7846, 7902, -2180, -2143], [7794, 7820, -1988, -1967],
   [7864, 7871, -1994, -1987], [7904, 7913, -2180, -2173], [7810, 7817, -2053, -2047], [7797, 7806, -2132, -2125], [7955, 7968, -2094, -2046],
+  // Durango: the front drive with its walks and its north part, the drives from Durango Drive, the walk along the north side, the lawn on the south side, the hotel's drive and its stem,
+  // the pool, the feet of the two signs
+  [-9830, -9765, 5628, 5880], [-9786, -9771, 5534, 5640], [-9772, -9630, 5636, 5657], [-9790, -9630, 5741, 5777], [-9932, -9785, 5609, 5641], [-9886, -9790, 5778, 5823],
+  [-9950, -9884, 5786, 5870], [-9925, -9915, 5866, 5955], [-10043, -9966, 5786, 5884], [-9774, -9752, 5526, 5553], [-9657, -9634, 5731, 5743],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // The lot of Lou's house on Ottawa Drive: the town builds no house of its own there
