@@ -8416,6 +8416,23 @@
       "dead": 0,
       "vertices": 158174
     },
+    "inside-durango": {
+      "shops": 13,
+      "games": 65,
+      "seats": 34,
+      "stools": 233,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 483,
+      "dead": 0,
+      "vertices": 239170
+    },
     "inside-el-cortez": {
       "shops": 3,
       "games": 38,
@@ -8942,6 +8959,23 @@
       "usable": 1069,
       "dead": 0,
       "vertices": 626487
+    },
+    "inside-m-resort": {
+      "shops": 14,
+      "games": 46,
+      "seats": 45,
+      "stools": 176,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 334,
+      "dead": 0,
+      "vertices": 248573
     },
     "inside-main-street": {
       "shops": 1,
