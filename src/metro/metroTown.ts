@@ -167,7 +167,15 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   yield* plantTrees(b, trees);
   yield 'planting';
   const chunks = [{ areas: mine, trees: [] }] as unknown as Parameters<typeof lotLampsIn>[2];
-  const lamps = lotLampsIn(box, { x: ox, z: oz }, chunks, () => true).flatMap((l) => {
+  // (a lot is its square's whose middle it has; its cars and lamps go by its first corner, which may lie over the border: one lot in twelve stood dark and empty)
+  const lots = { ...box };
+  for (const a of mine) if (a.k === 'parking') for (const { o: [[x, z]] } of a.polys) {
+    lots.x0 = Math.min(lots.x0, x);
+    lots.x1 = Math.max(lots.x1, x + 1);
+    lots.z0 = Math.min(lots.z0, z);
+    lots.z1 = Math.max(lots.z1, z + 1);
+  }
+  const lamps = lotLampsIn(lots, { x: ox, z: oz }, chunks, () => true).flatMap((l) => {
     const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
   });
@@ -176,7 +184,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
   const filling = customers(stations, origin, (x, z) => open(x + ox, z + oz, 0.3) && !drivenAt(x + ox, z + oz, 0.6)); // (the canopy is one of the walls)
   standers(b, 'pumps', filling.people);
-  const parked = yield* lotCarSteps(box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
+  const parked = yield* lotCarSteps(lots, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
   plantLotCars(b, [...filling.cars, ...parked]);
   yield 'lot cars';
   yield* road.keepClear(b);
