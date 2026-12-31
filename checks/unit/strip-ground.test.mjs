@@ -124,3 +124,12 @@ test('a golf course nobody drew by hand is mown grass: the course, its fairways 
   // (a bunker or a pond is ground/3: buildingKit.ts draws it at 4 and up)
   assert.ok(order.tees < 4);
 });
+
+test('the lawns, ball fields and bare lots of a school or a works lie on its asphalt, not under it', () => {
+  const sq = (x, z, s) => [[x, z], [x + s, z], [x + s, z + s], [x, z + s]];
+  const all = [['way/1+0,0', 'yard', 'school', {}, 200], ['way/2', 'grass', 'school', {}, 60], ['way/3', 'pitch', 'pitch', { leisure: 'pitch', sport: 'soccer' }, 50], ['yard/1.0', 'sand', 'vacant', {}, 40]].map(([id, k, cls, tags, s]) => ({ id, k, cls, tags, polys: [{ o: sq(0, 0, s), h: [] }] }));
+  const { meshes } = stripGround(new Map(), createResourceScope(), all, () => true, [0, 0], 0);
+  const order = Object.fromEntries(meshes.map((m) => [m.name.replace('strip/', ''), m.renderOrder]));
+  assert.ok(order.apron === undefined || order.apron < order.yard);
+  assert.ok(order.yard < order.grass && order.yard < order.gravel, JSON.stringify(order));
+});

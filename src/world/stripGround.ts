@@ -415,7 +415,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
-      for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
+      for (const poly of a.polys) addFlat(part(flat, 'yard'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
       // (a lot between warehouses that nobody has built on grows a few shrubs, thickest where no truck turns)
@@ -455,6 +455,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   const meshes = [
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
+    flatMesh(flat, 'yard', res, gravel, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     grass && flatMesh(flat, 'fairway', res, grass, GRASS_TILE_M, origin, 2.3),
     grass && flatMesh(flat, 'tees', res, grass, GRASS_TILE_M, origin, 2.5),
