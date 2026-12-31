@@ -23,7 +23,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { DURANGO as W } from './durangoPlan.ts';
-import { LOT_Y, Works, ashlar, deck, driveway, inside, loungers, near, once, overLot, plantRoom, pool, sides, stoneBlock, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, ashlar, deck, driveway, inside, loungers, near, once, overLot, plantRoom, pool, sides, stoneBlock, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -786,7 +786,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
 function* yard(w: Works): Generator<string> {
   const { b, k } = w;
   const Y = W.yard;
-  deck(b, near(Y.deck, O), 0.03, '#d6c4a8', '#c2b093', 2, 0.8);
+  deck(b, near(Y.deck, O), 0.03, '#d6c4a8', '#c2b093', 2, UNDER_WATER);
   const lawn = new Faces();
   lawn.flat(near(Y.lawn, O), LOT_Y, true, 0xffffff, 0.8);
   lawn.mesh(b, overLot(b, '#668547', '#5f7c42'), false);

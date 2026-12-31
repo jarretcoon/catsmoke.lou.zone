@@ -24,7 +24,7 @@ import { standers } from '../../districts/standers.ts';
 import { curtain, shine } from '../../districts/towerGlass.ts';
 import type { Panes } from '../../districts/towerGlass.ts';
 import { M_RESORT as W } from './mResortPlan.ts';
-import { LOT_Y, Works, ashlar, deck, driveway, inside, loungers, near, once, overLot, plantRoom, pool, sides, stoneBlock, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, ashlar, deck, driveway, inside, loungers, near, once, overLot, plantRoom, pool, sides, stoneBlock, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 
 const O = W.origin;
@@ -615,7 +615,7 @@ const TROUGHS: readonly P2[] = [[190.6, 16551], [190.6, 16562], [190.6, 16573], 
 /** The pool and what stands round it: a lens of water in two halves, black cabanas in its notches, loungers in rows, couches with red cushions, lanterns, the bar, a stage under a lit frame. */
 function* yard(w: Works): Generator<string> {
   const { b, k } = w;
-  deck(b, near(W.yard, O), 0.03, '#cdbfa6', '#b2a488', 2.6, 0.8);
+  deck(b, near(W.yard, O), 0.03, '#cdbfa6', '#b2a488', 2.6, UNDER_WATER);
   // from the car park to the pool, round the corner of the spa's house, and from the road sign's side
   for (const line of [[[116, 16640], [150, 16632.7], [172, 16628.4]], [[118, 16543], [146, 16526], [172, 16518]]] as readonly P2[][]) {
     const [p, m, q] = line;

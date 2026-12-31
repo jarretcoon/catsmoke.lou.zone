@@ -26,7 +26,7 @@ import { sitters } from '../../districts/sitters.ts';
 import { standers } from '../../districts/standers.ts';
 import { SAMSTOWN as W } from './samsTownPlan.ts';
 import { beam, boulder, chance, counter, gableWall, lean, rocker, saddle } from './timberKit.ts';
-import { LOT_Y, Works, archPane, cornice, deck, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
+import { LOT_Y, UNDER_WATER, Works, archPane, cornice, deck, loungers, near, once, overLot, plantRoom, pool, sides, smooth, yawOf } from './valleyKit.ts';
 import type { Blocked } from './valleyKit.ts';
 import '../../world/samsTownCatalogs';
 
@@ -830,7 +830,7 @@ function* pools(w: Works): Generator<string> {
   const { b, k, plain } = w;
   const y = 0.03;
   const yard = plan([[10056.4, 276.2], [10066.6, 270.4], [10090, 291.4], [10077.4, 302.6]]);
-  deck(b, yard, y, '#d8cbb4', '#bfb097', 2.4);
+  deck(b, yard, y, '#d8cbb4', '#bfb097', 2.4, UNDER_WATER);
   pool(b, 'the pool at Sam’s Town', [smooth(plan(W.pool), 3)], { water: 0x58c4d4, rim: 0xe8e0d0, y: 0.2 });
   const beds: [number, number, number, boolean][] = [[10064.4, 278.6, -0.75, true], [10067.6, 275.4, -0.75, false], [10071.4, 276.6, -0.6, true], [10078.4, 283, -0.9, false], [10082, 286.2, -0.9, true], [10085.4, 289.4, -0.9, false], [10070.2, 292.4, 2.3, true], [10073.6, 296, 2.3, false], [10066.6, 288.8, 2.3, false]];
   loungers(w, beds.map(([x, z, yaw, s]) => [X(x), Z(z), yaw, s] as const), 0xf0eadc, 0x2f7a4c);

@@ -316,7 +316,10 @@ export function pool(b: DistrictBuilder, name: string, rings: readonly (readonly
   if (sheet) sheet.onBeforeRender = driftWater;
 }
 
-/** A pool's deck, a plaza: poured in squares, over the lot's asphalt. (`pull`: its depth offset; with the -2 it wins from the water of a pool in it when he looks down from high up, with overLot's 0.8 it does not.) */
+/** The depth offset of a deck with a pool in it: seen from a plane, one pulled forward like the plazas covers its own water. */
+export const UNDER_WATER = 0.8;
+
+/** A pool's deck, a plaza: poured in squares, over the lot's asphalt. `pull`: its depth offset (UNDER_WATER for one with a pool in it). */
 export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = '#cdbd9f', joint = '#b3a283', m = 3, pull = -2): void {
   const f = new Faces();
   f.flat(ring, y, true, 0xffffff, m);
