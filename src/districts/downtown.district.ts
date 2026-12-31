@@ -11,7 +11,8 @@ import type { DistrictRegistry } from '../streaming/registry.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lin, lookOf, polyArea, rng, ringsAt } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { GROUND_FLOOR_OFFSET, GROUND_FLOOR_UNITS, UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
-import { TALL_M, addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { TALL_M, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { addPlant } from '../world/roofPlant.ts';
 import type { Built, Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { addGroundDetail } from '../world/groundDetail.ts';
@@ -171,7 +172,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
-      for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
+      for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
     if (a.tags.name) named.push({ a, look });

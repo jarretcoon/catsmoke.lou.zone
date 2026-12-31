@@ -10,7 +10,7 @@ const H = 3.05;
 const slopes = (o) => {
   const parts = new Map();
   addHouse(parts, o, H, { roof: 0xaa5533 }, () => 0.5);
-  const p = parts.get('gear');
+  const p = parts.get('tiles');
   assert.ok(p.pos.every(Number.isFinite));
   return Array.from({ length: p.idx.length / 3 }, (_, i) => [0, 1, 2].map((k) => p.pos.slice(p.idx[i * 3 + k] * 3, p.idx[i * 3 + k] * 3 + 3))).filter((t) => t.every((q) => q[1] > H - 0.25));
 };

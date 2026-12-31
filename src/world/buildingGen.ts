@@ -12,6 +12,7 @@ import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
 import { addHouse, addTrim, hipRoof, inset } from './buildingTrim.ts';
+import { addPlant } from './roofPlant.ts';
 import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
@@ -420,14 +421,14 @@ function hang(parts: Parts, o: Ring, holes: Ring[], y: number, area: number, noP
 
 /**
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
- * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
+ * Keys: wall/<facade>, roof, tiles (the houses' roofs), gear, steel (canopy posts), underside (the lit ceiling of a canopy).
  */
 export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false, busy: (x: number, z: number) => boolean = () => false): [number, number][] {
   const postPoints: [number, number][] = [];
   const trims = rng(hash32(`${a.id}/trim`)); // a stream of its own: the rest of the building stays as it was
   const col = lin(look.wall);
   const roofCol = lin(look.roof);
-  const gearCol = lin(0x8d8d8d);
+  const gearCol = lin(0xb0aea8);
   const steelCol = lin(0x4a4d52);
   const base = hangs(look);
   for (const [pi, poly] of a.polys.entries()) {
@@ -509,7 +510,6 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
         minZ = Math.min(minZ, q[1]);
         maxZ = Math.max(maxZ, q[1]);
       }
-      const g = part(parts, 'gear');
       let placed = 0;
       for (let tries = 0; tries < n * 12 && placed < n; tries++) {
         const x = minX + rnd() * (maxX - minX);
@@ -520,7 +520,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
         // units sit square to the compass (a roof's own axis is not worth the maths); all four corners must be on the roof
         const corners: Ring = [[x - gw / 2, z - gd / 2], [x + gw / 2, z - gd / 2], [x + gw / 2, z + gd / 2], [x - gw / 2, z + gd / 2]];
         if (!corners.every((c) => inPoly(c, { o, h: holes }))) continue;
-        addBox(g, x, H, z, gw, gh, gd, 0, gearCol);
+        addPlant(parts, { x, z, w: gw, h: gh, d: gd, color: 0, kind: 'unit' }, H, gearCol);
         placed++;
       }
     }

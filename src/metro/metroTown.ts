@@ -24,7 +24,8 @@ import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
-import { addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { addPlant } from '../world/roofPlant.ts';
 import type { Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps } from '../world/stripGround.ts';
@@ -108,7 +109,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
-      for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
+      for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
     if (a.tags.name) named.push({ a, look });
