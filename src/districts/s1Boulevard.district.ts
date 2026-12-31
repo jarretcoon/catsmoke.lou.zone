@@ -22,7 +22,7 @@ import { laneMap } from '../world/laneMap.ts';
 import { trafficSteps } from '../world/realTraffic.ts';
 import { pathsOf } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
-import { movePosts, nearestSpot } from './verge.ts';
+import { movePosts, nearestSpot, pairPosts } from './verge.ts';
 import { withAddedLots } from './addedLots.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import { ROADS_NEAR } from './seenFrom.ts';
@@ -180,7 +180,7 @@ function* buildBoulevard(b: DistrictBuilder, index: number, data: S1Data, road: 
   // a lamp post moves to the nearest walk or median instead, not into the sign's walk
   const inSign = signHere ? signWalkKeepOut(WELCOME_SIGN_AT.x - cx0, WELCOME_SIGN_AT.z - cz0) : null;
   const stands = (x: number, z: number): boolean => !road.blocks(x + cx0, z + cz0, 0) && !underRail(x + cx0, z + cz0, 11) && !paved(x, z, 0.3) && !(inSign && x >= inSign.x0 && x <= inSign.x1 && z >= inSign.z0 && z <= inSign.z1);
-  const moved = movePosts(walked, { x: cx0, z: cz0 }, stands, roadGrid(walked, (m) => m === 'median' || m === 'sidewalk'));
+  const moved = pairPosts(movePosts(walked, { x: cx0, z: cz0 }, stands, roadGrid(walked, (m) => m === 'median' || m === 'sidewalk')));
   yield 'posts moved';
   const roads = moved.entities.reduce((d, e) => {
     const at = e.at as [number, number, number] | undefined;

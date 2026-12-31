@@ -41,7 +41,7 @@ import { frontageOf, isTownSquare } from './s1Frontage.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { onRoadSurface } from './s1Median.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
-import { movePosts, nearestSpot } from './verge.ts';
+import { movePosts, nearestSpot, pairPosts } from './verge.ts';
 import { roadGrid } from './stripClip.ts';
 import { plantLightPools } from './s1Pools.ts';
 import { plantStreetTrees } from './s2Trees.ts';
@@ -159,7 +159,7 @@ function* buildTownSquare(b: DistrictBuilder, index: number, data: S2Data, road:
     // no lamp post or signal mast standing in a driving lane, or on the pavement
     const paved = pavedNear(generated.parts);
     const stands = (x: number, z: number): boolean => !road.blocks(x + cx, z + cz, 0) && !paved(x, z, 0.3);
-    const moved = movePosts(generated, { x: cx, z: cz }, stands, roadGrid(generated, (m) => m === 'median' || m === 'sidewalk'));
+    const moved = pairPosts(movePosts(generated, { x: cx, z: cz }, stands, roadGrid(generated, (m) => m === 'median' || m === 'sidewalk')));
     const roads = moved.entities.reduce((d2, e) => {
       const at = e.at as [number, number, number] | undefined;
       if (!at || e.kind !== 'signal' || !(road.blocks(at[0], at[2], 0) || paved(at[0] - cx, at[2] - cz, 0.3))) return d2;
