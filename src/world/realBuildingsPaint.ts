@@ -15,6 +15,7 @@ import type { Parts } from './buildingGen.ts';
 import { deckTexture } from './stripGround.ts';
 import { ATLAS_H, ATLAS_W, GUTTER_PX, ROW_PX, STRIPS } from './realBuildings.ts';
 import type { Strip, WallSign } from './realBuildings.ts';
+import { plantTexture } from './buildingKit.ts';
 
 const REAL_MAP = typeof location !== 'undefined' && isRealMap(location.search);
 export const SKY_START_M = 700;
@@ -285,7 +286,7 @@ export interface RealMeshes {
   glowing: Glow[];
 }
 
-/** One mesh per part key ('facade', 'glass', 'trim', 'flood', 'bulbs', 'screen', 'beam'). `sky` for the skyline district. */
+/** One mesh per part key ('facade', 'glass', 'trim', 'plant', 'deck', 'flood', 'bulbs', 'screen', 'beam'). `sky` for the skyline district. */
 export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): RealMeshes {
   const out: RealMeshes = { meshes: [], glowing: [] };
   for (const key of [...parts.keys()].sort()) {
@@ -317,6 +318,9 @@ export function realMeshes(parts: Parts, res: ResourceScope, sky: boolean): Real
       m = new THREE.MeshStandardMaterial({ color: 0x000000, vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1, metalness: 0, envMapIntensity: 0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
       patch(m, sky, true, true);
       out.glowing.push({ material: m, glow: 0.16 });
+    } else if (key === 'plant') {
+      m = new THREE.MeshStandardMaterial({ map: plantTexture(res), vertexColors: true, roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide });
+      patch(m, sky, false);
     } else if (key === 'deck') {
       m = new THREE.MeshStandardMaterial({ map: deckTexture(res), vertexColors: true, roughness: 0.95, side: THREE.DoubleSide });
       patch(m, sky, false);

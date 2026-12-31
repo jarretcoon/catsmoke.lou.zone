@@ -239,6 +239,9 @@ function sharedPictures(res: ResourceScope): Shared {
   return shared;
 }
 
+/** The one picture of what stands on the roofs, for whoever has a material of its own for it. */
+export const plantTexture = (res: ResourceScope): THREE.CanvasTexture => sharedPictures(res).plant();
+
 export interface FrontageMaterials {
   /** Materials with a night-light picture: register them with `b.nightGlow(m, day, night)`. */
   glowing: THREE.MeshStandardMaterial[];
