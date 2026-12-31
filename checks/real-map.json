@@ -2141,7 +2141,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 29153
+      "vertices": 28419
     },
     "airport-town-6_10": {
       "shops": 0,
@@ -2175,7 +2175,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 37382
+      "vertices": 35148
     },
     "airport-town-6_3": {
       "shops": 0,
@@ -2192,7 +2192,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 35827
+      "vertices": 34393
     },
     "airport-town-6_4": {
       "shops": 0,
@@ -2260,7 +2260,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 17343
+      "vertices": 15869
     },
     "airport-town-7_1": {
       "shops": 0,
@@ -2328,7 +2328,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 72325
+      "vertices": 67343
     },
     "airport-town-7_4": {
       "shops": 0,
@@ -2379,7 +2379,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 3415
+      "vertices": 3407
     },
     "airport-town-8_0": {
       "shops": 0,
@@ -2413,7 +2413,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 76754
+      "vertices": 72416
     },
     "airport-town-8_10": {
       "shops": 0,
@@ -2617,7 +2617,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 26866
+      "vertices": 26260
     },
     "airport-town-9_4": {
       "shops": 0,
@@ -2702,7 +2702,7 @@
       "props": 0,
       "usable": 0,
       "dead": 0,
-      "vertices": 10300
+      "vertices": 10254
     },
     "airport-tunnel": {
       "shops": 0,
@@ -4133,7 +4133,7 @@
       "vertices": 14090
     },
     "gas-relation-19113799": {
-      "shops": 2,
+      "shops": 1,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4150,7 +4150,7 @@
       "vertices": 1748
     },
     "gas-way-1017043176": {
-      "shops": 6,
+      "shops": 3,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4167,7 +4167,7 @@
       "vertices": 9420
     },
     "gas-way-1126369508": {
-      "shops": 6,
+      "shops": 4,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4184,7 +4184,7 @@
       "vertices": 10976
     },
     "gas-way-1236461093": {
-      "shops": 6,
+      "shops": 5,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4201,7 +4201,7 @@
       "vertices": 12684
     },
     "gas-way-1417944975": {
-      "shops": 6,
+      "shops": 3,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4218,7 +4218,7 @@
       "vertices": 9420
     },
     "gas-way-273166531": {
-      "shops": 6,
+      "shops": 5,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4235,7 +4235,7 @@
       "vertices": 11616
     },
     "gas-way-273763117": {
-      "shops": 4,
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4252,7 +4252,7 @@
       "vertices": 7712
     },
     "gas-way-316303729": {
-      "shops": 4,
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4269,7 +4269,7 @@
       "vertices": 7128
     },
     "gas-way-364840692": {
-      "shops": 4,
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4286,7 +4286,7 @@
       "vertices": 3708
     },
     "gas-way-431497409": {
-      "shops": 6,
+      "shops": 3,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4303,7 +4303,7 @@
       "vertices": 9420
     },
     "gas-way-457939125": {
-      "shops": 4,
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4320,7 +4320,7 @@
       "vertices": 3700
     },
     "gas-way-587553853": {
-      "shops": 4,
+      "shops": 2,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4337,7 +4337,7 @@
       "vertices": 7712
     },
     "gas-way-626439201": {
-      "shops": 6,
+      "shops": 5,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4354,7 +4354,7 @@
       "vertices": 12684
     },
     "gas-way-725949452": {
-      "shops": 6,
+      "shops": 4,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4371,7 +4371,7 @@
       "vertices": 10048
     },
     "gas-way-764086491": {
-      "shops": 2,
+      "shops": 1,
       "games": 0,
       "seats": 0,
       "stools": 0,
@@ -4388,7 +4388,7 @@
       "vertices": 2136
     },
     "gas-way-943068966": {
-      "shops": 6,
+      "shops": 3,
       "games": 0,
       "seats": 0,
       "stools": 0,

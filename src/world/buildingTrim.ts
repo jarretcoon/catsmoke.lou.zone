@@ -146,18 +146,19 @@ export function addHouse(parts: Parts, o: Ring, H: number, look: Look, rnd: () =
 
 /** A tiled roof hipped on every side, whatever the outline: a house's, and a block of flats'. */
 export function hipRoof(parts: Parts, o: Ring, H: number, color: number): void {
-  const tile = lin(color), p = part(parts, 'gear');
+  const tile = lin(color), p = part(parts, 'tiles');
   const PITCH = 0.38, EAVE = 0.5, RISE = 2.6; // slope, overhang, and the highest a ridge stands over the walls
+  const low = H - EAVE * PITCH + 0.04, SLANT = Math.hypot(1, PITCH) / PITCH; // the picture lies in metres: along the eave, and up the slope from it
   // up the slope, all walls at once: a wall that has shrunk to nothing drops out, a wing that has closed is a ridge, and where a corner between two wings runs
   // into the wall across from it the roof goes on as two
   const top = H + RISE;
-  const rest: [Ring, number][] = [[tidy(inset(o, -EAVE)), H - EAVE * PITCH + 0.04]];
+  const rest: [Ring, number][] = [[tidy(inset(o, -EAVE)), low]];
   for (let step = 0; rest.length && step < 40; step++) {
     const [ring, y] = rest.pop()!;
     if (ring.length < 3 || ringArea(ring) < 0.02) continue; // closed: a ridge
     const split = parting(ring), d = Math.min(room(ring), split.d, (top - y) / PITCH), next = inset(ring, d);
     if (!(d > 1e-3) || !simple(ring)) {
-      addFlat(p, ring, [], y, tile, () => [0, 0]);
+      addFlat(p, ring, [], y, tile, (x, z) => [x, z]);
       continue;
     }
     for (let i = 0; i < ring.length; i++) {
@@ -166,13 +167,13 @@ export function hipRoof(parts: Parts, o: Ring, H: number, color: number): void {
       for (const [q, h] of [[a, y], [b, y], [next[j], y + d * PITCH], [next[i], y + d * PITCH]] as const) {
         p.pos.push(q[0], h, q[1]);
         p.nrm.push(...n);
-        p.uv.push(0, 0);
+        p.uv.push(((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len, (h - low) * SLANT);
         p.col.push(...tile);
       }
       p.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
     const up = y + d * PITCH, N = next.length;
-    if (up > top - 1e-3) addFlat(p, tidy(next), [], up, tile, () => [0, 0]);
+    if (up > top - 1e-3) addFlat(p, tidy(next), [], up, tile, (x, z) => [x, z]);
     else if (split.d > d + 1e-6) rest.push([tidy(next), up]);
     else {
       const from = (i: number, j: number): Ring => Array.from({ length: ((j - i + N) % N) + 1 }, (_, k) => next[(i + k) % N]);

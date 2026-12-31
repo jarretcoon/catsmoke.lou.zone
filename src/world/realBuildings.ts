@@ -7,6 +7,7 @@ import { inset } from './buildingTrim.ts';
 import { addFlat, centroid, hash32, inRing, lin, part, polyArea, ringArea } from './buildingGen.ts';
 import type { Area, AreaPoly, Parts, Ring } from './buildingGen.ts';
 import { deckColor, layDeck, rooftopPlant } from './stripGround.ts';
+import { addPlant } from './roofPlant.ts';
 
 export const FLOOR_M = 3.3;
 /** A group at least this tall is drawn by the skyline district (seen from miles away), not by its half-mile tile. */
@@ -953,7 +954,7 @@ function addBox(out: Built, g: Group, origin: [number, number], beside: readonly
     }
     addFlat(part(out.parts, 'deck'), o, holes, s.y1, lin(deckColor(r.roof, s.id)), () => [0, 0]);
     const clear = r.clear && local(r.clear, origin);
-    if (!isOpenDeck(g)) for (const q of rooftopPlant(o, holes, s.id)) if (!clear || ![-1, 0, 1].some((i) => [-1, 0, 1].some((k) => inRing([q.x + (i * q.w) / 2, q.z + (k * q.d) / 2], clear)))) addBlock(out.parts, 'trim', q.x, s.y1, q.z, q.w, q.h, q.d, lin(q.color));
+    if (!isOpenDeck(g)) for (const q of rooftopPlant(o, holes, s.id)) if (!clear || ![-1, 0, 1].some((i) => [-1, 0, 1].some((k) => inRing([q.x + (i * q.w) / 2, q.z + (k * q.d) / 2], clear)))) addPlant(out.parts, q, s.y1, lin(q.color));
     if (s.y0 < 2) out.footprints.push({ poly: { o, h: holes }, top: s.y1 });
     const spire = r.spires?.[s.id];
     if (spire !== undefined) {

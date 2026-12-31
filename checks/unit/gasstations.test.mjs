@@ -22,7 +22,7 @@ test('nobody else draws their roofs', () => {
   for (const s of south) assert.ok(S1_EXCLUDE.some((e) => e.test({ id: s.id, k: 'building', cls: 'roof', tags: {}, polys: [] }, s.x, s.z)), `${s.id} (${s.brand}) is drawn twice`);
 });
 
-test('every one has its price sign, pumps that answer and posts that stop him', async () => {
+test('every one has its price sign, pumps that sell and posts that stop him', async () => {
   const built = await solidsOf(['gasStations']);
   assert.equal([...built.keys()].filter((id) => id.startsWith('gas-')).length, list.length);
   for (const s of list) {
@@ -31,7 +31,7 @@ test('every one has its price sign, pumps that answer and posts that stop him', 
     const solids = built.get(id);
     const b = built.builders.get(id);
     assert.ok(solids.length >= 4, `${id}: ${solids.length} solids`);
-    assert.ok(b.shopSpots.length >= 2, `${id}: ${b.shopSpots.length} pumps`);
-    for (const spot of b.shopSpots) assert.ok(spot.say().length > 10);
+    assert.ok(b.shopSpots.length >= 1, `${id}: ${b.shopSpots.length} islands`);
+    for (const spot of b.shopSpots) assert.equal(spot.catalog, 'gas-pump');
   }
 });

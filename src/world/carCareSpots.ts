@@ -31,6 +31,17 @@ export interface FixSpot {
 export const washes = new Set<readonly WashSpot[]>();
 export const fixers = new Set<readonly FixSpot[]>();
 
+/** A row of gas pumps: its middle, the way it runs (a unit vector), half its length. A car fills up on either side of it. */
+export interface PumpRow {
+  name: string;
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  half: number;
+}
+export const pumpRows = new Set<readonly PumpRow[]>();
+
 /** A place in a tunnel's own numbers: how far along it, how far to the side. */
 export function inTunnel(s: { x: number; z: number; yaw: number }, x: number, z: number): [along: number, across: number] {
   const [dx, dz, si, co] = [x - s.x, z - s.z, Math.sin(s.yaw), Math.cos(s.yaw)];

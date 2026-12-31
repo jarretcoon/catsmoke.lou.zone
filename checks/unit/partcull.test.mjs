@@ -152,3 +152,36 @@ test('a district that has gone is placed by three itself again', () => {
   cull.delete(d.mount);
   assert.equal(d.mount.updateMatrixWorld, THREE.Object3D.prototype.updateMatrixWorld);
 });
+
+test('a district far off in which nothing moves is placed only in every fourth frame; one that starts to move, one that comes into view and one beside him are placed at once', () => {
+  const still = district(2000);
+  const wheel = moved(2300);
+  const beside = moved(20);
+  const all = [still, wheel, beside];
+  const scene = new THREE.Scene().add(...all.map((d) => d.mount));
+  const cull = setUp(...all);
+  measureAll(cull, 3);
+  const camera = new THREE.PerspectiveCamera(56, 1.6, 295, 12000);
+  const look = (x) => { camera.lookAt(x, 0, 0); camera.updateMatrixWorld(true); };
+  look(1);
+  let placed = 0;
+  const real = still.m.updateMatrixWorld;
+  still.m.updateMatrixWorld = function (force) { placed++; real.call(this, force); };
+  const frame = () => {
+    cull.hideUnseen(camera);
+    cull.withRest(0, 0, 330, () => scene.updateMatrixWorld());
+    cull.show();
+  };
+  for (let i = 0; i < 40; i++) frame();
+  assert.ok(placed >= 9 && placed <= 12, `placed ${placed} times in 40 frames`);
+  // the wheel starts: four frames later at most it is where it is in every frame
+  for (let i = 0; i < 4; i++) { wheel.go(); beside.go(); frame(); assert.ok(beside.placed()); }
+  for (let i = 0; i < 60; i++) { wheel.go(); frame(); assert.ok(wheel.placed(), `frame ${i}`); }
+  // out of sight it is left alone, and back in sight it is right from the first frame on
+  look(-1);
+  for (let i = 0; i < 90; i++) { wheel.go(); frame(); }
+  assert.ok(!wheel.placed());
+  look(1);
+  frame();
+  assert.ok(wheel.placed());
+});

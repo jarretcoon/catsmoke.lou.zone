@@ -1321,7 +1321,7 @@ function careCar(): CareCar | null {
   if (!car) return null;
   const own = money.ofCar(car);
   const damage = car.dmg ?? 0;
-  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
+  return { damage, speed: Math.abs(driving.speed), fits: !!car.kind && car.color !== undefined && car.halfLen < 3.5 && !car.burnt && damage < 0.8 && !driving.craft, paints: PAINTED.has(car.kind ?? ''), electric: car.kind === 'roadster', ...(car.far && !own ? { hot: car.kind } : {}), ...(own ? { price: money.fixPrice(own) } : {}) };
 }
 const carCare = new CarCare({
   purse: () => money.purse(),
@@ -1357,6 +1357,8 @@ const carCare = new CarCare({
     save();
   },
   washed: () => degen.add(60, 'Squeaky Clean'),
+  tank: () => driving.premium,
+  fill: (s) => driving.fill(s),
   brushed: (dx, dz) => {
     startRagdoll(new THREE.Vector3(dx * 7, 5, dz * 7));
     if (S.isLit) S.isLit = false;
@@ -1527,7 +1529,9 @@ function payWins(): void {
 
 /** The sidewalk crowd (streetCrowd.ts) bowled over someone this frame: score it, play the sound, maybe a dropped note. */
 /** What there is to film just now (builder.ts viewer.spectacle), the grandest thing first; and what being filmed is worth. */
-let filmedNow = 0;
+let filmedNow = 0, viralAt = -Infinity;
+/** Seconds between two such moments: a crowd that keeps its phones up is one of them, not a combo without end. */
+const VIRAL_GAP_S = 25;
 function setSpectacle(): void {
   const s = viewer.spectacle;
   const { x, y, z } = catHolder.position;
@@ -1535,8 +1539,11 @@ function setSpectacle(): void {
   s.r = 0;
   if (s.caught) {
     S.stats.filmed += s.caught;
-    if ((filmedNow += s.caught) >= 8) {
+    // (at midnight on New Year's Eve it is the sky they film, not him)
+    if (!(party?.toward && party.left < 0)) filmedNow += s.caught;
+    if (filmedNow >= 8 && performance.now() / 1000 - viralAt > VIRAL_GAP_S) {
       filmedNow = 0;
+      viralAt = performance.now() / 1000;
       degen.add(60, 'Going Viral');
     }
     s.caught = 0;

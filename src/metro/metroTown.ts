@@ -16,7 +16,7 @@ import type { Tree } from '../districts/s1TreeSelect.ts';
 import { plantLotCars } from '../districts/s2LotCars.ts';
 import { NAMES_GLOW, hangNames, surroundings } from '../districts/streetNames.ts';
 import type { Named } from '../districts/streetNames.ts';
-import { parkLotCars } from '../districts/stripLotCars.ts';
+import { lotCarSteps } from '../districts/stripLotCars.ts';
 import type { StripTile } from '../districts/stripTiles.ts';
 import { nearestSpot } from '../districts/verge.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lookOf, lin, polyArea, ringsAt, rng } from '../world/buildingGen.ts';
@@ -24,7 +24,8 @@ import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
-import { addBlock, build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { build, heightOf, minHeightOf, plan } from '../world/realBuildings.ts';
+import { addPlant } from '../world/roofPlant.ts';
 import type { Plan } from '../world/realBuildings.ts';
 import { realMeshes, realSigns } from '../world/realBuildingsPaint.ts';
 import { deckColor, deckTexture, laidWithPicture, layDeck, paintGroundPictures, rooftopPlant, stripGroundSteps } from '../world/stripGround.ts';
@@ -35,6 +36,11 @@ import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
+import { customers } from '../districts/gasCustomers.ts';
+import { sellGas } from '../districts/gasSpots.ts';
+import { standers } from '../districts/standers.ts';
+import './gasBoards.ts';
+import { DOUBLED, atPumps, isCanopy, stationYards } from '../world/gasPlan.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -49,7 +55,8 @@ function flats(x: number, z: number): { wall: number; roof: number; height: numb
 
 interface Town { areas: Area[]; ids: ReadonlySet<string>; plan: Plan; walls: (x: number, z: number) => boolean; wet: (x: number, z: number) => boolean }
 function townOf(file: CellFile): Town {
-  const areas = areasOf(file).sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+  const mapped = areasOf(file);
+  const areas = [...mapped, ...stationYards(mapped)].sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
   const rings = (want: (k: string) => boolean): AreaPoly['o'][] => areas.filter((a) => want(a.k)).flatMap((a) => a.polys.map((p) => p.o));
   return { areas, ids: new Set(areas.map((a) => a.id)), plan: plan(areas, () => true, VALLEY_IDS), walls: ringsAt(rings((k) => k === 'building' || k === 'part')), wet: ringsAt(rings((k) => k === 'water')) };
 }
@@ -88,10 +95,12 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
 
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
+  const fuel: Area[] = [];
   const named: Named[] = [];
   const care: CarePlace[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
+    if (DOUBLED.has(a.id)) continue;
     if (!inBox(...centroid(a.polys[0].o))) continue;
     if (++raised % 12 === 0) yield 'buildings';
     // a car wash and a repair shop are driven into (carCare.ts)
@@ -108,10 +117,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
-      for (const q of rooftopPlant(local.o, local.h, a.id)) addBlock(parts, 'gear', q.x, look.height, q.z, q.w, q.h, q.d, lin(q.color));
+      for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
-    if (a.tags.name) named.push({ a, look });
+    if (look.name === 'fuel-canopy' && isCanopy(a)) fuel.push(a); // (it has its name on its band)
+    else if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
   const street = surroundings(d.areas, box, origin, road, () => false);
@@ -138,6 +148,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   yield 'names';
   solid(boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+  const stations = sellGas(b, fuel, origin, inLane);
+  const pumping = atPumps(stations);
   yield 'building colliders';
   if (groups.length) {
     const low = build(groups, origin);
@@ -162,7 +174,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   plantLotLamps(b, lamps);
   yield 'lot lamps';
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
-  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6));
+  const filling = customers(stations, origin, (x, z) => open(x + ox, z + oz, 0.3) && !drivenAt(x + ox, z + oz, 0.6)); // (the canopy is one of the walls)
+  standers(b, 'pumps', filling.people);
+  const parked = yield* lotCarSteps(box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
+  plantLotCars(b, [...filling.cars, ...parked]);
+  yield 'lot cars';
   yield* road.keepClear(b);
 }
 

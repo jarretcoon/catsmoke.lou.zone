@@ -541,6 +541,7 @@ export interface Plant {
   h: number;
   d: number;
   color: number;
+  kind: 'bulkhead' | 'duct' | 'tower' | 'unit' | 'cap';
 }
 
 /**
@@ -570,12 +571,12 @@ export function rooftopPlant(ring: Ring, holes: readonly Ring[], seed: string): 
     if (![[x - hw, z - hd], [x + hw, z - hd], [x + hw, z + hd], [x - hw, z + hd]].every(([px, pz]) => onRoof(px, pz))) continue;
     if (spans.some(([ax0, ax1, az0, az1]) => x + hw > ax0 && x - hw < ax1 && z + hd > az0 && z - hd < az1)) continue;
     spans.push([x - hw, x + hw, z - hd, z + hd]);
-    if (kind === 'bulkhead') out.push({ x, z, w, h: 3, d, color: 0x9d9486 });
-    else if (kind === 'duct') out.push({ x, z, w, h: 0.7, d, color: 0x8f9499 });
-    else if (kind === 'tower') out.push({ x, z, w, h: 2.6, d, color: 0x6b6f73 });
+    if (kind === 'bulkhead') out.push({ x, z, w, h: 3, d, color: 0x9d9486, kind });
+    else if (kind === 'duct') out.push({ x, z, w, h: 0.7, d, color: 0x8f9499, kind });
+    else if (kind === 'tower') out.push({ x, z, w, h: 2.6, d, color: 0x6b6f73, kind });
     else {
       const h = 0.9 + r('h') * 0.8;
-      out.push({ x, z, w, h, d, color: r('c') < 0.5 ? 0xb4b2ab : 0x9a9c9e }, { x, z, w: Math.min(w, d) * 0.6, h: h + 0.3, d: Math.min(w, d) * 0.6, color: 0x43474b });
+      out.push({ x, z, w, h, d, color: r('c') < 0.5 ? 0xb4b2ab : 0x9a9c9e, kind }, { x, z, w: Math.min(w, d) * 0.6, h: h + 0.3, d: Math.min(w, d) * 0.6, color: 0x43474b, kind: 'cap' });
     }
   }
   return out;

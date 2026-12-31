@@ -6,6 +6,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { viewer } from '../world/builder.ts';
 import { Kit } from '../world/interiorKit.ts';
 import { palmPieces } from '../world/props.ts';
+import { knowWash } from '../world/washedPaint.ts';
 import { paintLinq } from './heroLinqArt.ts';
 import type { LinqArt } from './heroLinqArt.ts';
 import { Glow, lit, picture, std } from './heroParisKit.ts';
@@ -86,6 +87,7 @@ export function paint(b: DistrictBuilder, p: THREE.MeshStandardMaterialParameter
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= mix(vec3(1.0), diffuseColor.rgb, wash);');
   };
   m.customProgramCacheKey = () => PAINT;
+  if (wash === 0 || wash === 1) knowWash(m, wash);
   if (day || night) b.nightGlow(m, day, night);
   return m;
 }

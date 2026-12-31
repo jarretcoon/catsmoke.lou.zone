@@ -12,6 +12,9 @@ import { hallmarkOf } from './namedPlaces.ts';
 import type { HallmarkId } from './namedPlaces.ts';
 import { hash32 } from './hash.ts';
 import { addHouse, addTrim, hipRoof, inset } from './buildingTrim.ts';
+import { addPlant } from './roofPlant.ts';
+import { isCanopy, stationOf } from './gasPlan.ts';
+import { addGas, boardOf } from './gasKit.ts';
 import { nearestBoulevard } from './boulevardLine.ts';
 
 export type Ring = [number, number][];
@@ -208,6 +211,8 @@ export function elongation(r: Ring): number {
   return Math.max(maxU - minU, 1) / Math.max(maxV - minV, 1);
 }
 
+/** The canopy of a gas station: a truck goes under it. */
+const GAS_M = 5.5;
 const FOOD = new Set(['fast_food', 'restaurant', 'cafe', 'bar', 'pub', 'food_court', 'ice_cream', 'nightclub']);
 
 /** The look of one building: archetype from tags and size (names only where the tags say nothing), height from the tag or the archetype's estimate. */
@@ -240,6 +245,7 @@ function archetypeOf(a: Area, area: number, elong: number, rnd: () => number): L
     ...o,
   });
   const b = a.cls;
+  if (isCanopy(a)) return mk('fuel-canopy', 'panel', GAS_M, { canopy: true, lit: 1, gear: 0, wall: 0xcfcfcf, roof: 0xe8e8e8, height: Math.max(GAS_M, tagH ?? 0) });
   if (isHome(a, area, elong))
     return mk('house', 'stucco', 3.05, { lit: 0.3, gear: 0, gable: true, roof: pick(TILES), ...(lv !== null && lv > 1 ? {} : { height: tagH ?? 3.05 }) });
   if (b === 'roof' || b === 'carport' || b === 'canopy') {
@@ -420,14 +426,14 @@ function hang(parts: Parts, o: Ring, holes: Ring[], y: number, area: number, noP
 
 /**
  * One building (an OSM way or multipolygon) into `parts`. `origin` is subtracted from every coordinate so the district keeps small float32 numbers.
- * Keys: wall/<facade>, roof, gear, steel (canopy posts), underside (the lit ceiling of a canopy).
+ * Keys: wall/<facade>, roof, tiles (the houses' roofs), gas and paint (the gas stations), gear, steel (canopy posts), underside (the lit ceiling of a canopy).
  */
 export function addBuilding(parts: Parts, a: Area, origin: [number, number], look: Look, rnd: () => number, noPost: (x: number, z: number) => boolean = () => false, busy: (x: number, z: number) => boolean = () => false): [number, number][] {
   const postPoints: [number, number][] = [];
   const trims = rng(hash32(`${a.id}/trim`)); // a stream of its own: the rest of the building stays as it was
   const col = lin(look.wall);
   const roofCol = lin(look.roof);
-  const gearCol = lin(0x8d8d8d);
+  const gearCol = lin(0xb0aea8);
   const steelCol = lin(0x4a4d52);
   const base = hangs(look);
   for (const [pi, poly] of a.polys.entries()) {
@@ -443,6 +449,12 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
     const bays = FACADE_BAYS[look.facade];
     const uOff = Math.floor(rnd() * 12) * (bays?.bay ?? 1.5); // a different window pattern per building
     if (look.canopy) {
+      const station = isCanopy(a) ? stationOf(o, a.tags, noPost) : null;
+      if (station) {
+        const board = boardOf(a.id);
+        postPoints.push(...addGas(parts, station, Math.max(H, GAS_M), a.id, noPost, board && [board[0] - origin[0], board[1] - origin[1], board[2]]));
+        continue;
+      }
       const slab = 0.7;
       const w = part(parts, 'roof');
       addWalls(w, o, H - slab, H, roofCol, [1, 1], 0);
@@ -509,7 +521,6 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
         minZ = Math.min(minZ, q[1]);
         maxZ = Math.max(maxZ, q[1]);
       }
-      const g = part(parts, 'gear');
       let placed = 0;
       for (let tries = 0; tries < n * 12 && placed < n; tries++) {
         const x = minX + rnd() * (maxX - minX);
@@ -520,7 +531,7 @@ export function addBuilding(parts: Parts, a: Area, origin: [number, number], loo
         // units sit square to the compass (a roof's own axis is not worth the maths); all four corners must be on the roof
         const corners: Ring = [[x - gw / 2, z - gd / 2], [x + gw / 2, z - gd / 2], [x + gw / 2, z + gd / 2], [x - gw / 2, z + gd / 2]];
         if (!corners.every((c) => inPoly(c, { o, h: holes }))) continue;
-        addBox(g, x, H, z, gw, gh, gd, 0, gearCol);
+        addPlant(parts, { x, z, w: gw, h: gh, d: gd, color: 0, kind: 'unit' }, H, gearCol);
         placed++;
       }
     }

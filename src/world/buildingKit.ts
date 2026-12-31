@@ -12,6 +12,8 @@ import { lampLit } from './groundGlow.ts';
 import type { ResourceScope } from '../streaming/resources.ts';
 import { grassTexture, gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
+import { paintPlant } from './roofPlant.ts';
+import { SHEET, paintGas } from './gasPaint.ts';
 import { WALL_H, WALL_W, paintWall } from './wallPictures.ts';
 import { releaseAfterUpload } from './textureKeep.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
@@ -157,9 +159,57 @@ function paintAsphalt(): HTMLCanvasElement {
   return c;
 }
 
+/** A clay tile roof, near white (the vertex colour is the clay): eight barrels of 25 cm across, four courses of 40 cm up. */
+const ROOF_TILE: [number, number] = [2, 1.6];
+function paintTiles(): HTMLCanvasElement {
+  const N = 256;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d') as Ctx;
+  let s = 41;
+  const r = (): number => (s = (s * 48271) % 2147483647) / 2147483647;
+  const [w, h] = [N / 8, N / 4];
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) {
+    const v = 205 + r() * 50;
+    const round = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+    for (const [k, q] of [[0, 0.38], [0.16, 0.78], [0.42, 1], [0.68, 0.88], [0.86, 0.55], [1, 0.34]]) round.addColorStop(k, `rgb(${(v * q) | 0},${(v * q * 0.98) | 0},${(v * q * 0.96) | 0})`);
+    g.fillStyle = round;
+    g.fillRect(i * w, j * h, w + 1, h + 1);
+    const lip = g.createLinearGradient(0, (j + 1) * h - 14, 0, (j + 1) * h);
+    lip.addColorStop(0, 'rgba(30,12,8,0)');
+    lip.addColorStop(0.75, 'rgba(30,12,8,0.12)');
+    lip.addColorStop(1, 'rgba(30,12,8,0.7)');
+    g.fillStyle = lip;
+    g.fillRect(i * w, (j + 1) * h - 14, w + 1, 14);
+  }
+  return c;
+}
+
+/** The picture of what stands on the roofs (roofPlant.ts). */
+function plantPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  paintPlant(c.getContext('2d') as Ctx, 128);
+  return c;
+}
+
+/** The picture of the gas stations (gasPaint.ts). */
+function gasPicture(lit: boolean): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = SHEET.w;
+  c.height = SHEET.h;
+  paintGas(c.getContext('2d') as Ctx, lit);
+  return c;
+}
+
 interface Shared {
   facade: Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>;
   asphalt: THREE.CanvasTexture;
+  /** Painted for the first house, and for the first flat roof. */
+  tiles(): THREE.CanvasTexture;
+  plant(): THREE.CanvasTexture;
+  gas(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture };
   /** A picture painted on first use (the Town Square `med` one): the Boulevard districts, which never ask for it, do not pay for it. */
   lazy(kind: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined;
 }
@@ -187,9 +237,23 @@ function sharedPictures(res: ResourceScope): Shared {
     if (k === 'med' && !facade.has(k)) add(k);
     return facade.get(k);
   };
-  shared = { facade, asphalt: tex(paintAsphalt(), true), lazy };
+  let roof: THREE.CanvasTexture | null = null;
+  const tiles = (): THREE.CanvasTexture => {
+    if (roof) return roof;
+    roof = tex(paintTiles(), true);
+    roof.repeat.set(1 / ROOF_TILE[0], 1 / ROOF_TILE[1]);
+    return roof;
+  };
+  let units: THREE.CanvasTexture | null = null;
+  const plant = (): THREE.CanvasTexture => (units ??= tex(plantPicture(), true));
+  let pumps: { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | null = null;
+  const gas = (): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } => (pumps ??= { map: tex(gasPicture(false), true), glow: tex(gasPicture(true), true) });
+  shared = { facade, asphalt: tex(paintAsphalt(), true), tiles, plant, gas, lazy };
   return shared;
 }
+
+/** The one picture of what stands on the roofs, for whoever has a material of its own for it. */
+export const plantTexture = (res: ResourceScope): THREE.CanvasTexture => sharedPictures(res).plant();
 
 export interface FrontageMaterials {
   /** Materials with a night-light picture: register them with `b.nightGlow(m, day, night)`. */
@@ -218,6 +282,13 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
       return m;
     }
     if (key === 'roof' || key === 'gear' || key === 'steel') return res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: key === 'steel' ? 0.5 : 0.92, metalness: key === 'steel' ? 0.4 : 0, side: THREE.DoubleSide }));
+    if (key === 'tiles') return res.material(new THREE.MeshStandardMaterial({ map: pics.tiles(), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
+    if (key === 'plant') return res.material(new THREE.MeshStandardMaterial({ map: pics.plant(), vertexColors: true, roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide }));
+    if (key === 'gas') {
+      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.gas().map, emissiveMap: pics.gas().glow, emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.6 }));
+      glowing.push(m);
+      return m;
+    }
     if (key === 'paint') return res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     if (key === 'underside') {
       const m = res.material(new THREE.MeshStandardMaterial({ color: 0x3a3a3a, emissive: 0xfff4dc, emissiveIntensity: 0, roughness: 0.6 }));

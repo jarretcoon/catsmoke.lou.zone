@@ -16,6 +16,8 @@ import { plantLotCars } from './s2LotCars.ts';
 import type { LotCar } from './s2LotCarSelect.ts';
 import { standers } from './standers.ts';
 import type { Stander } from './standers.ts';
+import { sellAtPumps } from './gasSpots.ts';
+import type { PumpRow } from '../world/carCareSpots.ts';
 
 export interface Station {
   id: string;
@@ -150,15 +152,6 @@ function on(g: THREE.BufferGeometry, [x, y, w, h]: Cell): THREE.BufferGeometry {
   return g;
 }
 
-/** What a pump says to a cat with a lit cigarette. */
-const LINES = [
-  'NO SMOKING, says the pump. It is looking right at you, Lou.',
-  'Please extinguish all cigarettes, says the pump. Lou pretends he cannot read.',
-  'Would you like a car wash today? the pump asks. Lou washes himself.',
-  'Your card could not be read. It is a paw.',
-  'See cashier, says the pump. The cashier has seen enough of you.',
-];
-
 function* build(b: DistrictBuilder, s: Station, road: Lanes): Generator<string, void, void> {
   const R = makeRng(hashString(s.id));
   const regular = 3.89 + Math.floor(R() * 60) / 100;
@@ -191,7 +184,7 @@ function* build(b: DistrictBuilder, s: Station, road: Lanes): Generator<string, 
   const islands = Math.max(1, Math.round(L / 8.4));
   const crew: Stander[] = [];
   const cars: LotCar[] = [];
-  const pumps: [number, number][] = [];
+  const rows: PumpRow[] = [];
 
   k.at(0, 0, 0, s.yaw, () => {
     // the roof: a flat white deck in a lit band of the brand's colours
@@ -251,8 +244,9 @@ function* build(b: DistrictBuilder, s: Station, road: Lanes): Generator<string, 
           k.add(hose, metal, 0x141518, x, 0, z);
         }
         block(x, z, 0.6, 1, 2.17);
-        pumps.push([x, z]);
       }
+      const [ix, iz] = at(x, 0);
+      rows.push({ name: c.text === c.text.toUpperCase() && s.brand !== 'Standard' ? s.brand : c.text, x: s.x + ix, z: s.z + iz, dx: sin, dz: cos, half: long / 2 });
       // between them: the bin, the bucket for the windscreen, and the sign everybody but one reads
       const mid = post === 0 ? 0.62 : 0;
       if (long > 4.4) {
@@ -321,11 +315,7 @@ function* build(b: DistrictBuilder, s: Station, road: Lanes): Generator<string, 
 
   plantLotCars(b, cars);
   standers(b, 'pumps', crew);
-  let said = Math.floor(R() * LINES.length);
-  pumps.slice(0, 6).forEach(([x, z], i) => {
-    const [px, pz] = at(x, z);
-    b.shopSpots.push({ kind: 'talk', position: new THREE.Vector3(px, 0, pz), radius: 1.5, label: `Pump ${i + 1}`, hint: 'gas, no smoking', say: () => LINES[said++ % LINES.length] });
-  });
+  sellAtPumps(b, rows);
   yield 'gas station people';
 }
 

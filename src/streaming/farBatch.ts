@@ -3,11 +3,13 @@
 // Meshes that differ only in colour, roughness, metalness, glow or textures are copied into one geometry. Each copy carries its source's number;
 // the colours and glow are read every frame from a small data texture, so the night glow, a colour a district changes or a mesh it hides show
 // exactly as before. The textures become layers of one array texture, never with fewer texels than the screen has pixels for them from where the
-// far pass begins. The sources stay as they are for the near pass and the shadows. A source that moves, or whose textures or material change in
+// far pass begins. Of the shaders of their own only the one paint most places share is known here (`washOf`): its glow has the colour of the wall it
+// falls on. The sources stay as they are for the near pass and the shadows. A source that moves, or whose textures or material change in
 // any other way, drops out of its batch and is drawn by itself again.
 
 import * as THREE from 'three';
 import { paintedOnce, pictureOf } from '../world/textureKeep.ts';
+import { washOf } from '../world/washedPaint.ts';
 import { lods } from './weld.ts';
 
 /** Meshes with more triangles than this are left alone: one draw call for that much is cheap, and a second copy of it is not. */
@@ -19,9 +21,13 @@ const TEXELS_PER_M = 5;
 /** Array textures have at least this many layers on any WebGL 2 device. */
 const MAX_LAYERS = 250;
 const MAX_SOURCES = 2048;
-/** Data texture texels per source: [colour, roughness], [glow, metalness], [map layer, glow layer, clamp across, clamp down]. A roughness below zero hides the copy. */
+/**
+ * Data texture texels per source: [colour, roughness], [glow, metalness], [map layer, glow layer, clamp across, clamp down]. A roughness below zero hides the copy.
+ * Glow layer `WASHED`: its glow takes the colour of what it falls on.
+ */
 const TEXELS = 3;
 const ROW_FLOATS = TEXELS * 4;
+const WASHED = -1;
 
 /** Where a district's batches put what they make, so that unloading the district frees it. */
 export interface FarResources {
@@ -35,6 +41,7 @@ interface Candidate {
   material: THREE.MeshStandardMaterial;
   map: THREE.Texture | null;
   glow: THREE.Texture | null;
+  washed: boolean;
   /** Layer size its textures need; 0 for a mesh without any. */
   tier: number;
 }
@@ -136,8 +143,13 @@ function candidate(o: THREE.Object3D): { key: string; c: Candidate } | null {
   if (Array.isArray(m) || m.type !== 'MeshStandardMaterial' || m.transparent || m.opacity !== 1 || m.alphaTest !== 0 || !m.visible || m.wireframe) return null;
   if (m.blending !== THREE.NormalBlending || !m.colorWrite || !m.depthWrite || !m.depthTest || m.clippingPlanes) return null;
   if (m.alphaMap || m.bumpMap || m.displacementMap || m.lightMap || m.envMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.aoMap) return null;
-  // a shader of its own may read anything: leave it
-  if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') || Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) return null;
+  // a shader of its own may read anything: leave it, unless it is the one that is known
+  let wash = 0;
+  if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile') || Object.prototype.hasOwnProperty.call(m, 'customProgramCacheKey')) {
+    const known = washOf(m);
+    if (known === null || m.emissiveMap) return null;
+    wash = known;
+  }
   const g = mesh.geometry;
   if (!g.attributes.position || !g.attributes.normal || g.drawRange.start !== 0 || g.drawRange.count !== Infinity || Object.keys(g.morphAttributes).length) return null;
   if (m.vertexColors && !g.attributes.color) return null;
@@ -154,7 +166,7 @@ function candidate(o: THREE.Object3D): { key: string; c: Candidate } | null {
     }
   }
   const key = [m.side, m.flatShading, m.envMapIntensity, m.fog, m.toneMapped, m.dithering, m.polygonOffset ? `${m.polygonOffsetFactor},${m.polygonOffsetUnits}` : '', mesh.renderOrder, mesh.receiveShadow].join('|');
-  return { key, c: { mesh, material: m, map: m.map, glow: m.emissiveMap, tier } };
+  return { key, c: { mesh, material: m, map: m.map, glow: m.emissiveMap, washed: wash === 1, tier } };
 }
 
 /** The meshes of one batch to be, and the layer each texture gets. Layer 0 is plain white, for a mesh without that texture. */
@@ -224,7 +236,7 @@ function batchMaterial(like: THREE.MeshStandardMaterial, rows: THREE.DataTexture
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vFarColor.rgb;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor *= vFarColor.a;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= vFarGlow.a;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vFarGlow.rgb * texture(farMaps, vec3(farAt, floor(vFarLayer.y + 0.5))).rgb;');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vFarGlow.rgb * (vFarLayer.y < -0.5 ? diffuseColor.rgb : texture(farMaps, vec3(farAt, floor(vFarLayer.y + 0.5))).rgb);');
   };
   m.customProgramCacheKey = () => 'farBatch';
   return m;
@@ -374,7 +386,7 @@ export class FarBatch {
         const at = row * ROW_FLOATS + 8;
         const t = c.map ?? c.glow;
         data[at] = c.map ? layers.get(c.map)! : 0;
-        data[at + 1] = c.glow ? layers.get(c.glow)! : 0;
+        data[at + 1] = c.washed ? WASHED : c.glow ? layers.get(c.glow)! : 0;
         data[at + 2] = t?.wrapS === THREE.ClampToEdgeWrapping ? 1 : 0;
         data[at + 3] = t?.wrapT === THREE.ClampToEdgeWrapping ? 1 : 0;
         return {

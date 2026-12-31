@@ -222,12 +222,30 @@ export class PlayerDriving {
    * Drive one step. Returns impacts so the game can score them / raise the wanted level, and the closing speed of
    * a car that just went by with a hand's width to spare (0 when nothing did).
    */
+  private tank: { car: TrafficCar; left: number; spec: VehicleSpec; quick: VehicleSpec } | null = null;
+  /** Seconds the tank of premium in this car still lasts. */
+  get premium(): number {
+    return this.tank && this.tank.car === this.car ? this.tank.left : 0;
+  }
+  /** A tank of premium: the car he drives pulls harder and tops out higher for so long. */
+  fill(seconds: number): void {
+    const [car, spec] = [this.car, this.spec];
+    if (car) this.tank = { car, left: seconds, spec, quick: { ...spec, vmax: spec.vmax * 1.08, acc: spec.acc * 1.18 } };
+  }
+  private onPremium(dt: number): VehicleSpec {
+    const t = this.tank;
+    if (!t || t.car !== this.car || t.spec !== this.spec) return this.spec;
+    if ((t.left -= dt) > 0) return t.quick;
+    this.tank = null;
+    return this.spec;
+  }
+
   update(dt: number, input: DriveInput, colliders: readonly PlatformBox[], others: TrafficCar[], buses: DeuceState[] = []): Drove {
     this.knocks.length = 0;
     if (this.spec.hover && sky.space && (this.craft || (input.lift ?? 0) > 0)) return this.fly(dt, input, others, buses);
     const car = this.car!;
     const d = this.d;
-    const spec = this.spec;
+    const spec = this.onPremium(dt);
     this.clock += dt;
     const rig = car.rig?.ready ? car.rig : undefined; // a trailer that has just been put somewhere (ready = false) catches up first
     const hwCar = car.halfWidth ?? CAR_HALF_WIDTH;

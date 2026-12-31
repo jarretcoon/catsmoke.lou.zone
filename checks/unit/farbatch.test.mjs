@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
 import { FarBatch } from '../../src/streaming/farBatch.ts';
+import { knowWash } from '../../src/world/washedPaint.ts';
 
 const res = { material: (m) => m, texture: (t) => t };
 
@@ -88,4 +89,29 @@ test('nothing to share: no batch', () => {
   mount.add(box('#f00', 0));
   assert.equal(build(mount), null);
   assert.equal(mount.children.length, 1);
+});
+
+test('the paint most places share goes into the batch, its glow in the colour of the wall; with anything added to its shader it does not', () => {
+  const painted = (x, wash) => {
+    const m = box(0x884422, x);
+    m.material.emissive = new THREE.Color(0xffe2bd);
+    m.material.emissiveIntensity = 0.4;
+    m.material.onBeforeCompile = () => {};
+    m.material.customProgramCacheKey = () => 'paint';
+    knowWash(m.material, wash);
+    return m;
+  };
+  const [own, wall, more] = [painted(0, 0), painted(4, 1), painted(8, 1)];
+  const was = more.material.onBeforeCompile;
+  more.material.onBeforeCompile = (s) => was(s);
+  const mount = new THREE.Group().add(own, wall, more, box(0xffffff, 12));
+  const batch = build(mount);
+  batch.begin();
+  assert.deepEqual([own, wall, more].map((m) => m.visible), [false, false, true]);
+  const [{ sources, data }] = batch.batches;
+  const glowLayer = (mesh) => data[sources.find((s) => s.mesh === mesh).row * 12 + 9];
+  assert.equal(glowLayer(own), 0);
+  assert.equal(glowLayer(wall), -1);
+  batch.end();
+  assert.ok(wall.visible);
 });
