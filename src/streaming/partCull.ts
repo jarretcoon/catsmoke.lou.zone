@@ -38,6 +38,12 @@ interface Part {
   awake: boolean;
   /** Whether some of it was in the far pass's view. */
   seen: boolean;
+  /** Where the things of it that have no piece of their own were when it was last placed; null: it has bones, which move without it. */
+  marks: Array<{ o: THREE.Object3D; was: THREE.Matrix4 }> | null;
+  /** The frame it was last placed in, the one until which it is placed in every frame because something in it moved, and its turn among the others. */
+  placed: number;
+  lively: number;
+  turn: number;
 }
 
 interface Piece {
@@ -48,6 +54,10 @@ interface Piece {
   /** Where it was when the box was taken, and as what. */
   at: THREE.Matrix4;
   shape: Shape;
+  /** In which frame the walls are asked about it again: one that was just seen may be drawn a moment longer than need be. */
+  again: number;
+  /** Whether it was elsewhere when its district was last placed. */
+  gone: boolean;
   /** Whether some of it is in that room, before its walls (`reaches`): a shop window by the door, the coaster's track in its station. Null: not known yet. */
   in?: { room: string; yes: boolean | null };
 }
@@ -57,6 +67,10 @@ interface Loose {
   o: THREE.Mesh;
   slack: number;
   shape: Shape;
+  again: number;
+  /** The sphere round it in the world, and of which placing of its district that is. */
+  ball: THREE.Sphere;
+  placed: number;
   /** Of its copies: which state of them the sphere round it is of. */
   version: number;
 }
@@ -95,6 +109,14 @@ const ABOUT_M = 1.5;
 const ABOUT_MOST_M = 25;
 /** Frames until it is measured again: a driver gets in, a trailer is hitched. */
 const ABOUT_AGAIN = 90;
+
+/** What stands still and was seen is asked about again after this many frames, and up to three more, so that not all of it has its turn in the same one. */
+const SEEN_AGAIN = 3;
+/** A district farther off than this (m), in which nothing moves, is placed only in every `PLACE_EVERY`th frame... */
+const PLACE_NEAR_M = 60;
+const PLACE_EVERY = 4;
+/** ...and one in which something does, in every frame until it has stood still for so many. */
+const LIVELY_FRAMES = 40;
 
 /** How far (m) what hangs on `o` reaches from where it is; -1: it is not to be left out. */
 export function reachOf(o: THREE.Object3D): number {
@@ -208,6 +230,11 @@ export interface Sight {
   readonly room: Room | null;
 }
 
+/** From now on `o` is watched for moving. */
+function mark(part: Part, o: THREE.Object3D): void {
+  if (part.marks && !part.marks.some((m) => m.o === o)) part.marks.push({ o, was: o.matrixWorld.clone() });
+}
+
 export class PartCull {
   /** Set on the page that has rooms to look out of. */
   sight: Sight | null = null;
@@ -229,10 +256,12 @@ export class PartCull {
   /** `mount` is in the scene; `bounds` is the ground it stands on. It is drawn as ever until it has been measured (one a frame). */
   add(mount: THREE.Object3D, bounds: { minX: number; maxX: number; minZ: number; maxZ: number }): void {
     const box = new THREE.Box3(new THREE.Vector3(bounds.minX, 0, bounds.minZ), new THREE.Vector3(bounds.maxX, 10, bounds.maxZ));
-    const part: Part = { mount, box, tight: new THREE.Box3(), always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [], walls: [], loose: [], awake: true, seen: true };
+    const part: Part = { mount, box, tight: new THREE.Box3(), always: true, moving: [], clear: [], solid: [], weight: 0, pieces: [], walls: [], loose: [], awake: true, seen: true, marks: [], placed: -Infinity, lively: 0, turn: this.turns++ };
     this.parts.set(mount, part);
     mount.updateMatrixWorld = (force) => {
-      if (!this.resting || part.awake) THREE.Object3D.prototype.updateMatrixWorld.call(mount, force);
+      if (this.resting && !(part.awake && this.isDue(part))) return;
+      THREE.Object3D.prototype.updateMatrixWorld.call(mount, force);
+      this.look(part);
     };
     this.fresh.push(mount);
     this.version++;
@@ -240,6 +269,33 @@ export class PartCull {
 
   has(o: THREE.Object3D): boolean {
     return this.parts.has(o);
+  }
+
+  private turns = 0;
+  private draws = 0;
+
+  /** Whether a district that can be seen is placed anew in this frame. One that was out of sight till now is. */
+  private isDue(part: Part): boolean {
+    return !part.marks || part.lively > this.draws || this.draws - part.placed >= PLACE_EVERY || (this.draws + part.turn) % PLACE_EVERY === 0;
+  }
+
+  /** Whether something in a district moved since it was last placed. */
+  private look(part: Part): void {
+    part.placed = this.draws;
+    let moved = false;
+    for (const m of part.marks ?? []) {
+      if (m.was.equals(m.o.matrixWorld)) continue;
+      m.was.copy(m.o.matrixWorld);
+      moved = true;
+    }
+    for (const p of part.pieces) {
+      const gone = !p.at.equals(p.o.matrixWorld);
+      if (gone === p.gone) continue;
+      moved = true;
+      p.gone = gone;
+      mark(part, p.o);
+    }
+    if (moved) part.lively = this.draws + LIVELY_FRAMES;
   }
 
   /** Changes whenever a district comes or goes. */
@@ -274,14 +330,16 @@ export class PartCull {
         const moves = o.userData.dynamic || !o.frustumCulled || (m as unknown as THREE.InstancedMesh).isInstancedMesh || (m as unknown as THREE.SkinnedMesh).isSkinnedMesh;
         take(part, m, !moves && !m.children.length);
         part.weight++;
+        if ((m as unknown as THREE.SkinnedMesh).isSkinnedMesh) part.marks = null;
+        else if (moves || m.children.length) part.marks?.push({ o: m, was: m.matrixWorld.clone() });
         if (moves) {
           part.moving.push(m);
           const slack = slackOf(m);
-          if (slack !== null && !m.children.length) part.loose.push({ o: m, slack, shape: shapeOf(m), version });
+          if (slack !== null && !m.children.length) part.loose.push({ o: m, slack, shape: shapeOf(m), version, again: 0, ball: new THREE.Sphere(), placed: NaN });
         } else if (!m.children.length) {
           const shape = shapeOf(m);
           const box = hasOwnRoom(shape.g) ? shape.g.boundingSphere!.getBoundingBox(new THREE.Box3()) : new THREE.Box3().copy(shape.g.boundingBox!);
-          part.pieces.push({ o: m, shape, box: box.applyMatrix4(m.matrixWorld), at: m.matrixWorld.clone(), slack: slackOf(m) });
+          part.pieces.push({ o: m, shape, box: box.applyMatrix4(m.matrixWorld), at: m.matrixWorld.clone(), slack: slackOf(m), again: 0, gone: false });
           part.tight.union(around.copy(box).expandByScalar(STILL_SLACK_M));
         }
       });
@@ -296,7 +354,7 @@ export class PartCull {
     if (!part.awake && part.moving.length) part.mount.updateMatrixWorld(true); // what moves out of sight may come into it
     for (const l of part.loose) {
       const copies = l.o as unknown as THREE.InstancedMesh;
-      if (copies.isInstancedMesh && copies.visible && copies.instanceMatrix.version !== l.version) l.version = roundCopies(copies, 4);
+      if (copies.isInstancedMesh && copies.visible && copies.instanceMatrix.version !== l.version) (l.version = roundCopies(copies, 4)), (l.again = 0), (l.placed = NaN);
     }
     for (const m of part.moving) if (m.visible) take(part, m);
   }
@@ -307,9 +365,12 @@ export class PartCull {
    */
   withRest(x: number, z: number, reach: number, draw: () => void): void {
     const r2 = (reach + PART_SLACK_M) ** 2;
+    this.draws++;
     for (const part of this.parts.values()) {
       const { min, max } = part.box;
-      part.awake = part.always || part.seen || Math.max(min.x - x, 0, x - max.x) ** 2 + Math.max(min.z - z, 0, z - max.z) ** 2 <= r2;
+      const d2 = Math.max(min.x - x, 0, x - max.x) ** 2 + Math.max(min.z - z, 0, z - max.z) ** 2;
+      part.awake = part.always || part.seen || d2 <= r2;
+      if (part.always || d2 <= PLACE_NEAR_M ** 2) part.placed = -Infinity; // what he can walk up to, in every frame
     }
     this.resting = this.restOn;
     try {
@@ -352,6 +413,8 @@ export class PartCull {
         if (!p.at.equals(p.o.matrixWorld)) {
           // nobody said that it moves, and it does
           part.moving.push(p.o);
+          p.gone = true;
+          mark(part, p.o);
           take(part, p.o);
           gone = true;
           continue;
@@ -397,23 +460,34 @@ export class PartCull {
         continue;
       }
       for (const p of part.pieces) {
-        if (p.slack === null || !p.o.visible) continue;
+        if (p.slack === null || p.again > this.frame || !p.o.visible) continue;
         const { min: a, max: b } = p.box;
         const s = p.slack;
-        if (!(cover.hides(a.x - s, a.y - s, a.z - s, b.x + s, b.y + s, b.z + s) || this.allHidden(p.o, s)) || !p.at.equals(p.o.matrixWorld) || !isStill(p.o, p.shape)) continue;
+        if (!(cover.hides(a.x - s, a.y - s, a.z - s, b.x + s, b.y + s, b.z + s) || this.allHidden(p.o, s)) || p.gone || !isStill(p.o, p.shape)) {
+          p.again = this.frame + SEEN_AGAIN + (p.o.id & 3);
+          continue;
+        }
         p.o.visible = false;
         this.behind.push(p.o);
         covered.things++;
       }
-      for (const { o, slack, shape, version } of part.loose) {
-        if (!o.visible) continue;
+      for (const l of part.loose) {
+        const { o, slack, shape, version } = l;
+        if (l.again > this.frame || !o.visible) continue;
         const copies = o as unknown as THREE.InstancedMesh; // (or a skinned one: both have a sphere of their own)
         if (copies.isInstancedMesh && copies.instanceMatrix.version !== version) continue;
         const whole = copies.boundingSphere ?? (copies.isInstancedMesh ? null : o.geometry.boundingSphere);
         if (!whole || whole.radius < 0) continue;
-        const { center: c, radius } = sphere.copy(whole).applyMatrix4(o.matrixWorld);
+        if (l.placed !== part.placed) {
+          l.ball.copy(whole).applyMatrix4(o.matrixWorld);
+          l.placed = part.placed;
+        }
+        const { center: c, radius } = l.ball;
         const r = radius + slack;
-        if (!cover.hides(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r) && !this.allHidden(o, slack)) continue;
+        if (!cover.hides(c.x - r, c.y - r, c.z - r, c.x + r, c.y + r, c.z + r) && !this.allHidden(o, slack)) {
+          l.again = this.frame + SEEN_AGAIN + (o.id & 3);
+          continue;
+        }
         if (!isStill(o, shape)) continue;
         o.visible = false;
         this.behind.push(o);
