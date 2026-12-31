@@ -8,11 +8,24 @@ import { BRIDGE_SETS } from './stripBridgePlan.ts';
 import { nearDeck } from './decks.ts';
 import { carriageway, roadGrid } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
+import { boulevardX } from '../realMap/mapDrawing.ts';
 
 /** Curbs this near a footbridge's end have the rail instead of bollards. */
 const RAIL_R = 34;
 
-
+/**
+ * The bollards are the county's, put up along the Strip after 2017 where the crowds walk: from the Welcome sign to Sahara Avenue (in the city, north of it, the
+ * curbs are bare), and round the corners a little way into the cross streets. They used to run along Flamingo, Sands and Tropicana for miles.
+ */
+const BOLLARDS_Z = [-3010, 3760] as const;
+const BOLLARDS_OFF_THE_STRIP = 110;
+/** Where a cross street goes up over the freeway or the Boulevard it has a guard wall along its edge (roadgen/raised.ts), and none of them. */
+const BOLLARDS_UP_TO = 1;
+/** Whether a bollard stands at a spot of the curbs (which has no rail). */
+export function hasBollard(s: CurbSpot, ox: number, oz: number): boolean {
+  const [x, z] = [s.x + ox, s.z + oz];
+  return s.k % 2 === 0 && s.y <= BOLLARDS_UP_TO && z > BOLLARDS_Z[0] && z < BOLLARDS_Z[1] && Math.abs(x - boulevardX(z)) < BOLLARDS_OFF_THE_STRIP;
+}
 
 /** Whether a district-local point is near a footbridge (district origin (ox, oz) in world metres). */
 export function atABridge(x: number, z: number, ox: number, oz: number): boolean {
@@ -181,7 +194,7 @@ export function curbSolids(spots: readonly CurbSpot[], ox: number, oz: number): 
   spots.forEach((s, i) => {
     if (!s.post) return;
     if (!rail[i]) {
-      if (s.k % 2 === 0) out.push({ x: s.x + ox, z: s.z + oz, r: 0.13 });
+      if (hasBollard(s, ox, oz)) out.push({ x: s.x + ox, z: s.z + oz, r: 0.13 });
       return;
     }
     const next = spots[i + 1];
