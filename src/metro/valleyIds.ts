@@ -17,6 +17,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/1170364751', 'way/1221586029', // Durango: the casino, hotel and garage in one, the roof over the hotel's drive
   // M Resort: the casino and hotel in one, the steel roof over the drive, the garage, the pool's bar, the spa's house and the roof beside it, two shade roofs by the car park
   'way/501940847', 'way/746962793', 'way/172583717', 'way/746982065', 'way/746982066', 'way/749389056', 'way/749389059', 'way/749389060',
+  'way/27738460', 'way/736787379', 'way/736787380', 'way/544697544', // Sunset Station: the casino and hotel in one, the cinema, the low parking deck, the garage
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -43,6 +44,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   // St. Rose Parkway, the garden and the pool, the ground round the road sign
   [2, 345, 16744, 16791], [125, 345, 16712, 16744], [345, 373, 16742, 16790], [373, 400, 16764, 16800], [395, 428, 16780, 16898], [107, 125, 16540, 16745], [66, 107, 16726, 16745],
   [124, 262, 16450, 16632], [124, 151, 16632, 16712], [88, 124, 16500, 16548],
+  // Sunset Station: the walk along the houses, the beds before the clock tower and the drives beside it, the strip with the road sign, the pool with its lawns and the stage
+  [11812, 12004, 5852, 5930], [11905, 12004, 5826, 5852], [11934, 11957.5, 5690, 5826], [11994, 12176, 6019, 6111],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // Chinatown Plaza: the drive from the gate with its strips of green, the statue's bed, the walk before the fronts
