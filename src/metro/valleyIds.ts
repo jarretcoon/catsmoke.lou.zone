@@ -13,6 +13,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/196508099', 'way/196508094', 'way/1420110079', // Silverton: the casino and hotel in one, the Bass Pro Shops, the roof over the drive
   'way/1165210719', 'way/248977618', 'way/89471737', // Sam's Town: the casino, hotel and depot in one, the cinema, the bridge to the car park
   'way/88930441', 'way/744194783', 'way/319325693', 'way/88952511', // Boulder Station: the casino and hotel in one, the cinema, the roof over the drive, the car park
+  'way/543633658', 'way/662891628', 'way/662891626', 'way/662891627', 'way/662891625', // Chinatown Plaza: the gate, the long house, the market, the west corner, the house by the road
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -33,6 +34,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [7864, 7871, -1994, -1987], [7904, 7913, -2180, -2173], [7810, 7817, -2053, -2047], [7797, 7806, -2132, -2125], [7955, 7968, -2094, -2046],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
+  // Chinatown Plaza: the drive from the gate with its strips of green, the statue's bed, the walk before the fronts
+  [-2115, -2101, -1272, -1264], [-2123, -2095, -1266, -1184], [-2162, -2050, -1184, -1170], [-2037, -2010, -1248, -1212],
   // The lot of Lou's house on Ottawa Drive: the town builds no house of its own there
   [3921.8, 3946.2, -945.6, -905.4],
 ];
