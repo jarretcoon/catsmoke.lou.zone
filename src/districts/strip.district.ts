@@ -63,6 +63,8 @@ import type { Tree } from './s1TreeSelect.ts';
 import { underRail } from '../realMap/railLines.ts';
 import { adopt } from './s1Welcome.ts';
 import { FAR_WEST_X, TOWN_SQUARE_X, TOWN_SQUARE_Z } from './stripTiles.ts';
+import { sellGas } from './gasSpots.ts';
+import { isCanopy } from '../world/gasPlan.ts';
 
 const AREAS = import.meta.glob('../../data/osm/areas/south/e{-01,+00}_n{+00,+01}.json', { import: 'default' }) as Record<string, () => Promise<AreaChunk>>;
 /** North of Harmon (only with `?map=real`): the last southern cells and the middle of the Strip. */
@@ -249,6 +251,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
 
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
+  const fuel: Area[] = [];
   const fronted: Fronted[] = [];
   const named: Named[] = [];
   const shopFront = (x: number, z: number): boolean => nearestBoulevard(x + origin[0], z + origin[1]).d < FRONT_REACH_M; // these walls get fronts below
@@ -268,7 +271,8 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
       for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
-    if (a.tags.name) named.push({ a, look });
+    if (look.name === 'fuel-canopy' && isCanopy(a)) fuel.push(a); // (it has its name on its band)
+    else if (a.tags.name) named.push({ a, look });
     if (!look.canopy && !look.gable && !hangs(look)) for (const p of a.polys) fronted.push({ poly: p, top: look.height, plain: look.facade === 'garage' || look.facade === 'panel', id: a.id });
   }
   yield 'buildings';
@@ -302,6 +306,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+  sellGas(b, fuel, origin, inLane);
   yield 'building colliders';
 
   const built = build(low, origin);

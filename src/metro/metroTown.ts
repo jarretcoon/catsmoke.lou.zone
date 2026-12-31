@@ -36,6 +36,8 @@ import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
+import { sellGas } from '../districts/gasSpots.ts';
+import { isCanopy } from '../world/gasPlan.ts';
 
 const NEAR = { loadM: 1400, keepM: 1700 } as const;
 const GROUND_Y = -0.02;
@@ -89,6 +91,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
 
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
+  const fuel: Area[] = [];
   const named: Named[] = [];
   const care: CarePlace[] = [];
   let raised = 0;
@@ -112,7 +115,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
       for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
-    if (a.tags.name) named.push({ a, look });
+    if (look.name === 'fuel-canopy' && isCanopy(a)) fuel.push(a); // (it has its name on its band)
+    else if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
   const street = surroundings(d.areas, box, origin, road, () => false);
@@ -139,6 +143,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   yield 'names';
   solid(boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+  sellGas(b, fuel, origin, inLane);
   yield 'building colliders';
   if (groups.length) {
     const low = build(groups, origin);

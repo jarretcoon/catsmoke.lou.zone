@@ -45,6 +45,8 @@ import { plantLotCars } from './s2LotCars.ts';
 import { parkLotCars, standsNear } from './stripLotCars.ts';
 import type { StripTile } from './stripTiles.ts';
 import { nearestSpot } from './verge.ts';
+import { sellGas } from './gasSpots.ts';
+import { isCanopy } from '../world/gasPlan.ts';
 
 type Files = Record<string, () => Promise<AreaChunk>>;
 const AREAS = import.meta.glob('../../data/osm/areas/downtown/e*.json', { import: 'default' }) as Files;
@@ -159,6 +161,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
 
   const boxes: { poly: AreaPoly; top: number; from?: number }[] = [];
   const posts: [number, number][] = [];
+  const fuel: Area[] = [];
   const named: Named[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
@@ -175,7 +178,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
       for (const q of rooftopPlant(local.o, local.h, a.id)) addPlant(parts, q, look.height, lin(q.color));
     }
     if (!look.canopy) for (const p of a.polys) boxes.push({ poly: shift(p, origin), top: look.height, from: hangs(look) });
-    if (a.tags.name) named.push({ a, look });
+    if (look.name === 'fuel-canopy' && isCanopy(a)) fuel.push(a); // (it has its name on its band)
+    else if (a.tags.name) named.push({ a, look });
   }
   yield 'buildings';
   const street = surroundings(d.all, box, origin, road, () => false);
@@ -207,6 +211,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   yield 'names';
   solid(b, boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
+  sellGas(b, fuel, origin, inLane);
   yield 'building colliders';
 
   const low = build(groups, origin);

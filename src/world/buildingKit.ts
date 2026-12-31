@@ -13,6 +13,7 @@ import type { ResourceScope } from '../streaming/resources.ts';
 import { grassTexture, gravelTexture } from './stripGround.ts';
 import { FACADE_TILE, PARKING_TILE } from './buildingGen.ts';
 import { paintPlant } from './roofPlant.ts';
+import { SHEET, paintGas } from './gasPaint.ts';
 import { WALL_H, WALL_W, paintWall } from './wallPictures.ts';
 import { releaseAfterUpload } from './textureKeep.ts';
 import type { FacadeKind, Parts } from './buildingGen.ts';
@@ -193,12 +194,22 @@ function plantPicture(): HTMLCanvasElement {
   return c;
 }
 
+/** The picture of the gas stations (gasPaint.ts). */
+function gasPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = SHEET.w;
+  c.height = SHEET.h;
+  paintGas(c.getContext('2d') as Ctx);
+  return c;
+}
+
 interface Shared {
   facade: Map<PictureKind, { map: THREE.CanvasTexture; glow: THREE.CanvasTexture }>;
   asphalt: THREE.CanvasTexture;
   /** Painted for the first house, and for the first flat roof. */
   tiles(): THREE.CanvasTexture;
   plant(): THREE.CanvasTexture;
+  gas(): THREE.CanvasTexture;
   /** A picture painted on first use (the Town Square `med` one): the Boulevard districts, which never ask for it, do not pay for it. */
   lazy(kind: PictureKind): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture } | undefined;
 }
@@ -235,7 +246,9 @@ function sharedPictures(res: ResourceScope): Shared {
   };
   let units: THREE.CanvasTexture | null = null;
   const plant = (): THREE.CanvasTexture => (units ??= tex(plantPicture(), true));
-  shared = { facade, asphalt: tex(paintAsphalt(), true), tiles, plant, lazy };
+  let pumps: THREE.CanvasTexture | null = null;
+  const gas = (): THREE.CanvasTexture => (pumps ??= tex(gasPicture(), true));
+  shared = { facade, asphalt: tex(paintAsphalt(), true), tiles, plant, gas, lazy };
   return shared;
 }
 
@@ -271,6 +284,11 @@ export function createFrontageMaterials(res: ResourceScope): FrontageMaterials {
     if (key === 'roof' || key === 'gear' || key === 'steel') return res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: key === 'steel' ? 0.5 : 0.92, metalness: key === 'steel' ? 0.4 : 0, side: THREE.DoubleSide }));
     if (key === 'tiles') return res.material(new THREE.MeshStandardMaterial({ map: pics.tiles(), vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }));
     if (key === 'plant') return res.material(new THREE.MeshStandardMaterial({ map: pics.plant(), vertexColors: true, roughness: 0.75, metalness: 0.1, side: THREE.DoubleSide }));
+    if (key === 'gas') {
+      const m = res.material(new THREE.MeshStandardMaterial({ map: pics.gas(), emissiveMap: pics.gas(), emissive: 0xffffff, emissiveIntensity: 0, vertexColors: true, roughness: 0.6 }));
+      glowing.push(m);
+      return m;
+    }
     if (key === 'paint') return res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }));
     if (key === 'underside') {
       const m = res.material(new THREE.MeshStandardMaterial({ color: 0x3a3a3a, emissive: 0xfff4dc, emissiveIntensity: 0, roughness: 0.6 }));
