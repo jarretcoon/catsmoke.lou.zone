@@ -240,6 +240,8 @@ const INSIDE = 0.05;
 /** An edge this near to a straight line is one, in metres; and how far from the very end of a quad (0 to 1) its end is asked for, so that the next quad's road is not. */
 const SAME = 0.03;
 const END = 0.002;
+/** Where a strip begins or ends inside a slice, the slice is halved this often to find the place: to 7 cm. By whole slices the noses of the medians were little stairs. */
+const HALVES = 3;
 /** No piece with a cut edge is longer than this many slices. */
 const LONGEST = 24;
 /** So many squares of a strip are tried in one step, or one quad's. */
@@ -358,6 +360,15 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
           for (const i of tris) index.push(base + i - low);
         }
       };
+      /** The slice in which the strip divides, begins or ends: what its halves keep, and of the last of them what its middle does. */
+      const turn = (f0: number, r0: readonly number[], f1: number, r1: readonly number[], halves: number): void => {
+        if (r0.length === r1.length) return piece(f0, r0, f1, r1);
+        const f = (f0 + f1) / 2;
+        const mid = kept(f);
+        if (!halves) return piece(f0, mid, f1, mid);
+        turn(f0, r0, f, mid, halves - 1);
+        turn(f, mid, f1, r1, halves - 1);
+      };
       // slice after slice, from the edges at its one end to those at its other, so a slanting cut is a straight line and not a stair. Slices that go
       // on along the same lines are drawn as one piece, so an uncut quad stays one quad.
       const near = SAME / Math.max(width, SAME);
@@ -376,10 +387,8 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
       for (let k = 1; k <= slices; k++) {
         const [a, b] = [at0[start], at0[k]];
         if (a.length !== b.length) {
-          // the strip divides, begins or ends in this slice: what its middle keeps
           if (k - 1 > start) piece(start / slices, a, (k - 1) / slices, at0[k - 1]);
-          const mid = kept((k - 0.5) / slices);
-          piece((k - 1) / slices, mid, k / slices, mid);
+          turn((k - 1) / slices, at0[k - 1], k / slices, b, HALVES);
           start = k;
           continue;
         }
