@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import test from 'node:test';
-import { stallBlocks } from '../../scripts/metro-stalls.mjs';
+import { schoolGrounds, stallBlocks } from '../../scripts/metro-stalls.mjs';
 import { areasOf, TILE_M } from '../../src/metro/cells.ts';
 import { keptGround } from '../../src/metro/valleyIds.ts';
 import { centroid, polyArea, ringsAt } from '../../src/world/buildingGen.ts';
@@ -65,4 +65,15 @@ test('a car park that reaches over a square’s border has its cars and lamps to
   for (const _ of d.build(b)) void _;
   const cars = b.colliders.filter((c) => c.topY > 1 && c.topY < 3 && within([(c.minX + c.maxX) / 2, (c.minZ + c.maxZ) / 2], o)).length;
   assert.ok(cars > polyArea(lot.polys[0]) / 400, `${cars} cars on ${Math.round(polyArea(lot.polys[0]))} m2 of ${lot.id}`);
+});
+
+test('a school without them gets a ball field, a car park, courts and lawns, apart from each other and within their blocks; one that has them on the map does not', () => {
+  const box = (x0, x1, z0, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  const blocks = [box(0, 110, 0, 70), box(0, 40, 80, 140), box(50, 110, 80, 114), box(0, 30, 150, 190)];
+  const laid = schoolGrounds(blocks, { field: false, lot: false, court: false });
+  assert.deepEqual(laid.map(([k, , t]) => t.sport ?? k), ['grass', 'soccer', 'parking', 'basketball', 'basketball', 'basketball', 'grass']);
+  for (const [, , , o] of laid) assert.ok(blocks.some((b) => o.every(([x, z]) => x >= b[0][0] - 0.01 && x <= b[2][0] + 0.01 && z >= b[0][1] - 0.01 && z <= b[2][1] + 0.01)));
+  const courts = laid.filter(([, , t]) => t.sport === 'basketball').map(([, , , o]) => o[0][0]);
+  assert.ok(courts[1] - courts[0] > 17 && courts[2] - courts[1] > 17, 'the courts lie side by side');
+  assert.deepEqual(schoolGrounds(blocks, { field: true, lot: true, court: true }).map(([k]) => k), ['grass', 'grass', 'grass', 'grass']);
 });

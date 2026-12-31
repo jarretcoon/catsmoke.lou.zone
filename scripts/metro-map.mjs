@@ -11,7 +11,7 @@ import { AREA_TAGS, classifyArea } from './osm-areas.mjs';
 import { atGrade } from '../src/districts/atGrade.ts';
 import { AREAS, CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
 import { aprons } from './metro-aprons.mjs';
-import { YARDS, stallBlocks } from './metro-stalls.mjs';
+import { GROUNDS, YARDS, schoolGrounds, stallBlocks } from './metro-stalls.mjs';
 import { VALLEY_KEPT } from '../src/metro/valleyIds.ts';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
@@ -552,7 +552,7 @@ for (const q of zones) {
   const stalls = (q.use === 'retail' || q.use === 'commercial' || flats) && q.parked / q.size < 0.12;
   const xs = q.p.o.map((p) => p[0]); const zs = q.p.o.map((p) => p[1]);
   if (!stalls && (q.use === 'retail' || q.use === 'commercial')) plainShops.push(q);
-  if (q.use === 'industrial' && q.size > 9000) works.push(q);
+  if ((q.use === 'industrial' && q.size > 9000) || q.use === 'school') works.push(q);
   const whole = Math.max(...xs) - Math.min(...xs) < 500 && Math.max(...zs) - Math.min(...zs) < 500;
   const [mx, mz] = centroid(q.p.o);
   const pieces = whole ? [[Math.floor(mx / TILE_M), Math.floor(mz / TILE_M), q.p.o]] : [];
@@ -632,6 +632,8 @@ say('ground round shops');
   const roads = [...ways.values()].filter((w) => w.k === 'road' || w.k === 'rail').map((w) => { const xs = w.pts.map((p) => p[0]); const zs = w.pts.map((p) => p[1]); return { w, b: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] }; });
   for (const q of [...plainShops, ...works]) {
     const outdoors = q.use === 'industrial';
+    const school = q.use === 'school';
+    const has = { field: false, lot: false, court: false };
     const xs = q.p.o.map((p) => p[0]); const zs = q.p.o.map((p) => p[1]);
     const [x0, x1, z0, z1] = [Math.min(...xs) - 30, Math.max(...xs) + 30, Math.min(...zs) - 30, Math.max(...zs) + 30];
     const closed = q.p.h.map((h) => [h, 2]);
@@ -645,6 +647,11 @@ say('ground round shops');
         if (px1 < x0 || px0 > x1 || pz1 < z0 || pz0 > z1) continue;
         const wall = a.k === 'building' || a.k === 'part';
         closed.push([p.o, !wall ? 1.5 : !outdoors ? 5.5 : Math.abs(ringArea(p.o)) > 1200 ? 37 : 8]);
+        if (school && !wall && inRing(centroid(p.o), q.p.o)) {
+          if (a.k === 'parking') has.lot = true;
+          else if (/basketball|tennis/.test(a.tags.sport ?? '')) has.court = true;
+          else if (a.k === 'pitch' || Math.abs(ringArea(p.o)) > 3000) has.field = true;
+        }
         if (a.k !== 'building' || seen.has(a.id) || !inRing(centroid(p.o), q.p.o)) continue;
         seen.add(a.id);
         const m = Math.abs(ringArea(p.o));
@@ -655,6 +662,17 @@ say('ground round shops');
     for (const r of KEPT) if (r.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) closed.push([r, 1.5]);
     const lines = roads.filter(({ b }) => b[1] > x0 && b[0] < x1 && b[3] > z0 && b[2] < z1).map(({ w }) => [w.pts, w.k === 'rail' ? 6 : w.cls === 'service' ? 3.8 : (HALF[w.cls] ?? (w.cls.startsWith('motorway') || w.cls.startsWith('trunk') ? 13 : 6)) + 2.6]);
     let n = 0;
+    if (school) {
+      for (const [k, cls, tags, o] of schoolGrounds(stallBlocks(q.p.o, main.u, closed, lines, 12, GROUNDS), has)) {
+        const [x, z] = centroid(o);
+        const c = cells.get(cellName(...cellAt(x, z)));
+        if (!c || onGround(x, z)) continue;
+        c.areas.push({ id: `yard/${q.id.replace('/', '')}.${n++}`, k, cls, tags, polys: [{ o, h: [] }] });
+        const what = `school ${tags.sport ?? k}`;
+        count[what] = (count[what] ?? 0) + 1;
+      }
+      continue;
+    }
     for (const o of stallBlocks(q.p.o, main.u, closed, lines, ...(outdoors ? [160, YARDS] : []))) {
       const [x, z] = centroid(o);
       const c = cells.get(cellName(...cellAt(x, z)));

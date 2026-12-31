@@ -5,6 +5,34 @@
 const CARS = { step: 2, least: [16, 24], longest: 104, drive: 6.5 };
 /** The same for what a warehouse district keeps outdoors, a trailer and its turning circle deep. */
 export const YARDS = { step: 4, least: [40, 48], longest: 120, drive: 16 };
+/** And for a school's grounds: a ball field, a car park, courts and lawns, with a walk between. */
+export const GROUNDS = { step: 2, least: [20, 34], longest: 112, drive: 5 };
+
+/** What goes on a school's blocks, biggest first, if the map has none of it there: [kind, class, tags, outline]. `has`: what it does have. */
+export function schoolGrounds(blocks, has) {
+  const out = [];
+  const of = (o) => { const [a, b, , d] = o; const [p, q] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(d[0] - a[0], d[1] - a[1])]; const u = [(b[0] - a[0]) / p, (b[1] - a[1]) / p]; const v = [(d[0] - a[0]) / q, (d[1] - a[1]) / q]; return p >= q ? { long: p, wide: q, u, v } : { long: q, wide: p, u: v, v: u }; };
+  const mid = (o) => [(o[0][0] + o[2][0]) / 2, (o[0][1] + o[2][1]) / 2];
+  const box = ([x, z], { u, v }, long, wide) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => [x + (u[0] * s * long + v[0] * t * wide) / 2, z + (u[1] * s * long + v[1] * t * wide) / 2]);
+  let [field, lot, court, lawns] = [has.field, has.lot, has.court, 0];
+  for (const o of blocks) {
+    const f = of(o);
+    const [x, z] = mid(o);
+    if (!field && f.long >= 66 && f.wide >= 42) {
+      field = true;
+      out.push(['grass', 'school', {}, o], ['pitch', 'pitch', { leisure: 'pitch', sport: 'soccer' }, box([x, z], f, Math.min(100, f.long - 6), Math.min(62, f.wide - 6))]);
+    } else if (!lot) {
+      lot = true;
+      out.push(['parking', 'surface', {}, o]);
+    } else if (!court && f.long >= 33) {
+      court = true;
+      const n = Math.min(3, Math.floor((f.long + 2) / 20));
+      if (f.wide >= 32) for (let i = 0; i < n; i++) { const s = (i - (n - 1) / 2) * 20; out.push(['pitch', 'pitch', { leisure: 'pitch', sport: 'basketball' }, box([x + f.u[0] * s, z + f.u[1] * s], { u: f.v, v: f.u }, 30, 17)]); }
+      else out.push(['pitch', 'pitch', { leisure: 'pitch', sport: 'basketball' }, box([x, z], f, 30, 17)]);
+    } else if (lawns++ < 4) out.push(['grass', 'school', {}, o]);
+  }
+  return out;
+}
 
 /**
  * `land`: the outline. `u`: the way its main wall runs, a unit [x, z]. `closed`: [ring, how far stalls keep from it]. `lines`: [points, half its width] of streets and drives.
