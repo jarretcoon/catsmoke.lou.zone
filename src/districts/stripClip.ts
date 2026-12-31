@@ -240,8 +240,9 @@ const INSIDE = 0.05;
 /** An edge this near to a straight line is one, in metres; and how far from the very end of a quad (0 to 1) its end is asked for, so that the next quad's road is not. */
 const SAME = 0.03;
 const END = 0.002;
-/** Where a strip begins or ends inside a slice, the slice is halved this often to find the place: to 7 cm. By whole slices the noses of the medians were little stairs. */
+/** Where a strip begins or ends inside a slice, the slice is halved this often to find the place: to 7 cm, a walk's to 15 (finer, its shards in the junctions stay). By whole slices the noses of the medians were little stairs. */
 const HALVES = 3;
+const HALVES_WALK = 2;
 /** No piece with a cut edge is longer than this many slices. */
 const LONGEST = 24;
 /** So many squares of a strip are tried in one step, or one quad's. */
@@ -388,7 +389,7 @@ export function* clipSteps(d: District, nextDoor?: OnRoad, noneNear?: (x: number
         const [a, b] = [at0[start], at0[k]];
         if (a.length !== b.length) {
           if (k - 1 > start) piece(start / slices, a, (k - 1) / slices, at0[k - 1]);
-          turn((k - 1) / slices, at0[k - 1], k / slices, b, HALVES);
+          turn((k - 1) / slices, at0[k - 1], k / slices, b, p.material === 'sidewalk' ? HALVES_WALK : HALVES);
           start = k;
           continue;
         }
