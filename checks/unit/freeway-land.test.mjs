@@ -1,5 +1,6 @@
 // The desert beside the freeways (data/street/freeway-land.json): up to date with the map, off the Strip, and its shrubs off every road.
 import test from 'node:test';
+import { nearestBoulevard } from '../../src/world/boulevardLine.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { freewayLand, homeLand, HOMES, LAND, OPEN, openLand, PLAINS, TILE } from '../../scripts/freeway-land.mjs';
@@ -32,9 +33,10 @@ test('the open plains are up to date (node scripts/freeway-land.mjs), each point
   let all = 0;
   for (const t of plains) for (const [o, ...holes] of t.polys) {
     all += area(o) - holes.reduce((s, h) => s + area(h), 0);
-    if (t.z > -1500 && t.z < 4400) for (let i = 0; i < o.length; i += 2) assert.ok(o[i] > 150, `${o[i]},${o[i + 1]}`);
+    // (by the resorts nothing west of their blocks is a plain; south of Mandalay Bay the desert comes up to the street's walks)
+    if (t.z > -1500 && t.z < 4400) for (let i = 0; i < o.length; i += 2) assert.ok(o[i + 1] < 3200 ? o[i] > 150 : nearestBoulevard(o[i], o[i + 1]).d > 20, `${o[i]},${o[i + 1]}`);
   }
-  assert.ok(all > 3e5 && all < 9e5, `${all}`);
+  assert.ok(all > 3e5 && all < 12e5, `${all}`);
   for (const [x, z] of PLAINS) assert.ok(plains.some((t) => t.polys.some(([o]) => { let near = false; for (let i = 0; i < o.length; i += 2) near ||= Math.hypot(o[i] - x, o[i + 1] - z) < 400; return near; })), `${x},${z}`);
 });
 

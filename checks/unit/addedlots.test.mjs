@@ -29,3 +29,14 @@ test('the map keeps everything it had', () => {
   assert.equal(now[0], had[0]);
   assert.equal(now.length, 2);
 });
+
+test('the lots of the shops on the south Strip are up to date, and none runs under a building or over a street', async () => {
+  const { shopYards } = await import('../../scripts/shop-yards.mjs');
+  const file = JSON.parse(fs.readFileSync('data/street/shop-yards.json', 'utf8'));
+  assert.deepEqual(file, JSON.parse(JSON.stringify(shopYards())));
+  const inRing = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if (r[i + 1] > z !== r[j + 1] > z && x < ((r[j] - r[i]) * (z - r[i + 1])) / (r[j + 1] - r[i + 1]) + r[i]) c = !c; return c; };
+  const on = (x, z) => file.some(([o, ...h]) => inRing(x, z, o) && !h.some((q) => inRing(x, z, q)));
+  // before the shop at the Shell, at the pumps, behind Terrible's; the middle of the Boulevard, the open desert
+  for (const [x, z] of [[92, 2800], [-80, 4534]]) assert.ok(on(x, z), `${x}, ${z}`);
+  for (const [x, z] of [[-9, 3000], [-9, 4500], [-200, 4660]]) assert.ok(!on(x, z), `${x}, ${z}`);
+});
