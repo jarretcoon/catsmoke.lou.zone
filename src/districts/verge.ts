@@ -34,6 +34,11 @@ export function movePosts(d: District, origin: { x: number; z: number }, clear: 
     if (!spot) gone.add(e.id as string);
     else if (spot[0] !== x || spot[1] !== z) moved.set(e.id as string, [spot[0] - x, spot[1] - z]);
   }
+  return shifted(d, moved, gone);
+}
+
+/** The district with these posts moved by so much (metres along x and z) and those left out: pole, lamp and collider together. */
+function shifted(d: District, moved: ReadonlyMap<string, [number, number]>, gone: ReadonlySet<string>): District {
   if (!gone.size && !moved.size) return d;
   const by = (p: number[], [dx, dz]: [number, number]) => [p[0] + dx, p[1], p[2] + dz];
   return {
@@ -51,4 +56,43 @@ export function movePosts(d: District, origin: { x: number; z: number }, clear: 
       return m && c.box ? { ...c, box: [c.box[0] + m[0], c.box[1], c.box[2] + m[1], c.box[3], c.box[4], c.box[5]] as typeof c.box } : c;
     }),
   };
+}
+
+/** Two street lamps closer than this (m) are one too many. */
+const PAIR_M = 12;
+/**
+ * Every road plants its own lamps: a divided street has two rows of them down one median, and where a road ends and the next begins two posts stood side by side. Two
+ * that light away from each other become one post with an arm to either side, as medians have them; of two that light the same way one is left. The lamps of the two
+ * curbs of a narrow street, which look at each other, stay. `masts` are the lamps on the signals' masts, which stay where they are: a post beside one goes.
+ */
+export function pairPosts(d: District, masts: District['entities'] = []): District {
+  const moved = new Map<string, [number, number]>();
+  const gone = new Set<string>();
+  const kept: { x: number; y: number; z: number; ax: number; az: number; high: number; twin: boolean }[] = [];
+  const lamps = d.entities.filter((e) => e.kind === 'pole' && e.lamp && e.at && !e.curb).sort((p, q) => ((p.id as string) < (q.id as string) ? -1 : 1));
+  for (const e of [...masts, ...lamps]) {
+    const [x, y, z] = e.at as [number, number, number];
+    const head = e.lamp as [number, number, number];
+    const reach = Math.hypot(head[0] - x, head[2] - z) || 1;
+    const [ax, az] = [(head[0] - x) / reach, (head[2] - z) / reach];
+    const high = (e.height as number) ?? 0;
+    if (masts.includes(e)) {
+      kept.push({ x, y, z, ax, az, high, twin: true });
+      continue;
+    }
+    let near: (typeof kept)[number] | null = null;
+    let best = PAIR_M;
+    for (const k of kept) {
+      const m = Math.hypot(k.x - x, k.z - z);
+      if (m >= best || Math.abs(k.y - y) > 2.5 || Math.abs(k.high - high) > 3.5) continue;
+      if (k.ax * ax + k.az * az < -0.5 && (x - k.x) * ax + (z - k.z) * az < -2) continue; // (across the street from each other)
+      [near, best] = [k, m];
+    }
+    if (!near) kept.push({ x, y, z, ax, az, high, twin: false });
+    else if (!near.twin && near.ax * ax + near.az * az < -0.5) {
+      near.twin = true;
+      moved.set(e.id as string, [near.x - x, near.z - z]);
+    } else gone.add(e.id as string);
+  }
+  return shifted(d, moved, gone);
 }
