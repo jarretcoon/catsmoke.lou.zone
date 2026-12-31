@@ -48,6 +48,7 @@ import * as SIL from '../realMap/silvertonFacts.ts';
 import * as STN from '../realMap/samsTownFacts.ts';
 import * as BOU from '../realMap/boulderStationFacts.ts';
 import * as DUR from '../realMap/durangoFacts.ts';
+import * as MRE from '../realMap/mResortFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -1037,6 +1038,15 @@ export const DURANGO = row('inside-durango', HERE, [
   [DUR.TO_FOOD.x - DUR.TO_FOOD.half, DUR.TO_FOOD.x + DUR.TO_FOOD.half, DUR.FOOD.z1 - 0.1, DUR.CASINO.z0 + 0.1, -0.3, 4.4],
   ...straight(DUR.DOOR, DUR.DOOR.x - DUR.HALL.x1 + 0.1),
 ]);
+/** M Resort, where Las Vegas Boulevard meets St. Rose Parkway: the lobby behind the south door, the floor east of it, the tavern north of the floor. */
+export const M_RESORT = row('inside-m-resort', HERE, [
+  inFull(MRE.LOBBY, 0.1, 0.4),
+  inFull(MRE.CASINO, 0.7, 0.4),
+  inFull(MRE.TAVERN, 0.1, 0.4),
+  [MRE.LOBBY.x1 - 0.1, MRE.CASINO.x0 + 0.1, MRE.TO_CASINO.z - MRE.TO_CASINO.half, MRE.TO_CASINO.z + MRE.TO_CASINO.half, -0.3, 4.4],
+  [MRE.TO_TAVERN.x - MRE.TO_TAVERN.half, MRE.TO_TAVERN.x + MRE.TO_TAVERN.half, MRE.TAVERN.z1 - 0.1, MRE.CASINO.z0 + 0.1, -0.3, 4.4],
+  ...straight(MRE.DOOR, MRE.DOOR.z - MRE.LOBBY.z1 + 0.1),
+]);
 /** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
 export const BOULDER_STATION = row('inside-boulderstation', HERE, [
   inFull(BOU.HALL, 0.1, 0.4),
@@ -1159,4 +1169,5 @@ export const INSIDES: readonly InsideRow[] = [
   SAMS_TOWN,
   BOULDER_STATION,
   DURANGO,
+  M_RESORT,
 ];

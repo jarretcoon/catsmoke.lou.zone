@@ -14,6 +14,8 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/1165210719', 'way/248977618', 'way/89471737', // Sam's Town: the casino, hotel and depot in one, the cinema, the bridge to the car park
   'way/88930441', 'way/744194783', 'way/319325693', 'way/88952511', // Boulder Station: the casino and hotel in one, the cinema, the roof over the drive, the car park
   'way/1170364751', 'way/1221586029', // Durango: the casino, hotel and garage in one, the roof over the hotel's drive
+  // M Resort: the casino and hotel in one, the steel roof over the drive, the garage, the pool's bar, the spa's house and the roof beside it, two shade roofs by the car park
+  'way/501940847', 'way/746962793', 'way/172583717', 'way/746982065', 'way/746982066', 'way/749389056', 'way/749389059', 'way/749389060',
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -36,6 +38,10 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   // the pool, the feet of the two signs
   [-9830, -9765, 5628, 5880], [-9786, -9771, 5534, 5640], [-9772, -9630, 5636, 5657], [-9790, -9630, 5741, 5777], [-9932, -9785, 5609, 5641], [-9886, -9790, 5778, 5823],
   [-9950, -9884, 5786, 5870], [-9925, -9915, 5866, 5955], [-10043, -9966, 5786, 5884], [-9774, -9752, 5526, 5553], [-9657, -9634, 5731, 5743],
+  // M Resort: the road along the front and the car park's edge beside it, the porch with its loop, the road on to the southeast, the lane down the west car park, the way in from
+  // St. Rose Parkway, the garden and the pool, the ground round the road sign
+  [2, 345, 16744, 16791], [125, 345, 16712, 16744], [345, 373, 16742, 16790], [373, 400, 16764, 16800], [395, 428, 16780, 16898], [107, 125, 16540, 16745], [66, 107, 16726, 16745],
+  [124, 262, 16450, 16632], [124, 151, 16632, 16712], [88, 124, 16500, 16548],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // The lot of Lou's house on Ottawa Drive: the town builds no house of its own there

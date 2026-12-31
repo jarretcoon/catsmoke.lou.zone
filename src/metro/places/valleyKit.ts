@@ -316,8 +316,8 @@ export function pool(b: DistrictBuilder, name: string, rings: readonly (readonly
   if (sheet) sheet.onBeforeRender = driftWater;
 }
 
-/** A pool's deck, a plaza: poured in squares, over the lot's asphalt. */
-export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = '#cdbd9f', joint = '#b3a283', m = 3): void {
+/** A pool's deck, a plaza: poured in squares, over the lot's asphalt. (`pull`: its depth offset; with the -2 it wins from the water of a pool in it when he looks down from high up, with overLot's 0.8 it does not.) */
+export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = '#cdbd9f', joint = '#b3a283', m = 3, pull = -2): void {
   const f = new Faces();
   f.flat(ring, y, true, 0xffffff, m);
   f.mesh(b, std(b, { map: picture(b, 128, 128, (g) => {
@@ -325,7 +325,7 @@ export function deck(b: DistrictBuilder, ring: readonly P2[], y = 0.03, color = 
     for (let i = 0; i < 260; i++) fill(g, i % 2 ? 'rgba(255,255,255,0.1)' : 'rgba(60,50,40,0.07)', (i * 37) % 128, (i * 53) % 128, 3, 2);
     fill(g, joint, 0, 0, 128, 2);
     fill(g, joint, 0, 0, 2, 128);
-  }, true), roughness: 0.95, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false);
+  }, true), roughness: 0.95, vertexColors: true, polygonOffset: true, polygonOffsetFactor: pull, polygonOffsetUnits: pull }), false);
 }
 
 /** The level of a landmark's own paving where the map has a car park: over that, under the map's streets. */

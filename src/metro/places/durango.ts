@@ -786,7 +786,7 @@ function* grounds(w: Works, blocked: Blocked): Generator<string> {
 function* yard(w: Works): Generator<string> {
   const { b, k } = w;
   const Y = W.yard;
-  deck(b, near(Y.deck, O), 0.03, '#d6c4a8', '#c2b093', 2);
+  deck(b, near(Y.deck, O), 0.03, '#d6c4a8', '#c2b093', 2, 0.8);
   const lawn = new Faces();
   lawn.flat(near(Y.lawn, O), LOT_Y, true, 0xffffff, 0.8);
   lawn.mesh(b, overLot(b, '#668547', '#5f7c42'), false);
