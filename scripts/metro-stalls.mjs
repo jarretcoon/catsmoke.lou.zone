@@ -2,16 +2,15 @@
 // fit between the walls, the drives and what else is mapped there, squared up with the building they belong to and with a drive left open between them.
 
 /** The grid's step, metres; the smallest block (a row of cars and its aisle deep), the longest, and the drive between two. */
-const STEP = 2;
-const LEAST = [16, 24];
-const MOST = 104;
-const DRIVE = 6.5;
+const CARS = { step: 2, least: [16, 24], longest: 104, drive: 6.5 };
+/** The same for what a warehouse district keeps outdoors, a trailer and its turning circle deep. */
+export const YARDS = { step: 4, least: [40, 48], longest: 120, drive: 16 };
 
 /**
  * `land`: the outline. `u`: the way its main wall runs, a unit [x, z]. `closed`: [ring, how far stalls keep from it]. `lines`: [points, half its width] of streets and drives.
- * `MOST_BLOCKS` of them at most. Returns the blocks' corners.
+ * `most` of them at most. Returns the blocks' corners.
  */
-export function stallBlocks(land, u, closed, lines, most = 60) {
+export function stallBlocks(land, u, closed, lines, most = 60, { step: STEP, least: LEAST, longest: MOST, drive: DRIVE } = CARS) {
   const [ux, uz] = u;
   const into = ([x, z]) => [x * ux + z * uz, z * ux - x * uz];
   const back = ([s, t]) => [s * ux - t * uz, s * uz + t * ux];

@@ -55,7 +55,7 @@ export interface FarCar {
   /** What it is called in the steal prompt, for one that is none of the plain kinds (a Metro cruiser). */
   label?: string;
   /** Such a car's own body, and what the traffic has to know about it. */
-  special?: () => { group: THREE.Group; car: Partial<TrafficCar> };
+  special?: () => { group: THREE.Group; car: Partial<TrafficCar>; made?: (tc: TrafficCar) => void };
   /** Parked cars: take the car out of the world (zero its instance, or cut it out of the baked street) when it is promoted. */
   hide?: () => void;
 }
@@ -271,6 +271,7 @@ export function promoteFarCar(far: FarCar): TrafficCar {
     far,
     ...own?.car,
   };
+  own?.made?.(tc);
   far.taken = true;
   far.freed = false;
   traffic?.push(tc);
@@ -329,6 +330,7 @@ export function releaseFarCar(tc: TrafficCar): void {
   const far = tc.far;
   if (!far) return;
   tc.mesh.parent?.remove(tc.mesh);
+  tc.rig?.left?.();
   repairCar(tc.mesh); // a dented car hands back its own geometry first, so it is disposed with the rest
   tc.mesh.traverse((o) => {
     const m = o as THREE.Mesh;

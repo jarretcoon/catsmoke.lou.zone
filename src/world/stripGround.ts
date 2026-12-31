@@ -418,6 +418,18 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
+      // (a lot between warehouses that nobody has built on grows a few shrubs, thickest where no truck turns)
+      if (a.cls === 'vacant') for (const { o } of a.polys) {
+        const [xs, zs] = [o.map((q) => q[0]), o.map((q) => q[1])];
+        for (let i = Math.floor(Math.min(...xs) / 9); i <= Math.max(...xs) / 9; i++) for (let j = Math.floor(Math.min(...zs) / 9); j <= Math.max(...zs) / 9; j++) {
+          const seed = hash32(`vacant@${i},${j}`);
+          const [wx, wz] = [(i + (seed % 89) / 89) * 9, (j + ((seed >>> 7) % 89) / 89) * 9];
+          if (seed % 5 > 2 || !inRing([wx, wz], o)) continue;
+          if (++planted % 24 === 0) yield 'plants round the lots';
+          const r = 0.4 + ((seed >>> 14) % 60) / 100;
+          if (!taken(wx, wz) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+        }
+      }
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
         if (polyArea(poly) < 400) continue;

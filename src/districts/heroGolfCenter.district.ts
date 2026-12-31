@@ -6,7 +6,7 @@ import { FEE } from '../golfTargets.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import { footprintBoxes } from '../world/buildingGen.ts';
-import { spawnGolfCart } from '../world/rig.ts';
+import { cartModel, parkVehicles } from '../world/parkedRigs.ts';
 import '../world/golfCenterCatalogs.ts';
 import { clad, pierced, rail, snug, steps } from './civicKit.ts';
 import type { Hole, Steps } from './civicKit.ts';
@@ -373,8 +373,8 @@ function* patio(b: DistrictBuilder): Generator<string> {
   wood.mesh(b, b.res.material(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 })));
   yield 'patio';
   desertBeds(b, O, [[126.5, 5316, 4, 5], [146, 5333, 3.2, 1.6], [202, 5310.6, 1.4, 4]], 0xb89a7c);
-  for (const [i, [x, z]] of CARTS.entries()) {
-    spawnGolfCart(b, X(x), Z(z), 0.53, { body: 0xf1efe8, roof: i % 3 ? 0x2a2c2e : 0xf1efe8 });
+  for (const roof of [0x2a2c2e, 0xf1efe8]) {
+    parkVehicles(b, cartModel({ body: 0xf1efe8, roof }), CARTS.flatMap(([x, z], i) => ((i % 3 ? 0x2a2c2e : 0xf1efe8) === roof ? [{ x: X(x), z: Z(z), yaw: 0.53 }] : [])));
     yield 'carts';
   }
   standers(b, 'on the patio', [[214, 5313.6, 0.4, 'talk'], [214.9, 5314.4, -2.6, 'talk'], [196, 5315.2, -1.6, 'phone'], [150, 5290.4, 2.4, 'pockets'], [149.4, 5319, -1.2, 'free']].map(([x, z, yaw, pose]) => ({ x: X(x as number), y: 0, z: Z(z as number), yaw: yaw as number, pose: pose as Stander['pose'] })));

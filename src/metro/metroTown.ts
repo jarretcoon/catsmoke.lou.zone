@@ -36,6 +36,8 @@ import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
+import { truckYards } from './yards.ts';
+import type { Warehouse } from './yards.ts';
 import { customers } from '../districts/gasCustomers.ts';
 import { sellGas } from '../districts/gasSpots.ts';
 import { standers } from '../districts/standers.ts';
@@ -98,6 +100,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const fuel: Area[] = [];
   const named: Named[] = [];
   const care: CarePlace[] = [];
+  const works: Warehouse[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
     if (DOUBLED.has(a.id)) continue;
@@ -114,6 +117,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
     const look = { ...base, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), ...(base.name === 'flats' ? flats(...centroid(a.polys[0].o)) : {}), base: minHeightOf(a.tags), gear: 0 };
     look.height = heightOf(a.tags) ?? look.height;
+    if (look.name === 'warehouse-flex') works.push({ a, size, height: look.height });
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
@@ -163,6 +167,9 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   }
 
   yield* carCare(b, care, ox, oz);
+  const stalls = ringsAt(mine.filter((a) => a.k === 'parking' || a.k === 'sand').flatMap((a) => a.polys.map((p) => p.o)));
+  const asphalt = ringsAt(mine.filter((a) => a.k === 'yard').flatMap((a) => a.polys.map((p) => p.o)));
+  yield* truckYards(b, mine, works, origin, d.walls, (x, z) => clear(x, z) && open(x, z, 0.3) && !drivenAt(x, z, 0.4), (x, z) => asphalt(x, z) && !stalls(x, z));
   const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !drivenAt(x, z, 1) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).filter((t) => !road.underDeck(t.x, t.z, t.h)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
   yield* plantTrees(b, trees);
   yield 'planting';

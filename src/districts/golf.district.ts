@@ -11,7 +11,7 @@ import { boulder } from '../world/gardenKit.ts';
 import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { Kit, vcMat } from '../world/interiorKit.ts';
 import { palmPieces } from '../world/props.ts';
-import { spawnGolfCart } from '../world/rig.ts';
+import { cartModel, parkVehicles } from '../world/parkedRigs.ts';
 import { APRON_TILE_M, GRASS_TILE_M, GRAVEL_TILE_M, MOWN_TILE_M, SAND_TILE_M, golfCovers } from '../world/stripGround.ts';
 import { FORECOURT, clubhouse } from './golfClub.ts';
 import { COURSES, type Course } from '../world/golfCourses.ts';
@@ -291,8 +291,8 @@ function* play(b: DistrictBuilder, l: Layout, ox: number, oz: number, flag: numb
   const poses = ['hold', 'free', 'pockets', 'gawk'] as const;
   standers(b, 'golfers', l.players.map(([x, z, yaw], i) => ({ x: x - ox, y: 0, z: z - oz, yaw, pose: poses[(i * 3) % 4] })));
   yield 'golfers';
-  for (const [i, [x, z, yaw]] of l.carts.entries()) {
-    spawnGolfCart(b, x - ox, z - oz, yaw + (i % 2 ? Math.PI : 0), { body: 0xf4f1ea, roof: i % 3 ? 0xf4f1ea : 0x1f5a30 });
+  for (const roof of [0xf4f1ea, 0x1f5a30]) {
+    parkVehicles(b, cartModel({ body: 0xf4f1ea, roof }), l.carts.flatMap(([x, z, yaw], i) => ((i % 3 ? 0xf4f1ea : 0x1f5a30) === roof ? [{ x: x - ox, z: z - oz, yaw: yaw + (i % 2 ? Math.PI : 0) }] : [])));
     yield 'carts';
   }
 }
