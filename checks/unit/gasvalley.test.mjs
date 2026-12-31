@@ -8,6 +8,7 @@ import { ringsAt } from '../../src/world/buildingGen.ts';
 import '../../src/metro/gasBoards.ts';
 import { addGas, boardOf } from '../../src/world/gasKit.ts';
 import { DOUBLED, atPumps, isCanopy, stationOf } from '../../src/world/gasPlan.ts';
+import { customers } from '../../src/districts/gasCustomers.ts';
 import { solidsOf } from './lib/districts-headless.mjs';
 
 const { game } = await solidsOf(['insidePetHospital'], '?district=strip&map=real', ['districts/laneClear.ts']);
@@ -49,6 +50,27 @@ test('the islands are under the canopy, cars fit between them, and nothing of it
     }
   }
   assert.deepEqual([say(out), say(tight), say(lane)], ['0: ', '0: ', '0: ']);
+});
+
+test('people fill up at some of the pumps, their cars beside the island and off each other', () => {
+  const cars = [], hits = [];
+  let people = 0;
+  for (const { a, s, inLane } of found) {
+    if (!s) continue;
+    const at = customers([s], [0, 0], (x, z) => !inLane(x, z));
+    people += at.people.length;
+    for (const [i, c] of at.cars.entries()) {
+      cars.push(c);
+      for (const q of s.islands) {
+        const [t, v] = [(c.x - q.x) * q.dx + (c.z - q.z) * q.dz, (c.z - q.z) * q.dx - (c.x - q.x) * q.dz];
+        if (Math.abs(v) < 1.6 && Math.abs(t) < q.half + 2) hits.push(`${a.id} in the pumps`);
+      }
+      for (const o of at.cars.slice(i + 1)) if (Math.hypot(o.x - c.x, o.z - c.z) < 2) hits.push(`${a.id} in each other`);
+    }
+  }
+  assert.ok(cars.length > found.length && cars.length < found.length * 6, `${cars.length} cars`);
+  assert.ok(people > found.length / 2, `${people} people`);
+  assert.equal(say(hits), '0: ');
 });
 
 test('no price board stands in a street, in a wall or at the pumps', () => {

@@ -21,7 +21,7 @@ export const WET_TIPS = 1.25;
 export const TANK_PRICE = 38;
 export const TANK_S = 240;
 /** So near (m) the middle of a row of pumps the hose reaches. */
-const HOSE = 3.4;
+const HOSE = 3.8;
 
 export interface CareCar {
   /** 0 as new, 1 a wreck. */

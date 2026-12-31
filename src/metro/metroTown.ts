@@ -16,7 +16,7 @@ import type { Tree } from '../districts/s1TreeSelect.ts';
 import { plantLotCars } from '../districts/s2LotCars.ts';
 import { NAMES_GLOW, hangNames, surroundings } from '../districts/streetNames.ts';
 import type { Named } from '../districts/streetNames.ts';
-import { parkLotCars } from '../districts/stripLotCars.ts';
+import { lotCarSteps } from '../districts/stripLotCars.ts';
 import type { StripTile } from '../districts/stripTiles.ts';
 import { nearestSpot } from '../districts/verge.ts';
 import { addBuilding, addGround, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, lookOf, lin, polyArea, ringsAt, rng } from '../world/buildingGen.ts';
@@ -36,7 +36,9 @@ import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
+import { customers } from '../districts/gasCustomers.ts';
 import { sellGas } from '../districts/gasSpots.ts';
+import { standers } from '../districts/standers.ts';
 import './gasBoards.ts';
 import { DOUBLED, atPumps, isCanopy, stationYards } from '../world/gasPlan.ts';
 
@@ -146,7 +148,8 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   yield 'names';
   solid(boxes);
   for (const [x, z] of posts) b.collider(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, 3, true);
-  const pumping = atPumps(sellGas(b, fuel, origin, inLane));
+  const stations = sellGas(b, fuel, origin, inLane);
+  const pumping = atPumps(stations);
   yield 'building colliders';
   if (groups.length) {
     const low = build(groups, origin);
@@ -171,7 +174,11 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   plantLotLamps(b, lamps);
   yield 'lot lamps';
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
-  yield* parkLotCars(b, box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
+  const filling = customers(stations, origin, (x, z) => open(x + ox, z + oz, 0.3) && !drivenAt(x + ox, z + oz, 0.6)); // (the canopy is one of the walls)
+  standers(b, 'pumps', filling.people);
+  const parked = yield* lotCarSteps(box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
+  plantLotCars(b, [...filling.cars, ...parked]);
+  yield 'lot cars';
   yield* road.keepClear(b);
 }
 
