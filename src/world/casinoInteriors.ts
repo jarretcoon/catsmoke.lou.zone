@@ -237,6 +237,8 @@ interface Frame {
  * Furnishes a casino floor. The heavy work (layout, geometry) happens the first time the cat comes
  * within ~80 m, so it can see every collider, pickup and NPC route other code put on the floor.
  */
+const HAND_W = { cage: 5, atm: 2.4, sportsbook: 7, bar: 6 } as const;
+
 export function furnishCasino(b: WorldBuilder, s: CasinoSpec): void {
   ensureClock(b);
   const group = new THREE.Group();
@@ -530,7 +532,7 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
   // each fixture is drawn and wired in its own frame (the wall it hangs on): the spot lines are local metres, converted once
   const dressCage = (f: Frame, u: number, w: number) => onWall(f, u, () => cageHere(w));
   const cageHere = (w: number): void => {
-    cashierCage(k, 0, 0, 0, w, look, ppl);
+    cashierCage(k, 0, 0, 0, w, look, ppl, cy);
     // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
     fixtureSpotLocal(b, k, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a marker on his good name, a Players Club card, a roll of quarters', lx: -w / 2 + 0.8, lz: 1.4, lex: w / 2 - 0.8, lez: 1.4, radius: 1.5 });
   };
@@ -546,7 +548,14 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
         : [Math.min(x + fx * back, x + fx * front), Math.max(x + fx * back, x + fx * front), z - hw, z + hw];
       if (rect[0] < ix0 + 0.3 || rect[1] > ix1 - 0.3 || rect[2] < iz0 + 0.3 || rect[3] > iz1 - 0.3 || !hard.free(...rect)) continue;
       both(...rect);
-      k.at(x, 0, z, rot, () => cageHere(w));
+      k.at(x, 0, z, rot, () => {
+        cageHere(w);
+        // seen from all round: a paneled back and two sides
+        for (const [px, pz, pw, pd] of [[0, -0.04, w + 0.16, 0.08], [-w / 2 - 0.04, 0.76, 0.08, 1.68], [w / 2 + 0.04, 0.76, 0.08, 1.68]]) {
+          k.box(vcMat(0.45), look.wood, px, Math.min(4.4, cy) / 2, pz, pw, Math.min(4.4, cy), pd);
+          k.box(vcMat(0.25, 0.9), look.trim, px, 1.13, pz, pw + 0.03, 0.05, pd + 0.03);
+        }
+      });
       return true;
     }
     return false;
@@ -567,6 +576,12 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
       // the spot line runs along the bar front, close enough that its reach covers the back bar at the wall and the stools in front
       fixtureSpotLocal(b, k, { kind: 'bar', catalog: wallBarCatalog(s.casinoName), label: `${s.casinoName} Casino Bar`, hint: 'a draft, a whiskey, a yard drink', lx: -w / 2 + 0.5, lz: 1.7, lex: w / 2 - 0.5, lez: 1.7, radius: 1.8 });
     });
+  // (what is placed by hand has its piece of wall before the rest looks for one)
+  const handRect = (hf: NonNullable<typeof io.wallFixtures>[number]): [number, number, number, number] => {
+    const w = hf.w ?? HAND_W[hf.kind];
+    return wallRect(frames.find((x) => x.side === hf.side)!, hf.u - w / 2 - 0.2, hf.u + w / 2 + 0.2, Math.max(0.8, { cage: 2.0, atm: 1.0, sportsbook: 2.4, bar: 2.6 }[hf.kind] - 0.5));
+  };
+  for (const hf of io.wallFixtures ?? []) both(...handRect(hf));
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
     // (a floor that asks for its cage and has no free wall gets it standing free, its back to the nearest wall)
@@ -586,10 +601,7 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
   // hand-placed (the hand-authored casinos): anchored to a wall side and a distance along it, same builders, claimed floor
   for (const hf of io.wallFixtures ?? []) {
     const f = frames.find((x) => x.side === hf.side)!;
-    const w = hf.w ?? { cage: 5, atm: 2.4, sportsbook: 7, bar: 6 }[hf.kind];
-    const depth = { cage: 2.0, atm: 1.0, sportsbook: 2.4, bar: 2.6 }[hf.kind];
-    const [ax, bx, az, bz] = wallRect(f, hf.u - w / 2 - 0.2, hf.u + w / 2 + 0.2, Math.max(0.8, depth - 0.5));
-    both(ax, bx, az, bz);
+    const w = hf.w ?? HAND_W[hf.kind];
     if (hf.kind === 'cage') dressCage(f, hf.u, w);
     else if (hf.kind === 'atm') dressAtm(f, hf.u);
     else if (hf.kind === 'sportsbook') dressBook(f, hf.u, w);
