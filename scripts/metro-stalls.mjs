@@ -36,9 +36,9 @@ export function schoolGrounds(blocks, has) {
 
 /**
  * `land`: the outline. `u`: the way its main wall runs, a unit [x, z]. `closed`: [ring, how far stalls keep from it]. `lines`: [points, half its width] of streets and drives.
- * `most` of them at most. Returns the blocks' corners.
+ * `most` of them at most. `open`: whether a place is free at all, where that is known square by square (back-lots.mjs). Returns the blocks' corners.
  */
-export function stallBlocks(land, u, closed, lines, most = 60, { step: STEP, least: LEAST, longest: MOST, drive: DRIVE } = CARS) {
+export function stallBlocks(land, u, closed, lines, most = 60, { step: STEP, least: LEAST, longest: MOST, drive: DRIVE } = CARS, open = null) {
   const [ux, uz] = u;
   const into = ([x, z]) => [x * ux + z * uz, z * ux - x * uz];
   const back = ([s, t]) => [s * ux - t * uz, s * uz + t * ux];
@@ -74,6 +74,7 @@ export function stallBlocks(land, u, closed, lines, most = 60, { step: STEP, lea
   shut([...own, own[0]], 2.4);
   for (const [ring, keep] of closed) { const r = ring.map(into); fill(r, 0); shut([...r, r[0]], keep); }
   for (const [pts, half] of lines) shut(pts.map(into), half);
+  if (open) for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if (free[j * nx + i] && !open(...back([s0 + (i + 0.5) * STEP, t0 + (j + 0.5) * STEP]))) free[j * nx + i] = 0;
 
   const blocks = [];
   const [lo, hi, cap] = [LEAST[0] / STEP, LEAST[1] / STEP, MOST / STEP];

@@ -34,15 +34,15 @@ const [STEP_M, LONGEST_M] = [2, 90];
 const BOULEVARD_M = 62;
 const [COVERED, WALL] = [1, 2];
 
-/** Everything something is drawn on, a metre a square. */
-function covered() {
+/** Everything something is drawn on, a metre a square, but for the lots found after it in what is left (back-lots.mjs). */
+export function covered() {
   const g = new Grid(AREA, 1);
   const sets = [{ id: 'south', chunks: CHUNKS }];
   for (const [ax, az, bx, bz, half] of pavedLines(sets, AREA)) g.line(ax, az, bx, bz, half, COVERED);
   for (const [ax, az, bx, bz, half] of streetLines(sets, AREA)) g.line(ax, az, bx, bz, half + SIDEWALK_M, COVERED);
   const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'street', f), 'utf8'));
   const lots = ['forecourts.json', 'forecourts-downtown.json', 'forecourts-south.json'].flatMap(read).map(forecourtArea);
-  for (const a of [...AREAS, ...lots, ...DOWNTOWN_DIRT]) if (a.k !== 'building') for (const p of a.polys) g.ring(p.o, a.k === 'parking' ? 2.2 : 0.3, COVERED);
+  for (const a of [...AREAS, ...lots, ...DOWNTOWN_DIRT]) if (a.k !== 'building' && !a.id.startsWith('lost/back.')) for (const p of a.polys) g.ring(p.o, a.k === 'parking' ? 2.2 : 0.3, COVERED);
   for (const m of [...ALL_INNS, ...ALL_MOTELS]) for (const lawn of m.lawns ?? []) g.ring(lawn, 0.3, COVERED);
   for (const a of AREAS) if (a.k === 'building') for (const p of a.polys) g.ring(p.o, ownsGround(a.id) || BY_HAND_LATER.has(a.id) ? 24 : 4.3, COVERED);
   for (const h of handHomes()) { // (the lot a house has: its stones and its driveway come up to the walk)
@@ -57,7 +57,7 @@ function covered() {
 }
 
 /** What downtown's districts and the Strip's lay (the airport's blocks and the first stretch of the Boulevard have desert under everything). */
-const asphaltUnder = (x, z) => onHandGround(x, z) && !(x >= 440 && z >= 400 && !ownedByOthers(x, z) && !inSouth(x, z) && !downtownOwns(x, z, true)) && !(x >= -460 && x < 440 && z >= 2300 && z < 5700);
+export const asphaltUnder = (x, z) => onHandGround(x, z) && !(x >= 440 && z >= 400 && !ownedByOthers(x, z) && !inSouth(x, z) && !downtownOwns(x, z, true)) && !(x >= -460 && x < 440 && z >= 2300 && z < 5700);
 
 /** The streets, each as one line from end to end: points with their half widths. */
 function streets() {
