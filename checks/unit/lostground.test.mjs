@@ -6,12 +6,14 @@ import test from 'node:test';
 import { ADDED_LOTS } from '../../src/districts/addedLots.ts';
 import { ownsGround } from '../../src/districts/heroIds.ts';
 import { onHandGround } from '../../src/districts/handGround.ts';
+import { isHandHome } from '../../src/districts/handHomes.ts';
 import { DEPOTS, HOME_BOXES, LOST_BUILDINGS, LOST_GROUND, LOST_HOMES, LOST_LOTS, LOST_PLAINS, LOST_WORKS, TANKS } from '../../src/districts/lostGround.ts';
 import { forecourtArea } from '../../src/districts/forecourts.ts';
 import { oneOwner } from '../../src/districts/stripTiles.ts';
 import { centroid, inRing, polyArea } from '../../src/world/buildingGen.ts';
 import { streetLines } from '../../src/world/roadgen/build.ts';
 import { CRESCENTS } from '../../src/districts/turnberryTowersPlan.ts';
+import { AREAS } from '../../scripts/edge-map.mjs';
 import { overTheEdge } from '../../scripts/freeway-land.mjs';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, solidsOnPavement } from './lib/paved.mjs';
@@ -88,10 +90,14 @@ test('each of the buildings is put up once, by one of the districts that share t
     return c;
   };
   const wrong = [];
+  const makers = (x, z) => new Set([...built].filter(([, s]) => s.some((b) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.topY > 2)).map(([id]) => id));
+  // (the houses have a district of their own, handHomes.district.ts: none of these may put one up as well)
+  const twice = AREAS.filter((a) => isHandHome(a.id) && makers(...inside(a.polys[0].o)).size);
+  assert.deepEqual(twice.map((a) => a.id), []);
   for (const a of LOST_BUILDINGS) {
-    if (a.cls === 'roof' || ownsGround(a.id)) continue; // (a carport has no walls, a landmark its own district)
+    if (a.cls === 'roof' || ownsGround(a.id) || isHandHome(a.id)) continue; // (a carport has no walls, a landmark its own district)
     const [x, z] = inside(a.polys[0].o);
-    const by = new Set([...built].filter(([, s]) => s.some((b) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.topY > 2)).map(([id]) => id));
+    const by = makers(x, z);
     if (by.size !== 1) wrong.push(`${a.id} at ${Math.round(x)}, ${Math.round(z)}: ${[...by].join(' and ') || 'nobody'}`);
   }
   assert.deepEqual(wrong, []);
