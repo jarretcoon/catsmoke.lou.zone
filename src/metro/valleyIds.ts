@@ -18,6 +18,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   // M Resort: the casino and hotel in one, the steel roof over the drive, the garage, the pool's bar, the spa's house and the roof beside it, two shade roofs by the car park
   'way/501940847', 'way/746962793', 'way/172583717', 'way/746982065', 'way/746982066', 'way/749389056', 'way/749389059', 'way/749389060',
   'way/27738460', 'way/736787379', 'way/736787380', 'way/544697544', // Sunset Station: the casino and hotel in one, the cinema, the low parking deck, the garage
+  'way/444666222', 'way/447147188', 'way/737960573', 'way/444666221', 'way/1424718151', // Suncoast: the casino and hotel in one, the roof over the drive, the cinema, the two garages
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -46,6 +47,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [124, 262, 16450, 16632], [124, 151, 16632, 16712], [88, 124, 16500, 16548],
   // Sunset Station: the walk along the houses, the beds before the clock tower and the drives beside it, the strip with the road sign, the pool with its lawns and the stage
   [11812, 12004, 5852, 5930], [11905, 12004, 5826, 5852], [11934, 11957.5, 5690, 5826], [11994, 12176, 6019, 6111],
+  // Suncoast: the drives under the roof and the beds along the private road, the beds and walks round the corner to the east side, the pool, the yard with the machines, the corner with the sign
+  [-10784, -10553, -5972, -5936.6], [-10600, -10544, -6080, -5958], [-10735, -10650, -6112, -6080], [-10598, -10549, -6112, -6080], [-10414, -10380, -5840, -5804],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // Chinatown Plaza: the drive from the gate with its strips of green, the statue's bed, the walk before the fronts
