@@ -77,3 +77,29 @@ test('a school without them gets a ball field, a car park, courts and lawns, apa
   assert.ok(courts[1] - courts[0] > 17 && courts[2] - courts[1] > 17, 'the courts lie side by side');
   assert.deepEqual(schoolGrounds(blocks, { field: true, lot: true, court: true }).map(([k]) => k), ['grass', 'grass', 'grass', 'grass']);
 });
+
+test('a lot’s planted border does not grow through the stalls of the lot over the line', async () => {
+  const { game, THREE } = await solidsOf([], '?district=strip&map=real', ['metro/metroTown.ts', 'districts/laneClear.ts', 'metro/cells.ts']);
+  const index = JSON.parse(fs.readFileSync('data/metro/index.json', 'utf8'));
+  const file = JSON.parse(fs.readFileSync('data/metro/c-1_3.json', 'utf8'));
+  const rings = (want) => ringsAt(areasOf(file).filter((a) => want(a.k)).flatMap((a) => a.polys.map((p) => p.o)));
+  const [stalls, other] = [rings((k) => k === 'parking'), rings((k) => k !== 'parking' && k !== 'yard')];
+  const [all, bad] = [new Set(), new Set()];
+  for (const d of game.townRows(file, index, game.lanesOf([game.streetsOf(file)]))) {
+    const b = new game.DistrictBuilder(new THREE.Scene(), { ...d, frame: { x: d.origin.x, y: 0, z: d.origin.z }, seed: 0 }, true);
+    for (const _ of d.build(b)) void _;
+    b.root.traverse((o) => {
+      if (o.name !== 'paint') return;
+      const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) > 0.9 || p.getY(i) < 0.02) continue;
+        const [x, z] = [p.getX(i) + d.origin.x, p.getZ(i) + d.origin.z];
+        const at = `${Math.round(x)},${Math.round(z)}`;
+        all.add(at);
+        if (stalls(x, z) && !other(x, z)) bad.add(at);
+      }
+    });
+  }
+  assert.ok(all.size > 8000, `${all.size}`);
+  assert.ok(bad.size < 40, `${bad.size} square metres of stalls with a plant in them: ${[...bad].slice(0, 5).join(' ')}`);
+});
