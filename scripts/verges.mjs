@@ -160,11 +160,29 @@ function thin(at) {
   return keep.map((i) => [Math.round(at[i][0] * 10), Math.round(at[i][1] * 10)]);
 }
 
+/** The spots in the beds that lie where people walk: on some streets the walk is wider, and they cut the corner to a crossing. As the game plans its streets, so it takes a minute. */
+async function walkedOver(runs) {
+  const { solidsOf } = await import('../checks/unit/lib/districts-headless.mjs');
+  const { vergesOf } = await import('../src/districts/verges.ts');
+  const got = await solidsOf(['s1Boulevard', 's2TownSquare', 'stripRoads', 'airportRoads', 'downtownRoads'], '?map=real');
+  const g = new Grid(AREA, 0.5);
+  for (const [, b] of got.builders) for (const w of b.mount.userData.walkways ?? []) if (w.kind !== 'bridge') for (let i = 0; i + 3 < w.points.length; i += 2) g.line(...w.points.slice(i, i + 4), 1.1, 1);
+  const bare = [];
+  let [n, last] = [0, 0];
+  for (const a of vergesOf({ runs, bare: [] })) for (const [x, z] of a.spots) { n++; if (g.at(x, z)) { bare.push(n - last); last = n; } }
+  console.log(`${n} places for a plant, ${bare.length} of them walked over`);
+  return bare;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { sum, ...file } = verges();
+  const check = process.argv.includes('--check'); // (the strips; where people walk is for lanesolids.test.mjs L5d)
+  const had = check ? JSON.parse(fs.readFileSync(VERGES, 'utf8')) : null;
+  if (!check) fs.writeFileSync(VERGES, `${JSON.stringify({ ...file, bare: [] })}\n`); // (the districts it asks read it)
+  file.bare = had ? had.bare : await walkedOver(file.runs);
   const text = `${JSON.stringify(file)}\n`;
-  if (process.argv.includes('--check')) {
-    if (fs.readFileSync(VERGES, 'utf8').replaceAll('\r', '') !== text) { console.error('data/street/verges.json is out of date: run node scripts/verges.mjs'); process.exit(1); }
+  if (check) {
+    if (`${JSON.stringify(had)}\n` !== text) { console.error('data/street/verges.json is out of date: run node scripts/verges.mjs'); process.exit(1); }
   } else fs.writeFileSync(VERGES, text);
   console.log(`${file.runs.length} strips: ${(sum.bed / 1609.34).toFixed(1)} miles of beds, ${(sum.walk / 1609.34).toFixed(1)} of paving, ${(text.length / 1024).toFixed(0)} KB`);
   process.exit(0);
