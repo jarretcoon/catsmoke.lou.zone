@@ -22,6 +22,7 @@ import { fill, SANS, SERIF, shop, type } from './placeKit.ts';
 import type { Cell, Paint } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = { x: 1866, z: -6010 };
 const [X, Z] = [(x: number): number => x - O.x, (z: number): number => z - O.z];
@@ -687,7 +688,7 @@ function* forecourt(b: DistrictBuilder, glow: Glow): Generator<string> {
       fill(g, '#a5967f', 0, k, 128, 1.2);
     }
   });
-  ground.mesh(b, std(b, { map: slabs, roughness: 0.93, ...SITE_PAVING }), true);
+  ground.mesh(b, lampGround(b, std(b, { map: slabs, roughness: 0.93, ...SITE_PAVING })), true);
   const cell = look(b);
 
   // the bronze couple on their block of granite

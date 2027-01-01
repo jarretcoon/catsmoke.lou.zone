@@ -22,6 +22,7 @@ import { HEAVY, SANS, Sheet, fill, shop, type } from './placeKit.ts';
 import type { Cell } from './placeKit.ts';
 import { clearSolid, local, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = ORIGIN;
 const X = (x: number) => x - O.x;
@@ -847,7 +848,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   const lawn = new Faces(O);
   // the desert garden round the sign and along the drive, under the roads (they lie over it)
   lawn.deck([[1622, -2346], [1622, -2200], [1642, -2200], [1660, -2212], [1700, -2242], [1780, -2240], [1786, -2238.4], [1843, -2272.4], [1826, -2283], [1812, -2276], [1780, -2262], [1740, -2254], [1700, -2262], [1668, -2312], [1655, -2346]], PAVED_Y, 5);
-  lawn.mesh(b, std(b, { color: 0xb08a68, roughness: 1, ...SITE_PAVING }), false);
+  lawn.mesh(b, lampGround(b, std(b, { color: 0xb08a68, roughness: 1, ...SITE_PAVING })), false);
   const walk = new Faces(O);
   walk.deck([[1826.85, -2282.93], [1835.54, -2295.67], [1842.05, -2308.17], [1845.43, -2317.79], [1847.12, -2325.95], [1848.08, -2335.1], [1847.66, -2345.76], [1844.21, -2367.3], [1832, -2372], [1828, -2352], [1800, -2352], [1800, -2300], [1816, -2286]], PAVED_Y + 0.002, 3);
   walk.mesh(b, paving(b), true);

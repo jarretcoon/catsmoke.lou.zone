@@ -19,6 +19,7 @@ import { clearing } from './laneClear.ts';
 import { fill, SANS, shop, type } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = CENTRE;
 const X = (x: number): number => x - O.x;
@@ -338,7 +339,7 @@ function* court(b: DistrictBuilder, glow: Glow): Generator<string> {
       fill(g, '#b3aea3', 0, k, 128, 1.4);
     }
   });
-  paved.mesh(b, std(b, { map: slabs, roughness: 0.92, ...SITE_PAVING }), true);
+  paved.mesh(b, lampGround(b, std(b, { map: slabs, roughness: 0.92, ...SITE_PAVING })), true);
 
   // the hall's wall of glass on the court, two sets of doors in it for the guests of its parties
   const glass = new Faces(O);
@@ -465,7 +466,7 @@ function* court(b: DistrictBuilder, glow: Glow): Generator<string> {
 function* garden(b: DistrictBuilder, glow: Glow): Generator<string> {
   const ground = new Faces(O);
   ground.deck(GROUND, PAVED_Y, 5);
-  ground.mesh(b, std(b, { map: gravel(b, '#b3937a', ['#a07e64', '#c6a88f', '#8f7260', '#d0b8a2', '#ab8468']), roughness: 1, ...SITE_PAVING }), true);
+  ground.mesh(b, lampGround(b, std(b, { map: gravel(b, '#b3937a', ['#a07e64', '#c6a88f', '#8f7260', '#d0b8a2', '#ab8468']), roughness: 1, ...SITE_PAVING })), true);
   const Y = PAVED_Y + 0.004;
   const [grass, red, walk] = [new Faces(O), new Faces(O), new Faces(O)];
   // the green mound at the corner, rows of young grass on it, and two lawns by the loop

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SITE_PAVING } from '../world/buildingKit.ts';
 import { makePaverTexture } from '../world/textures.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 export interface PlazaLook {
   /** The slabs and the joints between them. */
@@ -29,7 +30,7 @@ export function plazaFloors(b: DistrictBuilder, rings: ReadonlyArray<ReadonlyArr
   const { base, joint, along, slabs = 8, metres = 7.2, pattern = 'grid' } = look;
   const o = b.mount.position; // (a district is built round its own origin)
   const map = b.res.texture(makePaverTexture(base, joint, slabs, 512, pattern));
-  const m = b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...SITE_PAVING }));
+  const m = lampGround(b, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.85, ...SITE_PAVING })));
   const g = b.res.geometry(new THREE.ShapeGeometry(rings.map((ring) => new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z))))).rotateX(-Math.PI / 2));
   const at = g.attributes.position;
   const uv = g.attributes.uv;

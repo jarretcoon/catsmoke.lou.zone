@@ -16,6 +16,8 @@ import { plantStreetTrees } from './s2Trees.ts';
 import { adopt } from './s1Welcome.ts';
 import type { PlantedTree } from './s2Trees.ts';
 import { clearing } from './laneClear.ts';
+import { lampGround } from '../world/groundGlow.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
 
 const ID = 'hero-luxor';
 /** The ground the buildings stand on. */
@@ -31,7 +33,7 @@ function* buildLuxor(b: DistrictBuilder): Generator<string, void, void> {
   const z = (wz: number) => wz - ORIGIN.z;
   b.zone('Luxor', x(SITE.x0), x(SITE.x1), z(SITE.z0), z(SITE.z1));
   // paving round the pyramid and out to the Boulevard walk
-  const paving = std(b, { color: 0xa89878, roughness: 1, ...SITE_PAVING });
+  const paving = addGroundDetail(lampGround(b, std(b, { color: 0xa89878, roughness: 1, ...SITE_PAVING })), { kind: 'paver', slab: 1.5, wear: 0.7 });
   b.floor(x((SITE.x0 + SITE.x1) / 2), z((SITE.z0 + SITE.z1) / 2), SITE.x1 - SITE.x0, SITE.z1 - SITE.z0, paving, SITE_PAVING_Y);
   yield 'ground';
   const outline = buildPyramid(b);

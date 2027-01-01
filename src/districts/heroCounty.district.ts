@@ -20,6 +20,7 @@ import { clearing } from './laneClear.ts';
 import { fill, SANS, SERIF, shop, type } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = { x: 1675, z: -5650 };
 const [X, Z] = [(x: number): number => x - O.x, (z: number): number => z - O.z];
@@ -383,7 +384,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
   // red gravel to the streets, concrete inside the ring
   const [red, paved] = [new Faces(O), new Faces(O)];
   for (const r of C.GRAVEL) red.deck(r, PAVED_Y, 4);
-  red.mesh(b, std(b, { map: gravel(b, '#c68c72', ['#b5775c', '#dba68c', '#a4654c', '#e6bda6', '#9c705c']), roughness: 1, ...SITE_PAVING }), true);
+  red.mesh(b, lampGround(b, std(b, { map: gravel(b, '#c68c72', ['#b5775c', '#dba68c', '#a4654c', '#e6bda6', '#9c705c']), roughness: 1, ...SITE_PAVING })), true);
   paved.deck(circle(C.RING, 57.4, 48), PAVED_Y + 0.004, 4);
   const slab = picture(b, 128, 128, (g) => {
     fill(g, '#c9b8a6', 0, 0, 128, 128);
@@ -393,7 +394,7 @@ function* grounds(b: DistrictBuilder, glow: Glow): Generator<string> {
       fill(g, '#a8947f', 0, k, 128, 1.2);
     }
   }, true);
-  const ground = std(b, { map: slab, roughness: 0.95, ...SITE_PAVING });
+  const ground = lampGround(b, std(b, { map: slab, roughness: 0.95, ...SITE_PAVING }));
   paved.mesh(b, ground, true);
 
   // the stage: a round floor up three steps, a white roof on four masts of lattice
