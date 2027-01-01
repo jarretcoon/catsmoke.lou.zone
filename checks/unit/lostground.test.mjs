@@ -11,6 +11,7 @@ import { forecourtArea } from '../../src/districts/forecourts.ts';
 import { oneOwner } from '../../src/districts/stripTiles.ts';
 import { centroid, inRing, polyArea } from '../../src/world/buildingGen.ts';
 import { streetLines } from '../../src/world/roadgen/build.ts';
+import { CRESCENTS } from '../../src/districts/turnberryTowersPlan.ts';
 import { overTheEdge } from '../../scripts/freeway-land.mjs';
 import { solidsOf } from './lib/districts-headless.mjs';
 import { pavement, solidsOnPavement } from './lib/paved.mjs';
@@ -35,7 +36,7 @@ test('every one of them stands on ground nobody has: no wall in another, no car 
   assert.deepEqual(clash(rings(LOST_BUILDINGS), rings(lots)), []);
   // the university's playing fields lie across the border of the two maps
   assert.deepEqual(clash(rings([...lots, ...LOST_LOTS]), rings(overTheEdge().filter((a) => a.k === 'pitch' || a.k === 'building'))), []);
-  for (const a of LOST_GROUND) { const [x, z] = centroid(a.polys[0].o); assert.ok(onHandGround(x, z), `${a.id} is the valley's`); assert.ok(!ownsGround(a.id), `${a.id} is a landmark's`); }
+  for (const a of LOST_GROUND) { const [x, z] = centroid(a.polys[0].o); assert.ok(onHandGround(x, z), `${a.id} is the valley's`); assert.ok(!ownsGround(a.id) || CRESCENTS.some((c) => c.way === a.id), `${a.id} is a landmark's`); }
   for (const a of LOST_LOTS) assert.ok(polyArea(a.polys[0]) >= 16 * 24 - 1, `${a.id}: ${polyArea(a.polys[0])} m2`);
 });
 
@@ -88,7 +89,7 @@ test('each of the buildings is put up once, by one of the districts that share t
   };
   const wrong = [];
   for (const a of LOST_BUILDINGS) {
-    if (a.cls === 'roof') continue; // (a carport has no walls)
+    if (a.cls === 'roof' || ownsGround(a.id)) continue; // (a carport has no walls, a landmark its own district)
     const [x, z] = inside(a.polys[0].o);
     const by = new Set([...built].filter(([, s]) => s.some((b) => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.topY > 2)).map(([id]) => id));
     if (by.size !== 1) wrong.push(`${a.id} at ${Math.round(x)}, ${Math.round(z)}: ${[...by].join(' and ') || 'nobody'}`);

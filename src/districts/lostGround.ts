@@ -65,8 +65,15 @@ export const LOST_BUILDINGS: readonly Area[] = [...(FOUND as unknown as Area[]),
 
 /** Car parks, by their corners. */
 export const LOST_LOTS: readonly Area[] = (OPEN.lots as number[][]).map((r) => ({ id: `lost/lot-${Math.round(r[0])},${Math.round(r[1])}`, k: 'parking', cls: 'surface', tags: {}, polys: [{ o: Array.from({ length: r.length / 2 }, (_, i): [number, number] => [r[2 * i], r[2 * i + 1]]), h: [] }] }));
+/** Turnberry Towers' two pools and two tennis courts (heroTurnberryTowers.district.ts has the rest). */
+export const LOST_POOLS: readonly Area[] = [
+  { id: 'lost/turnberry-pool-west', k: 'water', cls: 'swimming_pool', tags: {}, polys: [{ o: [[1706.5, -2849.5], [1712, -2853], [1719, -2852.5], [1725, -2856], [1732, -2855], [1733.5, -2849], [1729, -2843.5], [1722, -2839.5], [1713, -2840], [1707, -2844]], h: [] }] },
+  { id: 'lost/turnberry-pool-east', k: 'water', cls: 'swimming_pool', tags: {}, polys: [{ o: [[1808.8, -2851], [1813, -2857], [1820, -2858], [1826, -2856.5], [1832, -2853], [1836, -2847.5], [1834.5, -2841.5], [1827, -2840.5], [1822, -2844.5], [1815, -2844.5], [1810, -2846]], h: [] }] },
+];
+const TENNIS: readonly Area[] = [[1655, -2913], [1655, -2855]].map(([x, z], i) => ({ id: `lost/turnberry-court-${i}`, k: 'pitch', cls: 'pitch', tags: { sport: 'tennis' }, polys: [{ o: box(x - 7, z - 15, x + 7, z + 15), h: [] }] }));
+
 /** What stands there, all of it, and the part that downtown's districts lay. */
-export const LOST_BUILT: readonly Area[] = [...LOST_BUILDINGS, ...DEPOT_GROUND];
+export const LOST_BUILT: readonly Area[] = [...LOST_BUILDINGS, ...DEPOT_GROUND, ...LOST_POOLS, ...TENNIS];
 export const LOST_GROUND: readonly Area[] = [...LOST_BUILT, ...LOST_LOTS];
 export const lostDowntown = (a: Area): boolean => downtownOwns(...centroid(a.polys[0].o), true);
 /** A point on each piece of open desert. */
