@@ -31,6 +31,8 @@ test('the Boulevard is closed from half past five until two, that night only', (
   assert.equal(stripClosed(vegas(2026, 12, 28, 23)), false);
   assert.equal(partyStreet('?map=real', vegas(2026, 12, 28, 23)), false);
   assert.equal(partyStreet('?map=real&party=on', vegas(2026, 12, 28, 23)), true);
+  assert.equal(partyStreet('?map=real', vegas(2026, 12, 31, 20)), true);
+  assert.equal(partyStreet('?map=real&party=off', vegas(2026, 12, 31, 20)), false);
 });
 
 for (const [name, show] of [['the real show', fullShow(2027)], ['the one from his phone', shortShow(5)]]) {

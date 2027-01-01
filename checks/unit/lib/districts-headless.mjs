@@ -44,7 +44,7 @@ function fakePage(search) {
 /** Every collider (world metres) each district of `names` (files in src/districts) builds with `?map=real`, by district id. The same map
  * carries `builders` (each district's builder, with what it drew) and `THREE` (the bundle's own copy, to read them with). */
 export async function solidsOf(names, search = '?district=strip&map=real', extra = []) {
-  fakePage(search);
+  fakePage(/[?&]party=/.test(search) ? search : `${search}&party=off`); // (the lanes of an ordinary day, on New Year's Eve too)
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'district-solids-'));
   const src = (f) => JSON.stringify(path.join(ROOT, 'src', f).replaceAll('\\', '/'));
   const entry = path.join(dir, 'entry.js');
