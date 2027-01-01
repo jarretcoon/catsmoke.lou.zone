@@ -18,6 +18,7 @@ import { parkHelicopters } from './airportParked.ts';
 import { buildBeds } from './airportBeds.ts';
 import { buildTown, clearOfRoads } from './airportTown.ts';
 import { GANTRIES, buildGantries } from './airportWayfinding.ts';
+import { isHandHome } from './handHomes.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { heightOf } from '../world/realBuildings.ts';
 import type { AirportData, Box, Pt, Seg } from './airportPlan.ts';
@@ -200,7 +201,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   }
   const town = built.filter((a) => {
     const [x, z] = centroid(a.polys[0].o);
-    return !LANDMARKS[a.id] && inTown(x, z) && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
+    return !LANDMARKS[a.id] && !isHandHome(a.id) && inTown(x, z) && !ownedByOthers(x, z) && !inField(a) && clearOfRoads(a, pass);
   });
   for (const [key, list, box] of squares(town, TOWN_SQUARE, (a) => centroid(a.polys[0].o))) {
     add(kept, `airport-town-${key}`, box, TOWN_NEAR, 40000, (b, origin) => buildTown(b, list, origin, built, box, road));

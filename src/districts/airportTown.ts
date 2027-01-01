@@ -11,6 +11,7 @@ import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { bareGround, inRing, yardsOf } from './airportPlan.ts';
 import type { Box, Pt } from './airportPlan.ts';
 import { buildBeds } from './airportBeds.ts';
+import { atHandHome } from './handHomes.ts';
 import type { Lanes } from './laneClear.ts';
 import { NAMES_GLOW, hangNames, surroundings } from './streetNames.ts';
 import type { Named } from './streetNames.ts';
@@ -29,7 +30,7 @@ export const clearOfRoads = (a: Area, pass: Passage): boolean =>
 /** Between the buildings out there the map has bare desert: the lots round the big ones and the planting round the houses. */
 function* buildYards(b: DistrictBuilder, list: readonly Area[], origin: Pt, all: readonly Area[], box: Box, road: Pick<Lanes, 'blocks' | 'paved'>): Generator<string, void, void> {
   const near = all.flatMap((a) => a.polys.map((p) => p.o as Pt[])).filter((r) => r.some(([x, z]) => x > box.x0 - 40 && x < box.x1 + 40 && z > box.z0 - 40 && z < box.z1 + 40));
-  const taken = (x: number, z: number, r: number): boolean => road.blocks(x, z, r) || road.paved(x, z, r) || near.some((o) => inRing(x, z, o));
+  const taken = (x: number, z: number, r: number): boolean => road.blocks(x, z, r) || road.paved(x, z, r) || atHandHome(x, z, r) || near.some((o) => inRing(x, z, o));
   const { pads, plants } = yardsOf(list.map((a) => ({ ring: a.polys[0].o as Pt[], size: a.polys.reduce((s, p) => s + polyArea(p), 0), house: a.cls === 'house' })), taken);
   yield 'yards';
   if (pads.length) {

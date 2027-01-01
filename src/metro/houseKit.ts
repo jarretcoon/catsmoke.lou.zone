@@ -453,8 +453,12 @@ if (egPart == ${P.stucco}) {
   egGlow = egC * 0.08;
 } else if (egPart == ${P.block}) {
   float fine = 1.0 - smoothstep(0.04, 0.12, max(egW.x, egW.y));
-  float line = max(egBand(abs(fract(egP.y / 0.2032) - 0.5) * 0.2032 - 0.1016, 0.006, egW.y), 0.0);
-  egC = vec3(0.44, 0.37, 0.29) * (0.88 + 0.24 * egNoise(egP * 0.5 + egSeed)) * (1.0 - 0.3 * line * fine);
+  // blocks of 8 by 16 inches, each course half a block on from the one under it
+  float course = floor(egP.y / 0.2032);
+  vec2 to = vec2(0.2032 - abs(fract(egP.x / 0.4064 + 0.5 * mod(course, 2.0)) - 0.5) * 0.4064, 0.1016 - abs(fract(egP.y / 0.2032) - 0.5) * 0.2032);
+  float line = max(egBand(to.x, 0.005, egW.x), egBand(to.y, 0.005, egW.y));
+  float one = egHash(vec2(floor(egP.x / 0.4064 + 0.5 * mod(course, 2.0)), course) * 0.37 + egSeed);
+  egC = vec3(0.44, 0.37, 0.29) * (0.88 + 0.24 * egNoise(egP * 0.5 + egSeed)) * (1.0 - 0.34 * line * fine) * (1.0 + 0.1 * (one - 0.5) * fine);
   egBounce = 0.15;
   egGlow = egC * EG_LAMP * 0.05;
 } else if (egPart == ${P.metal}) {
@@ -498,7 +502,7 @@ export function houseMaterial(full: boolean, near: THREE.IUniform): THREE.MeshSt
       .replace('#include <normal_fragment_maps>', `if (egPart == ${P.tile}) normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));`)
       .replace('#include <emissivemap_fragment>', '\ttotalEmissiveRadiance = totalEmissiveRadiance * egGlow + diffuseColor.rgb * egBounce * (1.0 - min(1.0, emissive.r));');
   };
-  m.customProgramCacheKey = () => `metro-house-2-${full ? 'full' : 'far'}`;
+  m.customProgramCacheKey = () => `metro-house-3-${full ? 'full' : 'far'}`;
   return m;
 }
 /** What draws the full houses' shadows: the same parts shown, the same storeys. */
