@@ -18,6 +18,8 @@ export class OwnCars {
   private readonly bodies = new Map<string, TrafficCar>();
   private readonly was = new THREE.Vector3();
   private rode: string | null = null;
+  /** Those the repo man moves (realMap/repoMan.ts): his record stays where it stood. */
+  private readonly held = new Set<string>();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -54,9 +56,27 @@ export class OwnCars {
     const car = this.bodies.get(id);
     if (!car) return;
     this.bodies.delete(id);
+    this.held.delete(id);
     this.scene.remove(car.mesh);
     const i = this.traffic.indexOf(car);
     if (i >= 0) this.traffic.splice(i, 1);
+  }
+
+  /** The car itself, while it stands near him. */
+  body(id: string): TrafficCar | undefined {
+    return this.bodies.get(id);
+  }
+  /** Somebody else has it now: nobody can get in, and it goes where he takes it. Null when Lou is in it. */
+  hold(id: string): TrafficCar | null {
+    const body = this.bodies.get(id), i = body && !body.hijacked ? this.traffic.indexOf(body) : -1;
+    if (i < 0) return null;
+    this.traffic.splice(i, 1);
+    this.held.add(id);
+    return body!;
+  }
+  letGo(id: string): void {
+    const body = this.bodies.get(id);
+    if (this.held.delete(id) && body) this.traffic.push(body);
   }
 
   /** Every frame: `driven` is the car he is in, if he is in one. */
@@ -64,6 +84,7 @@ export class OwnCars {
     const list = this.cars();
     for (const c of list) {
       const body = this.bodies.get(c.id);
+      if (this.held.has(c.id)) continue;
       if (body) {
         const p = body.mesh.position;
         if (body === driven) {

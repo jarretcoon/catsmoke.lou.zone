@@ -4,8 +4,8 @@ import type { DeuceState } from './strip';
 // What the game asks of the drivers of the true-size map (realTraffic.ts fills these in once its first road tile loads: the page's first script never carries
 // the road code). Nobody drives until then, so nobody answers.
 export interface HireDesk {
-  /** Sends a car to the curb near (x, z), drawn as `mesh`: its slot and the spot, or null when none can come or stop there. */
-  send(x: number, z: number, mesh: Object3D, slot?: number): { slot: number; x: number; z: number } | null;
+  /** Sends a car to the curb near (x, z), passed in the direction (hx, hz) if one is given, drawn as `mesh`: its slot and the spot, or null when none can come or stop there. */
+  send(x: number, z: number, mesh: Object3D, slot?: number, hx?: number, hz?: number): { slot: number; x: number; z: number } | null;
   /** Tells it to drive on to the curb near (x, z), passed in the direction (hx, hz) if one is given; false when there is no way. */
   guide(slot: number, x: number, z: number, hx?: number, hz?: number): boolean;
   /** Metres it has to go. */
@@ -22,8 +22,10 @@ export interface HireDesk {
   letGo(slot: number): void;
   /** Where a car stands at the curb near (x, z) and which way it points; null while the roads there are not loaded. */
   curb(x: number, z: number): { x: number; z: number; yaw: number } | null;
-  /** Lou has taken the wheel. */
+  /** Lou has taken the wheel, or its driver does something of his own with it. */
   taken(slot: number): void;
+  /** It stands in a lane at (x, z), pointing (hx, hz), and drives on from there: false when it cannot. */
+  join(slot: number, x: number, z: number, hx: number, hz: number, mesh: Object3D): boolean;
 }
 /** How many can be about at a time (the one he waits for or rides in, and two on their way off). */
 export const HIRES = 3;
@@ -33,8 +35,11 @@ export const SHUTTLE_HALF = 4.6;
 /** And three for those who come when somebody dials 911 (src/realMap/rescue.ts): the fire engine, the ambulance, a Metro car; half their lengths. */
 export const RESCUE = SHUTTLE + 1;
 export const RESCUE_HALF: readonly number[] = [4.9, 3.6, 2.6];
+/** And the repo man's tow truck (src/realMap/repoMan.ts), and half its length. */
+export const REPO = RESCUE + RESCUE_HALF.length;
+export const REPO_HALF = 5.5;
 /** All of the slots. */
-export const CALLED = RESCUE + RESCUE_HALF.length;
+export const CALLED = REPO + 1;
 
 export const trafficCalls = {
   /** Does the device drive the far traffic too (the graphics level and a desktop, main.ts)? Without it cars drive only near Lou. */

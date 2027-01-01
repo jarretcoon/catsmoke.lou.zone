@@ -163,6 +163,33 @@ export function settle(b: Bank, id: string): void {
   b.loans = b.loans.filter((l) => l.id !== id);
 }
 
+/** What he is behind with on one of them: what he missed, or all of it if that is less. */
+export function behind(b: Bank, id: string): number {
+  const l = b.loans.find((q) => q.id === id);
+  return l?.missed ? Math.min(Math.ceil(l.owed), l.pay * l.missed) : 0;
+}
+/** He makes up for it, out of checking or (`from` cash) to whoever came for it: how much, or 0 when it cannot be done. */
+export function catchUp(b: Bank, id: string, from: 'checking' | 'cash' = 'checking'): number {
+  const l = b.loans.find((q) => q.id === id), n = behind(b, id);
+  if (!l || !n || (from === 'checking' && b.checking < n)) return 0;
+  if (from === 'checking') b.checking -= n;
+  l.owed = Math.max(0, l.owed - n);
+  l.left = Math.max(1, l.left - l.missed);
+  l.missed = 0;
+  note(b, `Caught up: ${l.name}`, from === 'checking' ? -n : 0);
+  mark(b, 8);
+  if (l.owed < 1) b.loans = b.loans.filter((q) => q !== l);
+  return n;
+}
+/** The bank has it back. */
+export function surrender(b: Bank, id: string): void {
+  const l = b.loans.find((q) => q.id === id);
+  if (!l) return;
+  b.loans = b.loans.filter((q) => q !== l);
+  mark(b, -60);
+  note(b, `Taken back: ${l.name}`, 0);
+}
+
 export type BankEvent = { kind: 'paid' | 'missed' | 'taken' | 'cleared' | 'card' | 'cardMissed'; id: string; name: string; n: number };
 /** `dt` seconds of play. What happened at the end of a month, if one ended. */
 export function tick(b: Bank, dt: number): BankEvent[] {
@@ -196,10 +223,8 @@ export function tick(b: Bank, dt: number): BankEvent[] {
     l.missed++;
     mark(b, -35);
     if (l.missed >= 3) {
-      // three in a row: the bank comes for it
-      b.loans = b.loans.filter((q) => q !== l);
-      mark(b, -60);
-      note(b, `Taken back: ${l.name}`, 0);
+      // three in a row: the bank comes for it. (A home is gone at once; for a car somebody has to come, and it is Lou's until he has: `surrender`.)
+      if (l.kind === 'home') surrender(b, l.id);
       out.push({ kind: 'taken', id: l.id, name: l.name, n: 0 });
     } else out.push({ kind: 'missed', id: l.id, name: l.name, n: due });
   }

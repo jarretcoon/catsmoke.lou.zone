@@ -1,5 +1,5 @@
 import './money.css';
-import { ATM_FEE, cardOffer, CARD_APR, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
+import { ATM_FEE, behind, cardOffer, CARD_APR, catchUp, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
 import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './homes.ts';
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
 
@@ -89,7 +89,7 @@ function page(s: Look, h: MoneyHooks): string {
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
-    .map((l) => `<li><span><b>${esc(l.name)}</b><small>${usd(l.owed)} to go, ${usd(l.pay)} a month at ${(l.rate * 100).toFixed(1)} %${l.missed ? `, <em>${l.missed} missed</em>` : ''}</small></span>${btn(`off:${l.id}`, 'Pay it off', b.checking < Math.ceil(l.owed) ? ' disabled' : '')}</li>`)
+    .map((l) => `<li><span><b>${esc(l.name)}</b><small>${usd(l.owed)} to go, ${usd(l.pay)} a month at ${(l.rate * 100).toFixed(1)} %${l.missed ? `, <em>${l.missed} missed${l.missed > 2 && l.kind === 'auto' ? ', Ray is after it' : ''}</em>` : ''}</small></span>${l.missed ? btn(`catch:${l.id}`, `Catch up ${usd(behind(b, l.id))}`, b.checking < behind(b, l.id) ? ' disabled' : '') : ''}${btn(`off:${l.id}`, 'Pay it off', b.checking < Math.ceil(l.owed) ? ' disabled' : '')}</li>`)
     .join('');
   const more = cardOffer(b);
   const card = b.limit
@@ -243,6 +243,10 @@ function act(a: string, s: Look, h: MoneyHooks): void {
     case 'limit':
       takeCard(b);
       return done(`A limit of ${usd(b.limit)}. ${usd(room(b))} of it is free.`);
+    case 'catch': {
+      const n = catchUp(b, arg);
+      return n ? done(`${usd(n)} paid. All caught up.`) : done('Not enough in checking.', 'no');
+    }
     case 'off':
       return payOff(b, arg) ? done('Paid off. That one is all his.') : done('Not enough in checking.', 'no');
     case 'see': {

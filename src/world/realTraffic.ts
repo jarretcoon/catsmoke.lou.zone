@@ -13,7 +13,7 @@ import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { curbsNear } from '../streaming/laneRoute.ts';
-import { BUS_AWAY, CALLED, HIRES, RESCUE, RESCUE_HALF, SHUTTLE, SHUTTLE_HALF } from './trafficCalls';
+import { BUS_AWAY, CALLED, HIRES, REPO, REPO_HALF, RESCUE, RESCUE_HALF, SHUTTLE, SHUTTLE_HALF } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
 import type { FarCar, FarSource } from './carPool';
@@ -201,7 +201,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
     seed: 11,
     buses: buses.length,
     hire: CALLED,
-    hireHalf: Array.from({ length: CALLED }, (_, i) => (i === SHUTTLE ? SHUTTLE_HALF : (RESCUE_HALF[i - RESCUE] ?? 2.5))),
+    hireHalf: Array.from({ length: CALLED }, (_, i) => (i === SHUTTLE ? SHUTTLE_HALF : i === REPO ? REPO_HALF : (RESCUE_HALF[i - RESCUE] ?? 2.5))),
     stops: trafficCalls.stops,
     signal: signalState,
     halfOf: (c) => far[c].halfLen - 0.3, // the cars; the simulation knows the others
@@ -216,11 +216,11 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
   group.userData.sim = sim; // for the lab and the probes
 
   trafficCalls.hire = {
-    send(x, z, mesh, slot) {
+    send(x, z, mesh, slot, hx, hz) {
       // a phone ride takes the first free one; the shuttle asks for its own
       for (let i = slot ?? 0; i < (slot === undefined ? HIRES : slot + 1); i++) {
         if (sim.state[sim.hire0 + i]) continue;
-        const at = sim.send(sim.hire0 + i, x, z);
+        const at = sim.send(sim.hire0 + i, x, z, hx, hz);
         if (at) hired[i] = mesh;
         return at && { slot: i, ...at };
       }
@@ -244,6 +244,11 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       const dz = pts[k * 2 + 3] - pts[k * 2 + 1];
       const f = (p.s - cum[k]) / (Math.hypot(dx, dz) || 1);
       return { x: pts[k * 2] + dx * f, z: pts[k * 2 + 1] + dz * f, yaw: Math.atan2(dx, dz) };
+    },
+    join(i, x, z, hx, hz, mesh) {
+      if (!sim.join(sim.hire0 + i, x, z, hx, hz)) return false;
+      hired[i] = mesh;
+      return true;
     },
     taken(i) {
       hired[i] = null;

@@ -659,6 +659,8 @@ const money = new Money({
   hud: () => updateHUD(),
   save: () => save(),
   doors: onRealMap ? world.shopSpots : null,
+  solid: (x, y, z) => viewer.solid(x, y, z),
+  ready: (o) => renderer.compileAsync(o, camera, scene),
   roomKeys: () => stay.keys().filter((k) => stay.has(k.id)).map((k) => ({ hotel: roomOf(k.id)!.hotel, until: untilText(k.until) })),
 });
 const untilText = (t: number): string => new Date(t).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
@@ -4402,6 +4404,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'check') {
     cab,
     doorCat,
     strays: () => strays,
+    money,
     /** Check and dev builds: the people of the street crowd Lou can hustle (viewer.life), and the line on screen that says what he can do. */
     life: viewer.life,
     prompt: () => (promptEl.hidden ? '' : promptEl.textContent),
