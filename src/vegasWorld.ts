@@ -10,7 +10,7 @@ import { buildCrossRoads } from './world/crossRoads';
 import { buildStreetShops } from './world/streetShops';
 import { buildFrontageShops } from './world/frontageShops';
 import { buildStreetLife } from './world/streetLife';
-import { CigPickup, DEFAULT_ZONE_NAME, GamblingSpot, INDOOR_ZONE, PlatformBox, ShopSpot, updateViewFrustum, viewer, WorldBuilder } from './world/builder';
+import { CigPickup, DEFAULT_ZONE_NAME, GamblingSpot, namesRoom, PlatformBox, ShopSpot, updateViewFrustum, viewer, WorldBuilder } from './world/builder';
 import { buildEastSide } from './world/eastSide';
 import type { RestaurantDef } from './world/food';
 import { buildFoodAndShops } from './world/foodAndShops';
@@ -493,7 +493,7 @@ export function* buildVegasStripSteps(scene: THREE.Scene): Generator<BuildStep, 
   let heat = 0;
   let soundTimer = 0;
 
-  const isIndoors = (p: { x: number; y: number; z: number }): boolean => INDOOR_ZONE.test(b.zoneAt(p.x, p.z)) || !!openings?.room(p.x, p.y, p.z);
+  const isIndoors = (p: { x: number; y: number; z: number }): boolean => namesRoom(b.zoneAt(p.x, p.z)) || !!openings?.room(p.x, p.y, p.z);
 
   const update = (dt: number, elapsed: number, focus: THREE.Vector3, camera: THREE.Camera, vehicle?: boolean) => {
     if (timePreset === 'auto') phase = (phase + dt * 0.006) % 1; // ~2.8 min per full day

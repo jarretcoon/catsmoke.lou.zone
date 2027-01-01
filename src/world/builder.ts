@@ -7,6 +7,7 @@ import { bakeGroup } from '../meshBake';
 import { cigPack, mesh } from './props';
 import { type SeatSpot, resetStools, seatRideable, watchStools } from './seats';
 import { decorNear, looksUsable, resetUsable } from './usable';
+import { openAir } from './openAir';
 
 export interface PlatformBox {
   minX: number;
@@ -153,6 +154,8 @@ export const viewer = {
 
 /** Zone names that count as indoors: police lose sight of Lou, and the lighting adapts to the room. The smallest zone at a spot wins, so a room whose name has none of the words in the first line (a bar, a poker room, a mall) has to be named here too. */
 export const INDOOR_ZONE = /Hurricane Hall|Gallery of Fine Art|Casino|Lounge|Chandelier|ABC Stores|Conservatory|Forum Shops|Lobby|Shoppes|Atrium|Wizard of Oz|Adventuredome|Bonanza Gift Shop|Fashion Show (?:mall|food court)|Encore Esplanade|The Tavern \(Fontainebleau\)|LIV \(Fontainebleau\)|Famous Foods Street Eats|RedTail \(Resorts World\)|Zouk Nightclub|Brooklyn Bowl|Aria (?:High Limit Salon|Poker Room|Race & Sports Book)|Bardot Brasserie|Bavette.s Steakhouse|The Library \(Park MGM\)|Sports Bar \(Park MGM\)|Hollywood Boulevard \(Planet Hollywood\)|(?:Heart Bar|Glass Bar|Purple Zebra|Ringer|PH Live) \(Planet Hollywood\)|High Limit \(LINQ\)|LINQ Check-In|The LINQ Bar|Caesars Sportsbook \(LINQ\)|Gallery Shop & Caf|Sphere (?:Bowl|Gallery)|Shark Reef (?!Aquarium)|Garden Arena •|(?:JD Sports|H&M|adidas|lululemon|Pandora|PUMA) \(BLVD\)/;
+/** Does this zone's name say that he is in a room? (One under the open sky may have such a word in its name: openAir.ts.) */
+export const namesRoom = (zone: string): boolean => INDOOR_ZONE.test(zone) && !openAir.has(zone);
 
 /** Shared state every district writes into while the world is assembled. */
 /** The zone name where no zone matches (a streamed district's meta is only asked when this comes back). */

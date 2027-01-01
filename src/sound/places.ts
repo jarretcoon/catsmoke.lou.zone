@@ -13,6 +13,7 @@ import type { EventKind } from './events';
 import type { LoopKind } from './loops';
 import { eventBuffer } from './warm';
 import type { Surface } from './voices';
+import { openAir } from '../world/openAir';
 
 export type PlaceKind = 'street' | 'desert' | 'casino' | 'club' | 'mall' | 'food' | 'lobby' | 'pool' | 'airport' | 'aquarium' | 'hall' | 'garage';
 export const PLACE_KINDS: readonly PlaceKind[] = ['street', 'desert', 'casino', 'club', 'mall', 'food', 'lobby', 'pool', 'airport', 'aquarium', 'hall', 'garage'];
@@ -30,6 +31,7 @@ const GARAGE = /Parking|garage|Porte-Coch|porte-coch|Motor Lobby|Entrance Tunnel
 /** Which kind of place is this? Pure, so the tests can sort every zone in the world. */
 export function placeKind(zone: string, y: number, surface: Surface, indoors: boolean): PlaceKind {
   if (!indoors && (surface === 'gravel' || y < -0.15)) return 'desert';
+  if (!indoors && openAir.has(zone)) return GARAGE.test(zone) ? 'garage' : POOL.test(zone) ? 'pool' : 'street'; // a resort's drives, not its rooms
   if (/ row \(/.test(zone)) return 'street'; // a street of shops that the world's indoor test happens to catch
   if (/Gift Shop/.test(zone)) return 'mall';
   if (GARAGE.test(zone)) return 'garage';

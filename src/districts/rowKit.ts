@@ -5,6 +5,7 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictInput, DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
+import { openAir } from '../world/openAir.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { Glow, lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
@@ -408,6 +409,7 @@ function* raise(b: DistrictBuilder, s: Site): Generator<string> {
 
 /** One landmark as a district (the valley's are registered with their square: metro/landmarks.ts). */
 export function siteRow(s: Site): DistrictInput<DistrictBuilder> {
+  if (s.zone !== null) openAir.add(s.zone);
   const { x0, x1, z0, z1 } = s.site;
   return {
     id: s.id,

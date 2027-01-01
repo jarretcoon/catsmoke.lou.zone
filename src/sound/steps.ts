@@ -4,6 +4,7 @@
  * when the paw does. Plus the take-off and the landing, and the door when he walks into or out of a room.
  */
 import { INDOOR_ZONE } from '../world/builder';
+import { openAir } from '../world/openAir';
 import { STRIP } from '../world/strip';
 import { bus } from './bus';
 import { renderDoor, renderJump, renderShopBell, renderStep, renderThud, STEP_VARIANTS, SURFACE_LOUDNESS, type Surface } from './voices';
@@ -12,7 +13,7 @@ import { renderDoor, renderJump, renderShopBell, renderStep, renderThud, STEP_VA
 const TILE_ZONE =
   /Lobby|Shoppes|Forum Shops|Atrium|Conservatory|Gallery|Esplanade|Fashion Show (?:mall|food court)|Famous Foods|Terminal 1 (?:Lobby|Gates)|Shark Reef|Hollywood Boulevard|ABC Stores|Showcase Mall|M&M|Eataly|Grand Bazaar|Via Bellagio|Miracle Mile|Grand Canal|Rialto Bridge|Coca-Cola|Record City|Spiral Escalator|Wall of Chocolate|Bucherer|Gift Shop|Hello Kitty|Front Desk|LINQ Check-In|Concourse/;
 /** Bridges, platforms and drawbridges: a hollow, ringing floor. */
-const METAL_ZONE = /Skybridge|Skywalk|Footbridge|Bridge Landing|Guideway|Station|Drawbridge/;
+const METAL_ZONE = /Skybridge|Skywalk|Footbridge|Bridge Landing|Guideway|(?<!Boulder |Palace |Sunset |Main Street )Station|Drawbridge/;
 /** Lawns, golf and gardens. */
 const GRASS_ZONE = /Golf|Wynn Mountain|Wildlife Habitat|Lawn|Bali Hai|Topgolf/;
 /** Dirt and gravel: vacant lots, building sites and the yards behind the resorts. */
@@ -25,8 +26,9 @@ const STREET_ZONE = /^Las Vegas Boulevard$| (?:Ave|Rd|Dr|St|Ln|Blvd)\b/;
 const SHOP_ZONE = /\bShop\b|Store|Gift|Boutique|Dunkin|Starbucks|Walgreens|Eataly|Deli|Pizza|Caf/;
 
 /** Which floor Lou is standing on. `zone` is `world.getZoneName`; positions are game metres. */
-export function surfaceAt(zone: string, x: number, y: number): Surface {
+export function surfaceAt(zone: string, x: number, y: number, indoors: boolean): Surface {
   if (y < -0.15) return 'gravel'; // the desert plane outside the map
+  if (!indoors && openAir.has(zone)) return GRASS_ZONE.test(zone) ? 'grass' : GRAVEL_ZONE.test(zone) ? 'gravel' : 'sidewalk'; // a resort's drives, not its rooms
   if (METAL_ZONE.test(zone)) return 'metal';
   if (/Parking|garage/.test(zone)) return 'asphalt';
   if (/Casino/.test(zone)) return 'carpet';
@@ -73,7 +75,7 @@ export class Steps {
 
   /** Called once a frame while the game runs. */
   frame(dt: number, mode: string, grounded: boolean, vx: number, vy: number, vz: number, x: number, y: number, z: number, zone: string, indoors: boolean, gaitPhase: number): void {
-    const floor = surfaceAt(zone, x, y);
+    const floor = surfaceAt(zone, x, y, indoors);
     this.surface = floor;
     const speed = Math.hypot(vx, vz);
     const free = mode === 'free';
