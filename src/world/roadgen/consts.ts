@@ -48,6 +48,9 @@ export const PIER_W = 1.4;
 // Polyline handling.
 export const MITER_CAP_DEG = 30; // bends up to this keep full width at the join; sharper joins are capped at this miter length
 export const MITER_LIMIT = 1 / Math.cos((MITER_CAP_DEG / 2) * (Math.PI / 180));
+/** With room on both sides a bend keeps its full width up to this sharp (100 degrees), for a road as wide as this from its middle to the back of its walk. */
+export const MITER_SHARPEST = Math.cos((100 / 2) * (Math.PI / 180));
+export const WIDEST_HALF_M = 14;
 export const RIBBON_STEP_M = 30; // long segments are split so a ribbon follows the ground
 export const CLIP_EPS = 1e-9;
 
