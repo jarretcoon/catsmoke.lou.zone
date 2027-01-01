@@ -190,8 +190,8 @@ test('F6 S1 on the committed chunks: finite numbers, indices in range, determini
     for (const c of f.colliders) assert.ok(c.box[1] > c.box[0] && c.box[3] > c.box[2] && c.top > 0);
     seen.set(i, f.stats.buildings);
   }
-  const total = [...seen.values()].reduce((a, b) => a + b, 0);
-  assert.ok(total > 60 && total < 200, `S1 draws ${total} buildings`);
+  const total = [...seen.values()].reduce((a, b) => a + b, 0);  // (without the houses of its side streets: handHomes.district.ts)
+  assert.ok(total > 40 && total < 200, `S1 draws ${total} buildings`);
 });
 
 test('F7 exclusions: nothing of the Strip resorts, Town Square or the airport fence is drawn, and each exclusion says why', () => {
