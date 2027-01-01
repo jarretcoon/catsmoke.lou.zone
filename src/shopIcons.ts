@@ -408,6 +408,15 @@ const plush: Draw = (p) =>
    <circle cx="26" cy="22" r="2.200" fill="${INK}"/><circle cx="38" cy="22" r="2.200" fill="${INK}"/><ellipse cx="32" cy="28" rx="3" ry="2.200" fill="${INK}"/>
    <path d="M24 38l8 4 8-4-3 8h-10z" fill="${p.a}"/><circle cx="32" cy="40" r="2.400" fill="${p.d}"/>`;
 
+/** The shop-window cat that waves: one paw up, a bell on its collar, a coin in the other. */
+const luckycat: Draw = (p) =>
+  `${SHADOW}<path d="M15 20L16 4l10 7zM43 20L42 4 32 11z" fill="${GOLD}"/><path d="M17.500 14l.6-6 4.600 3.400zM40.500 14l-.6-6-4.600 3.400z" fill="#e5484d"/>
+   <path d="M46 34c6-3 8-10 7.500-18a4.500 4.500 0 0 0-9 0c0 5-1 9-5 12z" fill="${GOLD}"/><path d="M46.500 15.500v3M49 15v3.500M51.500 15.500v3" stroke="#b98a1e" stroke-width="1.200" stroke-linecap="round"/>
+   <ellipse cx="29" cy="45" rx="16" ry="13.500" fill="${GOLD}"/><ellipse cx="29" cy="48" rx="10" ry="9.500" fill="${CREAM}"/><ellipse cx="29" cy="22" rx="15" ry="12.500" fill="${GOLD}"/>
+   <path d="M19.500 21q3-3.500 6 0M32.500 21q3-3.500 6 0" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round"/><path d="M27.400 25h3.200L29 27z" fill="#e5484d"/><path d="M29 27q-2 2.600-4.200 1M29 27q2 2.600 4.200 1M12 24l6 .8M12 28l6-.8M46 24l-6 .8M46 28l-6-.8" fill="none" stroke="${INK}" stroke-width="1.200" stroke-linecap="round"/>
+   <path d="M17 33q12 6 24 0l-1 4q-11 5-22 0z" fill="${p.a}"/><circle cx="29" cy="38.500" r="3" fill="#ffe9a0" stroke="#b98a1e" stroke-width="1"/>
+   <ellipse cx="22" cy="48" rx="6.500" ry="8.500" fill="#ffd968" stroke="#b98a1e" stroke-width="1.200"/><path d="M22 43v10" stroke="#b98a1e" stroke-width="1.600" stroke-linecap="round"/>`;
+
 const dice: Draw = () =>
   `<rect x="23" y="7" width="30" height="30" rx="6" fill="#e5484d" transform="rotate(12 38 22)"/>
    <g transform="rotate(12 38 22)" fill="#fff"><circle cx="31" cy="15" r="2.800"/><circle cx="38" cy="22" r="2.800"/><circle cx="45" cy="29" r="2.800"/><circle cx="45" cy="15" r="2.800"/><circle cx="31" cy="29" r="2.800"/></g>
@@ -519,7 +528,7 @@ const ICONS: Record<string, Draw> = {
   burger, hotdog, pizza, taco, sushi, noodles, pasta, steak, chicken, sandwich, fries, salad, soup, fish, shellfish, pancakes,
   cake, icecream, donut, cookie, candy, chocolate, popcorn, snack, bread, fruit,
   tee, hoodie, dress, pants, shoe, hat, cowboy, fedora, beanie, bandana, bag, luggage, ring, necklace, gem, watch, shades, perfume, lipstick, tie, sock,
-  mug, shotglass, snowglobe, keychain, poster, map, plush, dice, chip, cards, lighter, smokes, cigar, vape, ticket, candle, book,
+  mug, shotglass, snowglobe, keychain, poster, map, plush, luckycat, dice, chip, cards, lighter, smokes, cigar, vape, ticket, candle, book,
   phone, flower, sunscreen, pill, icebucket, gift, cash, key, pillow, plate, glassStraw,
 };
 
@@ -668,6 +677,7 @@ const classify = (name: string, cat: string, desc: string): string => {
   if (head === 'hat' || head === 'beanie') {
     for (const [id, re] of RULES) if ((id === 'cowboy' || id === 'fedora' || id === 'beanie' || id === 'bandana') && re.test(n)) return id;
   }
+  if (head === 'plush' && /\b(cat|neko)\b/.test(n)) return 'luckycat'; // (a cat figurine is no bear)
   if (head) return head;
   for (const [id, re] of RULES) if (re.test(n)) return id;
   const c = cat.toLowerCase();
