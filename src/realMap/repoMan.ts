@@ -100,7 +100,7 @@ export class RepoMan {
     const waits = this.phase !== 'stolen' && this.phase !== 'unload' && this.phase !== 'leaving' && this.phase !== 'go';
     if (waits && (!c || !this.g.behind(this.id))) {
       // paid, or sold: nothing for him here
-      if (!this.truck) return this.end();
+      if (!this.tc) return this.end(); // (he had not left yet)
       if (this.cargo) this.to('unload');
       else if (this.phase !== 'back') this.pack();
       this.again = false;
