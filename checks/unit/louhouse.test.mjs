@@ -61,15 +61,18 @@ test('LH5 his phone shows the way: a key where one is for sale, a house where he
 
 test('LH6 his wallet lists what he owns, with a bank account or without one', () => {
   const el = { scrollTop: 0, innerHTML: '', querySelector: () => null };
-  const wallet = (open) => {
+  const wallet = (open, tickets = []) => {
     built.game.mountMoney(el, 'wallet', 'Wallet', {
       bank: () => ({ ...newBank(), open }), cash: () => 50, cars: () => [{ id: 'car3', model: 'sedan', color: 0xb01020, at: null, damage: 0, miles: 2 }], homes: () => ['home-paradise-palms'],
-      roomKeys: () => [], way: () => 'U.S. Bank, 0.2 miles north', homeWay: (id) => (id ? '2.3 miles east' : 'Veer Towers, 0.4 miles south'),
+      roomKeys: () => [], tickets: () => tickets, markers: () => [], way: () => 'U.S. Bank, 0.2 miles north', homeWay: (id) => (id ? '2.3 miles east' : 'Veer Towers, 0.4 miles south'),
     });
     return el.innerHTML;
   };
   for (const open of [false, true]) {
     const page = wallet(open);
     for (const part of ['data-act="bring:car3"', 'The house on Ottawa Drive', '2.3 miles east', 'Veer Towers, 0.4 miles south']) assert.ok(page.includes(part), `${open ? 'with' : 'without'} an account: no ${part}`);
+    assert.ok(!page.includes('Parking tickets'), 'no tickets, no card for them');
+    const fined = wallet(open, [{ car: 'car3', why: 'hydrant', owed: 150, left: 100, boot: false }]);
+    for (const part of ['Parking tickets', '$150', 'by a hydrant', 'fine:car3']) assert.ok(fined.includes(part), `${open ? 'with' : 'without'} an account: no ${part}`);
   }
 });
