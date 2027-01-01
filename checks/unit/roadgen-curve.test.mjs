@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildDistrict } from '../../src/world/roadGen.ts';
 import { CURVE_DEV_M, CURVE_STEP_DEG, carriedOn, rounded } from '../../src/world/roadgen/curve.ts';
+import { carriageway, roadGrid } from '../../src/districts/stripClip.ts';
 import { foldCorners, linesOf, parseRoadKey } from '../../src/world/roadKit.ts';
 import { pathsOf } from '../../src/world/roadgen/paths.ts';
 
@@ -113,4 +114,38 @@ test('R8 curb returns are drawn with a road mesh, between its painted lines, so 
     }
   }
   assert.ok([...by].some(([name, parts]) => name.startsWith('road/') && parts.some((p) => p.entity.includes('/corner#'))));
+});
+
+test('R3b a street that turns a corner and has another name beyond it is one road there: no wedge of sand in the outside of the bend, and it keeps its width', () => {
+  for (const deg of [20, 42, 70, 90, 105]) for (const long of [14, 24, 60]) for (const flip of [false, true]) {
+    const a = (deg * Math.PI) / 180;
+    const two = (id, pts, nodes) => ({ id, k: 'road', cls: 'residential', pts: flip ? pts.toReversed() : pts, nodes: flip ? nodes.toReversed() : nodes, tags: {} });
+    const d = build([two(1, [[-long, 0], [0, 0]], [10, 11]), two(2, [[0, 0], [long * Math.cos(a), long * Math.sin(a)]], [11, 12])]);
+    const half = d.entities.find((e) => e.kind === 'road').width / 2;
+    const [on, any] = [roadGrid(d, carriageway), roadGrid(d, () => true)];
+    const bare = [];
+    // the outside lies between the two roads' own sides (a rounded bend leaves the map's corner by CURVE_DEV_M at most)
+    for (let t = 0; t <= 1; t += 0.05) for (let r = 0.3; r < half - CURVE_DEV_M - 0.05; r += 0.25) {
+      const w = a * t - Math.PI / 2;
+      if (!on(Math.cos(w) * r, Math.sin(w) * r)) bare.push(r);
+    }
+    assert.deepEqual(bare, [], `${deg} degrees, ${long} m: bare from ${Math.min(...bare)} m out`);
+    // its walk goes round with it
+    const mid = a / 2 - Math.PI / 2;
+    assert.ok(any(Math.cos(mid) * (half + 0.45), Math.sin(mid) * (half + 0.45)), `${deg} degrees, ${long} m: no walk round the bend`);
+    // and nothing is folded over
+    for (const p of d.parts.filter((q) => q.material.startsWith('road/'))) for (let n = 0; n < p.indices.length; n += 3) {
+      const [i, j, k] = [0, 1, 2].map((c) => p.indices[n + c] * 3), v = p.positions;
+      const up = (v[j + 2] - v[i + 2]) * (v[k] - v[i]) - (v[j] - v[i]) * (v[k + 2] - v[i + 2]);
+      assert.ok(up > -1e-3, `${deg} degrees, ${long} m: a triangle of ${p.id} lies face down`);
+    }
+  }
+});
+
+test('R3c where a third road comes to the corner, or the turn goes back on itself, the two stay two roads', () => {
+  const a = way(1, [[0, 0], [100, 0]], [10, 11]), b = way(2, [[100, 0], [100, 80]], [11, 12]);
+  assert.ok(carriedOn([a, b], () => 3.66).get(1).outOf);
+  assert.equal(carriedOn([a, b, way(3, [[100, 0], [180, -60]], [11, 13])], () => 3.66).get(1)?.after?.[1] === 80, false);
+  assert.equal(carriedOn([a, b, way(3, [[60, -60], [100, 0], [160, 60]], [14, 11, 13])], () => 3.66).get(1)?.outOf, undefined);
+  assert.equal(carriedOn([a, way(2, [[100, 0], [20, 20]], [11, 12])], () => 3.66).get(1)?.outOf, undefined);
 });

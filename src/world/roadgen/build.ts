@@ -124,15 +124,15 @@ export function drawnLines(net: Net, knots: Net['knots'] = net.knots): (w: Chunk
     const ends = carried.get(w.id);
     if (!ends) return pieces;
     // the way's own two ends are cut along one line with what they meet there
-    return pieces.map((p) => ({ ...p, into: p.t[0] < 1e-6 ? ends.into : undefined, outOf: p.t[p.t.length - 1] > w.pts.length - 1 - 1e-6 ? ends.outOf : undefined }));
+    return pieces.map((p) => ({ ...p, intoMost: ends.intoMost, outOfMost: ends.outOfMost, into: p.t[0] < 1e-6 ? ends.into : undefined, outOf: p.t[p.t.length - 1] > w.pts.length - 1 - 1e-6 ? ends.outOf : undefined }));
   };
 }
 
 /**
  * The pavement as thick lines, [ax, az, bx, bz, half width] in world metres: every road on the ground, car park aisles too, from the same centre
- * lines and widths the surface is swept from, without building it. For what stands near a road this district does not draw.
+ * lines and widths the surface is swept from, without building it. For what stands near a road this district does not draw. `deepest`: none that go lower than this.
  */
-export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number]): number[][] {
+export function pavedLines(sets: BuildInput['sets'], cut: [number, number, number, number], deepest = -Infinity): number[][] {
   const net = netOf(sets);
   const half = halfWidth(net);
   const lines = drawnLines(net, new Map());
@@ -144,6 +144,7 @@ export function pavedLines(sets: BuildInput['sets'], cut: [number, number, numbe
     for (const piece of lines(w, cut)) {
       for (let i = 0; i + 1 < piece.pts.length; i++) {
         if (atT(hs, piece.t[i]) > 1 && atT(hs, piece.t[i + 1]) > 1) continue; // overhead: what stands under a bridge is not in it
+        if (Math.min(atT(hs, piece.t[i]), atT(hs, piece.t[i + 1])) < deepest) continue;
         out.push([piece.pts[i][0], piece.pts[i][1], piece.pts[i + 1][0], piece.pts[i + 1][1], half(w) + (piece.wide[i] + piece.wide[i + 1]) / 2]);
       }
     }

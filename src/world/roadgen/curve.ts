@@ -29,6 +29,9 @@ const FLARE_STEP_M = 5;
 const MIN_STEP_M = 0.5;
 /** Two ways that end at one node are one road there when one carries on from the other within this angle. */
 const CARRIES_ON_DEG = 35;
+/** And where no third road comes to the node, within this one: a street that turns a corner there and has another name beyond it. Each of the two ended square, and a wedge of bare sand lay in the
+ *  outside of the bend, on 9,669 of them over the whole map (Jurani Street and Falvo Avenue, 01-01). */
+const TURNS_DEG = 110;
 
 export interface Curve {
   pts: XZ[];
@@ -51,6 +54,8 @@ export interface Ends {
   /** The way the road runs just there, half way between the two (geom.ts Cuts). */
   into?: XZ;
   outOf?: XZ;
+  intoMost?: number;
+  outOfMost?: number;
 }
 
 const turnDeg = (u: XZ, v: XZ): number => (Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1]))) * 180) / Math.PI;
@@ -207,9 +212,12 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number, spl
     out: XZ;
   }
   const ends = new Map<number, End[]>();
+  /** Nodes a road goes through. */
+  const through = new Set<number>();
   for (const w of ways) {
     if (w.k !== 'road' || w.pts.length < 2) continue;
     const n = w.pts.length;
+    for (let i = 1; i < n - 1; i++) through.add(w.nodes[i]);
     for (const last of [false, true]) {
       const node = w.nodes[last ? n - 1 : 0];
       const here = w.pts[last ? n - 1 : 0];
@@ -238,9 +246,10 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number, spl
     }
   }
   const link = (w: ChunkWay): boolean => w.cls.endsWith('_link');
-  for (const all of ends.values()) {
+  for (const [node, all] of ends) {
     const at = split.size ? all.filter((e) => !split.has(`${e.way.id}/${e.last}`)) : all;
     if (at.length < 2) continue;
+    const most = all.length === 2 && !through.has(node) ? TURNS_DEG : CARRIES_ON_DEG;
     const pairs: { a: End; b: End; off: number; unlike: number }[] = [];
     for (let i = 0; i < at.length; i++)
       for (let j = i + 1; j < at.length; j++) {
@@ -249,18 +258,22 @@ export function carriedOn(ways: ChunkWay[], halfOf: (w: ChunkWay) => number, spl
         if (a.way === b.way || link(a.way) !== link(b.way)) continue;
         // to a hundredth of a degree, so the last bits of a coordinate never decide which pair is the straighter
         const off = Math.round((180 - turnDeg(a.out, b.out)) * 100) / 100;
-        if (off <= CARRIES_ON_DEG) pairs.push({ a, b, off, unlike: Number((a.way.cls === 'service') !== (b.way.cls === 'service')) });
+        if (off <= most) pairs.push({ a, b, off, unlike: Number((a.way.cls === 'service') !== (b.way.cls === 'service')) });
       }
     pairs.sort((p, q) => p.unlike - q.unlike || p.off - q.off || p.a.way.id - q.a.way.id || p.b.way.id - q.b.way.id);
     const used = new Set<End>();
-    for (const { a, b } of pairs) {
+    for (const { a, b, off } of pairs) {
       if (used.has(a) || used.has(b)) continue;
       used.add(a).add(b);
+      // how long the cut may be before the inner edge folds back on itself, with half of each straight for it
+      const slant = (off * Math.PI) / 360;
+      const straight = Math.min(dist(a.way.pts[a.last ? a.way.pts.length - 1 : 0], a.next), dist(b.way.pts[b.last ? b.way.pts.length - 1 : 0], b.next)) / 2;
+      const long = Math.min(1 / Math.cos(slant), Math.max(1, straight / ((Math.max(halfOf(a.way), halfOf(b.way)) + SIDEWALK_M + 0.5) * Math.max(Math.sin(slant), 1e-6))));
       for (const [me, other] of [[a, b], [b, a]]) {
         const e = endsOf(me.way);
         const on = dir(me.out, other.out); // from this road into the other
-        if (me.last) [e.after, e.afterHalf, e.outOf] = [other.next, halfOf(other.way), on];
-        else [e.before, e.beforeHalf, e.into] = [other.next, halfOf(other.way), [-on[0], -on[1]]];
+        if (me.last) [e.after, e.afterHalf, e.outOf, e.outOfMost] = [other.next, halfOf(other.way), on, long];
+        else [e.before, e.beforeHalf, e.into, e.intoMost] = [other.next, halfOf(other.way), [-on[0], -on[1]], long];
       }
     }
   }
