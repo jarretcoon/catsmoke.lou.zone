@@ -142,7 +142,7 @@ export interface TrafficSim {
   /** The first slot that is a car for hire. */
   readonly hire0: number;
   /** Puts car for hire `c` on the road, out of sight, on its way to the curb near (x, z). Null when no road leads there from where it could start. */
-  send(c: number, x: number, z: number): { x: number; z: number } | null;
+  send(c: number, x: number, z: number, hx?: number, hz?: number): { x: number; z: number } | null;
   /** Sends one that is on the road on to the curb near (x, z), which may be off the roads that are loaded. False when no way leads there. With
    * (hx, hz) only a curb passed in that direction will do (the airport shuttle's points along its way). */
   guide(c: number, x: number, z: number, hx?: number, hz?: number): boolean;
@@ -152,6 +152,8 @@ export interface TrafficSim {
   eta(c: number): number;
   /** It is nobody's any more: it drives off like any other car. */
   letGo(c: number): void;
+  /** One that stands in a lane at (x, z), pointing (hx, hz), drives on from there like any other car; false when there is no such lane or somebody is in the way. */
+  join(c: number, x: number, z: number, hx: number, hz: number): boolean;
   /** Its driver goes this many times the road's speed. */
   rush(c: number, times: number): void;
   /** Buses: the stop it stands at with its doors open (an index into `stops`), or -1. */
@@ -1262,13 +1264,16 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     extend(c);
   };
   /** The best of the places at the curb near (x, z) for a car that is `s` metres into `g`. */
+  /** Of these curbs the ones that are passed in the direction (hx, hz), if one is given. */
+  const thatWay = (curbs: Curb[], hx = 0, hz = 0): Curb[] =>
+    !hx && !hz
+      ? curbs
+      : curbs.filter((p) => {
+          along(p.seg.pts, p.seg.cum, p.s, spot);
+          return spot.dx * hx + spot.dz * hz > 0.5;
+        });
   const goalFor = (x: number, z: number, g: Seg, s: number, hx = 0, hz = 0): Goal | null => {
-    let curbs = curbsNear(net, x, z, CURB_R);
-    if (hx || hz)
-      curbs = curbs.filter((p) => {
-        along(p.seg.pts, p.seg.cum, p.s, spot);
-        return spot.dx * hx + spot.dz * hz > 0.5;
-      });
+    const curbs = thatWay(curbsNear(net, x, z, CURB_R), hx, hz);
     if (curbs.length) {
       // the shuttle's next point is a few hundred metres up the road: the way there on the loaded roads is the way, never a road's end that looks nearer
       if (hx || hz) {
@@ -1859,10 +1864,11 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
     },
     segOf: (c) => (state[c] === 1 ? seg0(c) : null),
     sOf: (c) => S[c],
-    send(c, x, z) {
+    send(c, x, z, hx, hz) {
       if (state[c] !== 0 || !roadN) return null;
-      const p = soonest(x, z, curbsNear(net, x, z, CURB_R));
+      const p = soonest(x, z, thatWay(curbsNear(net, x, z, CURB_R), hx, hz));
       if (!p) return null;
+      if (hx || hz) Object.assign(p.goal, { hx, hz }); // (kept when more of the map comes and it looks for its way again)
       putOn(c, p);
       called[c] = 1;
       const at0 = p.goal.curbs[0];
@@ -1896,6 +1902,27 @@ export function createTrafficSim(net: LaneNet, opt: SimOptions): TrafficSim {
       atStop[c] = -1;
       ridden[c] = 0;
       stuck[c] = 0;
+    },
+    join(c, x, z, hx, hz) {
+      if (state[c] !== 0) return false;
+      const n = net.near(x, z, 6, nearSegs), long = opt.hireHalf?.[c - HIRE0] ?? 2.5;
+      let best: Seg | null = null, s = 0, d = 4.5;
+      for (let i = 0; i < n; i++) {
+        const g = nearSegs[i];
+        if (g.link || g.closed || !g.alive || g.len < 12) continue;
+        nearest(g, x, z);
+        if (hit.d >= d || hit.s < 1 || hit.s > g.len - 2 || spot.dx * hx + spot.dz * hz < 0.85) continue;
+        best = g;
+        s = hit.s;
+        d = hit.d;
+      }
+      if (!best) return false;
+      for (let o = best.rear; o >= 0; o = ahead[o]) if (Math.abs(S[o] - s) < halfOf(o) + long + (S[o] < s ? 2 + v[o % CAP] : 1.5)) return false;
+      goals[c] = null;
+      enter(c, best, s);
+      v[c] = 0;
+      called[c] = ridden[c] = 0;
+      return true;
     },
     take(c) {
       leave(c, 2);

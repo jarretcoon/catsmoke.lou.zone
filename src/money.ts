@@ -1,10 +1,11 @@
 import { homeWay } from './homes.ts';
 import type * as THREE from 'three';
-import { MONTH, pay, purse, tick } from './bank.ts';
+import { behind, catchUp, MONTH, pay, purse, reported, surrender, tick } from './bank.ts';
 import { modelOf, repairPrice, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { Desk, MoneyHooks, MoneyView } from './moneyUi';
 import type { OwnCars } from './ownCars';
+import type { RepoMan } from './realMap/repoMan';
 import type { MoneySpots } from './realMap/moneySpots.ts';
 import type { GameState } from './state';
 import type { ShopSpot } from './world/builder';
@@ -28,6 +29,9 @@ export interface MoneyGame {
   roomKeys(): readonly { hotel: string; until: string }[];
   /** Where doors to walk up to are kept; null on a map without the real banks. */
   doors: ShopSpot[] | null;
+  /** Is there a wall or a post here? And the shaders of something new, before it is seen. */
+  solid(x: number, y: number, z: number): boolean;
+  ready(o: THREE.Object3D): Promise<unknown>;
 }
 
 export class Money {
@@ -36,6 +40,8 @@ export class Money {
   private sent = false;
   private own: OwnCars | null = null;
   private asked = false;
+  /** Who comes for a car that is not paid for. */
+  private ray: RepoMan | null = null;
   constructor(private readonly g: MoneyGame) {}
 
   /** What he can spend in a shop: his cash and the card he pays with. */
@@ -98,6 +104,7 @@ export class Money {
     const c = this.g.state().cars.find((q) => q.id === id);
     if (!c) return '';
     if (c.damage >= 95) return 'That one is a wreck. Any dealer can fix it.';
+    if (this.ray?.holds(id)) return 'Repo Ray has it on his truck.';
     const cat = this.g.cat(), at = this.own?.bring(id, cat, this.g.yaw(), this.g.driven());
     if (!at) return 'He is sitting in it.';
     const yards = Math.round(Math.hypot(at.x - cat.x, at.z - cat.z) * 1.0936);
@@ -148,7 +155,53 @@ export class Money {
     this.own?.lose(c.id);
   }
   markers(): MapMarker[] {
-    return this.g.state().cars.filter((c) => c.at).map((c) => ({ x: c.at![0], z: c.at![2], color: '#6ef58f', shape: 'square', size: 2.8, glyph: '🔑' }));
+    const out: MapMarker[] = this.g.state().cars.filter((c) => c.at).map((c) => ({ x: c.at![0], z: c.at![2], color: '#6ef58f', shape: 'square', size: 2.8, glyph: '🔑' })), ray = this.ray?.where();
+    if (ray) out.push({ x: ray.x, z: ray.z, color: '#ffa51e', shape: 'square', size: 2.8, glyph: '🪝' });
+    return out;
+  }
+
+  /** Three payments missed on a car: somebody comes for it where there are real streets; anywhere else it is just gone. */
+  private repo(id: string): void {
+    const S = this.g.state(), c = S.cars.find((q) => q.id === id), need = behind(S.bank, id);
+    if (!c?.at || !this.g.doors) return this.took(id, false);
+    this.g.text(`Three payments missed on the ${this.nameOf(c)}. Repo Ray is out to get it. $${need.toLocaleString('en-US')} settles it: catch up in the wallet, or pay Ray.`);
+    void Promise.all([import('./realMap/repoMan'), this.cars()]).then(([m, own]) => {
+      this.ray ??= new m.RepoMan({
+        scene: this.g.scene, cars: this.g.traffic, spots: this.g.doors!, lou: this.g.cat(), own,
+        driven: () => this.g.driven(),
+        solid: this.g.solid,
+        ready: this.g.ready,
+        record: (q) => this.g.state().cars.find((r) => r.id === q),
+        behind: (q) => behind(this.g.state().bank, q),
+        pay: (q, fee) => {
+          const T = this.g.state(), left = pay(T.bank, T.cash, behind(T.bank, q) + fee, 'Repo Ray');
+          if (left === null) return false;
+          T.cash = left;
+          catchUp(T.bank, q, 'cash');
+          this.g.sound('cash');
+          this.g.hud();
+          this.g.save();
+          return true;
+        },
+        took: (q, seen) => this.took(q, seen),
+        told: (q) => {
+          reported(this.g.state().bank, -30);
+          this.g.text(`We heard about the truck. The car is still ours to fetch: $${behind(this.g.state().bank, q).toLocaleString('en-US')} by next month, or Ray comes back.`);
+          this.g.save();
+        },
+        toast: this.g.toast,
+        text: this.g.text,
+      });
+      this.ray.come(id);
+    }, () => this.took(id, false));
+  }
+  private took(id: string, seen: boolean): void {
+    const S = this.g.state(), c = S.cars.find((q) => q.id === id);
+    surrender(S.bank, id);
+    S.cars = S.cars.filter((q) => q.id !== id);
+    if (c) this.g.text(seen ? `Ray has the ${this.nameOf(c)} in the yard. That loan is closed, and so is the door.` : `Three payments missed. Ray found the ${this.nameOf(c)} and took it back.`);
+    this.g.hud();
+    this.g.save();
   }
 
   /** Every frame he plays. */
@@ -159,6 +212,7 @@ export class Money {
       void this.cars().catch(() => (this.asked = false));
     }
     this.own?.tick(this.g.cat(), this.g.driven());
+    this.ray?.update(dt);
     if (this.g.doors && !this.sent) {
       this.sent = true;
       const shops = this.g.doors;
@@ -174,12 +228,14 @@ export class Money {
     if (paid.length) this.g.text(`Paid this month: ${paid.map((e) => `${e.name} ${usd(e.n)}`).join(', ')}. ${usd(S.bank.checking)} left in checking.`);
     for (const e of events) {
       if (e.kind === 'cleared') this.g.text(`${e.name} is paid off. It is all yours now.`);
-      if (e.kind === 'missed' || e.kind === 'cardMissed') this.g.text(`We could not take ${usd(e.n)} for ${e.name}: checking has ${usd(S.bank.checking)}. ${e.kind === 'missed' ? 'Three in a row and we come for it. ' : ''}Next try in ${Math.round(MONTH / 60)} minutes.`);
+      if (e.kind === 'missed' || e.kind === 'cardMissed') this.g.text(`We could not take ${usd(e.n)} for ${e.name}: checking has ${usd(S.bank.checking)}. ${e.kind === 'missed' ? 'Three in a row and somebody comes for it. ' : ''}Next try in ${Math.round(MONTH / 60)} minutes.`);
       if (e.kind === 'taken') {
-        const home = S.homes.includes(e.id);
-        S.cars = S.cars.filter((c) => c.id !== e.id);
+        if (!S.homes.includes(e.id)) {
+          this.repo(e.id);
+          continue;
+        }
         S.homes = S.homes.filter((id) => id !== e.id);
-        this.g.text(home ? `Three payments missed. We changed the locks: ${e.name} is the bank’s now.` : `Three payments missed. We took the ${e.name} back.`);
+        this.g.text(`Three payments missed. We changed the locks: ${e.name} is the bank’s now.`);
       }
     }
     this.g.hud();
