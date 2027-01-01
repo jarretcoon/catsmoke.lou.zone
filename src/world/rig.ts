@@ -39,6 +39,8 @@ export interface TrailerRig {
   activate: () => void;
   /** The standing colliders it has while it sits where it was built (they go when Lou takes it). */
   colliders: PlatformBox[];
+  /** It is gone for good (one that stood in a streamed district): its trailer goes with it. */
+  left?: () => void;
 }
 
 const queue: TrafficCar[] = [];
@@ -262,14 +264,16 @@ export function spawnHitched(b: WorldBuilder, h: HitchedSpec, kx: number, kz: nu
  * the fifth wheel stands and `yaw` where the cab points (0 = +z, PI / 2 = +x).
  */
 export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, yaw: number): TrafficCar {
+  return spawnHitched(b, semiSpec(o), kx, kz, yaw);
+}
+
+export function semiSpec(o: SemiOpts): HitchedSpec {
   const sleeper = o.sleeper ?? true;
   const TL = o.trailerLength ?? 16.15;
   const frontZ = sleeper ? 7.15 : 6.55; // the bumper, from the fifth wheel
   const rearZ = -2.4;
   const tail = 0.9 - TL;
-  return spawnHitched(
-    b,
-    {
+  return {
       whole: () => buildSemi(o),
       tractor: () => buildSemi({ ...o, part: 'tractor', open: true }),
       trailer: () => buildSemi({ ...o, part: 'trailer' }),
@@ -286,11 +290,37 @@ export function spawnSemi(b: WorldBuilder, o: SemiOpts, kx: number, kz: number, 
       spec: 'semi',
       label: 'semi truck',
       seat: new THREE.Vector3(0.5, 1.56, sleeper ? 3.3 : 2.8),
+  };
+}
+
+/** The same rig as Lou takes it from a streamed district (parkedRigs.ts), where `at` has the middle of the tractor: the moving tractor, and its trailer behind it in `scene`. */
+export function hitchedCar(scene: THREE.Object3D, h: HitchedSpec, at: { x: number; y: number; z: number; yaw: number }): { group: THREE.Group; car: Partial<TrafficCar>; made: (tc: TrafficCar) => void } {
+  const [kx, kz] = [at.x - Math.sin(at.yaw) * h.kp, at.z - Math.cos(at.yaw) * h.kp];
+  const group = new THREE.Group();
+  const tractor = h.tractor();
+  bakeGroup(tractor);
+  tractor.position.z = -h.kp;
+  group.add(tractor);
+  const trailer = new THREE.Group();
+  const body = h.trailer();
+  bakeGroup(body);
+  trailer.add(body);
+  trailer.position.set(kx, at.y, kz);
+  trailer.rotation.y = at.yaw;
+  scene.add(trailer);
+  const rig: TrailerRig = { trailer, psi: at.yaw, kp: h.kp, L: h.L, mid: h.mid, hl: h.tl - 0.2, hw: h.thw, max: h.max, kx, kz, ready: false, live: true, activate: () => {}, colliders: [] };
+  return {
+    group,
+    car: { kind: undefined, color: undefined, spec: h.spec, halfWidth: h.hw, label: h.label, seatAt: new THREE.Vector3(h.seat.x, h.seat.y, h.seat.z - h.kp), empty: true, parked: true, rig },
+    made: (tc) => {
+      rigs.push(tc);
+      rig.left = () => {
+        rigs.splice(rigs.indexOf(tc), 1);
+        trailer.removeFromParent();
+        trailer.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      };
     },
-    kx,
-    kz,
-    yaw,
-  );
+  };
 }
 
 export interface VehicleSpawn {

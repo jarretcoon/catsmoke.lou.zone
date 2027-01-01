@@ -11,6 +11,8 @@ import { AREA_TAGS, classifyArea } from './osm-areas.mjs';
 import { atGrade } from '../src/districts/atGrade.ts';
 import { AREAS, CHUNKS, ROAD_TILES, onGround } from './edge-map.mjs';
 import { aprons } from './metro-aprons.mjs';
+import { GROUNDS, YARDS, schoolGrounds, stallBlocks } from './metro-stalls.mjs';
+import { VALLEY_KEPT } from '../src/metro/valleyIds.ts';
 import { ROAD_CLASSES, loadFrame, toWorld } from './osm-frame.mjs';
 
 const OUT = process.argv[3] ?? 'data/metro'; // (a folder of its own to try something out)
@@ -542,11 +544,15 @@ for (const e of land) {
 }
 // the ground round shops, offices, works and schools: a car park where the map has the shops and not their car park, plain asphalt under all else
 for (const e of land) if (e.tags?.amenity === 'parking') for (const p of polysOf(e)) { const on = zoneAt(...centroid(p.o)); if (on) on.parked += Math.abs(ringArea(p.o)); }
+const plainShops = [];
+const works = [];
 for (const q of zones) {
   const flats = q.flats > q.size * 0.1 && q.flats > q.built * 0.75; // (a block of flats stands in its car park)
   if (!(BUSINESS.has(q.use) || flats) || q.size < 900 || q.built / q.size < 0.05 || q.p.o.some(([x, z]) => onGround(x, z))) continue;
   const stalls = (q.use === 'retail' || q.use === 'commercial' || flats) && q.parked / q.size < 0.12;
   const xs = q.p.o.map((p) => p[0]); const zs = q.p.o.map((p) => p[1]);
+  if (!stalls && (q.use === 'retail' || q.use === 'commercial')) plainShops.push(q);
+  if ((q.use === 'industrial' && q.size > 9000) || q.use === 'school') works.push(q);
   const whole = Math.max(...xs) - Math.min(...xs) < 500 && Math.max(...zs) - Math.min(...zs) < 500;
   const [mx, mz] = centroid(q.p.o);
   const pieces = whole ? [[Math.floor(mx / TILE_M), Math.floor(mz / TILE_M), q.p.o]] : [];
@@ -616,6 +622,72 @@ say('ground round shops');
         count.lots = (count.lots ?? 0) + 1;
       }
       for (const p of polys) closed.push(p.o);
+    }
+  }
+}
+// shopping centers and casinos of which the map has some of the stalls: the rest of their ground is asphalt that nobody parks on, so blocks of stalls go where they fit. And the
+// ground of works and warehouses: rows of trailers, stacks of containers and lots nobody has built on, clear of the walls where the trucks back up to the docks (src/metro/yards.ts)
+{
+  const KEPT = VALLEY_KEPT.map(([x0, x1, z0, z1]) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]);
+  const roads = [...ways.values()].filter((w) => w.k === 'road' || w.k === 'rail').map((w) => { const xs = w.pts.map((p) => p[0]); const zs = w.pts.map((p) => p[1]); return { w, b: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] }; });
+  for (const q of [...plainShops, ...works]) {
+    const outdoors = q.use === 'industrial';
+    const school = q.use === 'school';
+    const has = { field: false, lot: false, court: false };
+    const xs = q.p.o.map((p) => p[0]); const zs = q.p.o.map((p) => p[1]);
+    const [x0, x1, z0, z1] = [Math.min(...xs) - 30, Math.max(...xs) + 30, Math.min(...zs) - 30, Math.max(...zs) + 30];
+    const closed = q.p.h.map((h) => [h, 2]);
+    let main = null;
+    const seen = new Set();
+    for (const c of cells.values()) for (const a of c.areas) {
+      if (a.k === 'yard' || a.k === 'sand' || a.k === 'scrub' || a.id.startsWith(`${q.id}+`)) continue;
+      for (const p of a.polys) {
+        let [px0, px1, pz0, pz1] = [Infinity, -Infinity, Infinity, -Infinity];
+        for (const [x, z] of p.o) { px0 = Math.min(px0, x); px1 = Math.max(px1, x); pz0 = Math.min(pz0, z); pz1 = Math.max(pz1, z); }
+        if (px1 < x0 || px0 > x1 || pz1 < z0 || pz0 > z1) continue;
+        const wall = a.k === 'building' || a.k === 'part';
+        closed.push([p.o, !wall ? 1.5 : !outdoors ? 5.5 : Math.abs(ringArea(p.o)) > 1200 ? 37 : 8]);
+        if (school && !wall && inRing(centroid(p.o), q.p.o)) {
+          if (a.k === 'parking') has.lot = true;
+          else if (/basketball|tennis/.test(a.tags.sport ?? '')) has.court = true;
+          else if (a.k === 'pitch' || Math.abs(ringArea(p.o)) > 3000) has.field = true;
+        }
+        if (a.k !== 'building' || seen.has(a.id) || !inRing(centroid(p.o), q.p.o)) continue;
+        seen.add(a.id);
+        const m = Math.abs(ringArea(p.o));
+        if (!main || m > main.m) main = { m, u: tight(p.o).u };
+      }
+    }
+    if (!main) continue;
+    for (const r of KEPT) if (r.some(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) closed.push([r, 1.5]);
+    const lines = roads.filter(({ b }) => b[1] > x0 && b[0] < x1 && b[3] > z0 && b[2] < z1).map(({ w }) => [w.pts, w.k === 'rail' ? 6 : w.cls === 'service' ? 3.8 : (HALF[w.cls] ?? (w.cls.startsWith('motorway') || w.cls.startsWith('trunk') ? 13 : 6)) + 2.6]);
+    let n = 0;
+    if (school) {
+      for (const [k, cls, tags, o] of schoolGrounds(stallBlocks(q.p.o, main.u, closed, lines, 12, GROUNDS), has)) {
+        const [x, z] = centroid(o);
+        const c = cells.get(cellName(...cellAt(x, z)));
+        if (!c || onGround(x, z)) continue;
+        c.areas.push({ id: `yard/${q.id.replace('/', '')}.${n++}`, k, cls, tags, polys: [{ o, h: [] }] });
+        const what = `school ${tags.sport ?? k}`;
+        count[what] = (count[what] ?? 0) + 1;
+      }
+      continue;
+    }
+    for (const o of stallBlocks(q.p.o, main.u, closed, lines, ...(outdoors ? [160, YARDS] : []))) {
+      const [x, z] = centroid(o);
+      const c = cells.get(cellName(...cellAt(x, z)));
+      if (!c || onGround(x, z)) continue;
+      if (outdoors) {
+        // (one block in three has trailers on it, one in eight containers, and the rest is dirt, as most of it is out by Apex and Cheyenne)
+        const s = Math.abs(Math.round(x * 7 + z * 13)) % 24;
+        const cls = s < 8 ? 'trailers' : s < 11 ? 'containers' : 'vacant';
+        c.areas.push({ id: `yard/${q.id.replace('/', '')}.${n++}`, k: cls === 'vacant' ? 'sand' : 'yard', cls, tags: {}, polys: [{ o, h: [] }] });
+        count[cls] = (count[cls] ?? 0) + 1;
+        continue;
+      }
+      c.areas.push({ id: `stalls/${q.id.replace('/', '')}.${n++}`, k: 'parking', cls: 'surface', tags: {}, polys: [{ o, h: [] }] });
+      count.stalls = (count.stalls ?? 0) + 1;
+      count.stallsM2 = Math.round((count.stallsM2 ?? 0) + Math.abs(ringArea(o)));
     }
   }
 }

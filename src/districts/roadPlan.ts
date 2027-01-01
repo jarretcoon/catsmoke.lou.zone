@@ -29,7 +29,7 @@ import { clipSteps, curbSpots, onSidewalkSteps, roadGrid } from './stripClip.ts'
 import type { CurbSpot } from './stripClip.ts';
 import type { Lanes } from './laneClear.ts';
 import { inALane } from './laneNear.ts';
-import { movePosts } from './verge.ts';
+import { movePosts, pairPosts } from './verge.ts';
 import { localChunks } from './stripTiles.ts';
 import type { StripTile } from './stripTiles.ts';
 import { signalLamps } from './signalLamps.ts';
@@ -215,7 +215,7 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
   // the finished street ends its medians short of where the generator did, at a crossing: a post that stood on such an end moves back with it
   const onStreet = pavedNear(cut.parts);
   yield 'finished street';
-  const stood = movePosts(placedPosts, { x: cx, z: cz }, (x, z) => !onStreet(x, z, POST_ROOM) && stands(x, z), roadGrid(drawn, (m) => m === 'median' || m === 'sidewalk'));
+  const stood = pairPosts(movePosts(placedPosts, { x: cx, z: cz }, (x, z) => !onStreet(x, z, POST_ROOM) && stands(x, z), roadGrid(drawn, (m) => m === 'median' || m === 'sidewalk')), onMasts);
   const roads = { ...stood, entities: [...stood.entities, ...onMasts] };
   yield 'posts on it';
   const placed = new Set(roads.parts.map((p) => p.id));

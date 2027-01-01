@@ -49,6 +49,10 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [-2115, -2101, -1272, -1264], [-2123, -2095, -1266, -1184], [-2162, -2050, -1184, -1170], [-2037, -2010, -1248, -1212],
   // The lot of Lou's house on Ottawa Drive: the town builds no house of its own there
   [3921.8, 3946.2, -945.6, -905.4],
+  // South Point: the pool's yard, the porch over the drive, the planting along the front, the foot of the sign
+  [-426, -324, 11505, 11582], [-154, -110, 11474, 11511], [-166, -151.5, 11384, 11610], [-31, -10, 11442, 11453],
+  // Red Rock: the pool's yard in the hollow of the hotel, the hotel's drive with its roof and the fountain
+  [-14534, -14385, -4570, -4409], [-14353, -14304, -4558, -4491],
 ];
 /** Roofs over drives (x0, x1, z0, z1, world metres): the street under one gets no lamp post, it would go through the roof (src/districts/roadPlan.ts). */
 export const VALLEY_ROOFS: readonly (readonly [x0: number, x1: number, z0: number, z1: number])[] = [

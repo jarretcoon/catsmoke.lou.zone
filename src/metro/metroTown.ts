@@ -36,6 +36,8 @@ import { CARE, carWays } from './carCarePlan.ts';
 import type { CarePlace } from './carCarePlan.ts';
 import { greens } from './metroTrees.ts';
 import { VALLEY_IDS, keptGround } from './valleyIds.ts';
+import { truckYards } from './yards.ts';
+import type { Warehouse } from './yards.ts';
 import { customers } from '../districts/gasCustomers.ts';
 import { sellGas } from '../districts/gasSpots.ts';
 import { standers } from '../districts/standers.ts';
@@ -98,6 +100,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const fuel: Area[] = [];
   const named: Named[] = [];
   const care: CarePlace[] = [];
+  const works: Warehouse[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
     if (DOUBLED.has(a.id)) continue;
@@ -114,6 +117,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     const base = lookOf(a, size, elongation(a.polys[0].o), rnd);
     const look = { ...base, roof: base.name === 'house' ? base.roof : deckColor(undefined, a.id), ...(base.name === 'flats' ? flats(...centroid(a.polys[0].o)) : {}), base: minHeightOf(a.tags), gear: 0 };
     look.height = heightOf(a.tags) ?? look.height;
+    if (look.name === 'warehouse-flex') works.push({ a, size, height: look.height });
     posts.push(...addBuilding(parts, a, origin, look, rnd, inLane));
     if (!look.canopy && !look.gable) for (const p of a.polys) {
       const local = shift(p, origin);
@@ -163,11 +167,22 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   }
 
   yield* carCare(b, care, ox, oz);
+  const stalls = ringsAt(mine.filter((a) => a.k === 'parking' || a.k === 'sand').flatMap((a) => a.polys.map((p) => p.o)));
+  const asphalt = ringsAt(mine.filter((a) => a.k === 'yard').flatMap((a) => a.polys.map((p) => p.o)));
+  yield* truckYards(b, mine, works, origin, d.walls, (x, z) => clear(x, z) && open(x, z, 0.3) && !drivenAt(x, z, 0.4), (x, z) => asphalt(x, z) && !stalls(x, z));
   const trees: Tree[] = greens(mine, (x, z) => inBox(x, z) && clear(x, z) && !drivenAt(x, z, 1) && !road.blocks(x, z, 0.3) && !road.paved(x, z, 0.75)).filter((t) => !road.underDeck(t.x, t.z, t.h)).map((t) => ({ ...t, x: t.x - ox, z: t.z - oz }));
   yield* plantTrees(b, trees);
   yield 'planting';
   const chunks = [{ areas: mine, trees: [] }] as unknown as Parameters<typeof lotLampsIn>[2];
-  const lamps = lotLampsIn(box, { x: ox, z: oz }, chunks, () => true).flatMap((l) => {
+  // (a lot is its square's whose middle it has; its cars and lamps go by its first corner, which may lie over the border: one lot in twelve stood dark and empty)
+  const lots = { ...box };
+  for (const a of mine) if (a.k === 'parking') for (const { o: [[x, z]] } of a.polys) {
+    lots.x0 = Math.min(lots.x0, x);
+    lots.x1 = Math.max(lots.x1, x + 1);
+    lots.z0 = Math.min(lots.z0, z);
+    lots.z1 = Math.max(lots.z1, z + 1);
+  }
+  const lamps = lotLampsIn(lots, { x: ox, z: oz }, chunks, () => true).flatMap((l) => {
     const spot = nearestSpot(l.x, l.z, (x, z) => !inLane(x, z) && clear(x + ox, z + oz));
     return spot ? [{ ...l, x: spot[0], z: spot[1] }] : [];
   });
@@ -176,7 +191,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const standing = [...trees.map((q) => ({ x: q.x, z: q.z, radius: 0.8 })), ...posts.map(([x, z]) => ({ x, z, radius: 0.5 }))];
   const filling = customers(stations, origin, (x, z) => open(x + ox, z + oz, 0.3) && !drivenAt(x + ox, z + oz, 0.6)); // (the canopy is one of the walls)
   standers(b, 'pumps', filling.people);
-  const parked = yield* lotCarSteps(box, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
+  const parked = yield* lotCarSteps(lots, { x: ox, z: oz }, chunks, lamps, standing, () => true, (x, z) => open(x + ox, z + oz, 0.3) && clear(x + ox, z + oz) && !drivenAt(x + ox, z + oz, 0.6) && !pumping(x, z));
   plantLotCars(b, [...filling.cars, ...parked]);
   yield 'lot cars';
   yield* road.keepClear(b);
