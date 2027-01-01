@@ -4,7 +4,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { charCar, repairCar } from '../../src/carDamage.ts';
 import { LEAVES_IN, nearestStation, SAME_M, STATIONS, takeCall, UNITS, WHO } from '../../src/realMap/stations.ts';
-import { CALLED, HIRES, RESCUE, RESCUE_HALF, SHUTTLE } from '../../src/world/trafficCalls.ts';
+import { CALLED, HIRES, REPO, RESCUE, RESCUE_HALF, SHUTTLE } from '../../src/world/trafficCalls.ts';
 import { WalkerReact } from '../../src/world/walkerReact.ts';
 
 test('the engine comes from the station that is nearest in real life', () => {
@@ -20,7 +20,8 @@ test('everybody who can be sent has a slot in the traffic of their own', () => {
   assert.equal(RESCUE, SHUTTLE + 1);
   assert.ok(SHUTTLE >= HIRES);
   assert.equal(RESCUE_HALF.length, UNITS.length);
-  assert.equal(CALLED, RESCUE + UNITS.length);
+  assert.equal(REPO, RESCUE + UNITS.length);
+  assert.equal(CALLED, REPO + 1);
   for (const who of Object.values(WHO)) for (const u of who) assert.ok(UNITS.includes(u) && LEAVES_IN[u] > 0);
 });
 

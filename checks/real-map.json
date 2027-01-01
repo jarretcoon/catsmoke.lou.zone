@@ -8314,6 +8314,23 @@
       "dead": 0,
       "vertices": 96184
     },
+    "inside-aliante": {
+      "shops": 20,
+      "games": 48,
+      "seats": 148,
+      "stools": 148,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 301,
+      "dead": 0,
+      "vertices": 269142
+    },
     "inside-area15": {
       "shops": 8,
       "games": 0,
@@ -9639,6 +9656,23 @@
       "usable": 211,
       "dead": 0,
       "vertices": 496639
+    },
+    "inside-santa-fe-station": {
+      "shops": 19,
+      "games": 79,
+      "seats": 120,
+      "stools": 208,
+      "rides": 0,
+      "restaurants": 0,
+      "cigarettes": 1,
+      "water": 0,
+      "people": 2,
+      "performers": 0,
+      "guards": 1,
+      "props": 0,
+      "usable": 491,
+      "dead": 0,
+      "vertices": 304945
     },
     "inside-shark-reef": {
       "shops": 2,

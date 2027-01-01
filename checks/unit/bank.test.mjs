@@ -1,7 +1,7 @@
 // Lou's bank (src/bank.ts): money is never made or lost, cards stop at their limit, loans end, and three missed payments cost him the car.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { borrow, cardOffer, deposit, MONTH, newBank, offer, openAccount, owedOn, pay, payCard, payOff, purse, readBank, room, settle, takeCard, tick, withdraw } from '../../src/bank.ts';
+import { behind, catchUp, surrender, borrow, cardOffer, deposit, MONTH, newBank, offer, openAccount, owedOn, pay, payCard, payOff, purse, readBank, room, settle, takeCard, tick, withdraw } from '../../src/bank.ts';
 
 const opened = (checking = 0) => {
   const b = newBank();
@@ -92,6 +92,9 @@ test('three missed in a row and it is taken back; one paid in between and it is 
   const b = opened();
   borrow(b, offer(b, 'auto', 9000, 900, 24), 'auto', 'a', 'Sedan');
   assert.deepEqual([tick(b, MONTH)[0].kind, tick(b, MONTH)[0].kind, tick(b, MONTH)[0].kind], ['missed', 'missed', 'taken']);
+  assert.equal(b.loans.length, 1, 'his until somebody has come for it');
+  assert.equal(tick(b, MONTH)[0].kind, 'taken', 'and they come again');
+  surrender(b, 'a');
   assert.equal(b.loans.length, 0);
   assert.ok(b.score < 560);
   const c = opened();
@@ -103,6 +106,34 @@ test('three missed in a row and it is taken back; one paid in between and it is 
   assert.equal(e.kind, 'paid');
   assert.ok(e.n >= c.loans[0].pay * 3 - 1, 'what he missed is in it');
   assert.equal(c.loans[0].missed, 0);
+});
+
+test('he catches up: out of checking, or with cash to the one who came for it', () => {
+  for (const from of ['checking', 'cash']) {
+    const b = opened();
+    borrow(b, offer(b, 'auto', 9000, 900, 24), 'auto', 'a', 'Sedan');
+    assert.equal(behind(b, 'a'), 0);
+    b.checking = 0;
+    tick(b, MONTH);
+    tick(b, MONTH);
+    const n = behind(b, 'a'), owed = b.loans[0].owed;
+    assert.equal(n, b.loans[0].pay * 2);
+    assert.equal(catchUp(b, 'a'), 0, 'not without the money');
+    b.checking = 5000;
+    assert.equal(catchUp(b, 'a', from), n);
+    assert.equal(b.checking, from === 'cash' ? 5000 : 5000 - n);
+    assert.ok(Math.abs(owed - n - b.loans[0].owed) < 1e-6);
+    assert.equal(behind(b, 'a'), 0);
+    assert.equal(catchUp(b, 'a'), 0);
+  }
+});
+
+test('a home is gone at once', () => {
+  const b = opened(90000);
+  assert.ok(borrow(b, offer(b, 'home', 300000, 60000, 240), 'home', 'h', 'Condo'));
+  b.checking = 0;
+  for (let i = 0; i < 3; i++) tick(b, MONTH);
+  assert.equal(b.loans.length, 0);
 });
 
 test('nothing happens within a month, and months do not pass without an account', () => {
