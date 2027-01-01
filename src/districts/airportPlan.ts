@@ -124,7 +124,23 @@ type Way = Chunk['ways'][number];
 export const isConnectorTunnel = (w: Way): boolean => w.tags.tunnel === 'yes' && w.cls === 'motorway' && w.tags.name === 'Airport Connector';
 
 /** A service road on the airfield's side of the fence: nobody drives there, the ground tiles draw it. */
-export const isAirside = (w: Way, boundary: readonly Pt[]): boolean => w.cls === 'service' && inRing(...(w.pts[w.pts.length >> 1] as Pt), boundary);
+export const isAirside = (w: Way, boundary: readonly Pt[]): boolean => w.cls === 'service' && insideOf(boundary)(...(w.pts[w.pts.length >> 1] as Pt));
+
+const testers = new WeakMap<readonly Pt[], (x: number, z: number) => boolean>();
+/** `inRing` for one ring that many points are asked about: most of them lie outside its box, and that is told without walking round it. */
+export function insideOf(r: readonly Pt[]): (x: number, z: number) => boolean {
+  let test = testers.get(r);
+  if (test) return test;
+  let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const [x, z] of r) {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  }
+  testers.set(r, (test = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && inRing(x, z, r)));
+  return test;
+}
 
 /** The Vegas Loop's tubes under the convention center and out to Encore, Resorts World and the Westgate: 30 ft down and shut to all but its own cars, so
  *  they are no road up here (laid flat, one ran clean through the Central Hall). */

@@ -253,8 +253,8 @@ export interface Column {
   readonly reach: number;
 }
 
-/** `taken`: whether a column of that radius would stand in a lane or in something else. Moves one along the track until it stands free. */
-export function columns(line: RailLine, taken: (x: number, z: number, r: number) => boolean): Column[] {
+/** `taken`: whether a column of that radius would stand in a lane or in something else. Moves one along the track until it stands free. `near`: leaves out every place it says no to, before asking. */
+export function columns(line: RailLine, taken: (x: number, z: number, r: number) => boolean, near: (x: number, z: number) => boolean = () => true): Column[] {
   const out: Column[] = [];
   const [a, ...rest] = line.tracks;
   const find = (track: Track, s: number, at: (s: number) => Column): void => {
@@ -273,21 +273,22 @@ export function columns(line: RailLine, taken: (x: number, z: number, r: number)
   };
   for (let s = 2; s < a.track.length; s += line.spacing) {
     const p = a.track.at(s);
-    const near = rest.map((r) => ({ r, ...r.track.nearest(p.x, p.z) })).find((n) => n.d < 6);
-    if (!near) {
+    if (!near(p.x, p.z)) continue;
+    const pair = rest.map((r) => ({ r, ...r.track.nearest(p.x, p.z) })).find((n) => n.d < 6);
+    if (!pair) {
       find(a.track, s, single(a.track));
       continue;
     }
     find(a.track, s, (t) => {
       const q = a.track.at(t);
-      const o = near.r.track.at(near.r.track.nearest(q.x, q.z).s);
+      const o = pair.r.track.at(pair.r.track.nearest(q.x, q.z).s);
       const d = Math.hypot(o.x - q.x, o.z - q.z) || 1;
       return { x: (q.x + o.x) / 2, z: (q.z + o.z) / 2, ux: (o.x - q.x) / d, uz: (o.z - q.z) / d, reach: d / 2 + 1.1 };
     });
   }
   for (const r of rest) for (let s = 2; s < r.track.length; s += line.spacing) {
     const p = r.track.at(s);
-    if (a.track.nearest(p.x, p.z).d >= 6) find(r.track, s, single(r.track));
+    if (near(p.x, p.z) && a.track.nearest(p.x, p.z).d >= 6) find(r.track, s, single(r.track));
   }
   return out;
 }

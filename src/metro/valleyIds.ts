@@ -72,4 +72,8 @@ export const VALLEY_ROOFS: readonly (readonly [x0: number, x1: number, z0: numbe
   [7880, 7929, -1980, -1949], // Boulder Station
 ];
 /** Whether a landmark keeps the ground at x, z for itself. */
-export const keptGround = (x: number, z: number): boolean => VALLEY_KEPT.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+export const keptGround = (x: number, z: number): boolean => near.has(square(x, z)) && VALLEY_KEPT.some(([x0, x1, z0, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
+/** The squares of 256 m any of those boxes touches: each of the valley's houses asks, and few are near one. */
+const square = (x: number, z: number): number => (Math.floor(x / 256) + 4096) * 8192 + Math.floor(z / 256) + 4096;
+const near = new Set<number>();
+for (const [x0, x1, z0, z1] of VALLEY_KEPT) for (let x = Math.floor(x0 / 256); x <= Math.floor(x1 / 256); x++) for (let z = Math.floor(z0 / 256); z <= Math.floor(z1 / 256); z++) near.add(square(x * 256, z * 256));

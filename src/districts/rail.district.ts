@@ -727,6 +727,9 @@ const boxRound = (points: readonly (readonly [number, number])[], by: number) =>
 });
 const middle = (b: { minX: number; maxX: number; minZ: number; maxZ: number }) => ({ x: Math.round((b.minX + b.maxX) / 2), z: Math.round((b.minZ + b.maxZ) / 2) });
 
+/** Metres round a stretch its columns' places are looked at in: one may move 12 m along the track to stand free, and the second track may be a few metres off. */
+const COLUMN_NEAR = 30;
+
 /** The hero loader's entry: every line's way, platforms and trains. */
 export async function register(registry: DistrictRegistry<DistrictBuilder>): Promise<string[]> {
   const road = await lanes();
@@ -738,13 +741,19 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   };
   for (const line of RAIL_LINES) {
     const every = (t: RailTrack, a: number, c: number): [number, number][] => Array.from({ length: 13 }, (_, i) => t.track.beside(a + ((c - a) * i) / 12, 0));
-    const posts = columns(line, (x, z, r) => road.blocks(x, z, r));
     const n = stretches(line);
     for (let i = 0; i < n; i++) {
       const points = line.tracks.flatMap((t) => every(t, (t.track.length * i) / n, (t.track.length * (i + 1)) / n));
-      // a column belongs to the stretch its place on the first track is in
-      const mine = posts.filter((c) => Math.min(n - 1, Math.floor((line.tracks[0].track.nearest(c.x, c.z).s / line.tracks[0].track.length) * n)) === i);
-      add(open, `${line.id}-way-${i + 1}`, boxRound(points, 4), WAY, 18000, (b) => way(b, line, i, mine));
+      const box = boxRound(points, 4);
+      add(open, `${line.id}-way-${i + 1}`, box, WAY, 18000, function* (b) {
+        // (only now: the lanes round the whole of every line took half a second of every game's start)
+        const [x0, x1, z0, z1] = [box.minX - COLUMN_NEAR, box.maxX + COLUMN_NEAR, box.minZ - COLUMN_NEAR, box.maxZ + COLUMN_NEAR];
+        yield* road.ready(x0, x1, z0, z1);
+        const posts = columns(line, (x, z, r) => road.blocks(x, z, r), (x, z) => x > x0 && x < x1 && z > z0 && z < z1);
+        yield 'places for the columns';
+        // a column belongs to the stretch its place on the first track is in
+        yield* way(b, line, i, posts.filter((c) => Math.min(n - 1, Math.floor((line.tracks[0].track.nearest(c.x, c.z).s / line.tracks[0].track.length) * n)) === i));
+      });
     }
     for (const t of line.tracks) t.calls.forEach((call, i) => {
       const s = stairsOf(t, i);
