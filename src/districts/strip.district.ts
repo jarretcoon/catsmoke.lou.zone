@@ -34,6 +34,7 @@ import { garageFronts } from './garageFronts.ts';
 import { garageTops } from './garageTops.ts';
 import { plantLotCars } from './s2LotCars.ts';
 import { layCourts } from './courts.ts';
+import { atHandHome, isHandHome } from './handHomes.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { register as registerBoulevard } from './s1Boulevard.district.ts';
 import { register as registerCityCenter } from './heroCityCenter.district.ts';
@@ -239,7 +240,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
   // the plants round a lot keep off the roads and driveways, and out of the footbridges' stairs and lifts
   const bridges = REAL_MAP ? BRIDGE_SETS.flatMap((set) => bridgeKeepOut(set, 0, 0)) : [];
-  const open = (x: number, z: number, r: number): boolean => !bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) && !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
+  const open = (x: number, z: number, r: number): boolean => !bridges.some((q) => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) && !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15) && !atHandHome(x, z, r);
   const laid = yield* stripGroundSteps(parts, b.res, d.all, inTile, origin, GROUND_Y, open, inS1Box);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
@@ -254,6 +255,7 @@ function* buildTile(b: DistrictBuilder, box: Box, floor: Box, d: Data, origin: [
   const shopFront = (x: number, z: number): boolean => nearestBoulevard(x + origin[0], z + origin[1]).d < FRONT_REACH_M; // these walls get fronts below
   let raised = 0;
   for (const a of d.plan.generic) {
+    if (REAL_MAP && isHandHome(a.id)) continue;
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inTile(cx, cz)) continue;
     if (++raised % 12 === 0) yield 'buildings';

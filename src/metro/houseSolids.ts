@@ -37,6 +37,23 @@ export function yardWalls(h: Home, out: number[]): void {
   if (l.bits & H.leftWall) put(west, across, west, rear, BLOCK, YARD_TOP);
 }
 
+/** Whether something `r` across from its middle, planted at (x, z), would grow through the house or a yard wall, or stand in the driveway or the pool. */
+export function inTheWay(h: Home, x: number, z: number, r: number): boolean {
+  const l = houseLook(h);
+  const turn = (h.deg * Math.PI) / 180;
+  const [dx, dz] = [x - h.x, z - h.z];
+  const s = dx * Math.cos(turn) + dz * Math.sin(turn);
+  const t = dz * Math.cos(turn) - dx * Math.sin(turn); // (to the back)
+  const side = HALF + l.ex;
+  const [front, back, door] = [FRONT - l.ez, BACK + l.ez, DOOR - l.ez];
+  const [west, east, rear, across] = [-side - l.left, side + l.right, back + l.back, front + 0.6];
+  if (s < west - r || s > east + r || t > rear + r || t < door - l.front - r) return false;
+  if (s > -side - r && s < side + r && t > door - r && t < back + r) return true;
+  if (t > across - r && (s < west + r || s > east - r || t > rear - r || t < across + r)) return true;
+  if (l.bits & H.pool && t > back) return true;
+  return t < door && (l.bits & H.left ? s < 1 + r : s > -1 - r);
+}
+
 /** The middle of a car nose in before the garage, or null where the driveway is too short for one. */
 export function drivewayOf(h: Home): { x: number; z: number; yaw: number } | null {
   const l = houseLook(h);

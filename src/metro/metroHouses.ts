@@ -154,20 +154,22 @@ function* near(b: DistrictBuilder, t: Block): Generator<string, void, void> {
   yield 'placed';
 }
 
-/** A file's houses by the squares they stand in. */
-export function blocksOf(homes: readonly Home[]): Block[] {
+/** Houses by the squares they stand in. */
+export function blocksOf(homes: readonly Home[], name = 'metro-homes'): Block[] {
   const out = new Map<string, Block>();
   for (const h of homes) {
     const [i, j] = [Math.floor(h.x / TILE_M), Math.floor(h.z / TILE_M)];
-    const id = `metro-homes-${i}_${j}`;
+    const id = `${name}-${i}_${j}`;
     const t = out.get(id);
     if (t) t.homes.push(h);
     else out.set(id, { id, i, j, homes: [h] });
   }
   return [...out.values()];
 }
-export function homeRows(file: CellFile): DistrictInput<DistrictBuilder>[] {
-  return blocksOf(homesOf(file).filter((h) => !keptGround(h.x, h.z))).flatMap((t) => {
+/** A file's houses. */
+export const homeRows = (file: CellFile): DistrictInput<DistrictBuilder>[] => houseRows(homesOf(file).filter((h) => !keptGround(h.x, h.z)));
+export function houseRows(homes: readonly Home[], name?: string, seen: { readonly loadM: number; readonly keepM: number } = FAR): DistrictInput<DistrictBuilder>[] {
+  return blocksOf(homes, name).flatMap((t) => {
     const [x, z] = middle(t);
     const row = {
       bounds: { minX: t.i * TILE_M, maxX: (t.i + 1) * TILE_M, minZ: t.j * TILE_M, maxZ: (t.j + 1) * TILE_M },
@@ -176,7 +178,7 @@ export function homeRows(file: CellFile): DistrictInput<DistrictBuilder>[] {
       estimate: { vertices: 6000, geometryMB: 0.4, canvasMB: 0 },
     };
     return [
-      { ...row, id: t.id, near: FAR, build: (b: DistrictBuilder) => far(b, t) },
+      { ...row, id: t.id, near: seen, build: (b: DistrictBuilder) => far(b, t) },
       { ...row, id: `${t.id}-yards`, near: YARDS, build: (b: DistrictBuilder) => near(b, t) },
     ];
   });

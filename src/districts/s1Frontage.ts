@@ -5,6 +5,7 @@
 // sand, water) is drawn by every district it touches, because a golf course is bigger than a district; the polygons are identical, so the overlap shows nothing.
 // Ground is emitted in painter's order: layer, then biggest first, then id. A `building:part` stands in for the outline it lies in (OSM's own rule).
 import { courseAt, courseOf } from '../world/golfCourses.ts';
+import { isHandHome } from './handHomes.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { addBuilding, addGround, addRibbon, centroid, elongation, footprintBoxes, groundLook, hangs, hash32, inRing, lookOf, polyArea, rng } from '../world/buildingGen.ts';
 import type { Area, AreaPoly, Box, Look, Parts } from '../world/buildingGen.ts';
@@ -207,7 +208,7 @@ export function frontageOf(tile: FrontageTile, origin: { x: number; z: number },
     }
     if (style?.include && !style.include(a, cx, cz)) continue;
     if (a.k === 'building' || a.k === 'part') {
-      if (HERO_IDS.has(a.id)) continue; // (a landmark of its own stands there)
+      if (HERO_IDS.has(a.id) || isHandHome(a.id)) continue; // (a landmark of its own stands there, or one of the houses)
       if (cx < tile.x0 || cx >= tile.x1 || cz < tile.z0 || cz >= tile.z1) continue;
       if (superseded(a)) {
         stats.superseded++;

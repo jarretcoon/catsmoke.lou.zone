@@ -1,5 +1,6 @@
 // The desert beside the freeways and inside their ramps' loops, and the gardens round and between the houses of the neighbourhoods: stones and shrubs, where the
 // map names nothing and the ground was bare asphalt; and the open plains between. scripts/freeway-land.mjs works out where (data/street/freeway-land.json, home-land.json, open-land.json). It lies under whatever else is laid there: roads, lots, aprons, lawns.
+import { atHandHome } from './handHomes.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictRegistry } from '../streaming/registry.ts';
 import type { Parts, Ring } from '../world/buildingGen.ts';
@@ -34,6 +35,7 @@ function* build(b: DistrictBuilder, t: Tile, origin: [number, number]): Generato
     const [x, z] = [t.plants[i] - origin[0], t.plants[i + 1] - origin[1]];
     const seed = Math.abs(Math.round(t.plants[i] * 71 + t.plants[i + 1] * 37));
     const r = 0.5 + (seed % 60) / 100;
+    if (atHandHome(t.plants[i], t.plants[i + 1], r)) continue;
     addDesertPlant(parts, 'paint', x, GROUND_Y, z, r, seed);
     plants.push({ x, y: GROUND_Y, z, r, seed });
   }
