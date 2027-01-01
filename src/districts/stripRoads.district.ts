@@ -95,7 +95,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
   }
   yield 'palms';
 
-  yield* plantStreet(b, plan.spots, plan.signs, plan.shrubs, plan.posted, plan.stripes, cx, cz);
+  yield* plantStreet(b, plan.spots, plan.signs, plan.shrubs, plan.posted, plan.stripes, kit.material('sidewalk'), cx, cz);
   plantHydrants(b, plan.hydrants, cx, cz);
   yield 'street';
   if (plan.guides.length) yield* hangGuides(b, plan.guides);
