@@ -347,6 +347,8 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
 }
 
 const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6, coping: 0xfffaf0 };
+/** The asphalt round shops, works and schools. */
+const TAR = 0x6a6864;
 /** How far a house's yard reaches from its walls. */
 const YARD_M = 6;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
@@ -443,7 +445,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
-      for (const poly of a.polys) addFlat(part(flat, 'yard'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
+      for (const poly of a.polys) addFlat(part(flat, 'yard'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(TAR), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
       // (a lot between warehouses that nobody has built on grows a few shrubs, thickest where no truck turns)
@@ -479,20 +481,22 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const slabs = lampLit(cover(res, apronTexture(res)));
+  // the asphalt round shops and casinos: the same stones, but worn like a lot and lit by its lamps (the gravel is tinted corner by corner, which the lamps' light cannot follow)
+  const tar = flat.has('yard') ? lampLit(addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'asphalt', wear: 1 }), TAR) : null;
   const grass = flat.has('grass') || flat.has('lawn') || flat.has('fairway') || flat.has('tees') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
     flatMesh(flat, 'verge', res, gravel, GRAVEL_TILE_M, origin, 1.3), // (under all the rest: lots, slabs and lawns cover what is theirs)
     flatMesh(flat, 'vergewalk', res, slabs, APRON_TILE_M, origin, 1.35),
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
-    flatMesh(flat, 'yard', res, gravel, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)
+    tar && flatMesh(flat, 'yard', res, tar, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     grass && flatMesh(flat, 'fairway', res, grass, GRASS_TILE_M, origin, 2.3),
     grass && flatMesh(flat, 'tees', res, grass, GRASS_TILE_M, origin, 2.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
-  return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
+  return { meshes, lit: [slabs, grass, tar].filter((m) => m !== null), plants };
 }
 
 /** Open desert under everything a tile lays (the land beside the freeways): pieces as an outline and its holes, world metres. */

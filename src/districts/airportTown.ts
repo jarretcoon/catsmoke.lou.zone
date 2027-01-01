@@ -6,6 +6,7 @@ import { addBuilding, addGround, elongation, footprintBoxes, hash32, lookOf, pol
 import type { Area, AreaPoly, Parts } from '../world/buildingGen.ts';
 import { UNDERSIDE_GLOW, createFrontageMaterials, frontageMeshes } from '../world/buildingKit.ts';
 import { heightOf } from '../world/realBuildings.ts';
+import { GROUND_NIGHT } from '../world/groundGlow.ts';
 import { deckColor } from '../world/stripGround.ts';
 import { nameSignMesh } from '../world/nameSignsPaint.ts';
 import { bareGround, inRing, yardsOf } from './airportPlan.ts';
@@ -37,7 +38,9 @@ function* buildYards(b: DistrictBuilder, list: readonly Area[], origin: Pt, all:
     const parts: Parts = new Map();
     // (under the roads and under the car parks the map has: it only fills what neither covers)
     for (const o of pads) addGround(parts, { id: '', k: 'parking', cls: '', tags: {}, polys: [{ o, h: [] }] } as unknown as Area, origin, { layer: 1, color: 0x87837b }, -0.035);
-    for (const m of frontageMeshes(parts, createFrontageMaterials(b.res), b.res)) b.add(m);
+    const mats = createFrontageMaterials(b.res);
+    for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
+    for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
     yield 'lots';
   }
   yield* buildBeds(b, plants, origin);
@@ -71,6 +74,7 @@ export function* buildTown(b: DistrictBuilder, list: readonly Area[], origin: Pt
   const mats = createFrontageMaterials(b.res);
   for (const m of frontageMeshes(parts, mats, b.res)) b.add(m);
   for (const m of mats.glowing) b.nightGlow(m, 0, (m as THREE.MeshStandardMaterial).map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT);
   yield 'building meshes';
   if (list.some((a) => bareGround(...(a.polys[0].o[0] as Pt)))) yield* buildYards(b, list, origin, all, box, road);
   // a hotel's name, high on its longest wall

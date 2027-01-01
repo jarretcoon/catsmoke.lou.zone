@@ -11,5 +11,6 @@ export function lampLit<T extends THREE.MeshStandardMaterial>(m: T, color?: numb
   m.emissive.copy(color === undefined ? m.color : new THREE.Color(color)).multiply(LAMPS);
   m.emissiveMap = m.map;
   m.emissiveIntensity = 0;
+  m.userData.lampLit = true; // (black at night until it is registered: checks/unit/lamplit.test.mjs)
   return m;
 }

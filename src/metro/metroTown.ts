@@ -143,6 +143,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     b.add(m);
   }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT); // (every lot of the valley was black at night without it)
   yield 'building meshes';
   const names = nameSignMesh(signs, b.res);
   if (names) {
