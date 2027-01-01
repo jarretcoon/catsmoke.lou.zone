@@ -306,7 +306,7 @@ if (egHow == ${G.ridge}) {
 }
 float egWall = aGrow.x < 0.0 ? -egSide - aLot.y : egSide + aLot.z;
 float egRear = ${BACK.toFixed(2)} + aSize.y + aLot.x;
-if (egHow == ${G.street} || egHow == ${G.streetCorner}) transformed.z = egDoor - aSize.z;
+if (egHow == ${G.street} || egHow == ${G.streetCorner}) transformed.z = egDoor - aSize.z - 0.9; // (in under the walk's edge: a strip of sand lay across every driveway)
 if (egHow == ${G.side} || egHow == ${G.corner} || egHow == ${G.streetCorner}) transformed.x = egWall;
 if (egHow == ${G.rear} || egHow == ${G.corner}) transformed.z = egRear;
 transformed.y += aWhat.z * aHouse.y;
@@ -338,15 +338,36 @@ flat varying vec4 vEgHouse; // how far a second storey lifts it, its seed, its r
 flat varying float vEgPart;
 varying vec3 vEgAt;          // where on the house this is, before it is turned
 flat varying vec4 vEgWide;   // its door, its front wall and its back wall (z), half its width
-uniform vec3 uEgRoofs[${ROOFS.length}];`,
+uniform vec3 uEgRoofs[${ROOFS.length}];
+#ifdef EG_FULL
+// bunches of leaves lying over each other, so many to a metre: x how light this one is, y how far inside it the point is (0: between them)
+vec2 egLeaves(vec2 p, float per) {
+  p *= per;
+  vec2 i = floor(p), f = p - i, best = vec2(0.34, 0.0);
+  float top = -1.0;
+  for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+    vec2 c = vec2(float(a), float(b)), k = i + c;
+    float h = egHash(k + 7.3), t = egHash(k + 31.7) * 6.2832, z = egHash(k + 53.9);
+    vec2 d = c + 0.5 + 0.8 * (vec2(h, egHash(k + 19.1)) - 0.5) - f;
+    d = vec2(d.x * cos(t) + d.y * sin(t), (d.y * cos(t) - d.x * sin(t)) * 1.9);
+    float inside = 1.0 - length(d) / 0.82;
+    if (inside > 0.0 && z > top) { top = z; best = vec2((0.5 + 0.75 * z) * (0.82 + 0.4 * inside), inside); }
+  }
+  return best;
+}
+#endif`,
   color: /* glsl */ `
 int egPart = int(vEgPart + 0.5);
 float egSeed = vEgHouse.y;
 vec3 egC = vEgColor;
 float egRough = 0.94;
+// by day a wall in the shade still has the light of the bright ground before it: without it a yard wall's far side was as black as asphalt
+float egBounce = egPart == ${P.stucco} || egPart == ${P.garage} ? 0.05 : 0.0;
 vec3 egGlow = vec3(0.0);
 vec2 egP = vEgUv;
 vec2 egW = max(fwidth(egP), vec2(0.0005));
+vec3 egFacet = abs(cross(dFdx(vEgAt), dFdy(vEgAt)));
+float egAtW = length(fwidth(vEgAt));
 const vec3 EG_LAMP = vec3(1.0, 0.82, 0.62);
 if (egPart == ${P.stucco}) {
   // windows, one to a stretch of four metres and a storey, some left out; about a third are lit at night
@@ -411,22 +432,34 @@ if (egPart == ${P.stucco}) {
   vec3 green = egSeed < 0.35 ? vec3(0.13, 0.15, 0.08) : egSeed < 0.7 ? vec3(0.075, 0.115, 0.042) : vec3(0.15, 0.17, 0.06);
 #ifdef EG_FULL
   // ragged at the edges: leaves, not a ball
+  // (laid on whichever way this part of the crown faces: on one slanting sheet they were drawn out into stripes)
+  vec2 on = egFacet.y > max(egFacet.x, egFacet.z) ? vEgAt.xz : egFacet.x > egFacet.z ? vEgAt.zy : vEgAt.xy;
   float rim = abs(dot(normalize(vNormal), normalize(vViewPosition)));
-  if (egHash(floor(egP * 5.5) + 3.0) * 0.6 + egHash(floor(egP * 13.0)) * 0.4 > 0.3 + 1.5 * rim) discard;
+  vec2 leaf = egLeaves(on + egSeed * 9.0, 4.2);
+  if (leaf.y < 0.42 - 1.25 * rim) discard;
+  float fine = 1.0 - smoothstep(0.07, 0.34, egAtW);
+  egC = green * mix(0.92, leaf.x, fine) * (0.72 + 0.56 * egNoise(on * 1.1));
+#else
+  egC = green * (0.7 + 0.6 * egNoise(egP * 1.3));
 #endif
-  float fine = 1.0 - smoothstep(0.05, 0.3, max(egW.x, egW.y));
-  egC = green * mix(1.0, 0.45 + 1.1 * egHash(floor(egP * 6.5)), fine) * (0.7 + 0.6 * egNoise(egP * 1.3));
+  egBounce = 0.05;
   egGlow = egC * EG_LAMP * 0.12;
 } else if (egPart == ${P.bark}) {
-  egC = vec3(0.17, 0.135, 0.1) * (0.8 + 0.4 * egHash(floor(egP * vec2(1.0, 7.0))));
+  egC = vec3(0.2, 0.16, 0.12) * (0.78 + 0.44 * egNoise(egP * vec2(9.0, 2.2)));
+  egBounce = 0.08;
   egGlow = egC * 0.08;
 } else if (egPart == ${P.frond}) {
   egC = vec3(0.055, 0.085, 0.026) * (0.75 + 0.6 * egP.x);
   egGlow = egC * 0.08;
 } else if (egPart == ${P.block}) {
   float fine = 1.0 - smoothstep(0.04, 0.12, max(egW.x, egW.y));
-  float line = max(egBand(abs(fract(egP.y / 0.2032) - 0.5) * 0.2032 - 0.1016, 0.006, egW.y), 0.0);
-  egC = vec3(0.36, 0.3, 0.235) * (0.88 + 0.24 * egNoise(egP * 0.5 + egSeed)) * (1.0 - 0.3 * line * fine);
+  // blocks of 8 by 16 inches, each course half a block on from the one under it
+  float course = floor(egP.y / 0.2032);
+  vec2 to = vec2(0.2032 - abs(fract(egP.x / 0.4064 + 0.5 * mod(course, 2.0)) - 0.5) * 0.4064, 0.1016 - abs(fract(egP.y / 0.2032) - 0.5) * 0.2032);
+  float line = max(egBand(to.x, 0.005, egW.x), egBand(to.y, 0.005, egW.y));
+  float one = egHash(vec2(floor(egP.x / 0.4064 + 0.5 * mod(course, 2.0)), course) * 0.37 + egSeed);
+  egC = vec3(0.44, 0.37, 0.29) * (0.88 + 0.24 * egNoise(egP * 0.5 + egSeed)) * (1.0 - 0.34 * line * fine) * (1.0 + 0.1 * (one - 0.5) * fine);
+  egBounce = 0.15;
   egGlow = egC * EG_LAMP * 0.05;
 } else if (egPart == ${P.metal}) {
   egC = vec3(0.5, 0.49, 0.46) * (0.72 + 0.28 * step(0.5, fract(egP.y * 9.0)));
@@ -467,9 +500,9 @@ export function houseMaterial(full: boolean, near: THREE.IUniform): THREE.MeshSt
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = egRough;')
       // (a stretched roof's slopes lean the way they lie, not the way they were made)
       .replace('#include <normal_fragment_maps>', `if (egPart == ${P.tile}) normal = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));`)
-      .replace('#include <emissivemap_fragment>', '\ttotalEmissiveRadiance *= egGlow;');
+      .replace('#include <emissivemap_fragment>', '\ttotalEmissiveRadiance = totalEmissiveRadiance * egGlow + diffuseColor.rgb * egBounce * (1.0 - min(1.0, emissive.r));');
   };
-  m.customProgramCacheKey = () => `metro-house-1-${full ? 'full' : 'far'}`;
+  m.customProgramCacheKey = () => `metro-house-3-${full ? 'full' : 'far'}`;
   return m;
 }
 /** What draws the full houses' shadows: the same parts shown, the same storeys. */

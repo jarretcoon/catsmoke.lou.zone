@@ -71,6 +71,14 @@ test('S2-W3 lots under 600 m2, lots of another district and lots outside the til
   assert.deepEqual(cars([big, other]), lotCarsIn(tile, O, [{ areas: [other] }, { areas: [big] }], [], [], [], () => true));
 });
 
+test('S2-W3b a lot over the edge of the map is parked and lit by the tile that holds its middle, and by no other', () => {
+  const over = lot('e', [[-30, 0], [90, 0], [90, 60], [-30, 60]]); // its first corner is west of every tile there is
+  const [east, next] = [{ x0: 0, x1: 500, z0: -100, z1: 100 }, { x0: 500, x1: 900, z0: -100, z1: 100 }];
+  const at = (t) => [lotCarsIn(t, O, [{ areas: [over] }], [], [], [], () => true).length, lotLampsIn(t, O, [{ areas: [over] }], () => true).length];
+  assert.ok(at(east)[0] >= 20 && at(east)[1] > 0, `${at(east)}`);
+  assert.deepEqual(at(next), [0, 0]);
+});
+
 test('S2-W4 the mix of bodies and colours is a car park\'s: mostly sedans and SUVs, a few cargo vans (always white), mostly white, grey and black paint', () => {
   const list = cars([lot('a', [[0, 0], [400, 0], [400, 200], [0, 200]])]);
   assert.ok(list.length > 400, `${list.length} cars`);

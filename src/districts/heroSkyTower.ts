@@ -105,7 +105,10 @@ export function* skyPlaza(b: DistrictBuilder): Generator<string> {
   const end: P[] = [[N.u0, 0.25], [N.u1, 0.25], [22.4, -5], [22.2, -9], [N.u0, -9]];
   around(pane, F, end, W.h, N.top, {}, (_, i) => i < 3);
   belt(k.plain, end.map(([u, v]) => F.g(u, v)), N.top - 0.1, N.top + 0.35, 0.1, WHITE);
-  around(bands, F, end, 0, W.h, { plain: true });
+  // (the residents' lobby looks out on the side street too; the wall behind it is the garage's)
+  const lobby = (_: number, i: number): boolean => i === 1 || i === 2;
+  around(bands, F, end, 0, W.h, { plain: true }, (n, i) => !lobby(n, i));
+  around(pane, F, end, 0, W.h, {}, lobby);
   solidRing(b, end.map(([u, v]) => F.g(u, v)), 0, N.top);
   const P = T.PLAZA_PORCH;
   const mid = (P.u0 + P.u1) / 2;

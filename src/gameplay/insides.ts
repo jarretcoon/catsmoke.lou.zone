@@ -49,6 +49,8 @@ import * as STN from '../realMap/samsTownFacts.ts';
 import * as BOU from '../realMap/boulderStationFacts.ts';
 import * as DUR from '../realMap/durangoFacts.ts';
 import * as MRE from '../realMap/mResortFacts.ts';
+import * as SUN from '../realMap/sunsetStationFacts.ts';
+import * as CST from '../realMap/suncoastFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -1047,6 +1049,24 @@ export const M_RESORT = row('inside-m-resort', HERE, [
   [MRE.TO_TAVERN.x - MRE.TO_TAVERN.half, MRE.TO_TAVERN.x + MRE.TO_TAVERN.half, MRE.TAVERN.z1 - 0.1, MRE.CASINO.z0 + 0.1, -0.3, 4.4],
   ...straight(MRE.DOOR, MRE.DOOR.z - MRE.LOBBY.z1 + 0.1),
 ]);
+/** Sunset Station in Henderson: the street of the small town behind the north doors, the floor with the Gaudi Bar south of it, the food hall on the floor's north side. */
+export const SUNSET_STATION = row('inside-sunset-station', HERE, [
+  inFull(SUN.PLAZA, 0.1, 0.4),
+  inFull(SUN.CASINO, 0.7, 0.4),
+  inFull(SUN.FOOD, 0.1, 0.4),
+  [SUN.TO_CASINO.x - SUN.TO_CASINO.half, SUN.TO_CASINO.x + SUN.TO_CASINO.half, SUN.PLAZA.z1 - 0.1, SUN.CASINO.z0 + 0.1, -0.3, 4.4],
+  [SUN.TO_FOOD.x - SUN.TO_FOOD.half, SUN.TO_FOOD.x + SUN.TO_FOOD.half, SUN.FOOD.z1 - 0.1, SUN.CASINO.z0 + 0.1, -0.3, 4.4],
+  ...straight(SUN.DOOR, SUN.PLAZA.z0 - SUN.DOOR.z + 0.1),
+]);
+/** The Suncoast in Summerlin: the hall with the front desk behind the doors under the tiled roof, the floor north of it, the food hall in the southeast corner. */
+export const SUNCOAST = row('inside-suncoast', HERE, [
+  inFull(CST.LOBBY, 0.1, 0.4),
+  inFull(CST.CASINO, 0.7, 0.4),
+  inFull(CST.FOOD, 0.1, 0.4),
+  [CST.TO_CASINO.x - CST.TO_CASINO.half, CST.TO_CASINO.x + CST.TO_CASINO.half, CST.CASINO.z1 - 0.1, CST.LOBBY.z0 + 0.1, -0.3, 4.4],
+  [CST.TO_FOOD.x - CST.TO_FOOD.half, CST.TO_FOOD.x + CST.TO_FOOD.half, CST.CASINO.z1 - 0.1, CST.FOOD.z0 + 0.1, -0.3, 4.4],
+  ...straight(CST.DOOR, CST.DOOR.z - CST.LOBBY.z1 + 0.1),
+]);
 /** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
 export const BOULDER_STATION = row('inside-boulderstation', HERE, [
   inFull(BOU.HALL, 0.1, 0.4),
@@ -1170,4 +1190,6 @@ export const INSIDES: readonly InsideRow[] = [
   BOULDER_STATION,
   DURANGO,
   M_RESORT,
+  SUNSET_STATION,
+  SUNCOAST,
 ];

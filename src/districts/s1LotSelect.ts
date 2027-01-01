@@ -38,7 +38,15 @@ const areaOf = (r: Ring): number => {
   return Math.abs(s) / 2;
 };
 
-/** The lot lamps of the tile (world metres, half-open) around `origin`. A lot belongs to the tile that holds its first vertex, like a building. */
+/** The middle of a lot's corners: the tile that holds it parks the lot's cars and lights it. (By its first corner a lot on the edge of the map was nobody's, and stood empty.) */
+export function lotMiddle(r: Ring): [number, number] {
+  let sx = 0;
+  let sz = 0;
+  for (const [x, z] of r) { sx += x; sz += z; }
+  return [sx / r.length, sz / r.length];
+}
+
+/** The lot lamps of the tile (world metres, half-open) around `origin`. A lot belongs to the tile that holds its middle. */
 export function lotLampsIn(
   tile: { x0: number; x1: number; z0: number; z1: number },
   origin: { x: number; z: number },
@@ -56,13 +64,10 @@ export function lotLampsIn(
   for (const a of areas) {
     if (a.k !== 'parking' || a.cls !== 'surface') continue;
     for (const p of a.polys) {
-      const [fx, fz] = p.o[0];
-      if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
+      const [cx, cz] = lotMiddle(p.o);
+      if (cx < tile.x0 || cx >= tile.x1 || cz < tile.z0 || cz >= tile.z1) continue;
       if (areaOf(p.o) < LOT_MIN_M2) continue;
-      let sx = 0;
-      let sz = 0;
-      for (const [x, z] of p.o) { sx += x; sz += z; }
-      if (keep ? !keep(a, sx / p.o.length, sz / p.o.length) : S1_EXCLUDE.some((e) => e.test(a, sx / p.o.length, sz / p.o.length))) continue;
+      if (keep ? !keep(a, cx, cz) : S1_EXCLUDE.some((e) => e.test(a, cx, cz))) continue;
       const x0 = Math.min(...p.o.map((q) => q[0]));
       const x1 = Math.max(...p.o.map((q) => q[0]));
       const z0 = Math.min(...p.o.map((q) => q[1]));

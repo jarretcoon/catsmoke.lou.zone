@@ -28,7 +28,7 @@ const json = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
 const list = (d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => /^e.*json$/.test(f)).sort().map((f) => json(`${d}/${f}`));
 
 export function shopYards() {
-  const own = ['forecourts', 'forecourts-south'].flatMap((f) => json(`data/street/${f}.json`)).map(forecourtArea);
+  const own = ['forecourts', 'forecourts-south', 'forecourts-airport'].flatMap((f) => json(`data/street/${f}.json`)).map(forecourtArea);
   const areas = [...new Map([...['south', 'strip'].flatMap((s) => list(`data/osm/areas/${s}`)).flatMap((f) => f.areas ?? []), ...own, ...ADDED_LOTS, ...ADDED_LAWNS].map((a) => [a.id, a])).values()];
   const near = (o, past = 40) => o.some(([x, z]) => x > BOX.x0 - past && x < BOX.x1 + past && z > BOX.z0 - past && z < BOX.z1 + past);
   const closed = [];

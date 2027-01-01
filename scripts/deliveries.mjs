@@ -2,6 +2,7 @@
 // Pick-ups are the real restaurants of the map, by the names they have there; each with the spot at the curb of the street it is on. Drop-offs are houses, one in every third
 // of a mile or so, at the curb before them, with the name of the street and nothing nearer than that: no numbers, no names. Run it again when the valley's data changes. Half a minute.
 import fs from 'node:fs';
+import { handHomes } from '../src/districts/handHomes.ts';
 import { areasOf, homesOf, streetsOf } from '../src/metro/cells.ts';
 
 const OUT = 'data/street/deliveries.json';
@@ -63,7 +64,7 @@ for (const a of [...parts('data/osm/areas').flatMap((c) => c.areas ?? []), ...ce
 const streets = [];
 const drops = [];
 const squares = new Set();
-for (const c of cells) for (const h of homesOf(c)) {
+for (const h of [...cells.flatMap(homesOf), ...handHomes()]) { // (the valley's, and those round the Strip and downtown)
   const k = `${Math.floor(h.x / HOUSE_EVERY)},${Math.floor(h.z / HOUSE_EVERY)}`;
   if (squares.has(k)) continue;
   const at = curb(h.x, h.z, 38, (s) => /residential|unclassified|tertiary/.test(s.cls));

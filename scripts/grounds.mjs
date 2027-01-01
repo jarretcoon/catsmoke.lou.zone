@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ADDED_LOTS } from '../src/districts/addedLots.ts';
+import { LOST_GROUND } from '../src/districts/lostGround.ts';
 import { forecourtArea } from '../src/districts/forecourts.ts';
 import { HERO_IDS } from '../src/districts/heroIds.ts';
 import { DOWNTOWN_BOX } from '../src/districts/downtownPlan.ts';
@@ -19,6 +20,7 @@ const box = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 /** [name, outline] */
 export const SITES = [
   ['turnberry-place', [[1392, -2631], [1589, -2631], [1595, -2570], [1595, -2520], [1606, -2440], [1606, -2384], [1392, -2384]]],
+  ['turnberry-towers', [[1664, -2938], [1742, -2934], [1744, -2921], [1788, -2921], [1790, -2936], [1848, -2938], [1868, -2920], [1866, -2872], [1864, -2826], [1664, -2822]]],
   ['park-towers', [[1133, -168], [1180, -196], [1262, -212], [1298, -186], [1262, -130], [1240, -95], [1226, -62], [1133, -62]]],
   ['wynn-pools', [[612, -1098], [670, -1083], [722, -1106], [738, -1172], [764, -1190], [762, -1240], [712, -1268], [655, -1262], [640, -1205], [604, -1166]]],
 ];
@@ -44,7 +46,7 @@ const read = (kind, d) => fs.readdirSync(`data/osm/${kind}/${d}`).filter((f) => 
 const areas = new Map();
 for (const d of ['downtown', 'south', 'strip', 'strat']) for (const c of read('areas', d)) for (const a of c.areas ?? []) areas.set(a.id, a);
 const chunks = oneOwner(oneOwner(oneOwner(read('chunks', 'south'), read('chunks', 'strip')), read('chunks', 'strat')), read('chunks', 'downtown'));
-const lots = ['forecourts', 'forecourts-downtown', 'forecourts-south'].flatMap((n) => JSON.parse(fs.readFileSync(`data/street/${n}.json`, 'utf8'))).map(forecourtArea);
+const lots = ['forecourts', 'forecourts-downtown', 'forecourts-south', 'forecourts-airport'].flatMap((n) => JSON.parse(fs.readFileSync(`data/street/${n}.json`, 'utf8'))).map(forecourtArea);
 const inRing = (x, z, r) => { let hit = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit; return hit; };
 const area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
 
@@ -87,7 +89,7 @@ function lawnsOf([, site, houses]) {
   }
   const reach = [x0 - 60, z0 - 60, x0 + nx * STEP + 60, z0 + nz * STEP + 60];
   const near = (o) => o.some(([x, z]) => x > reach[0] && x < reach[2] && z > reach[1] && z < reach[3]);
-  for (const a of [...areas.values(), ...ADDED_LOTS, ...lots]) for (const p of a.polys) if (near(p.o)) shape(p.o, keep(a, p.o));
+  for (const a of [...areas.values(), ...ADDED_LOTS, ...LOST_GROUND, ...lots]) for (const p of a.polys) if (near(p.o)) shape(p.o, keep(a, p.o));
   for (const o of COURTS) if (near(o)) shape(o, 0.4);
   const sets = [{ id: 'south', chunks }];
   for (const [ax, az, bx, bz, half] of pavedLines(sets, reach)) line(ax, az, bx, bz, half + KEEP.road);

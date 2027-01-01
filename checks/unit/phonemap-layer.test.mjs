@@ -116,3 +116,22 @@ test('only a layer with something in it lets the map zoom out and pan beyond the
   m.centerOn(20000, 0);
   assert.ok(m.cx < 200, 'idle again: back on the Strip');
 });
+
+test('a name Lou stands on goes beside his arrow, never under it', () => {
+  const names = (at) => {
+    const rec = recorder();
+    const m = new StripMap(makeCanvas(rec), [feat('building', at[0], at[1], 40, 40, '#a85', 'Bellagio'), feat('building', 200, 0, 20, 20, '#a85', 'Far')]);
+    assert.ok(m.fit());
+    m.mpp = 0.8;
+    m.centerOn(0, 0);
+    rec.log.length = 0;
+    m.draw(cat, [], 1.5);
+    return rec.log.filter((l) => l.startsWith('fillText(')).map((l) => l.slice(9, -1).split(/, ?/));
+  };
+  // the sheet is 400 by 300: Lou is in the middle, at 200, 150
+  const [on] = names([0, 4]);
+  assert.equal(on[0], 'Bellagio');
+  assert.ok(Math.abs(Number(on[2]) - 150) > 20, `the name is at ${on[2]}`);
+  const [off] = names([0, 60]);
+  assert.equal(Number(off[2]), 225, 'one that is clear of him stays at its own place');
+});

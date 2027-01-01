@@ -20,3 +20,20 @@ export function nearestBoulevard(x: number, z: number): { d: number; x: number; 
   }
   return best;
 }
+
+/** A property's box as far as the Boulevard, in world metres: the road runs slantwise north of the Venetian, and the plain box of a place beside it lay under its neighbors across the street. */
+export function thisSideOfTheStrip(s: { readonly x0: number; readonly x1: number; readonly z0: number; readonly z1: number }, origin: { readonly x: number; readonly z: number }): [number, number][] {
+  const middle = (z: number): number => {
+    const i = Math.max(0, Math.min(BOULEVARD.length - 2, BOULEVARD.findIndex((p) => p[1] <= z) - 1));
+    const [a, c] = [BOULEVARD[i], BOULEVARD[i + 1]];
+    return a[0] + ((c[0] - a[0]) * (z - a[1])) / (c[1] - a[1]);
+  };
+  if (s.z1 > BOULEVARD[0][1] || s.z0 < BOULEVARD[BOULEVARD.length - 1][1]) return [[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]];
+  const east = origin.x > middle(origin.z);
+  const zs = [s.z0, ...BOULEVARD.map((p) => p[1]).filter((z) => z > s.z0 && z < s.z1).sort((p, q) => p - q), s.z1];
+  // (every two metres where the line may cross the box's side, so the cut is no more than a step off)
+  const edge = zs.slice(1).flatMap((z1, i) => { const n = Math.ceil((z1 - zs[i]) / 2); return Array.from({ length: n }, (_, k): number => zs[i] + ((z1 - zs[i]) * k) / n); }).concat(s.z1);
+  const cut = edge.map((z): [number, number] => [east ? Math.min(s.x1, Math.max(s.x0, middle(z))) : Math.max(s.x0, Math.min(s.x1, middle(z))), z]);
+  const kept = cut.filter((p, i) => !i || i === cut.length - 1 || Math.abs((cut[i - 1][0] + cut[i + 1][0]) / 2 - p[0]) > 1e-6);
+  return east ? [[s.x1, s.z1], [s.x1, s.z0], ...kept] : [[s.x0, s.z1], [s.x0, s.z0], ...kept];
+}

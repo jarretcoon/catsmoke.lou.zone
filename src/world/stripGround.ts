@@ -10,6 +10,7 @@ import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 import { keptCanvas, sharedPicture } from './sharedPicture.ts';
+import type { Verge } from '../districts/verges.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
@@ -393,6 +394,13 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
+    } else if (a.k === 'verge') { // (between a sidewalk and what is behind it: verges.ts)
+      for (const poly of a.polys) addFlat(part(flat, a.cls === 'walk' ? 'vergewalk' : 'verge'), local(poly.o, origin), [], y, lin(a.cls === 'walk' ? GRAVEL.apron : GRAVEL.bed), () => [0, 0]);
+      for (const [wx, wz] of (a as Verge).spots) {
+        if (++planted % 24 === 0) yield 'plants round the lots';
+        const seed = hash32(`verge@${Math.round(wx)},${Math.round(wz)}`), r = 0.34 + ((seed >>> 4) % 34) / 100;
+        if (seed % 3 && !taken(wx, wz) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+      }
     } else if (courseOf(a)) {
       continue; // golf.district.ts lays it
     } else if (turfOf(a)) {
@@ -453,6 +461,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   const slabs = lampLit(cover(res, apronTexture(res)));
   const grass = flat.has('grass') || flat.has('lawn') || flat.has('fairway') || flat.has('tees') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
+    flatMesh(flat, 'verge', res, gravel, GRAVEL_TILE_M, origin, 1.3), // (under all the rest: lots, slabs and lawns cover what is theirs)
+    flatMesh(flat, 'vergewalk', res, slabs, APRON_TILE_M, origin, 1.35),
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
     flatMesh(flat, 'yard', res, gravel, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)

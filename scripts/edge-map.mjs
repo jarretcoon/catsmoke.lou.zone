@@ -10,6 +10,7 @@ import { SOUTH_BOX, SOUTH_TILES, southRoads } from '../src/districts/southPlan.t
 import { onHandGround } from '../src/districts/handGround.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
+import { LOST_GROUND } from '../src/districts/lostGround.ts';
 import { FAR_WEST_X, localChunks, oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
 
 /** Metres to a square, and the picture's corners. */
@@ -105,7 +106,7 @@ const reached = (x, z) => laid.some((t) => inBox(t, x, z)) || (x >= 440 && x < 4
 export const onGround = onHandGround;
 
 /** The areas somebody lays or builds. */
-export const AREAS = [...new Map(['south', 'strip', 'strat', 'downtown'].flatMap(areasOf).map((a) => [a.id, a])).values(), ...ADDED_LOTS, ...ADDED_LAWNS]
+export const AREAS = [...new Map(['south', 'strip', 'strat', 'downtown'].flatMap(areasOf).map((a) => [a.id, a])).values(), ...ADDED_LOTS, ...ADDED_LAWNS, ...LOST_GROUND]
   .filter((a) => (a.k === 'building' || groundLook(a)) && reached(...centroid(a.polys[0].o)));
 
 /** Each tile's roads as straight pieces [ax, az, bx, bz, half width], its streets as [.., way id, height]. */

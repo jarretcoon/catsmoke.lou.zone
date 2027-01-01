@@ -4,15 +4,19 @@ import fs from 'node:fs';
 import test from 'node:test';
 import { ADDED_LOTS, withAddedLots } from '../../src/districts/addedLots.ts';
 import { forecourtArea, DEPTHS } from '../../src/districts/forecourts.ts';
+import { lotMiddle } from '../../src/districts/s1LotSelect.ts';
 import { lotCarsIn, STALL_MID_M } from '../../src/districts/s2LotCarSelect.ts';
+import { ownedByOthers } from '../../src/districts/airportPlan.ts';
 import { DOWNTOWN_DIRT } from '../../src/districts/downtownDirt.ts';
 import { downtownOwns } from '../../src/districts/downtownPlan.ts';
+import { onHandGround } from '../../src/districts/handGround.ts';
 import { oneOwner } from '../../src/districts/stripTiles.ts';
 import { inRing } from '../../src/world/buildingGen.ts';
 import { streetLines } from '../../src/world/roadgen/build.ts';
 
-const [STRIP, DOWNTOWN] = ['forecourts', 'forecourts-downtown'].map((f) => JSON.parse(fs.readFileSync(`data/street/${f}.json`, 'utf8')));
-const LOTS = [...STRIP, ...DOWNTOWN];
+const [STRIP, DOWNTOWN, AIRPORT] = ['forecourts', 'forecourts-downtown', 'forecourts-airport'].map((f) => JSON.parse(fs.readFileSync(`data/street/${f}.json`, 'utf8')));
+const LOTS = [...STRIP, ...DOWNTOWN, ...AIRPORT];
+const FIELD = JSON.parse(fs.readFileSync('data/osm/airport.json', 'utf8')).boundary;
 const areas = ['south', 'strip', 'strat', 'downtown'].flatMap((d) => fs.readdirSync(`data/osm/areas/${d}`).flatMap((f) => JSON.parse(fs.readFileSync(`data/osm/areas/${d}/${f}`, 'utf8')).areas ?? []));
 const boxOf = (o) => [Math.min(...o.map((p) => p[0])), Math.max(...o.map((p) => p[0])), Math.min(...o.map((p) => p[1])), Math.max(...o.map((p) => p[1]))];
 const made = LOTS.map(forecourtArea);
@@ -23,7 +27,9 @@ function* pointsOn([x, z, deg, long, deep]) {
 }
 
 test('there are hundreds, each with a name of its own and whole rows', () => {
-  assert.ok(STRIP.length > 600 && DOWNTOWN.length > 150, `${STRIP.length}, ${DOWNTOWN.length} downtown`);
+  assert.ok(STRIP.length > 600 && DOWNTOWN.length > 150 && AIRPORT.length > 400, `${STRIP.length}, ${DOWNTOWN.length} downtown, ${AIRPORT.length} round the airport`);
+  // each is laid by one district, and round the airport by the one that lays the ground there
+  for (const l of AIRPORT) assert.ok(l[0] >= 440 && !ownedByOthers(l[0], l[1]) && onHandGround(l[0], l[1]) && !inRing([l[0], l[1]], FIELD), `${l.join()} is not the airport district's`);
   for (const l of LOTS) assert.equal(downtownOwns(l[0], l[1], true), DOWNTOWN.includes(l), `${l.join()} is in the other's file`);
   assert.equal(new Set(made.map((a) => a.id)).size, made.length);
   for (const l of LOTS) assert.ok(DEPTHS.includes(l[4]) && l[3] > l[4], l.join());
@@ -44,7 +50,7 @@ test('none lies on a building, on mapped ground of another kind, or on another o
 
 test('none reaches a street or its sidewalk', () => {
   const read = (d) => fs.readdirSync(`data/osm/chunks/${d}`).filter((f) => /^e.*json$/.test(f)).sort().map((f) => JSON.parse(fs.readFileSync(`data/osm/chunks/${d}/${f}`, 'utf8')));
-  const lines = streetLines([{ id: 'south', chunks: oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown')) }], [-1700, -7050, 3900, 5800]);
+  const lines = streetLines([{ id: 'south', chunks: oneOwner(oneOwner(oneOwner(read('south'), read('strip')), read('strat')), read('downtown')) }], [-1700, -7050, 5000, 7800]);
   const cells = new Map();
   for (const l of lines) for (let i = Math.floor((Math.min(l[0], l[2]) - 20) / 50); i <= Math.floor((Math.max(l[0], l[2]) + 20) / 50); i++) for (let j = Math.floor((Math.min(l[1], l[3]) - 20) / 50); j <= Math.floor((Math.max(l[1], l[3]) + 20) / 50); j++) {
     const k = `${i},${j}`;
@@ -82,7 +88,8 @@ function carsInStalls(lot) {
   const a = forecourtArea(lot);
   const [fx, fz] = a.polys[0].o[0];
   const origin = { x: fx - 111.3, z: fz + 57.7 }; // wherever the district stands
-  const cars = lotCarsIn({ x0: fx - 1, x1: fx + 1, z0: fz - 1, z1: fz + 1 }, origin, [{ areas: [a] }], [], [], [], () => true);
+  const [mx, mz] = lotMiddle(a.polys[0].o);
+  const cars = lotCarsIn({ x0: mx - 1, x1: mx + 1, z0: mz - 1, z1: mz + 1 }, origin, [{ areas: [a] }], [], [], [], () => true);
   const [c, s] = [Math.cos((lot[2] * Math.PI) / 180), Math.sin((lot[2] * Math.PI) / 180)];
   for (const q of cars) {
     const v = -(q.x + origin.x - fx) * s + (q.z + origin.z - fz) * c;

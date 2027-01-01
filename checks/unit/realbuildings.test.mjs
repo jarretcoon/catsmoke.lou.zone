@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { HERO_IDS } from '../../src/districts/heroIds.ts';
+import { LOST_BUILDINGS } from '../../src/districts/lostGround.ts';
 import { RESORTS, TALL_M, build, heightOf, metres, plan } from '../../src/world/realBuildings.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -115,6 +116,7 @@ test('R8 every outline a landmark claims is in the map data', () => {
   const known = new Set([...all.map((a) => a.id), ...north.keys()]);
   const town = 'data/osm/areas/downtown';
   for (const c of fs.readdirSync(town)) for (const a of JSON.parse(fs.readFileSync(`${town}/${c}`, 'utf8')).areas ?? []) known.add(a.id);
+  for (const a of LOST_BUILDINGS) known.add(a.id); // (what fell between two downloads)
   assert.ok(HERO_IDS.size > 0);
   assert.deepEqual([...HERO_IDS].filter((id) => !known.has(id)), []);
 });

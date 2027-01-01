@@ -25,11 +25,14 @@ import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { forecourtArea } from './forecourts.ts';
+import { verges } from './verges.ts';
+import { LOST_GROUND, lostDowntown } from './lostGround.ts';
 import type { Forecourt } from './forecourts.ts';
 import { plantedChunk } from './planted.ts';
 import { garageFronts } from './garageFronts.ts';
 import { garageTops } from './garageTops.ts';
 import { layCourts } from './courts.ts';
+import { atHandHome, isHandHome } from './handHomes.ts';
 import { HERO_IDS } from './heroIds.ts';
 import { lanes } from './laneClear.ts';
 import type { Lanes } from './laneClear.ts';
@@ -75,7 +78,7 @@ function data(): Promise<Data> {
     const byId = new Map<string, Area>();
     const planted = new Set<string>();
     // (with the car parks the map leaves blank: scripts/forecourts.mjs)
-    const areas = [...chunks, { areas: (FORECOURTS as unknown as Forecourt[]).map(forecourtArea), trees: [] }, plantedChunk()].map((c) => ({
+    const areas = [...chunks, { areas: [...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...LOST_GROUND.filter(lostDowntown), ...verges()], trees: [] }, plantedChunk()].map((c) => ({
       ...c,
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => {
@@ -148,7 +151,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   }
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
   for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
-  const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15);
+  const open = (x: number, z: number, r: number): boolean => !road.blocks(x, z, r) && !road.paved(x, z, r + 0.15) && !atHandHome(x, z, r);
   // (the events center lays its own ground: no apron and no yard of stones round what the map has standing on its field)
   const laid = yield* stripGroundSteps(parts, b.res, d.mine.filter((a) => !EVENTS_CENTER.includes(a.id)), inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
@@ -162,6 +165,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Data, origin: [number
   const named: Named[] = [];
   let raised = 0;
   for (const a of d.plan.generic) {
+    if (isHandHome(a.id)) continue;
     const [cx, cz] = centroid(a.polys[0].o);
     if (!inBox(cx, cz)) continue; // plan() holds only what downtown owns
     if (++raised % 12 === 0) yield 'buildings';

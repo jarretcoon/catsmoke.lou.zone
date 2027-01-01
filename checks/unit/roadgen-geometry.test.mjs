@@ -108,12 +108,12 @@ test('C1 P9, P10 and P11 on a two-node way give the same cross-section and area 
 
 // ---------------------------------------------------------------- C2 bends
 
-test('C2 bends of 1, 21, 27 and 90 degrees: the segments join without a gap or fold, full width up to 27 degrees, a capped miter beyond', () => {
+test('C2 bends of 1, 21, 27, 62 and 90 degrees: the segments join without a gap or fold, at full width; a sharp one with no room beside it is capped', () => {
   const half = 4; // half carriageway width used for the width check
   assert.equal(C.MITER_CAP_DEG, 30);
-  for (const deg of [1, 21, 27, 90]) {
+  for (const [deg, arm] of [[1, 200], [21, 200], [27, 200], [62, 200], [90, 200], [90, 24], [62, 14]]) {
     const t = (deg * Math.PI) / 180;
-    const pts = [[0, 0], [200, 0], [200 + 200 * Math.cos(t), 200 * Math.sin(t)]];
+    const pts = [[0, 0], [arm, 0], [arm + arm * Math.cos(t), arm * Math.sin(t)]];
     assert.ok(Math.abs(bendDeg(pts, 1) - deg) < 1e-9);
     const rows = rowsOf(pts);
     const end = rows[0][rows[0].length - 1];
@@ -123,10 +123,10 @@ test('C2 bends of 1, 21, 27 and 90 degrees: the segments join without a gap or f
     const n0 = [0, -1]; // left of a way heading +x
     const across = m[0] * n0[0] + m[1] * n0[1]; // 1 means the miter keeps exactly the nominal width across the first segment
     const width = 2 * half * across;
-    if (deg <= 27) assert.ok(Math.abs(width - 2 * half) / (2 * half) < 0.01, `${deg} deg: width ${width} of ${2 * half}`);
+    if (arm > 100) assert.ok(Math.abs(width - 2 * half) / (2 * half) < 0.01, `${deg} deg: width ${width} of ${2 * half}`);
     else {
       assert.ok(Math.hypot(...m) <= C.MITER_LIMIT + 1e-9, `${deg} deg: the miter is capped`);
-      assert.ok(width < 2 * half * 0.99, `${deg} deg: the capped join is narrower`);
+      assert.ok(width < 2 * half * 0.99, `${deg} deg, ${arm} m: the capped join is narrower`);
     }
     // The built road: the two segments of the surface meet (vertex pairs at the join coincide) and no triangle is folded or flipped.
     const d = synth([way(1, pts, { name: 'Bend Rd', lanes: '2' }, 'residential')]);

@@ -34,6 +34,11 @@ test('the name decides what a thing is', () => {
   assert.equal(pick('Hot Fudge Sundae'), 'shake');
 });
 
+test('a figurine of a cat is a cat, one of a swan is not', () => {
+  for (const name of ['Waving Cat Figurine', 'Crystal Cat Figurine']) assert.equal(shopIconClass({ id: 'x', name }), 'luckycat', name);
+  assert.equal(shopIconClass({ id: 'x', name: 'Crystal Swan Figurine' }), 'plush');
+});
+
 test('a drinks shelf only ever shows a drink', () => {
   assert.equal(pick('Watermelon Sugar (giant)', 'Drinks'), 'glassStraw'); // not the fruit
   assert.equal(pick('Thee Gummy Bear (giant)', 'Drinks'), 'glassStraw'); // not the candy

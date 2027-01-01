@@ -2055,7 +2055,7 @@ function triggerBeg(): void {
 }
 
 function inCasinoFloor(): boolean {
-  return /Casino$/.test(world.getZoneName(catHolder.position.x, catHolder.position.z)) || world.getZoneName(catHolder.position.x, catHolder.position.z) === 'VIP High-Roller Lounge';
+  return (viewer.indoors && /Casino$/.test(world.getZoneName(catHolder.position.x, catHolder.position.z))) || world.getZoneName(catHolder.position.x, catHolder.position.z) === 'VIP High-Roller Lounge';
 }
 
 function triggerSteal(): void {

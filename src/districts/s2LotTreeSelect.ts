@@ -7,7 +7,7 @@
 import { inRing } from '../world/buildingGen.ts';
 import type { Area, Ring } from '../world/buildingGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
-import { LOT_MIN_M2 } from './s1LotSelect.ts';
+import { LOT_MIN_M2, lotMiddle } from './s1LotSelect.ts';
 import type { Lamp } from './s1LotSelect.ts';
 import { mayReach } from './ringBox.ts';
 
@@ -88,7 +88,7 @@ export function roadDistance(roads: readonly RoadChunk[], x: number, z: number, 
 
 /**
  * The lot trees of the tile (world metres, half-open) around `origin`. `lamps` are the lot lamps of the same tile (district-local), `keep` says which lots are this district's (the
- * lamps' own test). A lot belongs to the tile that holds its first vertex, like a building.
+ * lamps' own test). A lot belongs to the tile that holds its middle.
  */
 export function lotTreesIn(
   tile: { x0: number; x1: number; z0: number; z1: number },
@@ -107,16 +107,9 @@ export function lotTreesIn(
   for (const a of areas) {
     if (a.k !== 'parking' || a.cls !== 'surface') continue;
     for (const p of a.polys) {
-      const [fx, fz] = p.o[0];
-      if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
-      if (ringArea(p.o) < LOT_MIN_M2) continue;
-      let sx = 0;
-      let sz = 0;
-      for (const [x, z] of p.o) {
-        sx += x;
-        sz += z;
-      }
-      if (!keep(a, sx / p.o.length, sz / p.o.length)) continue;
+      const [midX, midZ] = lotMiddle(p.o);
+      if (midX < tile.x0 || midX >= tile.x1 || midZ < tile.z0 || midZ >= tile.z1) continue;
+      if (ringArea(p.o) < LOT_MIN_M2 || !keep(a, midX, midZ)) continue;
       // the stall rows run along the lot's longest edge (buildingGen addGround: the same choice, so an island lands on a painted double-row line)
       let best = 0;
       let ang = 0;

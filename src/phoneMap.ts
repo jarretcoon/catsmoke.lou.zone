@@ -220,14 +220,22 @@ export class StripMap {
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineJoin = 'round';
+      // Lou's arrow is drawn last, over everything: a name it would lie on goes under it, or over it where that is taken
+      const [lx, ly, lr] = [ox + cat.x * k, oz + cat.z * k, opts.compact ? 9 : 13];
       for (const f of labels) {
         const px = ox + f.x * k;
-        const py = oz + f.z * k;
+        let py = oz + f.z * k;
         if (px < -40 || py < -10 || px > this.w + 40 || py > this.h + 10) continue;
         const tw = g.measureText(f.label!).width;
-        const box: [number, number, number, number] = [px - tw / 2 - 3, py - size / 2 - 2, px + tw / 2 + 3, py + size / 2 + 2];
-        if (placed.some((p) => box[0] < p[2] && box[2] > p[0] && box[1] < p[3] && box[3] > p[1])) continue;
-        placed.push(box);
+        const boxAt = (y: number): [number, number, number, number] => [px - tw / 2 - 3, y - size / 2 - 2, px + tw / 2 + 3, y + size / 2 + 2];
+        const taken = ([a, c, d, e]: readonly number[]): boolean => placed.some((p) => a < p[2] && d > p[0] && c < p[3] && e > p[1]);
+        const own = boxAt(py);
+        const clear = lr + size / 2 + 3;
+        const tries = own[0] < lx + lr && own[2] > lx - lr && own[1] < ly + lr && own[3] > ly - lr ? [ly + clear, ly - clear] : [py];
+        const free = tries.find((y) => !taken(boxAt(y)));
+        if (free === undefined) continue;
+        py = free;
+        placed.push(boxAt(py));
         g.lineWidth = 3.5;
         g.strokeStyle = 'rgba(10,8,6,0.9)';
         g.strokeText(f.label!, px, py);

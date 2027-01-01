@@ -9,7 +9,7 @@ import { inRing, rowStart } from '../world/buildingGen.ts';
 import type { Area, Ring } from '../world/buildingGen.ts';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import type { AreaChunk } from './s1Frontage.ts';
-import { LOT_MIN_M2 } from './s1LotSelect.ts';
+import { LOT_MIN_M2, lotMiddle } from './s1LotSelect.ts';
 import type { Lamp } from './s1LotSelect.ts';
 import { ISLAND_LEN_M, ISLAND_WID_M, roadDistance } from './s2LotTreeSelect.ts';
 import type { LotTree, RoadChunk } from './s2LotTreeSelect.ts';
@@ -145,7 +145,7 @@ const hit = (k: Keepout, x: number, z: number, yaw: number, len: number, wid: nu
 
 /**
  * The parked cars of the tile (world metres, half-open) around `origin`. `lamps` are the lot lamps of the same tile (district-local), `keepClear` whatever else stands in the lots (district-local),
- * `keep` says which lots are this district's (the lamps' own test). A lot belongs to the tile that holds its first vertex, like a building.
+ * `keep` says which lots are this district's (the lamps' own test). A lot belongs to the tile that holds its middle.
  */
 export function lotCarsIn(
   tile: { x0: number; x1: number; z0: number; z1: number },
@@ -221,16 +221,10 @@ export function lotCarsIn(
     /** `tags.full`: this share of its stalls, near a building or not (where people leave their cars and fly away). */
     const full = Number(a.tags?.full ?? 0);
     for (const p of a.polys) {
-      const [fx, fz] = p.o[0];
-      if (fx < tile.x0 || fx >= tile.x1 || fz < tile.z0 || fz >= tile.z1) continue;
+      const [midX, midZ] = lotMiddle(p.o);
+      if (midX < tile.x0 || midX >= tile.x1 || midZ < tile.z0 || midZ >= tile.z1) continue;
       if (ringArea(p.o) < (a.tags?.row ? FITTED_MIN_M2 : LOT_MIN_M2)) continue;
-      let sx = 0;
-      let sz = 0;
-      for (const [x, z] of p.o) {
-        sx += x;
-        sz += z;
-      }
-      if (!keep(a, sx / p.o.length, sz / p.o.length)) continue;
+      if (!keep(a, midX, midZ)) continue;
       // the stall rows run along the lot's longest edge (buildingGen addGround: the same choice, so a car lands in a painted stall)
       let best = 0;
       let ang = 0;

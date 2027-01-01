@@ -6,7 +6,9 @@ import type { AreaChunk } from './s1Frontage.ts';
 import FORECOURTS from '../../data/street/forecourts.json' with { type: 'json' };
 import YARDS from '../../data/street/shop-yards.json' with { type: 'json' };
 import { forecourtArea } from './forecourts.ts';
+import { LOST_GROUND, lostDowntown } from './lostGround.ts';
 import { YARD } from './heroFunCityPlan.ts';
+import { verges } from './verges.ts';
 import type { Forecourt } from './forecourts.ts';
 import { plantedChunk } from './planted.ts';
 import { stationYards } from '../world/gasPlan.ts';
@@ -71,5 +73,5 @@ export const SHOP_YARDS: readonly Area[] = (YARDS as number[][][]).map(([o, ...h
 /** The map's cells with these among them. */
 export function withAddedLots(chunks: readonly AreaChunk[]): AreaChunk[] {
   const planted = plantedChunk();
-  return [...chunks, { areas: [...stationYards([...new Map(chunks.flatMap((c) => c.areas).map((a) => [a.id, a])).values()]), ...SHOP_YARDS, ...ADDED_LOTS, ...ADDED_LAWNS, ...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...planted.areas], trees: [...ADDED_TREES.map((t): [number, number, number, number] => [...t]), ...(planted.trees ?? [])] }];
+  return [...chunks, { areas: [...stationYards([...new Map(chunks.flatMap((c) => c.areas).map((a) => [a.id, a])).values()]), ...SHOP_YARDS, ...ADDED_LOTS, ...ADDED_LAWNS, ...verges(), ...LOST_GROUND.filter((a) => !lostDowntown(a)), ...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...planted.areas], trees: [...ADDED_TREES.map((t): [number, number, number, number] => [...t]), ...(planted.trees ?? [])] }];
 }

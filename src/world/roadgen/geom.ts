@@ -1,5 +1,5 @@
 // Polyline geometry in doubles (world metres). Pure functions, no state.
-import { CLIP_EPS, MITER_LIMIT, RIBBON_STEP_M } from './consts.ts';
+import { CLIP_EPS, MITER_LIMIT, MITER_SHARPEST, RIBBON_STEP_M, WIDEST_HALF_M } from './consts.ts';
 import type { Rect, XZ } from './types.ts';
 
 export const dist = (a: XZ, b: XZ): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -32,7 +32,9 @@ export function bendDeg(pts: XZ[], i: number): number {
 /**
  * The miter vector of node i: add `offset * miter` to the node to move it `offset` metres to the left. Up to MITER_CAP_DEG
  * the offset stays exactly `offset` away from both neighbouring segments; sharper bends are capped at MITER_LIMIT times the
- * offset, so the ribbon stays joined (no gap, no spike) and gets narrower at that one node.
+ * offset, so the ribbon stays joined (no gap, no spike) and gets narrower at that one node. Where the straights on both sides
+ * are long enough for the inner edge not to fold back, a sharper bend keeps its full width as well: a street pinched there left a
+ * strip of sand between it and the corner laid along its edge (12-31).
  */
 export function miter(pts: XZ[], i: number): XZ {
   const nb = i < pts.length - 1 ? left(dir(pts[i], pts[i + 1])) : null;
@@ -46,7 +48,9 @@ export function miter(pts: XZ[], i: number): XZ {
   const ux = mx / ml;
   const uz = mz / ml;
   const cos = ux * na[0] + uz * na[1];
-  const scale = Math.min(1 / Math.max(cos, 1e-6), MITER_LIMIT);
+  const straight = Math.min(dist(pts[i - 1], pts[i]), dist(pts[i], pts[i + 1]), RIBBON_STEP_M) / 2;
+  const roomy = cos > MITER_SHARPEST && straight * cos >= WIDEST_HALF_M * Math.sqrt(1 - cos * cos);
+  const scale = roomy ? 1 / cos : Math.min(1 / Math.max(cos, 1e-6), MITER_LIMIT);
   return [ux * scale, uz * scale];
 }
 

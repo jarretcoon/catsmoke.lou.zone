@@ -6,6 +6,7 @@ import { plantSolids } from '../world/resortFronts.ts';
 import { STANDS } from './heroStandsPlan.ts';
 import { PLANTING } from './plantingPlan.ts';
 import type { AreaChunk } from './s1Frontage.ts';
+import { lotMiddle } from './s1LotSelect.ts';
 import type { Lamp } from './s1LotSelect.ts';
 import { FILL_FAR_M, KIND_LEN_M, KIND_WID_M, carCorners, lotCarsIn } from './s2LotCarSelect.ts';
 import type { Keepout, LotCar } from './s2LotCarSelect.ts';
@@ -21,14 +22,14 @@ interface Box {
 /** How deep a slice of a tile is filled in one build step. */
 const SLICE_M = 100;
 
-/** What can matter to the lots that begin in `box`: the lots themselves and the buildings near enough to thin the cars out. */
+/** What can matter to the lots whose middle is in `box`: the lots themselves and the buildings near enough to thin the cars out. */
 function areasNear(box: Box, chunks: readonly AreaChunk[]): AreaChunk[] {
   const lots: Area[] = [];
   const reach = { ...box };
   for (const c of chunks) {
     for (const a of c.areas) {
       if (a.k !== 'parking' || a.cls !== 'surface') continue;
-      if (!a.polys.some(({ o: [[x, z]] }) => x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1)) continue;
+      if (!a.polys.some(({ o }) => { const [x, z] = lotMiddle(o); return x >= box.x0 && x < box.x1 && z >= box.z0 && z < box.z1; })) continue;
       lots.push(a);
       for (const p of a.polys) for (const [x, z] of p.o) {
         reach.x0 = Math.min(reach.x0, x);
@@ -58,7 +59,7 @@ export function standsNear(box: Box, origin: { x: number; z: number }): Keepout[
 
 /** So many cars are asked about in one step. */
 const ASKED = 20;
-/** The cars of the lots that begin in `box`, around `origin`. `open` says whether a point (local) may have a car over it: no road, aisle or stair there. */
+/** The cars of the lots whose middle is in `box`, around `origin`. `open` says whether a point (local) may have a car over it: no road, aisle or stair there. */
 export function* lotCarSteps(
   box: Box,
   origin: { x: number; z: number },
