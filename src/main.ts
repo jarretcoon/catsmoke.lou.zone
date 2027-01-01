@@ -2875,6 +2875,12 @@ void import('./crashes').then((m) => {
     burst: (...a) => driveFx.crash(...a),
     thrown: blownOut,
     treated: () => care.treated(),
+    ran: () => {
+      S.stats.knockdowns += 1;
+      degen.add(75, 'Pedestrian Bowling');
+      crime(1);
+      sfx.playBusted();
+    },
     hero: () => {
       S.cash += 100;
       sfx.playCash();

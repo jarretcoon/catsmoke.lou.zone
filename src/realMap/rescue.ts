@@ -9,6 +9,7 @@ import { buildAmbulance, buildEngine, type RescueBody } from '../world/rescueTru
 import type { TrafficCar } from '../world/strip';
 import { RESCUE, trafficCalls, type HireDesk } from '../world/trafficCalls';
 import { buildChaseVehicle, chaseSeat } from '../world/vehicles';
+import { DOWN_S, type Hitting, lying, upon } from './tumble.ts';
 import { type Job, LEAVES_IN, nearestStation, SAME_M, takeCall, type Unit, UNITS, type What } from './stations.ts';
 
 export interface RescueGame {
@@ -20,12 +21,18 @@ export interface RescueGame {
   /** The medic is done with Lou: what he says. */
   treated: () => string;
   ready: (o: THREE.Object3D) => Promise<unknown>;
+  /** What he drives, and what comes of it when he drives into one of them. */
+  driven: () => Hitting | null;
+  ran: () => void;
 }
 type Person = ReturnType<typeof buildHuman>;
 interface Hand {
   rig: Person;
   phase: number;
   seed: number;
+  /** Seconds left on the ground (tumble.ts), and how high the ground is there. */
+  down: number;
+  floor: number;
 }
 interface Crew {
   unit: Unit;
@@ -45,6 +52,7 @@ interface Crew {
 /** How near the fire they stand with the hose, metres. */
 const REACH = 7;
 const LABEL: Record<Unit, string> = { engine: 'fire engine', ambulance: 'ambulance', metro: 'Metro cruiser' };
+const CRY: Record<Unit, string> = { engine: 'A firefighter: “Hey! We are working here!”', ambulance: 'The medic: “I am the one who helps YOU, cat!”', metro: 'The officer: “That was a badge you just hit!”' };
 const SPEC: Record<Unit, string> = { engine: 'engine', ambulance: 'ambulance', metro: 'cruiser' };
 
 let glow: THREE.CanvasTexture | null = null;
@@ -204,7 +212,7 @@ export class Rescue {
         rig.group.visible = false;
         this.warm(rig.group);
         this.g.scene.add(rig.group);
-        return { rig, phase: 0, seed: i * 3 + 1 };
+        return { rig, phase: 0, seed: i * 3 + 1, down: 0, floor: 0 };
       });
     }
   }
@@ -216,6 +224,7 @@ export class Rescue {
       h.rig.group.visible = true;
       h.rig.group.position.set(p.x + Math.sin(m.rotation.y) * i * 0.9, m.position.y, p.z + Math.cos(m.rotation.y) * i * 0.9);
       h.rig.group.rotation.set(0, m.rotation.y, 0);
+      h.down = 0;
     });
   }
   /** Beside its doors, on the side the job is. */
@@ -225,8 +234,28 @@ export class Rescue {
     const wide = (c.unit === 'engine' ? 1.28 : c.unit === 'ambulance' ? 1.16 : 0.95) + 0.55, along = c.unit === 'engine' ? 1.6 : 0.6;
     return out.set(m.position.x + rx * s * wide + Math.sin(yaw) * along, m.position.y, m.position.z + rz * s * wide + Math.cos(yaw) * along);
   }
+  /** Lou drives into one of them: down, and up again. */
+  private falls(c: Crew, dt: number): void {
+    const car = this.g.driven();
+    for (const h of c.hands) {
+      const g = h.rig.group;
+      if (!g.visible) continue;
+      if (h.down <= 0) {
+        if (!upon(car, g.position)) continue;
+        h.down = DOWN_S;
+        h.floor = g.position.y;
+        this.g.toast(CRY[c.unit], 2800);
+        this.g.ran();
+      }
+      h.down -= dt;
+      const k = lying(h.down);
+      g.rotation.x = (-Math.PI / 2) * k;
+      g.position.y = h.floor + 0.14 * k;
+    }
+  }
   /** One step toward (x, z); true when there. */
   private walk(h: Hand, x: number, z: number, dt: number, pace: number, within = 0.25): boolean {
+    if (h.down > 0) return false;
     const g = h.rig.group, dx = x - g.position.x, dz = z - g.position.z, d = Math.hypot(dx, dz);
     if (d < within) return true;
     const step = Math.min(d, pace * dt);
@@ -280,6 +309,7 @@ export class Rescue {
       return c.t > 5;
     }
     c.t = Math.min(c.t, 1); // (there is a fire: they stay)
+    if (one.down > 0) return false; // (nobody at the nozzle)
     const dx = g.x - f.x, dz = g.z - f.z, d = Math.hypot(dx, dz) || 1, off = REACH + f.r * 0.6;
     // up to the fire, or back from it
     const there = d > off - 1.6 && this.walk(one, f.x + (dx / d) * off, f.z + (dz / d) * off, dt, 3, d < off + 0.6 ? 9 : 0.3);
@@ -293,6 +323,7 @@ export class Rescue {
     if (!there) return false;
     this.turn(one, f.x - g.x, f.z - g.z, dt);
     for (const h of c.hands) {
+      if (h.down > 0) continue;
       poseRig(h.rig, 0, 0);
       h.rig.rightArm.rotation.set(-0.95, 0, 0.18);
       h.rig.leftArm.rotation.set(-1.2, 0, -0.3);
@@ -347,7 +378,10 @@ export class Rescue {
     this.clock += dt;
     this.loud = 0;
     if (this.jobs.length) this.build();
-    for (const c of this.crews) this.step(c, dt);
+    for (const c of this.crews) {
+      this.step(c, dt);
+      this.falls(c, dt);
+    }
     for (let i = this.jobs.length - 1; i >= 0; i--) {
       const j = this.jobs[i];
       j.t += dt;
