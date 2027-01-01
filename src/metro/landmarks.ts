@@ -30,6 +30,7 @@ export const PLACES: Readonly<Record<string, readonly (() => Promise<Landmark>)[
   'c3_1': [() => import('./places/sunsetStation.ts')],
   'c-4_-2': [() => import('./places/suncoast.ts')],
   'c-3_-5': [() => import('./places/santaFeStation.ts')],
+  'c-1_-7': [() => import('./places/aliante.ts')],
 };
 
 export const landmarksOf = (name: string): Promise<Landmark[]> => Promise.all((PLACES[name] ?? []).map((get) => get()));

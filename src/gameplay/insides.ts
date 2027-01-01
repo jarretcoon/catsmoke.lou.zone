@@ -52,6 +52,7 @@ import * as MRE from '../realMap/mResortFacts.ts';
 import * as SUN from '../realMap/sunsetStationFacts.ts';
 import * as CST from '../realMap/suncoastFacts.ts';
 import * as SFE from '../realMap/santaFeStationFacts.ts';
+import * as ALI from '../realMap/alianteFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -1079,6 +1080,19 @@ export const SANTA_FE_STATION = row('inside-santa-fe-station', HERE, [
   [SFE.LANES.x1 - 0.1, SFE.CASINO.x0 + 0.1, SFE.TO_LANES.z - SFE.TO_LANES.half, SFE.TO_LANES.z + SFE.TO_LANES.half, -0.3, 4.4],
   ...straight(SFE.DOOR, SFE.LOBBY.z0 - SFE.DOOR.z + 0.1),
 ]);
+/** Aliante by the 215: the hall with the front desk behind the west doors, which stand askew at the end of their passage; the casino east of it, the food court north of the floor, MRKT south of it. */
+export const ALIANTE_CASINO = row('inside-aliante', HERE, [
+  inFull(ALI.HALL, 0.1, 0.4),
+  inFull(ALI.CASINO, 0.7, 0.4),
+  inFull(ALI.FOOD, 0.1, 0.4),
+  inFull(ALI.MRKT, 0.1, 0.4),
+  [ALI.HALL.x1 - 0.1, ALI.CASINO.x0 + 0.1, ALI.TO_CASINO.z - ALI.TO_CASINO.half, ALI.TO_CASINO.z + ALI.TO_CASINO.half, -0.3, 4.4],
+  [ALI.TO_FOOD.x - ALI.TO_FOOD.half, ALI.TO_FOOD.x + ALI.TO_FOOD.half, ALI.FOOD.z1 - 0.1, ALI.CASINO.z0 + 0.1, -0.3, 4.4],
+  [ALI.TO_MRKT.x - ALI.TO_MRKT.half, ALI.TO_MRKT.x + ALI.TO_MRKT.half, ALI.CASINO.z1 - 0.1, ALI.MRKT.z0 + 0.1, -0.3, 4.4],
+  ...askewWest(ALI.DOOR, -ALI.DOOR.half, ALI.DOOR.half, 0, -0.2, -0.3, ALI.PASSAGE.h + 0.1, 0.5, undefined, ALI.PASSAGE.x1), // the passage
+  ...askewWest(ALI.DOOR, -ALI.DOOR.half, ALI.DOOR.half, -0.25, 0.2, 0.02, ALI.DOOR.h - 0.02, 0.5), // the shut leaves
+  ...askewWest(ALI.DOOR, -ALI.DOOR.half, ALI.DOOR.half, -4.6, 1.6, 0.02, ALI.DOOR.h - 0.02, 0.5, 'solids'), // and what is solid behind and before them
+]);
 /** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
 export const BOULDER_STATION = row('inside-boulderstation', HERE, [
   inFull(BOU.HALL, 0.1, 0.4),
@@ -1205,4 +1219,5 @@ export const INSIDES: readonly InsideRow[] = [
   SUNSET_STATION,
   SUNCOAST,
   SANTA_FE_STATION,
+  ALIANTE_CASINO,
 ];

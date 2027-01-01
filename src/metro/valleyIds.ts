@@ -20,6 +20,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/27738460', 'way/736787379', 'way/736787380', 'way/544697544', // Sunset Station: the casino and hotel in one, the cinema, the low parking deck, the garage
   'way/444666222', 'way/447147188', 'way/737960573', 'way/444666221', 'way/1424718151', // Suncoast: the casino and hotel in one, the roof over the drive, the cinema, the two garages
   'way/961460045', 'way/444169641', 'way/738332453', // Santa Fe Station: the casino and hotel in one, the north garage, the cinema
+  'way/747408645', 'way/747408646', 'way/747407316', // Aliante: the casino and hotel in one, the garage, the cinema
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -52,6 +53,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [-10784, -10553, -5972, -5936.6], [-10600, -10544, -6080, -5958], [-10735, -10650, -6112, -6080], [-10598, -10549, -6112, -6080], [-10414, -10380, -5840, -5804],
   // Santa Fe Station: the plaza with the two drives and their beds, the east garage with the drive round it (the map has neither), the garden and the pool, the two road signs, the ramp of the north garage
   [-6495, -6312, -15122, -15052], [-6394, -6240, -15052, -14844], [-6466, -6391, -14890, -14834], [-6408, -6391, -15167, -15149], [-6623, -6606, -14938, -14926], [-6495, -6457, -15222, -15122], [-6592, -6575, -14986, -14877],
+  // Aliante: the drive round its front with the brick court, the hotel's drive and the pool, the beds and the ramp by the garage, the feet of the two road signs, the east entrance, the beds before the cinema
+  [-800, -742, -19884, -19590], [-770, -683, -19662, -19545], [-742, -678, -19900, -19792], [-683, -634, -19616, -19572], [-888, -858, -19672, -19642], [-529, -492, -19824, -19758], [-558, -412, -19712, -19694],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // Chinatown Plaza: the drive from the gate with its strips of green, the statue's bed, the walk before the fronts
