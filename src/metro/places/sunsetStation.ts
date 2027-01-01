@@ -480,7 +480,7 @@ function* corner(w: Works): Generator<string> {
     if (Math.abs(u + 13) > 5) box(lit, F, u - 1.5, u + 1.5, 0.3, 0.8, 0, 0.4, PALE);
     lantern(k, F, u + 3.4 * (u > 20 ? -0.8 : 1), 2.6, 0.02);
   }
-  for (const [u, t, wide] of [[-13.6, 'HOTEL REGISTRATION\nVALET PARKING', 8.6], [-27.6, 'TAXI', 3.4], [28, 'CINEMAS  •  BINGO', 6]] as const) hangCell(k.art, k.art.cell(Math.round(wide * 34), 40, (g, x, y, dark) => { fill(g, '#c9973a', 0, 0, x, y); fill(g, dark ? '#8e1f16' : '#7a1c14', 3, 3, x - 6, y - 6); t.split('\n').forEach((l, i, all) => type(g, l, x / 2, (y * (i + 0.5)) / all.length + 1, x * 0.9, (y * 0.62) / all.length, { font: SLAB_FONT.replace('#', '100'), color: '#ffeec0' })); }), F, u, 4.7, wide, 1.1, 0.12);
+  for (const [u, t, wide] of [[-13.6, 'HOTEL REGISTRATION\nVALET PARKING', 8.6], [-27.6, 'TAXI', 3.4], [28, 'FOOD HALL  •  OYSTERS', 6]] as const) hangCell(k.art, k.art.cell(Math.round(wide * 34), 40, (g, x, y, dark) => { fill(g, '#c9973a', 0, 0, x, y); fill(g, dark ? '#8e1f16' : '#7a1c14', 3, 3, x - 6, y - 6); t.split('\n').forEach((l, i, all) => type(g, l, x / 2, (y * (i + 0.5)) / all.length + 1, x * 0.9, (y * 0.62) / all.length, { font: SLAB_FONT.replace('#', '100'), color: '#ffeec0' })); }), F, u, 4.7, wide, 1.1, 0.12);
   // the desk for the keys, a trolley, benches, people who wait
   const M = F.at(-13.6, 2.2, 0);
   box(k.plain, M, -1.2, 1.2, 0, 1.08, -0.35, 0.35, 0x5a3822); box(k.plain, M, -1.3, 1.3, 1.08, 1.16, -0.45, 0.45, PALE); solid(b, M, -1.3, 1.3, -0.45, 0.45, 0, 1.16, true);
@@ -806,7 +806,7 @@ function* sign(w: Works): Generator<string> {
     g.save(); g.translate(x * 0.16, y * 0.02); g.fillStyle = '#ff9a2e'; sunPen(g as Ctx, x * 0.68, y * 0.22); g.restore();
     line('GAUDI BAR', 0.33, 0.1, '#ffd36a'); line('RED GLASS, BLUE GLASS', 0.42, 0.05, '#8ac8ff'); line('ONE CLEAN GLASS', 0.48, 0.05, '#8ac8ff');
     fill(g, '#ff6a3a', x * 0.1, y * 0.545, x * 0.8, 3);
-    line('BINGO', 0.63, 0.1, '#9af08a'); line('EVERY TWO HOURS', 0.71, 0.05, '#ffffff'); line('OYSTERS', 0.82, 0.09, '#ffd36a'); line('CATS SIT AT THE BAR', 0.92, 0.05, '#ffffff');
+    line('TACOS', 0.63, 0.1, '#9af08a'); line('THREE AT A TIME', 0.71, 0.05, '#ffffff'); line('OYSTERS', 0.82, 0.09, '#ffd36a'); line('CATS SIT AT THE BAR', 0.92, 0.05, '#ffffff');
   });
   /** Navy with an edge of orange and a row of lamps along it. */
   const panel = (g: Ctx, x: number, y: number, dark: boolean, shape: (m: number) => void): void => {
