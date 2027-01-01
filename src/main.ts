@@ -98,6 +98,7 @@ import { getLookInvert, getLookSens, mountLookSettings } from './lookSettings';
 import { MapMarker, Minimap } from './minimap';
 import { addNights, roomOf } from './hotelRooms.ts';
 import { Stay } from './stay';
+import { barred } from './casinoCredit.ts';
 import { cardLine, compsFor } from './comps.ts';
 import { doorKeys, homePins } from './homes.ts';
 import { Money } from './money';
@@ -656,7 +657,12 @@ const money = new Money({
   driven: () => driving.car,
   toast: (m, ms) => showToast(m, ms),
   sound: (k) => (k === 'cash' ? sfx.playCash() : k === 'no' ? sfx.playBusted() : sfx.playPhone('tap')),
-  text: (m) => phone.receive('bank', m),
+  text: (m, from) => phone.receive(from ?? 'bank', m),
+  outdoors: () => started && !viewer.indoors && !jail.shut && !care.down && !driving.craft && wanted.stars === 0,
+  spotted: (say) => {
+    crime(2.2);
+    showToast(say, 5200);
+  },
   hud: () => updateHUD(),
   save: () => save(),
   doors: onRealMap ? world.shopSpots : null,
@@ -2574,6 +2580,10 @@ function triggerInteract(): void {
     }
     if (shop.kind === 'abc') return abcShop.open(shop.label);
     if (shop.kind === 'store' && shop.catalog?.startsWith('atm-')) return money.open('atm', shop.label);
+    if (shop.kind === 'store' && shop.catalog?.startsWith('cage-')) {
+      const wares = catalogById(shop.catalog);
+      return money.open('cage', shop.label, { rooms: () => [], until: () => '', rent: () => null, up: () => undefined, house: shop.label.replace(/ Cashier’s Cage$/, ''), shop: () => abcShop.open(shop.label, wares) });
+    }
     if (shop.kind === 'store' && shop.catalog?.startsWith('stay-door-')) return void stay.down();
     if (shop.kind === 'store' && shop.catalog?.startsWith('stay-bed-')) return void stay.sleep();
     const flats = stay.homes(shop.label, shop.catalog);
@@ -2613,6 +2623,7 @@ function triggerInteract(): void {
   }
   if (game) {
     if (game.vipOnly && !S.vip) return showToast(`VIP only. Talk to the VIP host — ${vipProgress()}.`);
+    if (barred(S.markers, game.casinoName)) return showToast('The pit boss shakes his head: “Your check came back, cat. Talk to the cage.”', 4200);
     return casino.open(game);
   }
   const theatre = nearestRideable(true);

@@ -298,6 +298,7 @@ export function buildWynnWalkIn(b: WorldBuilder): void {
     entrance: { side: 'south', at: 88.5, width: 6 },
     extraEntrances: [{ side: 'west', at: AZC, width: 6.6, inner: true }],
     interior: {
+      cashier: true,
       chandeliers: false,
       bar: false,
       fill: 0.6,

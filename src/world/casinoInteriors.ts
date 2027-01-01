@@ -528,12 +528,29 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
   const big = W * D > 900;
   const dress = (opt: boolean | undefined, dflt: boolean) => (opt === undefined ? dflt : opt);
   // each fixture is drawn and wired in its own frame (the wall it hangs on): the spot lines are local metres, converted once
-  const dressCage = (f: Frame, u: number, w: number) =>
-    onWall(f, u, () => {
-      cashierCage(k, 0, 0, 0, w, look, ppl);
-      // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
-      fixtureSpotLocal(b, k, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a Players Club card, a chip rack, a roll of quarters', lx: -w / 2 + 0.8, lz: 1.4, lex: w / 2 - 0.8, lez: 1.4, radius: 1.5 });
-    });
+  const dressCage = (f: Frame, u: number, w: number) => onWall(f, u, () => cageHere(w));
+  const cageHere = (w: number): void => {
+    cashierCage(k, 0, 0, 0, w, look, ppl);
+    // the spot line runs over the counter top (the cage box is z 1.1..1.6), so its reach covers the cage itself and the floor in front
+    fixtureSpotLocal(b, k, { catalog: cageCatalog(s.casinoName), label: `${s.casinoName} Cashier’s Cage`, hint: 'a marker on his good name, a Players Club card, a roll of quarters', lx: -w / 2 + 0.8, lz: 1.4, lex: w / 2 - 0.8, lez: 1.4, radius: 1.5 });
+  };
+  const islandCage = (w: number): boolean => {
+    const spots: Array<[number, number, number, number]> = [];
+    for (let x = ix0 + 3; x < ix1 - 3; x += 0.5) for (let z = iz0 + 3; z < iz1 - 3; z += 0.5) for (const [rot, far] of [[0, z - iz0], [Math.PI, iz1 - z], [Math.PI / 2, x - ix0], [-Math.PI / 2, ix1 - x]]) spots.push([x, z, rot, far]);
+    spots.sort((p, q) => p[3] - q[3] || Math.abs(p[0] - (ix0 + ix1) / 2) + Math.abs(p[1] - (iz0 + iz1) / 2) - Math.abs(q[0] - (ix0 + ix1) / 2) - Math.abs(q[1] - (iz0 + iz1) / 2));
+    for (const [x, z, rot] of spots) {
+      // its own ground, and room before the window to stand
+      const [fx, fz] = [Math.round(Math.sin(rot)), Math.round(Math.cos(rot))], [hw, back, front] = [w / 2 + 0.4, -0.3, 3];
+      const rect: [number, number, number, number] = fx === 0
+        ? [x - hw, x + hw, Math.min(z + fz * back, z + fz * front), Math.max(z + fz * back, z + fz * front)]
+        : [Math.min(x + fx * back, x + fx * front), Math.max(x + fx * back, x + fx * front), z - hw, z + hw];
+      if (rect[0] < ix0 + 0.3 || rect[1] > ix1 - 0.3 || rect[2] < iz0 + 0.3 || rect[3] > iz1 - 0.3 || !hard.free(...rect)) continue;
+      both(...rect);
+      k.at(x, 0, z, rot, () => cageHere(w));
+      return true;
+    }
+    return false;
+  };
   const dressAtm = (f: Frame, u: number) =>
     onWall(f, u, () => {
       atms(k, 0, 0, 0);
@@ -552,7 +569,9 @@ function* layout(b: WorldBuilder, s: CasinoSpec, group: THREE.Group): Generator<
     });
   if (dress(io.cashier, big)) {
     const w = Math.min(9, Math.max(5, Math.max(W, D) * 0.2));
-    placeFit([w, 7, 5], 2.0, (f, u, w) => dressCage(f, u, w));
+    // (a floor that asks for its cage and has no free wall gets it standing free, its back to the nearest wall)
+    const must = io.cashier === true;
+    if (!placeFit(must ? [w, 7, 5, 4, 3.2] : [w, 7, 5], 2.0, (f, u, w) => dressCage(f, u, w)) && must && !islandCage(3.6)) islandCage(2.6);
   }
   if (dress(io.atm ?? io.cashier, big)) place(2.4, 1.0, (f, u) => dressAtm(f, u));
   if (dress(io.sportsbook, big && th !== 'slotsafun')) {

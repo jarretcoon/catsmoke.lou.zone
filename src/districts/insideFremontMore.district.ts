@@ -36,6 +36,9 @@ export interface Plan {
 }
 type Look = Omit<CasinoSpec, 'id' | 'casinoName' | 'minX' | 'maxX' | 'minZ' | 'maxZ' | 'height' | 'entrance' | 'indoors' | 'bare' | 'pickups' | 'slotLabel'>;
 
+/** The floor inside its walls. */
+const rectArea = ([x0, x1, z0, z1]: readonly number[]): number => (x1 - x0 - 1.2) * (z1 - z0 - 1.2);
+
 /** The room, the way in from the mall and the lamp over it. */
 export function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: number; ceiling: number; carpet: [string, string, string]; bg: string; fg: string; sub: string }): void {
   buildCasinoFloor(b, {
@@ -44,6 +47,8 @@ export function casino(b: WorldBuilder, p: Plan, look: Look, door: { wall: numbe
     indoors: true, bare: ['north', 'south', 'west', 'east'], pickups: [], slotLabel: `${p.name} slots`,
     ...(p.more ? { extraEntrances: [{ ...p.more.hall.way, inner: true }] } : {}),
     ...look,
+    // (a big hall behind this one has the cage; where there is none, this one does)
+    interior: { cashier: !p.more || rectArea(p.more.hall.rect) <= 900 || undefined, ...look.interior },
   });
   if (p.more) {
     const { hall, along, games, text, sub } = p.more;
@@ -528,7 +533,7 @@ function goldenGate(b: WorldBuilder): void {
       { game: 'blackjack', x: -3.5, z: -3.5, label: 'Golden Gate Blackjack' },
     ],
     tourists: [{ pts: [[-6.5, -0.5], [6.5, -0.5], [6.5, 1], [-6.5, 1]], prop: 'cig' }],
-    interior: { ceilingY: 4.3, ceil: 0xc8b890, trim: 0x8a6a2a, cove: 0xffc870, wainscot: 0x3a1e10, upperWall: 0x6a2a1a, columnWrap: 0x3a1e10, seat: 0x5a1010, fill: 0.35, columns: false, chandeliers: false, cashier: false, atm: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'east', u: 2, w: 7 }], keepOut: [[-4, 4, 1.8, 8], [2, 7, -9, -5], [-9.5, -6.5, -8.5, 8.5], [0, 9, -1, 1.5]] },
+    interior: { ceilingY: 4.3, ceil: 0xc8b890, trim: 0x8a6a2a, cove: 0xffc870, wainscot: 0x3a1e10, upperWall: 0x6a2a1a, columnWrap: 0x3a1e10, seat: 0x5a1010, fill: 0.35, columns: false, chandeliers: false, cashier: true, atm: false, sportsbook: false, highLimit: false, bar: false, wallFixtures: [{ kind: 'bar', side: 'east', u: 2, w: 7 }], keepOut: [[-4, 4, 1.8, 8], [2, 7, -9, -5], [-9.5, -6.5, -8.5, 8.5], [0, 9, -1, 1.5]] },
   }, { wall: 0x6a2a1a, ceiling: 0xd8cca8, carpet: ['#4a0a10', '#b8862c', '#d8a840'], bg: '#2a0e08', fg: '#ffd870', sub: 'since 1906' });
   const wood = mat(0x4a2610, 0.5, 0.1);
   const brass = mat(0xc89a34, 0.3, 0.85);

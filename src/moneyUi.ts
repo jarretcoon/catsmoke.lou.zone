@@ -1,10 +1,11 @@
 import './money.css';
 import { ATM_FEE, behind, cardOffer, CARD_APR, catchUp, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
+import { AMOUNTS, creditLine, markerAt, payMarker, sign, type Marker } from './casinoCredit.ts';
 import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './homes.ts';
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
 
 /** The windows money goes through: a cash machine, a branch, a dealer, and the wallet on his phone. The rules are bank.ts and garage.ts; this only shows them and passes on what he presses. */
-export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet' | 'hotel' | 'home';
+export type MoneyView = 'atm' | 'bank' | 'dealer' | 'wallet' | 'hotel' | 'home' | 'cage';
 /** A hotel's rooms, as its desk shows them. */
 export interface Desk {
   rooms(): readonly { id: string; hotel: string; name: string; say: string; price: number; look: { accent: number; runner: number } }[];
@@ -17,6 +18,8 @@ export interface Desk {
   shop?: () => void;
   /** The homes for sale upstairs. */
   homes?: readonly Home[];
+  /** The casino whose cage this is. */
+  house?: string;
 }
 export interface MoneyHooks {
   bank(): Bank;
@@ -37,6 +40,9 @@ export interface MoneyHooks {
   mend(id: string): void;
   /** The homes he owns, by id. */
   homes(): string[];
+  /** What he owes at casino cages, and the dollars he has bet in a house. */
+  markers(): Marker[];
+  played(house: string): number;
   /** The keys he has: hotel, and until when. */
   roomKeys(): readonly { hotel: string; until: string }[];
   /** Something changed that a save should have. */
@@ -83,6 +89,7 @@ function page(s: Look, h: MoneyHooks): string {
   if (s.view === 'dealer') return dealer(s, h) + say;
   if (s.view === 'hotel') return hotel(s, h) + say;
   if (s.view === 'home') return house(s, h) + say;
+  if (s.view === 'cage') return cage(s, h) + say;
   const cash = h.cash();
   if (!b.open)
     return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}${say}`;
@@ -104,6 +111,7 @@ function page(s: Look, h: MoneyHooks): string {
     ${s.view === 'bank' ? till(b, cash, 0) : ''}
     <section class="mn-card"><h3>Credit card</h3>${card}</section>
     <section class="mn-card"><h3>Loans</h3>${loans ? `<ul>${loans}</ul><p><small>Next payments in ${Math.max(1, Math.ceil((MONTH - b.t) / 60))} min of play, out of checking.</small></p>` : '<p>None. Car dealers and the bank work it out together.</p>'}</section>
+    ${h.markers().length ? `<section class="mn-card"><h3>Markers</h3><ul>${h.markers().map((m) => `<li><span><b>${esc(m.house)}</b><small>${usd(m.owed)}, ${dueText(m)}</small></span>${btn(`redeem:${m.house}`, 'Pay', b.checking + cash >= m.owed ? '' : ' disabled')}</li>`).join('')}</ul></section>` : ''}
     <section class="mn-card"><h3>Credit score</h3><div class="mn-score" style="--at:${((b.score - 300) / 550) * 100}%"><strong>${b.score}</strong><span>${grade(b.score)}</span></div></section>
     ${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}
     ${b.history.length ? `<section class="mn-card"><h3>Lately</h3><ul class="mn-log">${b.history.slice(0, 8).map(([w, n]) => `<li><span>${esc(w)}</span><span${n > 0 ? ' class="mn-in"' : ''}>${n ? (n > 0 ? '+' : '-') + usd(Math.abs(n)) : ''}</span></li>`).join('')}</ul></section>` : ''}${say}`;
@@ -113,6 +121,25 @@ function till(b: Bank, cash: number, fee: number): string {
   const out = [20, 60, 100, 500].map((n) => btn(`out:${n}`, usd(n), b.checking >= n + fee ? '' : ' disabled')).join('') + btn('out:all', 'All', b.checking > fee ? '' : ' disabled');
   const into = [20, 100, 500].map((n) => btn(`in:${n}`, usd(n), cash >= n ? '' : ' disabled')).join('') + btn('in:all', 'All', cash > 0 ? ' data-pad-first' : ' disabled');
   return `<section class="mn-card"><h3>Put in</h3><div class="mn-row">${into}</div><h3>Take out${fee ? ` <small>${usd(fee)} fee</small>` : ''}</h3><div class="mn-row">${out}</div></section>`;
+}
+
+const dueText = (m: Marker): string =>
+  m.state === 'held' ? `no interest, ${Math.max(1, Math.ceil(m.left / 60))} min of play to pay it back` : m.state === 'bounced' ? 'the check bounced, and the county hears of it soon' : 'there is a warrant out for him';
+
+/** A casino's cage: what the house lends him, or what he owes it. */
+function cage(s: Look, h: MoneyHooks): string {
+  const name = s.desk!.house!, b = h.bank(), cash = h.cash(), m = markerAt(h.markers(), name), played = h.played(name);
+  const top = `<section class="mn-card mn-balance"><div><small>Cash on him</small><strong>${usd(cash)}</strong></div><div><small>Played here</small><strong>${usd(played)}</strong></div></section>`;
+  const wares = s.desk!.shop ? btn('desk', 'What else is at the window?') : '';
+  if (m) {
+    const can = cash + b.checking >= m.owed;
+    return `${top}<section class="mn-card"><h3>He owes the house ${usd(m.owed)}</h3><p>${dueText(m)[0].toUpperCase() + dueText(m).slice(1)}.</p>${btn(`redeem:${m.house}`, `Pay ${usd(m.owed)}`, can ? ' data-pad-first' : ' disabled')}${can ? '' : '<p>Not enough on him or in checking.</p>'}</section>${wares}`;
+  }
+  const line = creditLine(b, played, h.markers());
+  const first = AMOUNTS.find((n) => n <= line.most);
+  return `${top}<section class="mn-card"><h3>A marker</h3><p>The house lends him chips against a check on his bank account. No interest for 30 minutes of play. After that it cashes the check, and if it bounces, that is a crime in Nevada.</p>${
+    line.why ? `<p><b>${esc(line.why)}</b></p>` : `<p>He is good for <b>${usd(line.most)}</b> here. The more he plays, the more it is.</p>`
+  }<div class="mn-row">${AMOUNTS.map((n) => btn(`sign:${n}`, usd(n), n > line.most ? ' disabled' : n === first ? ' data-pad-first' : '')).join('')}</div></section>${wares}`;
 }
 
 /** What the front desk has. */
@@ -249,6 +276,18 @@ function act(a: string, s: Look, h: MoneyHooks): void {
     }
     case 'off':
       return payOff(b, arg) ? done('Paid off. That one is all his.') : done('Not enough in checking.', 'no');
+    case 'sign': {
+      const house = s.desk!.house!, got = sign(b, h.markers(), house, h.played(house), Number(arg));
+      if (!got) return done('Not this time.', 'no');
+      h.setCash(cash + got);
+      return done(`One paw print on the line, and ${usd(got)} in chips that spend like cash.`);
+    }
+    case 'redeem': {
+      const house = a.slice(7), left = payMarker(b, h.markers(), house, cash);
+      if (left === null) return done('Not enough on him or in checking.', 'no');
+      h.setCash(left);
+      return done(`Paid. ${house} tears up the check and likes him again.`);
+    }
     case 'see': {
       s.model = arg;
       s.color = modelOf(arg)!.colors[0];
@@ -335,7 +374,7 @@ export function openMoney(view: MoneyView, title: string, h: MoneyHooks, desk?: 
       if (e.target === d) d!.close();
     });
   }
-  const sub = view === 'atm' ? 'Cash machine' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : view === 'home' ? (desk?.homes?.some((q) => q.walkIn) ? 'A house of his own' : 'A home up there, for sale') : 'Cars to own, not to steal';
+  const sub = view === 'atm' ? 'Cash machine' : view === 'cage' ? 'Chips in, chips out, and a line of credit' : view === 'bank' ? 'Checking, cards and loans' : view === 'hotel' ? 'Checking in? Is the cat on the reservation?' : view === 'home' ? (desk?.homes?.some((q) => q.walkIn) ? 'A house of his own' : 'A home up there, for sale') : 'Cars to own, not to steal';
   d.innerHTML = `<div class="casino-header"><div><h1 id="money-title">${esc(title)}</h1><p class="casino-sub">${sub}</p></div></div><div class="mn-body"></div><form method="dialog" class="casino-footer"><button type="submit" class="action-btn">${view === 'dealer' ? 'Just looking' : 'Done'}</button></form>`;
   mountMoney(d.querySelector<HTMLElement>('.mn-body')!, view, title, h, desk);
   if (!d.open) d.showModal();

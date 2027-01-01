@@ -1,6 +1,7 @@
 import { homeWay } from './homes.ts';
 import type * as THREE from 'three';
 import { behind, catchUp, MONTH, pay, purse, reported, surrender, tick } from './bank.ts';
+import { tickMarkers } from './casinoCredit.ts';
 import { modelOf, repairPrice, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { Desk, MoneyHooks, MoneyView } from './moneyUi';
@@ -21,8 +22,11 @@ export interface MoneyGame {
   driven(): TrafficCar | null;
   toast(msg: string, ms?: number): void;
   sound(kind: 'cash' | 'no' | 'tap'): void;
-  /** A text from the bank. */
-  text(msg: string): void;
+  /** A text from the bank, or from somebody else who wants money. */
+  text(msg: string, from?: 'cage' | 'county'): void;
+  /** Could an officer in the street see his face now? And one who did, and knows there is a warrant. */
+  outdoors(): boolean;
+  spotted(say: string): void;
   hud(): void;
   save(): void;
   /** The keys he has, for the wallet. */
@@ -70,6 +74,8 @@ export class Money {
       bring: (id) => this.bring(id),
       deliver: (id) => this.deliver(id),
       homes: () => g.state().homes,
+      markers: () => g.state().markers,
+      played: (house) => g.state().played[house] ?? 0,
       roomKeys: () => g.roomKeys(),
       way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
       homeWay: (id) => (this.wayTo ? homeWay(g.cat().x, g.cat().z, g.state().homes, id) : ''),
@@ -204,6 +210,24 @@ export class Money {
     this.g.save();
   }
 
+  /** The casinos he owes. */
+  private cages(dt: number): void {
+    const S = this.g.state();
+    if (!S.markers.length) return;
+    const events = tickMarkers(S.bank, S.markers, dt, this.g.outdoors());
+    for (const e of events) {
+      const n = `$${e.n.toLocaleString('en-US')}`;
+      if (e.kind === 'call') this.g.text(`${e.house} here, the cage. A friendly reminder: your ${n} marker is due in 5 minutes. After that we cash the check.`, 'cage');
+      if (e.kind === 'cashed') this.g.text(`${e.house} cashed your marker: ${n} out of checking. ${S.bank.checking.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })} left.`);
+      if (e.kind === 'bounced') this.g.text(`Your ${n} check to ${e.house} came back. No more tables there until it is paid, at the cage or from your wallet. In ten minutes it goes to the county.`, 'cage');
+      if (e.kind === 'warrant') this.g.text(`CLARK COUNTY DISTRICT ATTORNEY, Bad Check Unit. Re: one (1) cat. There is a warrant. ${n} to ${e.house} clears it. Our share is included.`, 'county');
+      if (e.kind === 'known') this.g.spotted(`An officer knows that face: the bad check at ${e.house}. ${n} from his wallet makes it go away.`);
+    }
+    if (!events.length) return;
+    this.g.hud();
+    this.g.save();
+  }
+
   /** Every frame he plays. */
   tick(dt: number): void {
     const S = this.g.state();
@@ -222,6 +246,7 @@ export class Money {
       }, () => setTimeout(() => (this.sent = false), 20000));
     }
     this.doors?.tick(dt, this.g.cat());
+    this.cages(dt);
     const events = tick(S.bank, dt);
     if (!events.length) return;
     const usd = (n: number): string => `$${n.toLocaleString('en-US')}`, paid = events.filter((e) => e.kind === 'paid' || e.kind === 'card');

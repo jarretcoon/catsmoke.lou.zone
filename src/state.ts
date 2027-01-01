@@ -1,4 +1,5 @@
 import { newBank, readBank, type Bank } from './bank.ts';
+import { readMarkers, type Marker } from './casinoCredit.ts';
 import { readCars, type OwnedCar } from './garage.ts';
 import { readHomes } from './homes.ts';
 import { readKeys, type RoomKey } from './hotelRooms.ts';
@@ -114,6 +115,8 @@ export interface GameState {
   homes: string[];
   /** Dollars bet in each casino, for its players card (comps.ts). */
   played: Record<string, number>;
+  /** What he borrowed at casino cages and has not paid back (casinoCredit.ts). */
+  markers: Marker[];
   savedAt: number;
   /** 2 once the save has been moved to the real-size Strip (src/saveMigrate.ts); absent = the compressed map. */
   world?: 2;
@@ -199,6 +202,7 @@ export function defaultState(): GameState {
     rooms: [],
     homes: [],
     played: {},
+    markers: [],
     savedAt: 0,
   };
 }
@@ -334,6 +338,7 @@ function migrate(raw: unknown): GameState | null {
     rooms: readKeys(r.rooms, Date.now()),
     homes: readHomes(r.homes),
     played: record(r.played, 0, 1e9),
+    markers: readMarkers(r.markers),
     savedAt: num(r.savedAt, 0, 0),
     ...(world === 2 ? { world: 2 as const } : {}),
     ...(moved ? { migratedFrom: moved } : {}),

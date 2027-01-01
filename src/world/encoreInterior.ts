@@ -339,6 +339,7 @@ export function buildEncoreWalkIn(b: WorldBuilder): void {
       { side: 'south', at: ESPX, width: 4.6 },
     ],
     interior: {
+      cashier: true,
       chandeliers: false,
       bar: false,
       columns: false,
