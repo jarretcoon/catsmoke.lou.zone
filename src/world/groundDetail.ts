@@ -170,6 +170,10 @@ const COLOR = /* glsl */ `
     nD = texture2D(uGdNoise, gp * 3.1);         // ~33 cm: the aggregate
     nE = texture2D(uGdNoise, gp * 11.0);        // ~9 cm: grit
   }
+  // the ground one pixel covers, metres: a crack finer than that is drawn wider and fainter and has no edge to catch the light (it broke up into black dots)
+  float gdPx = max(length(dFdx(gp)), length(dFdy(gp)));
+  float soft = smoothstep(0.003, 0.025, gdPx);
+  float line = smoothstep(mix(0.86, 0.5, soft), 0.99, nC.b) * mix(1.0, 0.45, soft) * (1.0 - smoothstep(0.05, 0.25, gdPx));
   float macro = (nA.r - 0.5) * 0.3 + (nB.g - 0.5) * 0.2 + (nC.r - 0.5) * 0.1;
   vec3 tone = diffuseColor.rgb;
   float stain = 0.0;
@@ -179,7 +183,7 @@ const COLOR = /* glsl */ `
   float crust = smoothstep(0.5, 0.72, nB.g * 0.6 + nC.r * 0.4);
   float soil = smoothstep(0.5, 0.75, nA.g * 0.45 + nB.r * 0.55);
   float weeds = smoothstep(0.52, 0.7, nB.r * 0.5 + nC.g * 0.5) * smoothstep(0.42, 0.62, nA.r);
-  crack = smoothstep(0.86, 0.99, nC.b) * crust;
+  crack = line * crust;
   vec2 rc = floor(gp * 2.6);
   vec2 rf = fract(gp * 2.6) - 0.5 - (gdHash2(rc + 5.0) - 0.5) * 0.6;
   float rs = 0.05 + 0.15 * gdHash(rc + 2.0);
@@ -189,15 +193,15 @@ const COLOR = /* glsl */ `
   tone *= 1.0 + macro * 1.2 + grit + crust * 0.12 - soil * 0.2 - crack * 0.3;
   tone = mix(tone, tone * vec3(0.8, 0.86, 0.7), weeds * 0.75);
   tone = mix(tone, tone * (0.55 + 0.75 * gdHash(rc + 1.0)) * vec3(1.0, 0.97, 0.93), rock);
-  gdHeight = nE.a * 0.5 + nD.a * 0.4 + rock * 0.9 - crack * 0.5;
+  gdHeight = nE.a * 0.5 + nD.a * 0.4 + rock * 0.9 - crack * 0.5 * (1.0 - soft);
 #else
   if (uGdKind < 0.5) {
     // ---- asphalt
     float wear = uGdWear;
     // cracks: the ridged field, only where the slow field says the surface is tired; thin, so they read up close
     float tired = smoothstep(0.52, 0.72, nB.r) * wear;
-    crack = smoothstep(0.78, 0.97, nD.b) * tired;
-    crack += smoothstep(0.86, 0.99, nC.b) * smoothstep(0.45, 0.65, nA.g) * wear * 0.8;
+    crack = smoothstep(0.78, 0.97, nD.b) * tired * (1.0 - soft);
+    crack += line * smoothstep(0.45, 0.65, nA.g) * wear * 0.8;
     // repair patches: a few metres across, darker (fresh) or paler (old), with a sealed seam round the edge
     vec2 pc = floor(gp / 9.0);
     vec2 pf = fract(gp / 9.0);
@@ -240,7 +244,7 @@ const COLOR = /* glsl */ `
     float agg = (nD.a - 0.5) * 0.28 + (nE.a - 0.5) * 0.34 + (nE.r - 0.5) * 0.14;
     tone *= 1.0 + macro + agg - crack * 0.5 - stain;
     tone = mix(tone, tone * vec3(0.9, 0.95, 1.05), clamp(macro * 3.0, 0.0, 1.0));
-    gdHeight = nE.a * 0.55 + nD.a * 0.45 - crack * 0.9;
+    gdHeight = nE.a * 0.55 + nD.a * 0.45 - crack * 0.9 * (1.0 - soft);
   } else {
     // ---- pavers and concrete: every slab its own shade, a few stained, chipped or gum-spotted
     float shade = 0.0;
