@@ -20,6 +20,7 @@ import { clearing } from './laneClear.ts';
 import { fill, HEAVY, SANS, shop, type } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = { x: 1470, z: -5880 };
 const [X, Z] = [(x: number): number => x - O.x, (z: number): number => z - O.z];
@@ -299,16 +300,16 @@ function nameSign(b: DistrictBuilder): THREE.MeshStandardMaterial {
 function* yard(b: DistrictBuilder, glow: Glow): Generator<string> {
   const [red, walk] = [new Faces(O), new Faces(O)];
   red.deck(M.YARD, PAVED_Y, 4);
-  red.mesh(b, std(b, { map: gravel(b, '#b98f74', ['#a5785c', '#cda68a', '#93674d', '#dcbca4', '#8d6f5c']), roughness: 1, ...SITE_PAVING }), true);
+  red.mesh(b, lampGround(b, std(b, { map: gravel(b, '#b98f74', ['#a5785c', '#cda68a', '#93674d', '#dcbca4', '#8d6f5c']), roughness: 1, ...SITE_PAVING })), true);
   walk.deck(M.WALK, PAVED_Y + 0.004, 4);
-  walk.mesh(b, std(b, { map: picture(b, 128, 128, (g) => {
+  walk.mesh(b, lampGround(b, std(b, { map: picture(b, 128, 128, (g) => {
     fill(g, '#c9bfb0', 0, 0, 128, 128);
     for (let i = 0; i < 300; i++) fill(g, i % 2 ? 'rgba(255,250,240,0.14)' : 'rgba(80,66,52,0.1)', b.rand() * 128, b.rand() * 128, 2, 2);
     for (const k of [0, 64]) {
       fill(g, '#a2968a', k, 0, 1.2, 128);
       fill(g, '#a2968a', 0, k, 128, 1.2);
     }
-  }), roughness: 0.95, ...SITE_PAVING }), true);
+  }), roughness: 0.95, ...SITE_PAVING })), true);
 
   // the names on the walls
   const names = new Faces(O);

@@ -25,6 +25,7 @@ import { raiseDistrict } from './rowKit.ts';
 import { adopt } from './s1Welcome.ts';
 import { standers } from './standers.ts';
 import { clockwise, curtain } from './towerGlass.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 type Blocked = (x: number, z: number, r: number) => boolean;
 const O = L.ALLURE.origin;
@@ -47,7 +48,7 @@ function* yard(b: DistrictBuilder, blocked: Blocked): Generator<string> {
   const map = picture(b, 256, 256, A.lawn);
   map.repeat.set(1 / 3, 1 / 3);
   const grass = b.res.geometry(new THREE.ShapeGeometry(new THREE.Shape(ringOf(L.LAWN).map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2));
-  mesh(b, grass, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.95, ...SITE_PAVING })), 0, FLOOR_Y - 0.004).castShadow = false;
+  mesh(b, grass, lampGround(b, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.95, ...SITE_PAVING }))), 0, FLOOR_Y - 0.004).castShadow = false;
   yield 'allure ground';
   const green: number[] = [];
   L.PALMS.forEach(([x, z], i) => green.push(DATE, x, z, 8.6 + (i % 3) * 0.7));

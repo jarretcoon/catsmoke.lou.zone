@@ -9,6 +9,7 @@ import { EMBER_LIGHT, openingPose, programKeys } from './tier';
 import { startStats, statsNote } from './stats';
 import { parseFarRingFlag } from './streaming/farRingFlag.ts';
 import { loadMapBase, type MapBase } from './realMap/mapDrawing.ts';
+import { groundName } from './realMap/streetNames.ts';
 import { chooseDoor, doorHint, doorMarkers, doorPin } from './realMap/doors.ts';
 import type { Door } from './realMap/doors.ts';
 import type { DoorLight } from './realMap/doorLight.ts';
@@ -3668,7 +3669,8 @@ if (onRealMap) void import('./realMap/doorLight.ts').then((m) => (doorLight = ne
 /** The place's name, or where the real-size map has none the street's; from the air he is over it. */
 function placeName(zone: string): string {
   const { x, y, z } = catHolder.position;
-  const name = /^Las Vegas Boulevard( South)?$/.test(zone) && realBase ? realBase.nameAt(x, z) : zone; // (the south end's own box is much wider than the street)
+  const base = realBase;
+  const name = base ? groundName(zone, () => base.nameAt(x, z)) : zone;
   return riding?.fly && y > 25 ? `Over ${name.replace(/^Off /, '')}` : name;
 }
 function trackZone(): void {

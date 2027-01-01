@@ -68,6 +68,12 @@ const shift = (poly: AreaPoly, o: readonly [number, number]): AreaPoly => ({
   h: poly.h.map((r) => r.map((p): [number, number] => [p[0] - o[0], p[1] - o[1]])),
 });
 
+/** Whether an outline comes within three metres of a square. */
+function reaches(o: AreaPoly['o'], box: StripTile): boolean {
+  const [xs, zs] = [o.map((p) => p[0]), o.map((p) => p[1])];
+  return Math.max(...xs) > box.x0 - 3 && Math.min(...xs) < box.x1 + 3 && Math.max(...zs) > box.z0 - 3 && Math.min(...zs) < box.z1 + 3;
+}
+
 function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): Generator<string, void, void> {
   const origin: [number, number] = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];
   const [ox, oz] = origin;
@@ -88,7 +94,9 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
   const cover = mine.filter((a) => a.k !== 'building' && a.k !== 'part' && groundLook(a)).map((a) => ({ a, size: a.polys.reduce((s, p) => s + polyArea(p), 0) }));
   cover.sort((p, q) => groundLook(p.a)!.layer - groundLook(q.a)!.layer || q.size - p.size || (p.a.id < q.a.id ? -1 : 1));
   for (const { a } of cover) if (!laidWithPicture(a)) addGround(parts, a, origin, groundLook(a)!, GROUND_Y);
-  const laid = yield* stripGroundSteps(parts, b.res, mine, inBox, origin, GROUND_Y, open);
+  // (with the neighbours' lots that reach into this square: a lot's planted border grew through the stalls of the one over the line)
+  const near = d.areas.filter((a) => a.polys.some((p) => reaches(p.o, box)));
+  const laid = yield* stripGroundSteps(parts, b.res, near, inBox, origin, GROUND_Y, open);
   for (const m of laid.meshes) b.add(m);
   for (const m of laid.lit) b.nightGlow(m, 0, GROUND_NIGHT);
   layCourts(b, cover.map((c) => c.a), origin, GROUND_Y);
@@ -143,6 +151,7 @@ function* buildTile(b: DistrictBuilder, box: StripTile, d: Town, road: Lanes): G
     b.add(m);
   }
   for (const m of mats.glowing) b.nightGlow(m, 0, m.map ? 1.15 : UNDERSIDE_GLOW);
+  for (const m of mats.lamps) b.nightGlow(m, 0, GROUND_NIGHT); // (every lot of the valley was black at night without it)
   yield 'building meshes';
   const names = nameSignMesh(signs, b.res);
   if (names) {

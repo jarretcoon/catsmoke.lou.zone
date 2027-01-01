@@ -347,6 +347,8 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
 }
 
 const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6, coping: 0xfffaf0 };
+/** The asphalt round shops, works and schools. */
+const TAR = 0x6a6864;
 /** How far a house's yard reaches from its walls. */
 const YARD_M = 6;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
@@ -414,8 +416,9 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
-    } else if (a.k === 'verge') { // (between a sidewalk and what is behind it: verges.ts)
-      for (const poly of a.polys) addFlat(part(flat, a.cls === 'walk' ? 'vergewalk' : 'verge'), local(poly.o, origin), [], y, lin(a.cls === 'walk' ? GRAVEL.apron : GRAVEL.bed), () => [0, 0]);
+    } else if (a.k === 'verge') { // (between a sidewalk and what is behind it: verges.ts; and the vacant lots: bareGround.ts)
+      const [layer, tint] = ({ walk: ['vergewalk', lin(GRAVEL.apron)], lawn: ['lawn', [1, 1, 1]], desert: ['verge', lin(OPEN_DESERT)] } as Record<string, [string, [number, number, number]]>)[a.cls] ?? ['verge', lin(GRAVEL.bed)];
+      for (const poly of a.polys) addFlat(part(flat, layer), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, tint, () => [0, 0]);
       for (const [wx, wz] of (a as Verge).spots) {
         if (++planted % 24 === 0) yield 'plants round the lots';
         const seed = hash32(`verge@${Math.round(wx)},${Math.round(wz)}`), r = 0.34 + ((seed >>> 4) % 34) / 100;
@@ -443,7 +446,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
       for (const poly of a.polys) addFlat(part(flat, 'grass'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, [1, 1, 1], () => [0, 0]);
     } else if (a.k === 'yard') { // (the asphalt round shops, works and schools: fine dark stones)
-      for (const poly of a.polys) addFlat(part(flat, 'yard'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(0x6a6864), () => [0, 0]);
+      for (const poly of a.polys) addFlat(part(flat, 'yard'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(TAR), () => [0, 0]);
     } else if (a.k === 'dirt' || a.k === 'sand' || a.k === 'scrub') {
       for (const poly of a.polys) addFlat(part(flat, 'gravel'), local(poly.o, origin), poly.h.map((h) => local(h, origin)), y, lin(a.k === 'sand' ? 0xd2bc92 : a.k === 'scrub' ? 0x968560 : 0xad916c), () => [0, 0]);
       // (a lot between warehouses that nobody has built on grows a few shrubs, thickest where no truck turns)
@@ -460,7 +463,7 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
       }
     } else if (a.k === 'parking') {
       for (const poly of a.polys) {
-        if (polyArea(poly) < 400) continue;
+        if (polyArea(poly) < 400 || a.id.startsWith('lost/back.')) continue; // (the yards behind shops and works are asphalt from wall to wall)
         // (the thousands of lots of scripts/metro-aprons.mjs have a plant every other place: they were a third of all the valley's corners)
         const spots = addBorder(flat, 'bed', local(poly.o, origin), 2.2, y, GRAVEL.bed, a.id.startsWith('lot/') ? 9.5 : 4.5);
         for (const [x, z] of spots) {
@@ -479,27 +482,30 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   yield 'plants round the lots';
   const gravel = addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' });
   const slabs = lampLit(cover(res, apronTexture(res)));
+  // the asphalt round shops and casinos: the same stones, but worn like a lot and lit by its lamps (the gravel is tinted corner by corner, which the lamps' light cannot follow)
+  const tar = flat.has('yard') ? lampLit(addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'asphalt', wear: 1 }), TAR) : null;
   const grass = flat.has('grass') || flat.has('lawn') || flat.has('fairway') || flat.has('tees') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
     flatMesh(flat, 'verge', res, gravel, GRAVEL_TILE_M, origin, 1.3), // (under all the rest: lots, slabs and lawns cover what is theirs)
     flatMesh(flat, 'vergewalk', res, slabs, APRON_TILE_M, origin, 1.35),
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
-    flatMesh(flat, 'yard', res, gravel, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)
+    tar && flatMesh(flat, 'yard', res, tar, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)
     grass && flatMesh(flat, 'grass', res, grass, GRASS_TILE_M, origin, 2.1),
     grass && flatMesh(flat, 'fairway', res, grass, GRASS_TILE_M, origin, 2.3),
     grass && flatMesh(flat, 'tees', res, grass, GRASS_TILE_M, origin, 2.5),
     flatMesh(flat, 'gravel', res, gravel, GRAVEL_TILE_M, origin, 2.2),
     flatMesh(flat, 'bed', res, gravel, GRAVEL_TILE_M, origin, 2.8),
   ].filter((m): m is THREE.Mesh => m !== null);
-  return { meshes, lit: grass ? [slabs, grass] : [slabs], plants };
+  return { meshes, lit: [slabs, grass, tar].filter((m) => m !== null), plants };
 }
 
+const OPEN_DESERT = 0xb09a78;
 /** Open desert under everything a tile lays (the land beside the freeways): pieces as an outline and its holes, world metres. */
 export function* stoneLand(res: ResourceScope, pieces: readonly (readonly [Ring, ...Ring[]])[], origin: [number, number], y: number): Generator<string, THREE.Mesh | null, void> {
   yield* paintGroundPictures([GRAVEL_STONES]);
   const flat: Parts = new Map();
-  for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(0xb09a78), () => [0, 0]);
+  for (const [o, ...h] of pieces) addFlat(part(flat, 'stones'), local(o, origin), h.map((r) => local(r, origin)), y, lin(OPEN_DESERT), () => [0, 0]);
   return flatMesh(flat, 'stones', res, addGroundDetail(cover(res, picture(res, GRAVEL_STONES)), { kind: 'dirt' }), GRAVEL_TILE_M, origin, 1.3);
 }
 

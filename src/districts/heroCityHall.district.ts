@@ -18,6 +18,7 @@ import { clearing } from './laneClear.ts';
 import { fill, SANS, SERIF, shop, type } from './placeKit.ts';
 import { clearSolid, raiseDistrict } from './rowKit.ts';
 import { standers } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 const O = { x: 2168, z: -5806 };
 const [X, Z] = [(x: number): number => x - O.x, (z: number): number => z - O.z];
@@ -227,7 +228,7 @@ function* chamber(b: DistrictBuilder): Generator<string> {
   // the garden behind its white wall
   const [ground, walls] = [new Faces(O), new Faces(O)];
   ground.deck(G.GARDEN, PAVED_Y + 0.002, 5);
-  ground.mesh(b, std(b, { map: gravel(b, '#b99b80', ['#a5866a', '#cdb196', '#94765c', '#d8c2aa']), roughness: 1, ...SITE_PAVING }), true);
+  ground.mesh(b, lampGround(b, std(b, { map: gravel(b, '#b99b80', ['#a5866a', '#cdb196', '#94765c', '#d8c2aa']), roughness: 1, ...SITE_PAVING })), true);
   for (const line of G.WALL) for (let i = 1; i < line.length; i++) {
     const [p, q] = [line[i - 1], line[i]];
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -287,7 +288,7 @@ function* plaza(b: DistrictBuilder, glow: Glow): Generator<string> {
       fill(g, '#948c7f', 0, k, 256, 1.4);
     }
   });
-  paved.mesh(b, std(b, { map: slabs, roughness: 0.92, ...SITE_PAVING }), true);
+  paved.mesh(b, lampGround(b, std(b, { map: slabs, roughness: 0.92, ...SITE_PAVING })), true);
 
   const [post, frame, blue, back] = [new Pile(), new Faces(O), new Faces(O), new Faces(O)];
   for (const [i, t] of G.SOLAR.entries()) {

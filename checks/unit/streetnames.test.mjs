@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { StreetNames } from '../../src/realMap/streetNames.ts';
+import { StreetNames, groundName } from '../../src/realMap/streetNames.ts';
 
 const map = JSON.parse(readFileSync('public/realmap.json', 'utf8'));
 
@@ -23,6 +23,16 @@ test('a street is called what people call it, the airfield is the airport, and b
   assert.deepEqual(map.streets.filter((s) => /^(North|South|East|West) \w+ \w/.test(s) || /[;_]/.test(s)), [], 'no side of town, no code');
   assert.equal(new Set(map.streets).size, map.streets.length);
   for (const [, , name] of map.roads) assert.ok(name === undefined || map.streets[name], `street ${name}`);
+});
+
+test('only the Boulevard is called the Strip: a block off it he is told the street', () => {
+  const names = new StreetNames(map);
+  const at = (zone, x, z) => groundName(zone, () => names.at(x, z));
+  assert.equal(at('Las Vegas Strip', -10, 300), 'Las Vegas Strip');
+  assert.match(at('Las Vegas Strip', -1383, -1987), /Procyon Street$/);
+  assert.equal(at('Bellagio', -1383, -1987), 'Bellagio', 'a place keeps its own name');
+  assert.equal(at('Las Vegas Strip', -30000, 0), 'Las Vegas Strip', 'where there is no street');
+  assert.equal(groundName('Paris Las Vegas', () => assert.fail('asked for nothing')), 'Paris Las Vegas');
 });
 
 test('driving through a crossing the name changes once, not back and forth', () => {

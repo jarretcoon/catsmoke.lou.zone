@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
+import { lampGround } from '../world/groundGlow.ts';
 import { lit, mesh, picture, std } from './heroParisKit.ts';
 import type { Ctx } from './heroParisKit.ts';
 import { Pile, throughHaze } from './heroNynyKit.ts';
@@ -574,7 +575,7 @@ export function forecourt(b: DistrictBuilder, color = '#c9c5bb', joint = '#aba69
     fill(g, joint, 0, 0, 2, 256);
     fill(g, joint, 0, 0, 256, 2);
   });
-  return std(b, { map, roughness: 0.95, ...SITE_PAVING });
+  return lampGround(b, std(b, { map, roughness: 0.95, ...SITE_PAVING }));
 }
 /** The level of that paving. */
 export const PAVED_Y = SITE_PAVING_Y;

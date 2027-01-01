@@ -22,6 +22,7 @@ import { raiseDistrict } from './rowKit.ts';
 import { LOW_NEAR } from './seenFrom.ts';
 import { standers } from './standers.ts';
 import type { Stander } from './standers.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 type Blocked = (x: number, z: number, r: number) => boolean;
 const ME = N.MUSEUM;
@@ -67,7 +68,7 @@ function floor(b: DistrictBuilder, F: Frame, ring: readonly P[], draw: (g: Ctx) 
   const [at, uv] = [g.getAttribute('position'), g.getAttribute('uv')];
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / m, -at.getZ(i) / m);
   g.rotateY(F.yaw).translate(F.x, y, F.z);
-  const o = mesh(b, g, std(b, { map, roughness: 0.95, ...SITE_PAVING }));
+  const o = mesh(b, g, lampGround(b, std(b, { map, roughness: 0.95, ...SITE_PAVING })));
   o.castShadow = false;
 }
 

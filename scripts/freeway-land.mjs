@@ -111,18 +111,18 @@ const area = (r) => r.reduce((s, p, i) => { const q = r[(i + 1) % r.length]; ret
 const inRing = (x, z, r) => { let hit = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > z !== r[j][1] > z && x < ((r[j][0] - r[i][0]) * (z - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) hit = !hit; return hit; };
 
 /** The outlines of where `f` is below zero, as rings: outer ones one way round, holes the other. */
-function outlines(f) {
+function outlines(f, { nx, nz, step, x0, z0 } = { nx: NX, nz: NZ, step: STEP, x0: X0, z0: Z0 }) {
   const next = new Map();
   const at = {};
-  const v = (i, j) => (i <= 0 || j <= 0 || i >= NX - 1 || j >= NZ - 1 ? 1 : Math.max(-60, Math.min(60, f[j * NX + i])) || 1e-6);
+  const v = (i, j) => (i <= 0 || j <= 0 || i >= nx - 1 || j >= nz - 1 ? 1 : Math.max(-60, Math.min(60, f[j * nx + i])) || 1e-6);
   const cross = (i, j, side) => { // the point where the outline crosses a grid edge: side 0 runs along x, 1 along z
     const [a, b] = [v(i, j), side ? v(i, j + 1) : v(i + 1, j)];
     const t = a / (a - b);
-    const id = (j * NX + i) * 2 + side;
-    at[id] = side ? [X0 + i * STEP, Z0 + (j + t) * STEP] : [X0 + (i + t) * STEP, Z0 + j * STEP];
+    const id = (j * nx + i) * 2 + side;
+    at[id] = side ? [x0 + i * step, z0 + (j + t) * step] : [x0 + (i + t) * step, z0 + j * step];
     return id;
   };
-  for (let j = 0; j < NZ - 1; j++) for (let i = 0; i < NX - 1; i++) {
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const [a, b, c, d] = [v(i, j) < 0, v(i + 1, j) < 0, v(i + 1, j + 1) < 0, v(i, j + 1) < 0];
     const code = +a | (+b << 1) | (+c << 2) | (+d << 3);
     if (!code || code === 15) continue;

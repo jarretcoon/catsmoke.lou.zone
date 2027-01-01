@@ -11,5 +11,11 @@ export function lampLit<T extends THREE.MeshStandardMaterial>(m: T, color?: numb
   m.emissive.copy(color === undefined ? m.color : new THREE.Color(color)).multiply(LAMPS);
   m.emissiveMap = m.map;
   m.emissiveIntensity = 0;
+  m.userData.lampLit = true; // (black at night until it is registered: checks/unit/lamplit.test.mjs)
   return m;
+}
+
+/** Both at once, for a place's own paving or gravel in one picture or one colour. */
+export function lampGround(b: { nightGlow(m: THREE.MeshStandardMaterial, day: number, night: number): THREE.MeshStandardMaterial }, m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  return b.nightGlow(lampLit(m), 0, GROUND_NIGHT);
 }

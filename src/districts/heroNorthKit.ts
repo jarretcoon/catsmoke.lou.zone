@@ -9,6 +9,7 @@ import type { P } from './heroChapelsPlan.ts';
 import type { Faces, P2 } from './heroFaces.ts';
 import type { Flood, Skin } from './heroNynyKit.ts';
 import { mesh, picture } from './heroParisKit.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 export interface Lie {
   /** The light thrown up the wall after dark. */
@@ -65,7 +66,7 @@ export function gravel(b: DistrictBuilder, ring: readonly P[] | readonly (readon
   const g = b.res.geometry(new THREE.ShapeGeometry(rings.map((r) => new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x - o.x, o.z - z))))).rotateX(-Math.PI / 2));
   const [at, uv] = [g.attributes.position, g.attributes.uv];
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / 2.6, at.getZ(i) / 2.6);
-  const floor = mesh(b, g, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.95, ...SITE_PAVING, ...(over ? { polygonOffsetFactor: over.offset, polygonOffsetUnits: over.offset } : {}) })));
+  const floor = mesh(b, g, lampGround(b, b.res.material(new THREE.MeshStandardMaterial({ map, roughness: 0.95, ...SITE_PAVING, ...(over ? { polygonOffsetFactor: over.offset, polygonOffsetUnits: over.offset } : {}) }))));
   floor.position.y = over?.y ?? FLOOR_Y - 0.012;
   floor.castShadow = false;
 }

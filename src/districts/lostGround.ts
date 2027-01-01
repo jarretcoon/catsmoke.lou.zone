@@ -6,6 +6,7 @@ import type { Area } from '../world/buildingGen.ts';
 import { downtownOwns } from './downtownPlan.ts';
 import FOUND from '../../data/street/lost-buildings.json' with { type: 'json' };
 import HOMES from '../../data/street/lost-homes.json' with { type: 'json' };
+import BACK from '../../data/street/back-lots.json' with { type: 'json' };
 import OPEN from '../../data/street/open-ground.json' with { type: 'json' };
 
 type Ring = [number, number][];
@@ -74,7 +75,12 @@ const TENNIS: readonly Area[] = [[1655, -2913], [1655, -2855]].map(([x, z], i) =
 
 /** What stands there, all of it, and the part that downtown's districts lay. */
 export const LOST_BUILT: readonly Area[] = [...LOST_BUILDINGS, ...DEPOT_GROUND, ...LOST_POOLS, ...TENNIS];
-export const LOST_GROUND: readonly Area[] = [...LOST_BUILT, ...LOST_LOTS];
+/** The cars of the side streets' shops, offices and works, behind them and between (scripts/back-lots.mjs): four corners in decimetres, the rows counted from the first two. */
+export const BACK_LOTS: readonly Area[] = (BACK as number[][]).map((l, i) => {
+  const o = [0, 2, 4, 6].map((k): [number, number] => [l[k] / 10, l[k + 1] / 10]);
+  return { id: `lost/back.${i}`, k: 'parking', cls: 'surface', tags: { row: `${o[0][0]},${o[0][1]}`, full: '0.8' }, polys: [{ o, h: [] }] };
+});
+export const LOST_GROUND: readonly Area[] = [...LOST_BUILT, ...LOST_LOTS, ...BACK_LOTS];
 export const lostDowntown = (a: Area): boolean => downtownOwns(...centroid(a.polys[0].o), true);
 /** A point on each piece of open desert. */
 export const LOST_PLAINS = OPEN.plains as [number, number][];

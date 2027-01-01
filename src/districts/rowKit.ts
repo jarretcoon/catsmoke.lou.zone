@@ -16,6 +16,7 @@ import type { Place, Ring } from './rowGeo.ts';
 import { adopt } from './s1Welcome.ts';
 import { joinPieces } from './joinPieces.ts';
 import { finishLeds } from './ledBoards.ts';
+import { lampGround } from '../world/groundGlow.ts';
 
 export { clearSolid, facing, HEADROOM, LANE, local, near, post, rect, roofFloor, within } from './rowGeo.ts';
 export type { Place, Ring } from './rowGeo.ts';
@@ -383,7 +384,7 @@ function slabs(b: DistrictBuilder, s: Site, color: number): void {
   const ring = thisSideOfTheStrip(s.site, s.origin);
   const g = b.res.geometry(new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - s.origin.x, s.origin.z - z)))));
   g.rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, addGroundDetail(std(b, { color, roughness: 0.95, ...SITE_PAVING }), { kind: 'paver', slab: 1.5, wear: 0.7 }));
+  const m = new THREE.Mesh(g, addGroundDetail(lampGround(b, std(b, { color, roughness: 0.95, ...SITE_PAVING })), { kind: 'paver', slab: 1.5, wear: 0.7 }));
   m.position.y = SITE_PAVING_Y;
   m.receiveShadow = true;
   m.name = 'site-paving';

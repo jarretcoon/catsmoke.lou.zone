@@ -7,6 +7,17 @@ const [CELL_M, WALK_M, OFF_M] = [100, 9, 260];
 /** A street he is told already keeps the name until another is this much nearer. */
 const KEEP_M = 7;
 
+/** What the big squares of the hand-built map are called, half a mile wide each: no name for a street four blocks off. */
+const WIDE = new Set(['Las Vegas Strip', 'Paradise Road', 'Russell Road', 'Sunset Road', 'Valley View Boulevard', 'Las Vegas Boulevard', 'Las Vegas Boulevard South']);
+
+/** The place's own name, or in one of those squares the street's (`street`, asked only then). On the Boulevard and beside it he is on the Strip. */
+export function groundName(zone: string, street: () => string): string {
+  if (!WIDE.has(zone)) return zone;
+  const name = street();
+  if (name === 'Las Vegas') return zone;
+  return zone === 'Las Vegas Strip' && /^(Off )?Las Vegas Boulevard$/.test(name) ? zone : name;
+}
+
 type Line = readonly [ax: number, az: number, bx: number, bz: number, half: number, name: number];
 
 export class StreetNames {

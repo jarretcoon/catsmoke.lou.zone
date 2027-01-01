@@ -220,6 +220,8 @@ export function lotCarsIn(
     const lotFill = 0.45 + 0.55 * makeRng(lotSeed)();
     /** `tags.full`: this share of its stalls, near a building or not (where people leave their cars and fly away). */
     const full = Number(a.tags?.full ?? 0);
+    // (a lot laid in whole rows ends where its stalls do)
+    const edge = full && a.tags?.row ? 0.02 : CAR_EDGE_M;
     for (const p of a.polys) {
       const [midX, midZ] = lotMiddle(p.o);
       if (midX < tile.x0 || midX >= tile.x1 || midZ < tile.z0 || midZ >= tile.z1) continue;
@@ -306,7 +308,7 @@ export function lotCarsIn(
             const len = KIND_LEN_M[kind];
             const wid = KIND_WID_M[kind];
             const corners = carCorners(wx, wz, yaw, len, wid);
-            if (!corners.every(([qx, qz]) => inside(qx, qz) && edgeDistance(p.o, qx, qz) >= CAR_EDGE_M)) continue;
+            if (!corners.every(([qx, qz]) => inside(qx, qz) && edgeDistance(p.o, qx, qz) >= edge)) continue;
             if (nearBuilding(corners, wx, wz)) continue;
             if (roadNear(wx, wz)) continue;
             if (lotLamps.some((l) => hit({ x: l.x, z: l.z, radius: 0.6 }, lx, lz, yaw, len, wid))) continue;
