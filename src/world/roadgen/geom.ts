@@ -72,13 +72,22 @@ export interface Row {
 export interface Cuts {
   into?: XZ;
   outOf?: XZ;
+  /** How much longer than its offset the cut may be there, so that a bent road keeps its full width through the joint (1 when not given). */
+  intoMost?: number;
+  outOfMost?: number;
 }
 
 /** The left normals of a line's points, mitred at its bends and cut at its ends as `cuts` says. */
 export function normalsOf(pts: XZ[], cuts: Cuts = {}): XZ[] {
   const ms = pts.map((_, i) => miter(pts, i));
-  if (cuts.into) ms[0] = left(cuts.into);
-  if (cuts.outOf) ms[ms.length - 1] = left(cuts.outOf);
+  // as long as the slant makes it: the edge stays as far from the line as it is all along
+  const cut = (line: XZ, along: XZ, most = 1): XZ => {
+    const n = left(line), long = Math.max(1, Math.min(most, 1 / Math.max(line[0] * along[0] + line[1] * along[1], 1e-6)));
+    return [n[0] * long, n[1] * long];
+  };
+  const last = pts.length - 1;
+  if (cuts.into) ms[0] = cut(cuts.into, dir(pts[0], pts[1]), cuts.intoMost);
+  if (cuts.outOf) ms[last] = cut(cuts.outOf, dir(pts[last - 1], pts[last]), cuts.outOfMost);
   return ms;
 }
 

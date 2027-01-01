@@ -11,7 +11,7 @@ import { desertLeaves } from './desertLeaves.ts';
 import * as R from '../world/realScale.ts';
 import { atABridge, hasBollard } from './stripStreetPlan.ts';
 import type { Blade, Lamp, Shrub } from './stripStreetPlan.ts';
-import { OUT } from './stripClip.ts';
+import { CURB_STEP, OUT } from './stripClip.ts';
 import type { CurbSpot } from './stripClip.ts';
 import type { Stripe } from './stripCrossings.ts';
 
@@ -30,8 +30,8 @@ export function plantBeds(b: DistrictBuilder, shrubs: readonly Shrub[]): void {
   b.add(m);
 }
 
-/** Builds the lot into `b`, a kind of thing a step. `spots` from curbSpots; (ox, oz) is the district's origin in world metres. */
-export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], ox: number, oz: number): Generator<string, void, void> {
+/** Builds the lot into `b`, a kind of thing a step. `spots` from curbSpots; `walk` is the slabs of the other sidewalks (roadKit.ts), its u and v metres; (ox, oz) is the district's origin in world metres. */
+export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], signs: readonly Blade[], shrubs: readonly Shrub[], posts: readonly Lamp[], stripes: readonly Stripe[], walk: THREE.Material, ox: number, oz: number): Generator<string, void, void> {
   const std = (o: THREE.MeshStandardMaterialParameters) => b.res.material(new THREE.MeshStandardMaterial(o));
   const post = std({ color: 0x17302a, roughness: 0.55, metalness: 0.45 });
   const band = std({ color: 0xe8ecef, roughness: 0.4, emissive: 0xbfd4ff, emissiveIntensity: 0.02 });
@@ -40,8 +40,7 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
 
   const rail = spots.map((s) => atABridge(s.x, s.z, ox, oz));
   // the concrete walk behind the curb, a hair above the road's level (no step for Lou; the generator's curb face makes the lip)
-  const walk = std({ color: 0xb9b0a4, roughness: 0.92 });
-  const at: number[] = [];
+  const at: number[] = [], uv: number[] = [];
   spots.forEach((s, i) => {
     const t = spots[i + 1];
     if (!t || t.run !== s.run || t.k !== s.k + 1 || !s.w || !t.w) return;
@@ -50,10 +49,13 @@ export function* plantStreet(b: DistrictBuilder, spots: readonly CurbSpot[], sig
     // wound so that the face looks up
     const up = (b0[2] - a[2]) * (c[0] - a[0]) - (b0[0] - a[0]) * (c[2] - a[2]) > 0;
     at.push(...(up ? [...a, ...b0, ...c, ...a, ...c, ...e] : [...a, ...c, ...b0, ...a, ...e, ...c]));
+    const [u0, u1] = [s.k * CURB_STEP, t.k * CURB_STEP];
+    uv.push(...(up ? [u0, 0, u0, s.w, u1, t.w, u0, 0, u1, t.w, u1, 0] : [u0, 0, u1, t.w, u0, s.w, u0, 0, u1, 0, u1, t.w]));
   });
   if (at.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     mg.add(g, walk, false);
   }

@@ -543,10 +543,10 @@ test('C11 a bridge: a slab that reaches out past its girder, round columns with 
 // P20 lowered 12-27: a railroad's ties are in the picture of its ballast, not a face each.
 // P2 raised 12-27: a bridge is a slab over a girder with leaning sides, on round columns with a beam across them, not one flat box on square posts.
 // P2 raised 12-29: a freeway's bridge that comes level with the ramp beside it changes its height between the map's points too (levels.ts).
-// P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts).
+// P10 raised 12-27: main streets whose sidewalks the map draws apart have them now (section.ts). And 01-01: a street that turns a corner under another name goes round it in one piece (curve.ts).
 // P3, P9 and P12 raised 12-27: a road that climbs or bends into a wider one spreads to meet it, a row of points every 5 m (curve.ts).
 // Raised 12-22 for rounded bends and flares (curve.ts) on city streets, and the curb returns (corners.ts).
-const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1220, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 5170, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
+const CEILING_VERTS_PER_KM = { P1: 1440, P10: 1260, P11: 1370, P12: 2400, P13: 379, P14: 4630, P2: 5170, P20: 1070, P3: 8150, P4: 960, P5: 1470, P6: 893, P7: 4910, P9: 2880 };
 const CEILING_POLE_VERTS = 62;
 const CEILING_TOTAL_VERTS = 141000;
 

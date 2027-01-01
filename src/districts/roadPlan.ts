@@ -11,6 +11,7 @@ import type { LifePaths } from '../world/roadgen/paths.ts';
 import { pavedNear } from '../world/roadgen/paved.ts';
 import { netOf, pavedLines, streetLines } from '../world/roadgen/build.ts';
 import { besideOwn } from './pavement.ts';
+import { roadUnderlay } from './roadUnderlay.ts';
 import { atResortFronts, inTheWalk, plantSolids, offLanes, steerSteps } from '../world/resortFronts.ts';
 import type { MetaWalkwayInput } from '../streaming/paths.ts';
 import { tileGraphSteps } from '../streaming/laneGraph.ts';
@@ -69,6 +70,8 @@ export interface RoadPlan {
   /** What stops Lou, [min x, max x, min z, max z, from, to] each. */
   boxes: Array<[number, number, number, number, number, number]>;
   drawn: District;
+  /** Plain asphalt under the streets (roadUnderlay.ts). */
+  under: District['parts'][number];
   stripes: Stripe[];
   stops: PlacedStop[];
   spots: CurbSpot[];
@@ -88,7 +91,7 @@ export interface RoadPlan {
 export type SentPlan = Omit<RoadPlan, 'traffic'> & { traffic: FlatGraph | undefined };
 /** With what is handed over whole, so that it is not copied: the geometry. */
 export function sent(plan: RoadPlan): { plan: SentPlan; transfer: ArrayBuffer[] } {
-  const transfer = new Set(plan.drawn.parts.flatMap((p) => [p.positions.buffer, p.uvs.buffer, p.indices.buffer] as ArrayBuffer[]));
+  const transfer = new Set([...plan.drawn.parts, plan.under].flatMap((p) => [p.positions.buffer, p.uvs.buffer, p.indices.buffer] as ArrayBuffer[]));
   return { plan: { ...plan, traffic: plan.traffic && flatten(plan.traffic) }, transfer: [...transfer] };
 }
 export const received = (plan: SentPlan): RoadPlan => ({ ...plan, traffic: plan.traffic && relink(plan.traffic) });
@@ -267,8 +270,9 @@ export function* planRoads(tile: StripTile, sets: Chunk[], shared: Lanes, { vall
     !blocked(x + cx, z + cz) && !paved(x, z, 0.4) && !nearDeck(x + cx, z + cz) && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) && !inCourt(x + cx, z + cz) && !onWay(x + cx, z + cz) && !walled(x + cx, z + cz) && !taken.some((s) => (s.x - x - cx) ** 2 + (s.z - z - cz) ** 2 < s.r * s.r));
   yield 'hydrants';
   const closed = party ? closeBoulevard(traffic) : [];
+  const under = roadUnderlay(pavedLines([{ id: 'south', chunks: near }], [tile.x0, tile.z0, tile.x1, tile.z1], -0.3), cx, cz);
   return {
-    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, hydrants, guides, traffic,
+    raised: asMade.raised, entities: roads.entities, boxes, drawn: { ...drawn, entities: [], colliders: [] }, under, stripes: [...marked, ...mouths], stops, spots, palms, turf, signs, shrubs, posted, hydrants, guides, traffic,
     walkways: [...walkways, ...rounds, ...closed], gates: closed.length ? partyGates(traffic) : [],
   };
 }

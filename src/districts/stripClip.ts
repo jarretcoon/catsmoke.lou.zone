@@ -682,8 +682,11 @@ export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]):
         const a = edge(i);
         const c = edge(i + 1);
         const run = Math.hypot(c.x - a.x, c.z - a.z);
-        while (k * CURB_STEP <= walked + run && run > 0) {
-          const f = Math.max(0, (k * CURB_STEP - walked) / run);
+        // and one at its very end, for the paving only: it stopped at the last whole step, and a strip of sand lay across the walk where the next road or the next tile goes on (by the Strat, 01-01)
+        const stop = walked + run;
+        while (run > 0 && (k * CURB_STEP <= stop || (i + 2 === n && (k - 1) * CURB_STEP < stop - 0.02))) {
+          const last = k * CURB_STEP > stop;
+          const f = last ? 1 : Math.max(0, (k * CURB_STEP - walked) / run);
           const x = a.x + (c.x - a.x) * f + (a.nx + (c.nx - a.nx) * f) * OUT;
           const z = a.z + (c.z - a.z) * f + (a.nz + (c.nz - a.nz) * f) * OUT;
           const clear = !onRoad(x, z) && !onRoad(x + ux * MOUTH, z + uz * MOUTH) && !onRoad(x - ux * MOUTH, z - uz * MOUTH);
@@ -693,7 +696,7 @@ export function curbSpots(d: District, sets: Chunk[], keepOut: readonly Rect[]):
             // a cross street has its raised sidewalk from the map: the posts stand on that, and no second one is laid over it
             const raised = !BOULEVARD.test(name) && (onWalk ??= roadGrid(d, (m) => m === 'sidewalk'))(x, z);
             const w = raised ? 0 : PAVE.find((q) => !onRoad(x + nx * (q - OUT), z + nz * (q - OUT)) && !onRoad(x + nx * (q / 2), z + nz * (q / 2))) ?? 0.6;
-            const post = !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
+            const post = !last && !keepOut.some((r) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1);
             out.push({ x, y: a.y + (c.y - a.y) * f + (raised ? CURB_H : 0), z, ux, uz, nx, nz, w, post, run: `${p.id}|${side}`, k });
           }
           k++;

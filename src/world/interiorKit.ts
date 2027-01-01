@@ -1183,7 +1183,7 @@ export interface DressLook {
 }
 
 /** Cashier cage against a wall (local: wall at z = 0, room toward +z), `w` wide. */
-export function cashierCage(k: Kit, x: number, z: number, rot: number, w: number, look: DressLook, ppl: PeopleLists): void {
+export function cashierCage(k: Kit, x: number, z: number, rot: number, w: number, look: DressLook, ppl: PeopleLists, ceiling = 9): void {
   usableAt(k, 'cage', x, z);
   k.at(x, 0, z, rot, () => {
     k.box(vcMat(0.6), look.dark, 0, 2.2, 0.15, w, 4.4, 0.3);
@@ -1193,7 +1193,9 @@ export function cashierCage(k: Kit, x: number, z: number, rot: number, w: number
     for (let bx = -w / 2 + 0.1; bx <= w / 2 - 0.05; bx += 0.14) k.cyl(vcMat(0.25, 0.9), look.trim, bx, 1.92, 1.5, 0.012, 0.012, 1.5, 5);
     k.box(vcMat(0.25, 0.9), look.trim, 0, 1.17, 1.52, w, 0.04, 0.04);
     k.box(vcMat(0.25, 0.9), look.trim, 0, 2.62, 1.52, w, 0.04, 0.04);
-    k.sign(R.cashier, 0, 3.35, 1.4, Math.min(w - 0.4, 3.6), 0.8, 0, 0x0a0806);
+    // (under a low ceiling the sign hangs before the beam, clear of the coffers)
+    const low = ceiling < 4.3;
+    k.sign(R.cashier, 0, low ? 2.82 : 3.35, low ? 1.68 : 1.4, Math.min(w - 0.4, low ? 2.7 : 3.6), low ? 0.6 : 0.8, 0, 0x0a0806);
     for (let i = 0; i < Math.floor(w / 2.2); i++) {
       const cx = -w / 2 + 1.1 + i * 2.2;
       k.box(glowMat(), 0xfff0c8, cx, 2.55, 1.0, 0.8, 0.04, 0.3);

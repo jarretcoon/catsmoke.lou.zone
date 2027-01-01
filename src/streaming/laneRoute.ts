@@ -177,6 +177,21 @@ export function timeTo(goal: Goal, g: Seg, s: number, green: (l: Light, after: n
   return Infinity;
 }
 
+/** How far (x, z) is from the middle of the nearest lane, metres; Infinity where there is none close by. */
+export function laneOff(net: LaneNet, x: number, z: number): number {
+  const near: Seg[] = [];
+  let best = Infinity;
+  for (let i = 0, n = net.near(x, z, 6, near); i < n; i++) {
+    const { pts, alive, closed } = near[i];
+    if (!alive || closed) continue;
+    for (let k = 0; k + 3 < pts.length; k += 2) {
+      const dx = pts[k + 2] - pts[k], dz = pts[k + 3] - pts[k + 1], t = Math.max(0, Math.min(1, ((x - pts[k]) * dx + (z - pts[k + 1]) * dz) / (dx * dx + dz * dz || 1)));
+      best = Math.min(best, Math.hypot(x - pts[k] - dx * t, z - pts[k + 1] - dz * t));
+    }
+  }
+  return best;
+}
+
 /**
  * Places at the curb near (x, z) where a car can stand: the right-hand lane, clear of the lights, the crossings and the ends of the road. The nearest of
  * each direction, nearest first.

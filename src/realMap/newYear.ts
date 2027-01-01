@@ -62,6 +62,7 @@ export class NewYear {
   get left(): number {
     return -this.at;
   }
+  private dark = false;
   /** Which way the show is from where he watches it, once it has begun. */
   toward: { x: number; z: number } | null = null;
   get over(): boolean {
@@ -88,7 +89,11 @@ export class NewYear {
       void this.board.offsetWidth;
       this.board.classList.toggle('is-new', text !== '');
     }
-    if (n === 11) this.h.night();
+    // (also for who starts to play when it is under way)
+    if (n <= 11 && !this.dark) {
+      this.dark = true;
+      this.h.night();
+    }
     if (n <= 2 && !this.turned) {
       this.turned = true;
       const { x, y, z } = this.h.camera.position;

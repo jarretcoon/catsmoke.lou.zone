@@ -38,6 +38,21 @@ export const DECK_PER_LAYER_M = CLEARANCE_M + DECK_THICK_M + 0.1; // deck surfac
 export const MAX_APPROACH_GRADE = 0.05; // road approach to a deck (estimate; arterial 5 percent)
 export const MAX_RAMP_GRADE = 0.06; // ramps (6 percent)
 export const LOW_BRIDGE_MAX_M = 60; // a bridge structure up to this long with nothing beneath it is a channel crossing at grade, not a deck (network.ts: bridgesOverNothing); 61 of the 62 such structures in the south data fit
+/** Longer ones that are channel crossings all the same, by way: on the whole map no road and no rail passes under any of them (a divided road and its cross street over one wash add up
+ *  to more than LOW_BRIDGE_MAX_M). Asked of all the map's ways in checks/unit/washbridges.test.mjs. */
+export const WASH_BRIDGES: ReadonlySet<number> = new Set([
+  637369690, 637369693, 682597231, 1394013136, // Pebble Road and Topaz Street
+  146181022, 367575994, // Galleria Drive
+  429280172, 429280168, // East Sahara Avenue
+  1044352828, 1096862711, // East Desert Inn Road
+  460487658, // Red Rock Canyon Road
+  1089975812, 1191705620, // Via Nobila
+  1443604001, 1443604002, // Sloan Lane
+  364766287, 488397613, 488397614, // Lamb Boulevard
+  563516339, // East Washington Avenue
+  319208773, 643624870, 1419736166, 1419736167, // Nellis Boulevard
+  619163411, // Broadbent Boulevard
+]);
 export const RAIL_APPROACH_GRADE = 0.012; // railroad approach (estimate: mainline rail rarely exceeds 1 to 2 percent)
 export const TRENCH_DEPTH_M = 7.0; // road surface below ground in a trench or cut-and-cover tunnel (estimate: 16.5 ft clear plus roof slab)
 export const TUBE_CLEAR_M = 5.2; // clear height inside a tunnel tube (estimate)

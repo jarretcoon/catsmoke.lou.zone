@@ -45,7 +45,7 @@ test('every view of the repository is dealt once, and the times file holds secon
   const all = viewsFor(ROOT, loadPostcards(ROOT), 'full');
   const times = JSON.parse(fs.readFileSync(new URL('../view-seconds.json', import.meta.url), 'utf8')).seconds;
   assert.ok(Object.values(times).every((s) => Number.isFinite(s) && s > 0));
-  assert.deepEqual(deal(all, 10, times, 260).flatMap(ids).sort(), ids(all).sort());
+  assert.deepEqual(deal(all, 10, times, 1600).flatMap(ids).sort(), ids(all).sort());
 });
 
 test('a main run that a newer push cancelled leaves nothing waiting for a machine, and a pull request\'s check always reports', () => {

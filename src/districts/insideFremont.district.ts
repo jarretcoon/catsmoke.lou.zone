@@ -93,7 +93,7 @@ function binions(b: WorldBuilder): void {
     ],
     pickups: [],
     tourists: [{ pts: round(hw, hd), prop: 'cig' }],
-    interior: { ceilingY: 3.9, trim: 0x8a5a24, cove: 0xffa850, columnWrap: 0x5a3018, wainscot: 0x4a2610, upperWall: 0x7a1a14, seat: 0x7a1a14, sportsbook: false, highLimit: false, keepOut: [[-3, 3, -12.5, -9.5], [-14, -8, 4, 12.5]] },
+    interior: { cashier: true, ceilingY: 3.9, trim: 0x8a5a24, cove: 0xffa850, columnWrap: 0x5a3018, wainscot: 0x4a2610, upperWall: 0x7a1a14, seat: 0x7a1a14, sportsbook: false, highLimit: false, keepOut: [[-3, 3, -12.5, -9.5], [-14, -8, 4, 12.5]] },
   });
   // the million dollar display: bundles of the house's own play money in a lit case, in a brass horseshoe
   const wood = mat(0x4a2610, 0.5, 0.1);

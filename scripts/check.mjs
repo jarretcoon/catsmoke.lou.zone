@@ -65,10 +65,11 @@ if (broken) {
   v.maxCalls = 1;
 }
 // The shards are dealt by how long each view takes (checks/view-seconds.json, written by scripts/view-seconds.mjs), so the
-// machines finish together. In a full run the first one also checks the whole world, about 260 s of work.
+// machines finish together. In a full run the first one also runs the unit tests and checks the whole world,
+// about 1,600 s of work in the same seconds (01-01: the unit tests alone took 29 minutes of its 90, and it was cut off at the limit; it was 260 s here since there were few).
 const timesFile = path.join(ROOT, 'checks', 'view-seconds.json');
 const viewSeconds = fs.existsSync(timesFile) ? JSON.parse(fs.readFileSync(timesFile, 'utf8')).seconds : null;
-const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard, viewSeconds, mode === 'full' ? 260 : 0);
+const picked = shardViews(only ? all.filter((v) => only.includes(v.id)) : all, shard, viewSeconds, mode === 'full' ? 1600 : 0);
 // --reverse takes the views in the opposite order: with every view reset first, the counts must not change (how the check proves it).
 const views = args.includes('--reverse') ? [...picked].reverse() : picked;
 // Shard 1 (or an unsharded run) also checks the live build's file sizes and counts the first download.
