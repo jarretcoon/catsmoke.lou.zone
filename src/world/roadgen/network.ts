@@ -1,7 +1,7 @@
 // The road network of a district: topology from OSM node ids, heights above ground at every node (bridges, approaches, ramps,
 // trenches), carriageway pairing (median and couplet widths) and which primitive each way is. All of it is computed on whole
 // ways, before any cutting, so a way has the same heights and the same width however a district is cut (test B6).
-import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, MEDIAN_MAX_M, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
+import { CROSSING_MAX_GRADE, CROSSING_REACH_M, CROSSING_RUN_M, CROSSING_SINK_M, DECK_PER_LAYER_M, LANE_M, LOW_BRIDGE_MAX_M, WASH_BRIDGES, MAX_APPROACH_GRADE, MAX_RAMP_GRADE, MEDIAN_MAX_M, RAIL_APPROACH_GRADE, TRENCH_DEPTH_M } from './consts.ts';
 import { depthAt, SUNK_TAG } from './sunk.ts';
 import { arcLengths, atT, dir, dist } from './geom.ts';
 import { levelSteps, type Knot } from './levels.ts';
@@ -163,7 +163,7 @@ export function bridgesOverNothing(ways: ChunkWay[]): Set<number> {
   }
   const length = new Map<number, number>(); // structure (root way id) -> total length
   for (const w of bridges) length.set(find(w.id), (length.get(find(w.id)) ?? 0) + arcLengths(w.pts)[w.pts.length - 1]);
-  for (const w of bridges) if (!spans.has(find(w.id)) && length.get(find(w.id))! <= LOW_BRIDGE_MAX_M) out.add(w.id);
+  for (const w of bridges) if (!spans.has(find(w.id)) && (length.get(find(w.id))! <= LOW_BRIDGE_MAX_M || WASH_BRIDGES.has(w.id))) out.add(w.id);
   return out;
 }
 
