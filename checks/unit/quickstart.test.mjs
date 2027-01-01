@@ -5,6 +5,7 @@ import { inRing, insideOf } from '../../src/districts/airportPlan.ts';
 import { VALLEY_KEPT, keptGround } from '../../src/metro/valleyIds.ts';
 import { MONORAIL, columns } from '../../src/realMap/railLines.ts';
 import { hash32, hashOn } from '../../src/world/hash.ts';
+import { solidsOf } from './lib/districts-headless.mjs';
 
 test('a hash goes on from the hash of its beginning', () => {
   for (const [a, b] of [['yard', '12,7'], ['', 'x'], ['grass 64 1 3', ',4'], ['a', '']]) assert.equal(hashOn(hash32(a), b), hash32(a + b));
@@ -35,4 +36,13 @@ test("a stretch's columns are the whole line's that stand near it", () => {
     assert.deepEqual(mine, whole.filter((c) => c.z > z0 && c.z < z0 + 500), `from ${z0}`);
   }
   assert.ok(whole.length > 50);
+});
+
+test('the skyline asks for the lanes of a few tiles only, and no other lane runs through a tower', async () => {
+  const s = await solidsOf(['strip'], '?district=strip&map=real', ['districts/laneClear.ts']);
+  const b = s.builders.get('strip-skyline');
+  const walls = () => JSON.stringify(b.colliders.map((c) => [c.minX, c.maxX, c.minZ, c.maxZ, c.minY, c.topY]));
+  const before = walls();
+  for (const _ of (await s.game.lanes()).keepClear(b)); // (every tile's this time)
+  assert.ok(walls() === before, 'a tower stands in a lane of a tile that SKYLINE_LANES in strip.district.ts leaves out');
 });
