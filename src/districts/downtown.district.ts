@@ -25,6 +25,7 @@ import { DOWNTOWN_DIRT } from './downtownDirt.ts';
 import { IDS as EVENTS_CENTER } from './eventsCenterPlan.ts';
 import { BUILDING_TILES, BY_HAND_LATER, DOWNTOWN_BOX, HAND_PARTS, HEIGHTS, LOOKS, STRIP_EDGE_X, STRIP_EDGE_Z, STRIP_PAVED, downtownOwns } from './downtownPlan.ts';
 import { forecourtArea } from './forecourts.ts';
+import { verges } from './verges.ts';
 import { LOST_GROUND, lostDowntown } from './lostGround.ts';
 import type { Forecourt } from './forecourts.ts';
 import { plantedChunk } from './planted.ts';
@@ -77,7 +78,7 @@ function data(): Promise<Data> {
     const byId = new Map<string, Area>();
     const planted = new Set<string>();
     // (with the car parks the map leaves blank: scripts/forecourts.mjs)
-    const areas = [...chunks, { areas: [...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...LOST_GROUND.filter(lostDowntown)], trees: [] }, plantedChunk()].map((c) => ({
+    const areas = [...chunks, { areas: [...(FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...LOST_GROUND.filter(lostDowntown), ...verges()], trees: [] }, plantedChunk()].map((c) => ({
       ...c,
       areas: c.areas.filter((a) => (byId.has(a.id) ? false : (byId.set(a.id, a), true))),
       trees: c.trees?.filter(([x, z]) => {

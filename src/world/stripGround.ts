@@ -10,6 +10,7 @@ import { addDesertPlant, type DesertPlant } from './desertPlants.ts';
 import { addGroundDetail } from './groundDetail.ts';
 import { lampLit } from './groundGlow.ts';
 import { keptCanvas, sharedPicture } from './sharedPicture.ts';
+import type { Verge } from '../districts/verges.ts';
 
 /** Metres one repeat of each picture covers. */
 export const YARD_TILE_M = 64;
@@ -278,6 +279,17 @@ function flatMesh(parts: Parts, key: string, res: ResourceScope, material: THREE
   return mesh;
 }
 
+/** Points along a line, this far apart, from half a step in. */
+function* everyMetres(line: Ring, step: number): Generator<[number, number], void, void> {
+  let left = step / 2;
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [a, b] = [line[i], line[i + 1]];
+    const m = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (; left < m; left += step) yield [a[0] + ((b[0] - a[0]) * left) / m, a[1] + ((b[1] - a[1]) * left) / m];
+    left -= m;
+  }
+}
+
 const local = (r: Ring, origin: [number, number]): Ring => r.map((p): [number, number] => [p[0] - origin[0], p[1] - origin[1]]);
 
 /**
@@ -328,6 +340,8 @@ export function addBorder(parts: Parts, key: string, ring: Ring, width: number, 
 const GRAVEL = { apron: 0xffffff, bed: 0xa5855f, yard: 0xb09474, deck: 0xfff0d6, coping: 0xfffaf0 };
 /** How far a house's yard reaches from its walls. */
 const YARD_M = 6;
+/** One plant at most every so many metres in the strip behind a sidewalk. */
+const VERGE_PLANT_M = 11;
 /** Metres of paved deck round a swimming pool and round a hot tub. */
 const POOL_DECK = { swimming_pool: 8, hot_tub: 3 } as const;
 
@@ -393,6 +407,13 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
         addBorder(flat, 'apron', local(poly.o, origin), deck, y, GRAVEL.deck);
         addBorder(flat, 'apron', local(poly.o, origin), 0.4, y, GRAVEL.coping); // the pale stone round the edge
       }
+    } else if (a.k === 'verge') { // (between a sidewalk and what is behind it: verges.ts)
+      for (const poly of a.polys) addFlat(part(flat, a.cls === 'walk' ? 'vergewalk' : 'verge'), local(poly.o, origin), [], y, lin(a.cls === 'walk' ? GRAVEL.apron : GRAVEL.bed), () => [0, 0]);
+      if (a.cls === 'bed') for (const [wx, wz] of everyMetres((a as Verge).line, VERGE_PLANT_M)) {
+        if (++planted % 24 === 0) yield 'plants round the lots';
+        const seed = hash32(`verge@${Math.round(wx)},${Math.round(wz)}`), r = 0.34 + ((seed >>> 4) % 34) / 100;
+        if (seed % 3 && !taken(wx, wz) && open(wx, wz, r)) plant(wx - origin[0], wz - origin[1], r, seed);
+      }
     } else if (courseOf(a)) {
       continue; // golf.district.ts lays it
     } else if (turfOf(a)) {
@@ -453,6 +474,8 @@ export function* stripGroundSteps(parts: Parts, res: ResourceScope, areas: reado
   const slabs = lampLit(cover(res, apronTexture(res)));
   const grass = flat.has('grass') || flat.has('lawn') || flat.has('fairway') || flat.has('tees') ? lampLit(cover(res, picture(res, GRASS))) : null;
   const meshes = [
+    flatMesh(flat, 'verge', res, gravel, GRAVEL_TILE_M, origin, 1.3), // (under all the rest: lots, slabs and lawns cover what is theirs)
+    flatMesh(flat, 'vergewalk', res, slabs, APRON_TILE_M, origin, 1.35),
     grass && flatMesh(flat, 'lawn', res, grass, GRASS_TILE_M, origin, 1.4), // (under the pool's paving, which lies on it)
     flatMesh(flat, 'apron', res, slabs, APRON_TILE_M, origin, 1.5),
     flatMesh(flat, 'yard', res, gravel, GRAVEL_TILE_M, origin, 1.9), // (under the lawns and ball fields that lie on it: with the bare ground at 2.2 it hid every one of them)

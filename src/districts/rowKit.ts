@@ -5,6 +5,8 @@ import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
 import type { DistrictInput, DistrictRegistry } from '../streaming/registry.ts';
 import { ensureTerrain } from '../streaming/groundFlag.ts';
 import { SITE_PAVING, SITE_PAVING_Y } from '../world/buildingKit.ts';
+import { thisSideOfTheStrip } from '../world/boulevardLine.ts';
+import { addGroundDetail } from '../world/groundDetail.ts';
 import { openAir } from '../world/openAir.ts';
 import { bakeStatic } from '../world/staticBatch.ts';
 import { Glow, lit, mesh, picture, std } from './heroParisKit.ts';
@@ -376,12 +378,24 @@ export interface Site {
   pieces: ReadonlyArray<(b: DistrictBuilder, glow: Glow) => Generator<string>>;
 }
 
+/** A property's own ground in one colour: broomed concrete, with its grain and its joints at Lou's feet. */
+function slabs(b: DistrictBuilder, s: Site, color: number): void {
+  const ring = thisSideOfTheStrip(s.site, s.origin);
+  const g = b.res.geometry(new THREE.ShapeGeometry(new THREE.Shape(ring.map(([x, z]) => new THREE.Vector2(x - s.origin.x, s.origin.z - z)))));
+  g.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, addGroundDetail(std(b, { color, roughness: 0.95, ...SITE_PAVING }), { kind: 'paver', slab: 1.5, wear: 0.7 }));
+  m.position.y = SITE_PAVING_Y;
+  m.receiveShadow = true;
+  m.name = 'site-paving';
+  b.add(m);
+}
+
 function* raise(b: DistrictBuilder, s: Site): Generator<string> {
   const { x0, x1, z0, z1 } = s.site;
   if (s.zone !== null) b.zone(s.zone, x0 - s.origin.x, x1 - s.origin.x, z0 - s.origin.z, z1 - s.origin.z);
   if (s.paving !== null) {
-    const paving = typeof s.paving === 'number' ? std(b, { color: s.paving, roughness: 0.95, ...SITE_PAVING }) : s.paving(b, SITE_PAVING);
-    b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, paving, SITE_PAVING_Y);
+    if (typeof s.paving === 'number') slabs(b, s, s.paving);
+    else b.floor((x0 + x1) / 2 - s.origin.x, (z0 + z1) / 2 - s.origin.z, x1 - x0, z1 - z0, s.paving(b, SITE_PAVING), SITE_PAVING_Y);
   }
   yield 'ground';
   const glow = new Glow();
