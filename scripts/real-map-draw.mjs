@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { centroid } from '../src/world/buildingGen.ts';
 import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
+import { LOST_GROUND } from '../src/districts/lostGround.ts';
 import { PLANTED } from '../src/districts/planted.ts';
 // what the game lays where (a building or a road drawn that is not laid would be a map of something that is not there)
 import { WAYS, onGround, onRoadTile } from './edge-map.mjs';
@@ -65,7 +66,7 @@ const roads = [...laid.values()]
 // (the harbour round New York-New York's statue is a lawn since 2013; the map still has it as water)
 const areas = read('areas', 'areas').filter((a) => a.id !== 'way/115544403');
 function rings(kinds, least) {
-  return [...areas, ...ADDED_LOTS, ...ADDED_LAWNS, ...PLANTED]
+  return [...areas, ...ADDED_LOTS, ...ADDED_LAWNS, ...LOST_GROUND, ...PLANTED]
     .filter((a) => kinds.includes(a.k))
     .flatMap((a) => a.polys.map((p) => p.o))
     .filter((r) => size(r) >= least && onGround(...centroid(r)))

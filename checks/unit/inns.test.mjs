@@ -111,7 +111,7 @@ test('IN6 the machines on a flat roof have roof under all four corners, never a 
 });
 
 test('IN7 no car park of ours (scripts/forecourts.mjs) lies over the garden of a hotel or a motel', () => {
-  const lots = ['forecourts', 'forecourts-downtown', 'forecourts-south'].flatMap((d) => JSON.parse(fs.readFileSync(`data/street/${d}.json`, 'utf8'))).map((l) => forecourtArea(l).polys[0].o);
+  const lots = ['forecourts', 'forecourts-downtown', 'forecourts-south', 'forecourts-airport'].flatMap((d) => JSON.parse(fs.readFileSync(`data/street/${d}.json`, 'utf8'))).map((l) => forecourtArea(l).polys[0].o);
   assert.ok(lots.length > 1000, `${lots.length} car parks`);
   let gardens = 0;
   for (const m of [...ALL_INNS, ...ALL_MOTELS]) for (const lawn of m.lawns ?? []) {

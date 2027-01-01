@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { areasOf, homesOf, streetsOf } from '../src/metro/cells.ts';
+import { LOST_GROUND } from '../src/districts/lostGround.ts';
 import { ringArea } from '../src/world/buildingGen.ts';
 import { CHUNKS } from './edge-map.mjs';
 import { PICTURE } from '../src/realMap/valleyPicture.ts';
@@ -58,6 +59,7 @@ function stroke(pts, wide, look) {
 const files = fs.readdirSync('data/metro').filter((f) => /^c-?\d/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join('data/metro', f), 'utf8')));
 const hand = new Map();
 for (const d of fs.readdirSync('data/osm/areas')) for (const f of fs.readdirSync(path.join('data/osm/areas', d))) for (const a of JSON.parse(fs.readFileSync(path.join('data/osm/areas', d, f), 'utf8')).areas ?? []) hand.set(a.id, a);
+for (const a of LOST_GROUND) hand.set(a.id, a);
 const areas = [...hand.values(), ...files.flatMap(areasOf)];
 const ways = [...new Map([...files.flatMap((f) => streetsOf(f).ways), ...CHUNKS.flatMap((c) => c.ways)].map((w) => [w.id, w])).values()];
 const homes = files.flatMap(homesOf);

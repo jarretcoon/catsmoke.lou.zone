@@ -1,5 +1,5 @@
 // Works out the car parks the map has not drawn: the bare asphalt between the side streets and the ordinary buildings on them, which in the real city is a row or
-// two of stalls behind a planted strip. Writes data/street/forecourts.json, forecourts-downtown.json for what downtown's districts lay and forecourts-south.json for the Boulevard past the Beltway: [middle x, middle z, which way the rows run (degrees), length, depth, side of the building].
+// two of stalls behind a planted strip. Writes data/street/forecourts.json, forecourts-downtown.json for what downtown's districts lay and forecourts-south.json for the Boulevard past the Beltway, forecourts-airport.json for the town round the airport: [middle x, middle z, which way the rows run (degrees), length, depth, side of the building].
 // A lot is a rectangle along one wall, as deep as whole rows and aisles go (forecourts.ts lays them), clear of roads and their walks, buildings, mapped ground of any
 // other kind, landmarks and the places the game sets Lou down.   node scripts/forecourts.mjs [--list]
 import fs from 'node:fs';
@@ -8,20 +8,23 @@ import { centroid, elongation, isHome, polyArea } from '../src/world/buildingGen
 import { nearestBoulevard } from '../src/world/boulevardLine.ts';
 import { pavedLines, streetLines } from '../src/world/roadgen/build.ts';
 import { ADDED_LAWNS, ADDED_LOTS } from '../src/districts/addedLots.ts';
-import { EAST_BLOCKS } from '../src/districts/airportPlan.ts';
+import { EAST_BLOCKS, ownedByOthers } from '../src/districts/airportPlan.ts';
 import { DOWNTOWN_DIRT } from '../src/districts/downtownDirt.ts';
 import { BY_HAND_LATER, DOWNTOWN_BOX, STRIP_EDGE_X, STRIP_EDGE_Z, downtownOwns } from '../src/districts/downtownPlan.ts';
+import { onHandGround } from '../src/districts/handGround.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { byHand } from '../src/districts/landmarkSolids.ts';
 import { DEPTHS, MIN_LENGTH_M } from '../src/districts/forecourts.ts';
+import { LOST_BUILT } from '../src/districts/lostGround.ts';
 import { ALL_INNS } from '../src/districts/innIds.ts';
 import { ALL_MOTELS } from '../src/districts/motelRowIds.ts';
 import { DEUCE_STOPS_REAL } from '../src/realMap/deuceStops.ts';
 import { REAL_PLACES } from '../src/realMap/places.ts';
 import { SOUTH_BOX, inSouth } from '../src/districts/southPlan.ts';
 import { oneOwner, stripTiles } from '../src/districts/stripTiles.ts';
+import { overTheEdge } from './freeway-land.mjs';
 
-const [X0, X1, Z0, Z1] = [-1750, DOWNTOWN_BOX.x1, DOWNTOWN_BOX.z0, SOUTH_BOX.z1];
+const [X0, X1, Z0, Z1] = [-1750, 4960, DOWNTOWN_BOX.z0, SOUTH_BOX.z1];
 /** Grid squares to the metre: one. */
 const W = X1 - X0;
 const H = Z1 - Z0;
@@ -52,6 +55,9 @@ function ring(o, r) {
 
 const areas = new Map();
 for (const d of ['downtown', 'south', 'strip', 'strat']) for (const f of fs.readdirSync(`data/osm/areas/${d}`)) for (const a of JSON.parse(fs.readFileSync(path.join('data/osm/areas', d, f), 'utf8')).areas ?? []) areas.set(a.id, a);
+for (const a of LOST_BUILT) areas.set(a.id, a);
+// what the valley has across the border: the university's playing fields reach over it
+for (const a of overTheEdge()) if (a.k !== 'yard') areas.set(a.id, a);
 const APRON = 4.6; // the slabs round a building, and the way to its doors
 // nobody parks by a resort's pool: the terrace round a big one is kept
 const BIG_POOL_M2 = 180;
@@ -86,7 +92,20 @@ const boxes = [
 ];
 /** South of here the Boulevard's own frontage is laid by hand (addedLots.ts, the landmarks); past it the street is one like any other. */
 const BY_HAND_Z = -3450;
-const laid = (x, z) => boxes.some(([x0, x1, z0, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
+/** The town round the airport, which airport.district.ts lays: the works and hotels south of the field, the blocks east of the university. */
+{
+  // (nothing of theirs inside the airport's fence)
+  const before = full.slice();
+  ring(field.boundary, 2.6);
+  for (let c = 0; c < full.length; c++) {
+    const [x, z] = [X0 + (c % W), Z0 + Math.floor(c / W)];
+    if (full[c] && !before[c] && (x < 440 || ownedByOthers(x, z))) full[c] = 0;
+    // (nor past the edge of the hand-built map: what lies there is the valley's)
+    if (z < 400 ? x >= DOWNTOWN_BOX.x1 : x >= 1300 && !onHandGround(x, z)) full[c] = 1;
+  }
+}
+const byAirport = (x, z) => x >= 440 && z >= 400 && !ownedByOthers(x, z) && !inSouth(x, z) && onHandGround(x, z) && !downtownOwns(x, z, true);
+const laid = (x, z) => boxes.some(([x0, x1, z0, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1) || byAirport(x, z);
 
 const out = [];
 /** The biggest lot that fits before a line, its near edge `off` metres from it on the side `turn` says; laid, and the ground under it taken. */
@@ -181,8 +200,8 @@ for (let z = S0 + 6; z < S1; z += 12) for (let x = TOWN_X + 6; x < d.x1; x += 12
   for (const [vx, vz] of [[ux, uz], [-uz, ux]]) for (const turn of [1, -1]) fit([x - vx * 45, z - vz * 45], [x + vx * 45, z + vz * 45], turn, 0);
 }
 if (process.argv.includes('--list')) for (const l of out) console.log(l.join(' '));
-else for (const file of ['forecourts', 'forecourts-downtown', 'forecourts-south']) {
-  fs.writeFileSync(`data/street/${file}.json`, `[\n${out.filter((l) => (inSouth(l[0], l[1]) ? 'forecourts-south' : downtownOwns(l[0], l[1], true) ? 'forecourts-downtown' : 'forecourts') === file).map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
+else for (const file of ['forecourts', 'forecourts-downtown', 'forecourts-south', 'forecourts-airport']) {
+  fs.writeFileSync(`data/street/${file}.json`, `[\n${out.filter((l) => (inSouth(l[0], l[1]) ? 'forecourts-south' : downtownOwns(l[0], l[1], true) ? 'forecourts-downtown' : byAirport(l[0], l[1]) ? 'forecourts-airport' : 'forecourts') === file).map((l) => JSON.stringify(l)).join(',\n')}\n]\n`);
 }
 const m2 = out.reduce((s, l) => s + l[3] * l[4], 0);
 console.log(`${out.length} lots (${byStreets - byWalls} along the streets, ${out.length - byStreets} in the middle of the blocks), ${(m2 / 4046.86).toFixed(0)} acres, by depth ${DEPTHS.map((d) => `${d}: ${out.filter((l) => l[4] === d).length}`).join(', ')}`);

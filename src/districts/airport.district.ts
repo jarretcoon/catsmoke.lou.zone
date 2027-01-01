@@ -28,8 +28,10 @@ import { plantLotLamps } from './s1LotLights.ts';
 import { lotLampsIn } from './s1LotSelect.ts';
 import { parkLotCars } from './stripLotCars.ts';
 import { inSouth } from './southPlan.ts';
+import TOWN_FORECOURTS from '../../data/street/forecourts-airport.json';
 import SOUTH_FORECOURTS from '../../data/street/forecourts-south.json';
 import { ADDED_LOTS } from './addedLots.ts';
+import { LOST_GROUND, lostDowntown } from './lostGround.ts';
 import { forecourtArea } from './forecourts.ts';
 import type { Forecourt } from './forecourts.ts';
 
@@ -78,7 +80,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
   if (registry.has('airport-west')) return [];
   const [[data], chunks, roads, road] = await Promise.all([read(DATA), read(AREAS), read(ROADS), lanes()]);
   const kept = await clearing(registry);
-  const areas: Area[] = unique([...chunks.flatMap((c) => c.areas), ...(SOUTH_FORECOURTS as unknown as Forecourt[]).map(forecourtArea), ...ADDED_LOTS.filter((a) => inSouth(...centroid(a.polys[0].o)))]).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const areas: Area[] = unique([...chunks.flatMap((c) => c.areas), ...LOST_GROUND.filter((a) => !lostDowntown(a)), ...([...SOUTH_FORECOURTS, ...TOWN_FORECOURTS] as unknown as Forecourt[]).map(forecourtArea), ...ADDED_LOTS.filter((a) => inSouth(...centroid(a.polys[0].o)))]).sort((a, b) => (a.id < b.id ? -1 : 1));
   const ids: string[] = [];
   const add = (to: DistrictRegistry<DistrictBuilder>, id: string, box: Box, near: { loadM: number; keepM: number }, vertices: number, build: (b: DistrictBuilder, origin: Pt) => Generator<string, void, void>): void => {
     const origin: Pt = [(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2];

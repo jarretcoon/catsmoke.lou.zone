@@ -11,10 +11,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ADDED_LAWNS, ADDED_LOTS, SHOP_YARDS } from '../src/districts/addedLots.ts';
 import { forecourtArea } from '../src/districts/forecourts.ts';
+import { onHandGround } from '../src/districts/handGround.ts';
 import { ownsGround } from '../src/districts/heroIds.ts';
 import { SPHERE_ASPHALT } from '../src/districts/heroSphereLot.ts';
+import { LOST_BUILDINGS, LOST_GROUND, LOST_PLAINS } from '../src/districts/lostGround.ts';
 import { SOUTH_BOX } from '../src/districts/southPlan.ts';
 import { HOLES } from '../src/world/airportTunnel.ts';
+import { areasOf } from '../src/metro/cells.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LAND = path.join(ROOT, 'data', 'street', 'freeway-land.json');
@@ -152,7 +155,7 @@ export function freewayLand() {
   }
   const built = new Uint8Array(size);
   const lots = new Uint8Array(size);
-  for (const f of files('areas')) for (const a of json(f).areas) {
+  for (const a of [...files('areas').flatMap((f) => json(f).areas), ...LOST_BUILDINGS]) {
     if (a.k !== 'building' && a.k !== 'parking' && a.k !== 'water' && a.k !== 'golf' && a.k !== 'pitch') continue;
     for (const p of a.polys) fill(a.k === 'building' ? built : lots, p.o);
   }
@@ -249,7 +252,7 @@ export function homeLand() {
   const built = new Uint8Array(size);
   const lots = new Uint8Array(size);
   const houses = new Map();
-  for (const f of files('areas')) for (const a of json(f).areas) {
+  for (const a of [...files('areas').flatMap((f) => json(f).areas), ...LOST_BUILDINGS]) {
     if (!['building', 'parking', 'water', 'golf', 'pitch'].includes(a.k)) continue;
     for (const p of a.polys) fill(a.k === 'building' ? built : lots, p.o);
     const m2 = Math.abs(area(a.polys[0].o));
@@ -287,6 +290,8 @@ export function homeLand() {
 /** A point on each open plain east of the freeway that nobody has built on or paved (looked at from above, one by one): the blocks between Paradise Road and
  *  the houses, the land behind Resorts World, the railway's, the corner before the Thomas & Mack Center. (What is the airport's own the airport lays.) */
 export const PLAINS = [[1778, -2939], [2079, 422], [1412, 253], [370, -1980], [460, -3109], [565, -3074], [1144, -656], [2175, 351], [2275, 1421], [692, -3309], [1487, 1230], [2104, 1413], [312, -2282],
+  // where the Wild Wild West stood on Tropicana Avenue until 2023
+  [-1105, 1430],
   // south of the Beltway: either side of the Boulevard, behind the motels, round the outlets' last drives
   [-180, 6150], [-200, 6980], [140, 5980], [350, 5990], [390, 6250], [-420, 6350], [95, 6960], [190, 7070],
   // north of it: between the golf course, the railway and the Boulevard, and up by the freeway link
@@ -298,18 +303,27 @@ const OPEN_PAVED = 5;
 const OUT = 9;
 const PER_OPEN_PLANT = 220;
 
-/** The plains the map leaves blank: from each point as far as the ground is free. */
-export function openLand() {
+/** The valley's buildings and car parks that reach over the edge of the hand-built ground: their middles are on the other side, so the downloads here do not have them. */
+export function overTheEdge() {
+  const out = [];
+  for (const f of fs.readdirSync(path.join(ROOT, 'data/metro')).filter((n) => /^c-?\d+_-?\d+\.json$/.test(n)).sort()) for (const a of areasOf(json(path.join(ROOT, 'data/metro', f)))) if (['building', 'parking', 'yard', 'pitch', 'grass', 'water'].includes(a.k) && a.polys[0].o.some(([x, z]) => x > X0 && x < X1 && z > Z0 && z < Z1 && onHandGround(x, z))) out.push(a);
+  return out;
+}
+
+export { NX, NZ, STEP, X0, Z0, fill, outlines, simple };
+
+/** Where nobody has built, paved or laid anything, square by square. */
+export function freeGround(lost = LOST_GROUND) {
   const size = NX * NZ;
   const paved = new Float32Array(size).fill(99);
   const walls = new Float32Array(size).fill(99);
   const ways = new Map();
-  for (const f of files('chunks')) for (const w of json(f).ways) if (w.k === 'road' || w.k === 'rail') ways.set(`${w.id}@${w.pts[0]}`, w);
+  for (const f of [...files('chunks'), path.join(ROOT, 'data/street/seam.json')]) for (const w of json(f).ways) if (w.k === 'road' || w.k === 'rail') ways.set(`${w.id}@${w.pts[0]}`, w);
   for (const w of ways.values()) stamp(paved, w.pts, w.k === 'rail' ? 1.5 : w.cls.startsWith('service') ? 3.4 : (Math.max(1, Number(w.tags.lanes) || (DEFAULT_LANES[w.cls] ?? 2)) * LANE) / 2 + 3.2, CLEAR + STEP * 2);
   const built = new Uint8Array(size);
   const lots = new Uint8Array(size);
-  const own = ['forecourts', 'forecourts-downtown', 'forecourts-south'].flatMap((f) => json(path.join(ROOT, 'data/street', `${f}.json`))).map(forecourtArea);
-  const areas = new Map([...files('areas').flatMap((f) => json(f).areas), ...own, ...ADDED_LOTS, ...ADDED_LAWNS, ...SHOP_YARDS].map((a) => [a.id, a]));
+  const own = ['forecourts', 'forecourts-downtown', 'forecourts-south', 'forecourts-airport'].flatMap((f) => json(path.join(ROOT, 'data/street', `${f}.json`))).map(forecourtArea);
+  const areas = new Map([...files('areas').flatMap((f) => json(f).areas), ...own, ...ADDED_LOTS, ...ADDED_LAWNS, ...SHOP_YARDS, ...lost, ...overTheEdge()].map((a) => [a.id, a]));
   for (const a of areas.values()) for (const p of a.polys) {
     const wall = a.k === 'building' || a.k === 'part';
     fill(wall ? built : lots, p.o);
@@ -318,11 +332,17 @@ export function openLand() {
   fill(lots, json(path.join(ROOT, 'data/osm/airport.json')).boundary);
   fill(built, SPHERE_ASPHALT);
   stamp(walls, [...SPHERE_ASPHALT, SPHERE_ASPHALT[0]], 0, OPEN_WALL + 1);
-  const free = (c) => paved[c] > OPEN_PAVED && walls[c] > OPEN_WALL && !built[c] && !lots[c];
+  const free = (c) => paved[c] > OPEN_PAVED && walls[c] > OPEN_WALL && !built[c] && !lots[c] && onHandGround(X0 + (c % NX) * STEP, Z0 + Math.floor(c / NX) * STEP);
+  return { size, paved, walls, built, lots, free };
+}
+
+/** The plains the map leaves blank: from each point as far as the ground is free. */
+export function openLand(points = [...PLAINS, ...LOST_PLAINS], lost = LOST_GROUND) {
+  const { size, paved, built, lots, free } = freeGround(lost);
   const field = new Float32Array(size).fill(99);
   const seen = new Uint8Array(size);
   const R = Math.ceil((OUT + STEP) / STEP);
-  for (const [px, pz] of PLAINS) {
+  for (const [px, pz] of points) {
     // the free point nearest the one named
     let [from, best] = [-1, 60];
     for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
