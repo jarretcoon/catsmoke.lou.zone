@@ -12,7 +12,7 @@ import type { LaneNet, TileGraph, TileInput } from '../streaming/laneGraph.ts';
 import { createTrafficSim, STEP } from '../streaming/trafficSim.ts';
 import type { CarPose, SimOptions, TrafficSim } from '../streaming/trafficSim.ts';
 import type { DistrictBuilder } from '../streaming/districtBuilder.ts';
-import { curbsNear } from '../streaming/laneRoute.ts';
+import { curbsNear, laneOff } from '../streaming/laneRoute.ts';
 import { BUS_AWAY, CALLED, HIRES, REPO, REPO_HALF, RESCUE, RESCUE_HALF, SHUTTLE, SHUTTLE_HALF } from './trafficCalls';
 import { hashString, makeRng } from '../streaming/rng.ts';
 import { farKindShared, makeFarCar, registerDistrictFarCars, roadBlockers } from './carPool';
@@ -245,6 +245,7 @@ function createTraffic(first: DistrictBuilder, kit: CarKit, mode: 'on' | 'stress
       const f = (p.s - cum[k]) / (Math.hypot(dx, dz) || 1);
       return { x: pts[k * 2] + dx * f, z: pts[k * 2 + 1] + dz * f, yaw: Math.atan2(dx, dz) };
     },
+    laneOff: (x, z) => laneOff(net, x, z),
     join(i, x, z, hx, hz, mesh) {
       if (!sim.join(sim.hire0 + i, x, z, hx, hz)) return false;
       hired[i] = mesh;

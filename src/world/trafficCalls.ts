@@ -22,6 +22,8 @@ export interface HireDesk {
   letGo(slot: number): void;
   /** Where a car stands at the curb near (x, z) and which way it points; null while the roads there are not loaded. */
   curb(x: number, z: number): { x: number; z: number; yaw: number } | null;
+  /** How far (x, z) is from the middle of the nearest lane, metres; Infinity where no lane is close by. */
+  laneOff(x: number, z: number): number;
   /** Lou has taken the wheel, or its driver does something of his own with it. */
   taken(slot: number): void;
   /** It stands in a lane at (x, z), pointing (hx, hz), and drives on from there: false when it cannot. */

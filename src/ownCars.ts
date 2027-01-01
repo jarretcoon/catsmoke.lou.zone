@@ -13,6 +13,8 @@ const NEAR = 280;
 const FAR = 420;
 /** Miles in a metre. */
 const MILE = 1 / 1609.34;
+/** From the middle of the outer lane to where a car stands at its curb. */
+const CURB = 0.75;
 
 export class OwnCars {
   private readonly bodies = new Map<string, TrafficCar>();
@@ -20,6 +22,8 @@ export class OwnCars {
   private rode: string | null = null;
   /** Those the repo man moves (realMap/repoMan.ts): his record stays where it stood. */
   private readonly held = new Set<string>();
+  /** Those a valet or a dealer left where they are, till he has driven them: nobody writes them a ticket. */
+  private readonly valets = new Set<string>();
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -66,6 +70,9 @@ export class OwnCars {
   body(id: string): TrafficCar | undefined {
     return this.bodies.get(id);
   }
+  minded(id: string): boolean {
+    return this.valets.has(id);
+  }
   /** Somebody else has it now: nobody can get in, and it goes where he takes it. Null when Lou is in it. */
   hold(id: string): TrafficCar | null {
     const body = this.bodies.get(id), i = body && !body.hijacked ? this.traffic.indexOf(body) : -1;
@@ -88,6 +95,7 @@ export class OwnCars {
       if (body) {
         const p = body.mesh.position;
         if (body === driven) {
+          this.valets.delete(c.id);
           if (this.rode === c.id) c.miles += Math.min(40, Math.hypot(p.x - this.was.x, p.z - this.was.z)) * MILE;
           this.was.copy(p);
         }
@@ -123,13 +131,15 @@ export class OwnCars {
     if (!at) for (const [dx, dz] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12], [24, 0], [-24, 0], [0, 24], [0, -24]]) {
       const q = trafficCalls.hire?.curb(cat.x + dx, cat.z + dz) ?? null;
       if (q && Math.hypot(q.x - cat.x, q.z - cat.z) < 90 && clear(q.x, q.z)) {
-        at = q;
+        // (over to the curb, out of the middle of the lane)
+        at = { x: q.x - Math.cos(q.yaw) * CURB, z: q.z + Math.sin(q.yaw) * CURB, yaw: q.yaw };
         break;
       }
     }
     at ??= { x: cat.x + Math.cos(yaw) * 4.5, z: cat.z - Math.sin(yaw) * 4.5, yaw };
     this.drop(id);
     c.at = [at.x, 0, at.z, at.yaw];
+    this.valets.add(id);
     this.build(c);
     return at;
   }
@@ -140,6 +150,7 @@ export class OwnCars {
     if (!c || this.traffic.some((v) => v.owned !== id && Math.hypot(v.mesh.position.x - x, v.mesh.position.z - z) < v.halfLen + 2)) return false;
     this.drop(id);
     c.at = [x, 0, z, yaw];
+    this.valets.add(id);
     this.build(c);
     return true;
   }

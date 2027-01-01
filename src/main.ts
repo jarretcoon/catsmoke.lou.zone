@@ -2176,7 +2176,7 @@ function carToTake(): ReturnType<typeof driving.nearestCar> {
 }
 const carPrompt = (car: NonNullable<ReturnType<typeof carToTake>>): string => {
   const own = 'owned' in car ? money.ofCar(car) : undefined;
-  if (own) return `Press [G] — drive Lou’s ${money.nameOf(own)}`;
+  if (own) return money.bootOn(own) ? `Press [G] — pay $${money.bootOn(own)} and the boot comes off Lou’s ${money.nameOf(own)}` : `Press [G] — drive Lou’s ${money.nameOf(own)}`;
   return `Press [G] — steal this ${car.label ?? carName(car.kind, car.halfLen)}${car.speed > 6 ? ' (the driver brakes as Lou jumps in)' : ''}`;
 };
 
@@ -2436,6 +2436,13 @@ function toggleRide(): void {
     return exitRide();
   }
   const car = carToTake();
+  const own = car && 'owned' in car ? money.ofCar(car) : undefined;
+  if (own && money.bootOn(own)) {
+    const r = money.fine(own.id);
+    if (r.ok) sfx.playCash();
+    else sfx.playBusted();
+    return showToast(r.ok ? r.say : `There is a boot on it. ${r.say}`, 4200);
+  }
   if (car) return enterCar('mesh' in car ? car : promoteFarCar(car));
   // a Deuce Lou parked off its route is a car again: take it back
   const parkedDeuce = nearestRideable();

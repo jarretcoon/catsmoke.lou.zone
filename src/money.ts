@@ -2,6 +2,7 @@ import { homeWay } from './homes.ts';
 import type * as THREE from 'three';
 import { behind, catchUp, MONTH, pay, purse, reported, surrender, tick } from './bank.ts';
 import { tickMarkers } from './casinoCredit.ts';
+import { booted, clearTickets, owedFor, PAY_S, tickParking, type Stands } from './parking.ts';
 import { modelOf, repairPrice, type OwnedCar, type Vend } from './garage.ts';
 import type { MapMarker } from './minimap';
 import type { Desk, MoneyHooks, MoneyView } from './moneyUi';
@@ -23,7 +24,7 @@ export interface MoneyGame {
   toast(msg: string, ms?: number): void;
   sound(kind: 'cash' | 'no' | 'tap'): void;
   /** A text from the bank, or from somebody else who wants money. */
-  text(msg: string, from?: 'cage' | 'county'): void;
+  text(msg: string, from?: 'cage' | 'county' | 'parking'): void;
   /** Could an officer in the street see his face now? And one who did, and knows there is a warrant. */
   outdoors(): boolean;
   spotted(say: string): void;
@@ -75,6 +76,8 @@ export class Money {
       deliver: (id) => this.deliver(id),
       homes: () => g.state().homes,
       markers: () => g.state().markers,
+      tickets: () => g.state().tickets,
+      fine: (car) => this.fine(car),
       played: (house) => g.state().played[house] ?? 0,
       roomKeys: () => g.roomKeys(),
       way: (bank) => (this.wayTo ? this.wayTo(bank, g.cat().x, g.cat().z) : ''),
@@ -103,7 +106,8 @@ export class Money {
 
   private async cars(): Promise<OwnCars> {
     if (this.own) return this.own;
-    const m = await import('./ownCars');
+    const [m, street] = await Promise.all([import('./ownCars'), import('./parkingWatch')]);
+    this.street = street;
     return (this.own ??= new m.OwnCars(this.g.scene, this.g.traffic, () => this.g.state().cars));
   }
   private bring(id: string): string {
@@ -111,6 +115,7 @@ export class Money {
     if (!c) return '';
     if (c.damage >= 95) return 'That one is a wreck. Any dealer can fix it.';
     if (this.ray?.holds(id)) return 'Repo Ray has it on his truck.';
+    if (booted(this.g.state().tickets, id)) return 'It has a boot on. The ticket comes first.';
     const cat = this.g.cat(), at = this.own?.bring(id, cat, this.g.yaw(), this.g.driven());
     if (!at) return 'He is sitting in it.';
     const yards = Math.round(Math.hypot(at.x - cat.x, at.z - cat.z) * 1.0936);
@@ -210,6 +215,38 @@ export class Money {
     this.g.save();
   }
 
+  /** What it takes to get the boot off this car, or 0 when it has none. */
+  bootOn(car: OwnedCar): number {
+    const all = this.g.state().tickets;
+    return booted(all, car.id) ? owedFor(all, car.id) : 0;
+  }
+  /** He pays all the tickets of a car: what there is to say, and whether it went through. */
+  fine(car: string): { ok: boolean; say: string } {
+    const S = this.g.state(), n = owedFor(S.tickets, car), boot = booted(S.tickets, car), left = pay(S.bank, S.cash, n, 'Parking tickets');
+    if (left === null) return { ok: false, say: `That is $${n.toLocaleString('en-US')} and he has $${purse(S.bank, S.cash).toLocaleString('en-US')}.` };
+    S.cash = left;
+    clearTickets(S.tickets, (q) => q === car);
+    this.g.hud();
+    this.g.save();
+    return { ok: true, say: boot ? 'Paid. The boot comes off.' : 'Paid. All is forgiven.' };
+  }
+  private readonly stands: Stands = new Map();
+  private street: typeof import('./parkingWatch') | null = null;
+  /** His cars where they stand, and who walks past with the ticket book. */
+  private parking(dt: number): void {
+    const S = this.g.state(), own = this.own;
+    if (S.tickets.length) clearTickets(S.tickets, (q) => !S.cars.some((c) => c.id === q));
+    if (!own || !this.street || !S.cars.length) return;
+    const driven = this.g.driven(), events = tickParking(S.tickets, this.stands, this.street.parkedCars(S.cars, own, this.g.cat(), driven), dt);
+    this.street.dress(S.cars, own, S.tickets, driven);
+    for (const e of events) {
+      const c = S.cars.find((q) => q.id === e.car)!, n = `$${e.n.toLocaleString('en-US')}`;
+      if (e.kind === 'boot') this.g.text(`The ${this.nameOf(c)} has a boot on. ${n} takes it off: at the car, or from your wallet.`, 'parking');
+      else this.g.text(`Ticket for the ${this.nameOf(c)}: ${e.why === 'hydrant' ? 'less than 15 feet from a fire hydrant' : 'left standing in a traffic lane'}. ${n}, and twice that after ${PAY_S / 60} minutes.`, 'parking');
+    }
+    if (events.length) this.g.save();
+  }
+
   /** The casinos he owes. */
   private cages(dt: number): void {
     const S = this.g.state();
@@ -247,6 +284,7 @@ export class Money {
     }
     this.doors?.tick(dt, this.g.cat());
     this.cages(dt);
+    this.parking(dt);
     const events = tick(S.bank, dt);
     if (!events.length) return;
     const usd = (n: number): string => `$${n.toLocaleString('en-US')}`, paid = events.filter((e) => e.kind === 'paid' || e.kind === 'card');

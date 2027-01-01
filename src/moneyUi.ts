@@ -1,5 +1,6 @@
 import './money.css';
 import { ATM_FEE, behind, cardOffer, CARD_APR, catchUp, deposit, MONTH, offer, openAccount, owedOn, pay, payCard, payOff, purse, room, takeCard, withdraw, type Bank, type PayWith } from './bank.ts';
+import { owedFor, type Ticket } from './parking.ts';
 import { AMOUNTS, creditLine, markerAt, payMarker, sign, type Marker } from './casinoCredit.ts';
 import { buyHome, homeOf, homeWorth, mortgage, sellHome, type Home } from './homes.ts';
 import { buy, finance, modelOf, MODELS, repairPrice, sell, worth, type Model, type OwnedCar } from './garage.ts';
@@ -43,6 +44,9 @@ export interface MoneyHooks {
   /** What he owes at casino cages, and the dollars he has bet in a house. */
   markers(): Marker[];
   played(house: string): number;
+  /** His parking tickets; paying those of one car. */
+  tickets(): Ticket[];
+  fine(car: string): { ok: boolean; say: string };
   /** The keys he has: hotel, and until when. */
   roomKeys(): readonly { hotel: string; until: string }[];
   /** Something changed that a save should have. */
@@ -92,7 +96,7 @@ function page(s: Look, h: MoneyHooks): string {
   if (s.view === 'cage') return cage(s, h) + say;
   const cash = h.cash();
   if (!b.open)
-    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}${say}`;
+    return `<section class="mn-card"><h3>No account yet</h3><p>Checking is free. Money in the bank is safe when Metro takes his cash, he gets a debit card, and the bank can lend him the rest of a car.</p>${s.view === 'wallet' ? '<p><b>Open one at any bank or casino cash machine.</b></p>' : btn('open', 'Open a checking account', ' data-pad-first')}</section>${s.view === 'wallet' ? fines(h) + doors(h) + stays(h) + garage(h) + near(h) : ''}${say}`;
   const top = `<section class="mn-card mn-balance"><div><small>Checking</small><strong>${usd(b.checking)}</strong></div><div><small>Cash on him</small><strong>${usd(cash)}</strong></div></section>`;
   if (s.view === 'atm') return top + till(b, cash, ATM_FEE) + say;
   const loans = b.loans
@@ -111,6 +115,7 @@ function page(s: Look, h: MoneyHooks): string {
     ${s.view === 'bank' ? till(b, cash, 0) : ''}
     <section class="mn-card"><h3>Credit card</h3>${card}</section>
     <section class="mn-card"><h3>Loans</h3>${loans ? `<ul>${loans}</ul><p><small>Next payments in ${Math.max(1, Math.ceil((MONTH - b.t) / 60))} min of play, out of checking.</small></p>` : '<p>None. Car dealers and the bank work it out together.</p>'}</section>
+    ${s.view === 'wallet' ? fines(h) : ''}
     ${h.markers().length ? `<section class="mn-card"><h3>Markers</h3><ul>${h.markers().map((m) => `<li><span><b>${esc(m.house)}</b><small>${usd(m.owed)}, ${dueText(m)}</small></span>${btn(`redeem:${m.house}`, 'Pay', b.checking + cash >= m.owed ? '' : ' disabled')}</li>`).join('')}</ul></section>` : ''}
     <section class="mn-card"><h3>Credit score</h3><div class="mn-score" style="--at:${((b.score - 300) / 550) * 100}%"><strong>${b.score}</strong><span>${grade(b.score)}</span></div></section>
     ${s.view === 'wallet' ? doors(h) + stays(h) + garage(h) + near(h) : ''}
@@ -192,6 +197,18 @@ function near(h: MoneyHooks): string {
 }
 
 /** His cars, on the phone. */
+/** The parking tickets on his cars. */
+function fines(h: MoneyHooks): string {
+  const all = h.tickets(), cars = h.cars().filter((c) => all.some((t) => t.car === c.id));
+  if (!cars.length) return '';
+  const have = purse(h.bank(), h.cash());
+  return `<section class="mn-card"><h3>Parking tickets</h3><ul>${cars.map((c) => {
+    const mine = all.filter((t) => t.car === c.id), n = owedFor(all, c.id), left = Math.min(...mine.map((t) => t.left));
+    const what = mine.some((t) => t.boot) ? 'the boot is on it' : `${[...new Set(mine.map((t) => (t.why === 'hydrant' ? 'by a hydrant' : 'in a lane')))].join(' and ')}, doubles in ${Math.max(1, Math.ceil(left / 60))} min`;
+    return `<li><span><b>${esc(modelOf(c.model)!.name)}</b><small>${usd(n)}, ${what}</small></span>${btn(`fine:${c.id}`, 'Pay', have >= n ? '' : ' disabled')}</li>`;
+  }).join('')}</ul></section>`;
+}
+
 function garage(h: MoneyHooks): string {
   const cars = h.cars();
   if (!cars.length) return '<section class="mn-card"><h3>Lou’s cars</h3><p>None of his own yet. Any car dealer sells him one.</p></section>';
@@ -287,6 +304,10 @@ function act(a: string, s: Look, h: MoneyHooks): void {
       if (left === null) return done('Not enough on him or in checking.', 'no');
       h.setCash(left);
       return done(`Paid. ${house} tears up the check and likes him again.`);
+    }
+    case 'fine': {
+      const r = h.fine(arg);
+      return done(r.say, r.ok ? undefined : 'no');
     }
     case 'see': {
       s.model = arg;

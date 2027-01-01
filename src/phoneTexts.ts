@@ -15,6 +15,7 @@ export interface Contact {
 export const CONTACTS: Record<string, Contact> = {
   bank: { name: 'Nine Lives Bank', avatar: '🏦', color: '#2fbf86' },
   cage: { name: 'The Cage', avatar: '🎰', color: '#e0b04a' },
+  parking: { name: 'Parking Services', avatar: '🅿️', color: '#f2c521' },
   county: { name: 'Clark County DA', avatar: '⚖️', color: '#8fa6c8' },
   doorcat: { name: 'DoorCat', avatar: '🛍️', color: '#ff7a3d' },
   mom: { name: 'Mom', avatar: '🐈', color: '#e98fb4' },
