@@ -57,7 +57,7 @@ export function* buildRoads(b: DistrictBuilder, tile: StripTile, sets: Chunk[], 
 
   const kit = createRoadKit(b.res, (m) => b.nightGlow(m, 0, GROUND_NIGHT));
   // stripStreet draws the lamps
-  for (const m of roadMeshes({ ...plan.drawn, parts: plan.drawn.parts.filter((p) => p.material !== 'pole') }, kit, b.res)) b.add(m);
+  for (const m of roadMeshes({ ...plan.drawn, parts: [...plan.drawn.parts.filter((p) => p.material !== 'pole'), plan.under] }, kit, b.res)) b.add(m);
   yield 'meshes';
 
   // lamp heads, pools of light at night, and the signals, which cycle
