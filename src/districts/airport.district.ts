@@ -10,7 +10,7 @@ import type { Chunk } from '../world/roadGen.ts';
 import type { AreaChunk } from './s1Frontage.ts';
 import { clearing, lanes } from './laneClear.ts';
 import { FENCED_OUT, fieldLine } from './westAirPlan.ts';
-import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, helisOn, inBox, inRing, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
+import { DOUBLED, GROUND_TILES, HANGAR_IDS, LANDMARKS, MAVERICK_ID, SIGNATURE_CANOPY_ID, SIGNATURE_ID, TOWER, TOWER_ID, PAVED, bedPlants, clipRing, fenceRuns, helisOn, inBox, inRing, insideOf, midOf, ownedByOthers, parkedAirliners, passageOf, pieces } from './airportPlan.ts';
 import { blockKit, buildBlock, buildBridges, buildTower, done, facades } from './airportTerminals.ts';
 import { TUNNEL_BOX, TUNNEL_NEAR, buildTunnel } from './airportTunnelShell.ts';
 import { flyAirliners, parkAirliners } from './airportPlanes.ts';
@@ -209,8 +209,8 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
 
   // the palms and shrubs of the beds inside the road loops
   // (a car park the map has inside a loop keeps its stalls clear)
-  const full = areas.filter((a) => a.k === 'building' || a.k === 'parking').flatMap((a) => a.polys.map((p) => p.o as Pt[]));
-  const taken = (x: number, z: number, r: number): boolean => pass(x, z, r) || full.some((o) => inRing(x, z, o));
+  const full = areas.filter((a) => a.k === 'building' || a.k === 'parking').flatMap((a) => a.polys.map((p) => insideOf(p.o as Pt[])));
+  const taken = (x: number, z: number, r: number): boolean => full.some((has) => has(x, z)) || pass(x, z, r);
   for (const [key, list, box] of squares(bedPlants(PAVED, taken), 400, (p) => [p.x, p.z])) {
     add(kept, `airport-beds-${key}`, box, COVER_NEAR, 12000, (b, origin) => buildBeds(b, list, origin));
   }

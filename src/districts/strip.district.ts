@@ -142,6 +142,9 @@ const FOOTBRIDGES: [number, number][] = [[1170, 1183], [1468, 1498], [1628, 1640
 /** Measured vertices and geometry MB of each tile (the loader's guess before it has built one). Palms, lot trees and lamps are most of it. */
 const COST: Record<string, [number, number]> = { 'strip-unlv-n': [150000, 7], 'strip-cv1': [21000, 1], 'strip-cv2': [36000, 2], 'strip-fw1': [65000, 3], 'strip-fw2': [112000, 5], 'strip-fw3': [116000, 5], 'strip-fw4': [98000, 5], 'strip-fw5': [93000, 5], 'strip-fw6': [64000, 3], 'strip-sw2': [138000, 6], 'strip-sw3': [86000, 4], 'strip-sw4': [42000, 2], 'strip-r0-w': [412000, 19], 'strip-r0-c': [226000, 11], 'strip-r0-e': [389000, 18], 'strip-r1-w': [347000, 16], 'strip-r1-c': [143000, 7], 'strip-r1-e': [136000, 6], 'strip-r2-w': [278000, 13], 'strip-r2-c': [140000, 6], 'strip-r2-e': [225000, 10], 'strip-r3-w': [226000, 11], 'strip-r3-c': [110000, 5], 'strip-r3-e': [229000, 10], 'strip-r4-w': [198000, 9], 'strip-r4-c': [90000, 4], 'strip-r4-e': [140000, 6], 'strip-r5-w': [143000, 7], 'strip-r5-c': [87000, 4], 'strip-r5-e': [215000, 10], 'strip-cc-w': [40000, 2], 'strip-cc': [92000, 4], 'strip-cc-e': [80000, 4], 'strip-trop-w': [82000, 4], 'strip-trop': [110000, 5], 'strip-trop-e': [149000, 7], 'strip-nw': [125000, 6], 'strip-n': [280000, 12], 'strip-ne': [121000, 6], 'strip-sw': [633000, 23], 'strip-s': [247000, 10], 'strip-se': [61000, 3], 'strip-p1': [220000, 10], 'strip-p2': [157000, 7], 'strip-p3': [209000, 9], 'strip-unlv': [460000, 20] };
 const SKYLINE_ID = 'strip-skyline';
+/** The road tiles with a lane that runs through a tower's foot, the drives under the hotels. The skyline is built before every start, and lies over 25 tiles: the lanes of all of them
+ *  took more than a second of it (checks/unit/quickstart.test.mjs says when another is needed). */
+const SKYLINE_LANES: ReadonlySet<string> = new Set(['strip-roads-boulevard-7', 'strip-roads-east-2']);
 const SKYLINE_BOX: Box = { x0: REAL_MAP ? X0_NORTH : X0, x1: REAL_MAP ? EAST_BLOCKS.unlv.x1 : X1, z0: Z_NORTH, z1: 5700 };
 
 interface Data {
@@ -405,7 +408,7 @@ export async function register(registry: DistrictRegistry<DistrictBuilder>): Pro
     // the last step of every build: a wall's boxes are cut back where they reach a driving lane (world/laneBoxes.ts)
     const build = function* (b: DistrictBuilder): Generator<string, void, void> {
       yield* fn(b, origin);
-      yield* road.keepClear(b);
+      yield* road.keepClear(b, id === SKYLINE_ID ? SKYLINE_LANES : undefined);
     };
     registry.add({ id, bounds: { minX: box.x0, maxX: box.x1, minZ: box.z0, maxZ: box.z1 }, origin: { x: origin[0], z: origin[1] }, version: 1, ...(EAST_IDS.has(id) || WEST_IDS.has(id) || FAR_WEST_IDS.has(id) ? { near: EAST_NEAR } : {}), estimate, build });
   };

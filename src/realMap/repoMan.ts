@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { OwnedCar } from '../garage.ts';
 import { buildHuman, idleRig, poseRig } from '../npcs';
+import { DOWN_S, lying, upon } from './tumble.ts';
 import type { OwnCars } from '../ownCars';
 import type { ShopSpot } from '../world/builder';
 import { ABOVE_POOLS } from '../world/drawOrder.ts';
@@ -292,16 +293,13 @@ export class RepoMan {
     } else if (this.spot && !(about && owed)) this.unspot();
     if (this.spot) this.spot.hint = `pay him ${usd(owed + FEE)}`;
     const car = this.g.driven(), at = r.group.position;
-    if (r.group.visible && car && this.down <= 0 && Math.abs(car.speed) > 3.5) {
-      const p = car.mesh.position, yaw = car.mesh.rotation.y, dx = at.x - p.x, dz = at.z - p.z;
-      if (Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < car.halfLen + 0.3 && Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < (car.halfWidth ?? 0.95) + 0.35) {
-        this.down = 5;
-        this.g.toast('Ray: “That goes on the bill, cat!”', 3000);
-      }
+    if (r.group.visible && this.down <= 0 && upon(car, at)) {
+      this.down = DOWN_S;
+      this.g.toast('Ray: “That goes on the bill, cat!”', 3000);
     }
     if (this.down > 0) {
       this.down -= dt;
-      const k = Math.min(1, (5 - this.down) * 4, Math.max(0, this.down * 1.6));
+      const k = lying(this.down);
       r.group.rotation.x = (-Math.PI / 2) * k;
       r.group.position.y = this.truck!.position.y + 0.14 * k;
     } else r.group.rotation.x = 0;

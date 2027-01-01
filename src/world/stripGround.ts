@@ -3,6 +3,7 @@
 // placing comes from a hash of its own position, never from Math.random.
 import * as THREE from 'three';
 import type { ResourceScope } from '../streaming/resources.ts';
+import { hashOn } from './hash.ts';
 import { GRAVEL_REPEAT_M, addFlat, centroid, elongation, hash32, inRing, isHome, lin, part, polyArea, ringArea, ringsAt } from './buildingGen.ts';
 import type { Area, Parts, Ring } from './buildingGen.ts';
 import { courseOf } from './golfCourses.ts';
@@ -20,9 +21,9 @@ export const DECK_TILE_M = 24;
 export const GRASS_TILE_M = GRAVEL_REPEAT_M;
 
 /** 0 to 1 from a name. hash32 barely moves its high bits when only the last character changes, so it is stirred before use. */
-const rand = (s: string): number => {
-  let h = hash32(s);
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+const rand = (s: string): number => stirred(hash32(s));
+const stirred = (seed: number): number => {
+  let h = Math.imul(seed ^ (seed >>> 16), 0x7feb352d);
   h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
@@ -47,10 +48,13 @@ interface Picture {
 function paint({ name, size, pixel }: Picture, rows: number): { data: Uint8ClampedArray; rows: number } {
   let have = painted.get(name);
   if (!have) painted.set(name, (have = { data: new Uint8ClampedArray(size * size * 4), rows: 0 }));
+  // (each pixel's own number is rand(name + x + ',' + y): the hash runs on from the first part, which is the same in every row)
+  const starts = Array.from({ length: size }, (_, x) => hash32(`${name}${x},`));
   for (const end = Math.min(size, have.rows + rows); have.rows < end; have.rows++) {
     const y = have.rows;
+    const tail = String(y);
     for (let x = 0; x < size; x++) {
-      const [r, gr, b] = pixel(x, y, rand(`${name}${x},${y}`) - 0.5);
+      const [r, gr, b] = pixel(x, y, stirred(hashOn(starts[x], tail)) - 0.5);
       const i = (y * size + x) * 4;
       have.data[i] = r;
       have.data[i + 1] = gr;
@@ -86,23 +90,39 @@ function picture(res: ResourceScope, p: Picture): THREE.CanvasTexture {
   });
 }
 
-/** The noise's corner values, by name and size: a picture asks for each thousands of times. */
-const lattices = new Map<string, Float64Array>();
+/** rand(`${seed} ${x},${y}`) for what several pixels share, each worked out once (x under 512, y under 128). */
+const shared = new Map<string, Float64Array>();
+function oneOf(seed: string, x: number, y: number): number {
+  let row = shared.get(seed);
+  if (!row) shared.set(seed, (row = new Float64Array(512 * 128).fill(-1)));
+  const k = y * 512 + x;
+  if (row[k] < 0) row[k] = rand(`${seed} ${x},${y}`);
+  return row[k];
+}
+
+/** The noise's corner values, by size and name: a picture asks for them a million times. */
+const lattices: Map<string, Float64Array>[] = [];
+function latticeOf(seed: string, cells: number): Float64Array {
+  const made = new Float64Array(cells * cells);
+  for (let y = 0; y < cells; y++) for (let x = 0; x < cells; x++) made[y * cells + x] = rand(`${seed} ${x},${y}`);
+  (lattices[cells] ??= new Map()).set(seed, made);
+  return made;
+}
 
 /** Smooth noise, 0 to 1, that repeats every `cells` cells (x and y from 0). */
 function noise(seed: string, x: number, y: number, cells: number): number {
-  const [ix, iy] = [Math.floor(x), Math.floor(y)];
-  const ease = (t: number): number => t * t * (3 - 2 * t);
-  const [fx, fy] = [ease(x - ix), ease(y - iy)];
-  let lattice = lattices.get(`${seed}:${cells}`);
-  if (!lattice) lattices.set(`${seed}:${cells}`, (lattice = new Float64Array(cells * cells).fill(-1)));
-  const at = (i: number, j: number): number => {
-    const [cx, cy] = [(ix + i) % cells, (iy + j) % cells];
-    const k = cy * cells + cx;
-    if (lattice[k] < 0) lattice[k] = rand(`${seed} ${cx},${cy}`);
-    return lattice[k];
-  };
-  return (at(0, 0) * (1 - fx) + at(1, 0) * fx) * (1 - fy) + (at(0, 1) * (1 - fx) + at(1, 1) * fx) * fy;
+  const corner = lattices[cells]?.get(seed) ?? latticeOf(seed, cells);
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  let fx = x - ix;
+  let fy = y - iy;
+  fx = fx * fx * (3 - 2 * fx);
+  fy = fy * fy * (3 - 2 * fy);
+  const x0 = ix % cells;
+  const x1 = (ix + 1) % cells;
+  const y0 = (iy % cells) * cells;
+  const y1 = ((iy + 1) % cells) * cells;
+  return (corner[y0 + x0] * (1 - fx) + corner[y0 + x1] * fx) * (1 - fy) + (corner[y1 + x0] * (1 - fx) + corner[y1 + x1] * fx) * fy;
 }
 
 /** Service yards and drives: worn, dusty asphalt, a little paler here and a little browner there (64 m repeat). The patches break up at their edges: smooth
@@ -134,7 +154,7 @@ const APRON: Picture = {
   size: 256,
   pixel: (x, y, n) => {
     const joint = x % 64 === 0 || y % 64 === 0;
-    const v = (joint ? -30 : rand(`apron-slab ${x >> 6},${y >> 6}`) * 14) + n * 14;
+    const v = (joint ? -30 : oneOf('apron-slab', x >> 6, y >> 6) * 14) + n * 14;
     return [150 + v, 141 + v, 126 + v];
   },
 };
@@ -156,7 +176,7 @@ const GRASS: Picture = {
   size: 256,
   pixel: (x, y, n) => {
     const at = (cell: number, tall = 1): number => noise(`grass ${cell} ${tall}`, x / cell, y / cell, 256 / cell) - 0.5;
-    const blade = (rand(`blade ${x},${y >> 2}`) - 0.5) * 44; // (blades stand a few pixels long)
+    const blade = (oneOf('blade', x, y >> 2) - 0.5) * 44; // (blades stand a few pixels long)
     const v = at(64) * 26 + at(16) * 22 + at(4) * 16 + blade + n * 16;
     return [100 + v * 0.85, 132 + v, 62 + v * 0.6];
   },
@@ -169,7 +189,7 @@ const MOWN: Picture = {
   pixel: (x, y, n) => {
     const at = (cell: number): number => noise(`mown ${cell}`, x / cell, y / cell, 512 / cell) - 0.5;
     const edge = Math.min(1, Math.min(x % 256, 256 - (x % 256)) / 5);
-    const v = 206 + (x < 256 ? 13 : -13) * edge + at(64) * 20 + at(8) * 16 + (rand(`mown blade ${x},${y >> 2}`) - 0.5) * 38 + n * 14;
+    const v = 206 + (x < 256 ? 13 : -13) * edge + at(64) * 20 + at(8) * 16 + (oneOf('mown blade', x, y >> 2) - 0.5) * 38 + n * 14;
     return [v, v, v];
   },
 };
@@ -213,7 +233,7 @@ const DECK: Picture = {
   size: 256,
   pixel: (x, y, n) => {
     const seam = y % 43 === 0 || (x % 128 === 0 && y % 86 < 43);
-    const patch = rand(`deck-patch ${x >> 5},${y >> 5}`);
+    const patch = oneOf('deck-patch', x >> 5, y >> 5);
     const v = 226 + (patch < 0.08 ? -30 : patch * 14) + (seam ? -38 : 0) + n * 34;
     return [v, v, v];
   },
@@ -491,7 +511,7 @@ const RAMP: Picture = {
     const at = (cell: number, seed: string): number => noise(seed, x / cell, y / cell, 512 / cell);
     const joint = x % 128 < 2 || y % 128 < 2;
     const seal = !joint && (x % 128 < 4 || y % 128 < 4);
-    const slab = (rand(`ramp-slab ${x >> 7},${y >> 7}`) - 0.5) * 26;
+    const slab = (oneOf('ramp-slab', x >> 7, y >> 7) - 0.5) * 26;
     const drift = (at(64, 'ramp-a') - 0.5) * 22 + (at(16, 'ramp-b') - 0.5) * 12;
     const oil = Math.max(0, at(32, 'ramp-oil') - 0.8) * 130;
     const v = joint ? -62 : seal ? -20 + drift : slab + drift - oil + n * 13;

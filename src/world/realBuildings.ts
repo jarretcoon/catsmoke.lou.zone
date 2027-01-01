@@ -291,11 +291,16 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
   const outlines = sorted.filter((a) => a.k === 'building');
   const size = new Map(outlines.map((a) => [a.id, polyArea(a.polys[0])]));
   const partsOf = new Map<string, Area[]>();
+  const round = outlines.map(boxOf);
   for (const p of sorted) {
     if (p.k !== 'part') continue;
     const c = centroid(p.polys[0].o);
     let owner: Area | null = null;
-    for (const o of outlines) if (o.polys.some((q) => inRing(c, q.o)) && (!owner || size.get(o.id)! < size.get(owner.id)!)) owner = o;
+    for (const [i, o] of outlines.entries()) {
+      const b = round[i];
+      if (c[0] < b[0] || c[0] > b[1] || c[1] < b[2] || c[1] > b[3]) continue;
+      if (o.polys.some((q) => inRing(c, q.o)) && (!owner || size.get(o.id)! < size.get(owner.id)!)) owner = o;
+    }
     if (!owner) continue;
     const list = partsOf.get(owner.id);
     if (list) list.push(p);
@@ -326,13 +331,26 @@ export function plan(areas: readonly Area[], mine: (cx: number, cz: number) => b
     groups.push({ area: a, resort, parts, height, top });
   }
   // Mandalay Bay's theatre stands inside the casino's own walls: nothing of it shows but the stretches where both draw the same one
-  const boxed = groups.filter((g) => !g.resort.shape).map((g) => ({ g, height: boxSolids(g).height }));
+  const boxed = groups.filter((g) => !g.resort.shape).map((g) => ({ g, height: boxSolids(g).height, box: boxOf(g.area) }));
   const swallowed = (a: Area): boolean => {
     if (a.tags.name) return false;
     const high = SURVEYED[a.id] ?? heightOf(a.tags) ?? 12;
-    return boxed.some((q) => q.height >= high && a.polys.every((p) => p.o.every((v) => q.g.area.polys.some((o) => holds(o, v)))));
+    const [x, z] = a.polys[0].o[0]; // (one corner outside the other's box is enough to say no)
+    return boxed.some((q) => q.height >= high && x > q.box[0] && x < q.box[1] && z > q.box[2] && z < q.box[3] && a.polys.every((p) => p.o.every((v) => q.g.area.polys.some((o) => holds(o, v)))));
   };
   return { groups, generic: generic.filter((a) => !swallowed(a)) };
+}
+
+/** The box round an outline, with the reach `holds` has over its edge. */
+function boxOf(a: Area): [x0: number, x1: number, z0: number, z1: number] {
+  const b: [number, number, number, number] = [Infinity, -Infinity, Infinity, -Infinity];
+  for (const p of a.polys) for (const [x, z] of p.o) {
+    b[0] = Math.min(b[0], x - 0.5);
+    b[1] = Math.max(b[1], x + 0.5);
+    b[2] = Math.min(b[2], z - 0.5);
+    b[3] = Math.max(b[3], z + 0.5);
+  }
+  return b;
 }
 
 /** Whether a corner is in the outline or on it. */

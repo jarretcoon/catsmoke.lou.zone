@@ -48,7 +48,7 @@ export interface Lanes {
   /** Works out the lanes and the pavement under a box (world metres) now, an area a step: for a district that will ask for them all through its build. */
   ready(x0: number, x1: number, z0: number, z1: number): Generator<string, void, void>;
   /** The last step of a district's build: whatever it drew or made solid in a lane is cut back to the lane's edge, up to a truck's height. */
-  keepClear(b: DistrictBuilder): Generator<string, void, void>;
+  keepClear(b: DistrictBuilder, only?: ReadonlySet<string>): Generator<string, void, void>;
   /** Whether a post or a trunk of `radius` (0.3 m) at (x, z), world metres, would stand in a lane. */
   blocks(x: number, z: number, radius?: number): boolean;
   /** Whether a tree of `h` metres at (x, z), world metres, would grow up through a road that passes over it: its trunk is under the deck, or its leaves reach it. */
@@ -135,11 +135,12 @@ function lanesFrom(sets: Chunk[], tiles: readonly StripTile[] = TILES): Lanes {
       if (!asphaltHere(x, z, reach)) for (const [area, over] of under(x - reach, x + reach, z - reach, z + reach)) lay(area, over);
       return asphalt.near(x, z, reach);
     },
-    *keepClear(b) {
-      for (const c of b.colliders) for (const [area, over] of under(c.minX, c.maxX, c.minZ, c.maxZ)) if (work(area, over)) yield 'lanes';
+    *keepClear(b, only) {
+      const asked = ([area]: [StripTile, number]): boolean => !only || only.has(area.id);
+      for (const c of b.colliders) for (const [area, over] of under(c.minX, c.maxX, c.minZ, c.maxZ).filter(asked)) if (work(area, over)) yield 'lanes';
       b.mount.updateMatrixWorld(true);
       const drawn = new THREE.Box3().setFromObject(b.mount);
-      if (!drawn.isEmpty()) for (const [area, over] of under(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z)) if (work(area, over)) yield 'lanes';
+      if (!drawn.isEmpty()) for (const [area, over] of under(drawn.min.x, drawn.max.x, drawn.min.z, drawn.max.z).filter(asked)) if (work(area, over)) yield 'lanes';
       yield* openLanes(b, index);
       const kept: typeof b.colliders = [];
       for (let i = 0; i < b.colliders.length; i++) {
