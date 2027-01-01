@@ -51,6 +51,7 @@ import * as DUR from '../realMap/durangoFacts.ts';
 import * as MRE from '../realMap/mResortFacts.ts';
 import * as SUN from '../realMap/sunsetStationFacts.ts';
 import * as CST from '../realMap/suncoastFacts.ts';
+import * as SFE from '../realMap/santaFeStationFacts.ts';
 
 /** A room in the old map's numbers: x, z, then from what height to what height. */
 type OldRoom = readonly [x0: number, x1: number, z0: number, z1: number, y0: number, y1: number, solids?: 'solids'];
@@ -1067,6 +1068,17 @@ export const SUNCOAST = row('inside-suncoast', HERE, [
   [CST.TO_FOOD.x - CST.TO_FOOD.half, CST.TO_FOOD.x + CST.TO_FOOD.half, CST.CASINO.z1 - 0.1, CST.FOOD.z0 + 0.1, -0.3, 4.4],
   ...straight(CST.DOOR, CST.DOOR.z - CST.LOBBY.z1 + 0.1),
 ]);
+/** Santa Fe Station in the northwest: the hall with the front desk behind the north doors, the floor south of it, the food hall beside the hall, the lanes at the floor's west end. */
+export const SANTA_FE_STATION = row('inside-santa-fe-station', HERE, [
+  inFull(SFE.LOBBY, 0.1, 0.4),
+  inFull(SFE.CASINO, 0.7, 0.4),
+  inFull(SFE.FOOD, 0.1, 0.4),
+  inFull(SFE.LANES, 0.1, 0.4),
+  [SFE.TO_CASINO.x - SFE.TO_CASINO.half, SFE.TO_CASINO.x + SFE.TO_CASINO.half, SFE.LOBBY.z1 - 0.1, SFE.CASINO.z0 + 0.1, -0.3, 4.4],
+  [SFE.TO_FOOD.x - SFE.TO_FOOD.half, SFE.TO_FOOD.x + SFE.TO_FOOD.half, SFE.FOOD.z1 - 0.1, SFE.CASINO.z0 + 0.1, -0.3, 4.4],
+  [SFE.LANES.x1 - 0.1, SFE.CASINO.x0 + 0.1, SFE.TO_LANES.z - SFE.TO_LANES.half, SFE.TO_LANES.z + SFE.TO_LANES.half, -0.3, 4.4],
+  ...straight(SFE.DOOR, SFE.LOBBY.z0 - SFE.DOOR.z + 0.1),
+]);
 /** Boulder Station: the waiting room, the floor under its vault, the Railhead, the short ways between them; the south doors stand square to the waiting room, the west ones askew at the end of their passage (boulderStationFacts.ts). */
 export const BOULDER_STATION = row('inside-boulderstation', HERE, [
   inFull(BOU.HALL, 0.1, 0.4),
@@ -1192,4 +1204,5 @@ export const INSIDES: readonly InsideRow[] = [
   M_RESORT,
   SUNSET_STATION,
   SUNCOAST,
+  SANTA_FE_STATION,
 ];

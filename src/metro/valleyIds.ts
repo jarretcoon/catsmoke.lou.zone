@@ -19,6 +19,7 @@ export const VALLEY_IDS: ReadonlySet<string> = new Set<string>([
   'way/501940847', 'way/746962793', 'way/172583717', 'way/746982065', 'way/746982066', 'way/749389056', 'way/749389059', 'way/749389060',
   'way/27738460', 'way/736787379', 'way/736787380', 'way/544697544', // Sunset Station: the casino and hotel in one, the cinema, the low parking deck, the garage
   'way/444666222', 'way/447147188', 'way/737960573', 'way/444666221', 'way/1424718151', // Suncoast: the casino and hotel in one, the roof over the drive, the cinema, the two garages
+  'way/961460045', 'way/444169641', 'way/738332453', // Santa Fe Station: the casino and hotel in one, the north garage, the cinema
 ]);
 
 /** Ground of a mapped car park that a landmark uses itself (its drives, its walks, the foot of its sign), x0, x1, z0, z1 in world metres: the plain town parks no cars there and
@@ -49,6 +50,8 @@ export const VALLEY_KEPT: readonly (readonly [x0: number, x1: number, z0: number
   [11812, 12004, 5852, 5930], [11905, 12004, 5826, 5852], [11934, 11957.5, 5690, 5826], [11994, 12176, 6019, 6111],
   // Suncoast: the drives under the roof and the beds along the private road, the beds and walks round the corner to the east side, the pool, the yard with the machines, the corner with the sign
   [-10784, -10553, -5972, -5936.6], [-10600, -10544, -6080, -5958], [-10735, -10650, -6112, -6080], [-10598, -10549, -6112, -6080], [-10414, -10380, -5840, -5804],
+  // Santa Fe Station: the plaza with the two drives and their beds, the east garage with the drive round it (the map has neither), the garden and the pool, the two road signs, the ramp of the north garage
+  [-6495, -6312, -15122, -15052], [-6394, -6240, -15052, -14844], [-6466, -6391, -14890, -14834], [-6408, -6391, -15167, -15149], [-6623, -6606, -14938, -14926], [-6495, -6457, -15222, -15122], [-6592, -6575, -14986, -14877],
   // The two Tesla stores: the walk and the row of cars before each
   [-6702, -6647, -3216, -3190], [6181, 6236, -3344, -3310],
   // Chinatown Plaza: the drive from the gate with its strips of green, the statue's bed, the walk before the fronts
